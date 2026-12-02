@@ -32,7 +32,7 @@ jobs:
           echo "== Direct AssumeRoleWithWebIdentity (full AWS answer, no secrets printed)"
           aws sts assume-role-with-web-identity --region us-east-1             --role-arn "${{ vars.QAPAQ_AWS_POWERUSER_TERRAFORM_ROLE_ARN || 'arn:aws:iam::170817959217:role/SOC' }}"             --role-session-name qapaq-oidc-diagnostics --web-identity-token "$token"             --query 'AssumedRoleUser.Arn' --output text 2>&1 | tail -3 || true
           echo "== Comparison: STS answer for other role ARNs (read-only)"
-          for r in arn:aws:iam::170817959217:role/SOC                    arn:aws:iam::170817959217:role/qapaq-nonexistent-probe-role                    arn:aws:iam::999999999999:role/qapaq-nonexistent-probe-role; do
+          for r in arn:aws:iam::170817959217:role/SOC                    arn:aws:iam::170817959217:role/qapaq-nonexistent-probe-role                    arn:aws:iam::999999999999:role/qapaq-nonexistent-probe-role \n                   arn:aws:iam::046372463234:role/qapaq-soc-dev-github-terraform; do
             printf '%s => ' "$r"
             aws sts assume-role-with-web-identity --region us-east-1 --role-arn "$r"               --role-session-name qapaq-oidc-compare --web-identity-token "$token"               --query 'AssumedRoleUser.Arn' --output text 2>&1 | tail -1 || true
           done
