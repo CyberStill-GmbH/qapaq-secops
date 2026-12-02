@@ -8,13 +8,14 @@ aws_region  = "us-east-2"
 
 allowed_admin_cidrs = ["38.250.148.109/32", "38.250.148.107/32", "168.181.8.186/32"]
 
-# URL pública: secops.qapaq.pe. qapaq.pe vive en DNS externo (opticalip); se delega la subzona
-# secops.qapaq.pe a Route 53 de esta cuenta (workflow "AWS QAPAQ DNS Zone" la crea e imprime
-# los 4 NS que el administrador DNS de qapaq.pe debe añadir). Terraform emite el certificado
-# ACM y el alias apex A/AAAA hacia CloudFront. El apply necesita la delegación activa para
-# validar el certificado. (qapaq.com no es de QAPAQ: está en venta en un marketplace.)
-route53_zone_name = "secops.qapaq.pe"
-domain_name       = "secops.qapaq.pe"
+# URL pública. Fase 1 (2026-12-02): sin dominio propio, el SOC queda en la URL de CloudFront
+# (output cloudfront_domain_name). Fase 2: zona soc.qapaq.pe en Route 53 (workflow "AWS QAPAQ DNS
+# Zone"); cuando el administrador DNS de qapaq.pe agregue los 4 NS, poner aquí
+#   route53_zone_name = "soc.qapaq.pe"
+#   domain_name       = "soc.qapaq.pe"
+# y volver a aplicar: Terraform emite el certificado ACM (us-east-1) y los alias A/AAAA.
+route53_zone_name = ""
+domain_name       = ""
 agent_cidrs       = []
 
 # --- Techo de costo -----------------------------------------------------------
@@ -32,7 +33,7 @@ enable_flow_logs                = false
 # --- Controles de cuenta con costo variable: apagados en dev -------------------
 enable_guardduty    = false
 enable_security_hub = false
-enable_cloudtrail   = false # verificar con AWS QAPAQ OIDC Verify que la cuenta 170817959217 ya tenga trail
+enable_cloudtrail   = true  # la cuenta 170817959217 no tenía trail (verificado 2026-12-02); solo eventos de gestión
 enable_waf          = false
 enable_qapaqzito    = false
 
