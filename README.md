@@ -1,54 +1,68 @@
-<p align="center">
-  <img src="docs/reference/assets/qapaq-logo.png" alt="Qapaq, una financiera solidaria" width="320" />
-</p>
-
 # QAPAQ SecOps
 
-**Plataforma de operaciones de seguridad de la fintech QAPAQ.** Una URL y un login dan acceso al SIEM
-(Wazuh con marca QAPAQ), a la cola de alertas, los incidentes y la auditoría del motor QAPAQ, a la
-respuesta gobernada de **Ankay** y al asistente **Qapaqzito**.
+Monolito modular para la vertical Microsoft 365 → Wazuh → QAPAQ SecurityEvent →
+operación SOC. La documentación canónica está en [`docs/`](docs/README.md).
 
-- **En producción de demo:** `https://dev.security.qapaq.pe`, un nodo EC2 en la cuenta AWS de QAPAQ con
-  ALB + WAF, sin recursos IAM ([arquitectura](docs/02-arquitectura.md)).
-- **Fuentes:** agentes Wazuh, Microsoft 365, Bitdefender GravityZone, Snyk, Cloudflare y la propia
-  cuenta AWS ([integraciones](docs/18-integraciones.md)).
-- **Detección como código** en [`detections/`](detections/README.md) ([docs/17](docs/17-ingenieria-de-deteccion.md)).
+## Requisitos locales
 
-## Documentación
+- Node.js 24.21.0 y pnpm 12.4.2;
+- Docker Desktop con Compose;
+- 12 vCPU, 32 GiB RAM y 200 GiB disponibles para el perfil completo con Wazuh.
 
-Empieza por [`docs/README.md`](docs/README.md). Accesos directos:
-[guía de usuario](docs/20-guia-de-usuario.md) · [operación](docs/06-operacion.md) ·
-[identidad y acceso](docs/04-identidad-y-acceso.md) · [postura de seguridad](docs/21-postura-de-seguridad.md) ·
-[brechas y roadmap](docs/19-brechas-y-roadmap.md).
-
-## Estructura
-
-| Ruta                                 | Contenido                                                                                                                                                                   |
-| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `wazuh/`                             | Overlay QAPAQ de Wazuh: dashboard (marca, `qapaq_ops`, `qapaq_i18n`), seguridad e ISM del indexer, políticas del manager, Office 365, collectors, correo de alertas, receptor AWS |
-| `detections/`                        | Reglas, casos de prueba, catálogo de IDs y herramientas de despliegue                                                                                                       |
-| `apps/api`                           | Motor QAPAQ: sesión, alertas, incidentes, auditoría, avisos y Qapaqzito                                                                                                           |
-| `modules/`, `platform/`, `packages/` | Dominio hexagonal, configuración, base de datos, auditoría y contrato `SecurityEvent`                                                                                       |
-| `ankay/`                       | Ankay: frontend rebrandeado, puente SSO y playbooks                                                                                                                   |
-| `infra/aws-poweruser`                | Terraform y scripts del nodo vigente                                                                                                                                        |
-| `infra/local`                        | Stack Docker local                                                                                                                                                          |
-| `infra/aws-serverless`               | Diseño objetivo serverless (requiere IAM; no desplegado)                                                                                                                    |
-| `infra/aws`, `infra/azure`           | Perfiles heredados de la base de código original; no se usan                                                                                                                |
-
-## Desarrollo
+## Inicio
 
 ```powershell
-pnpm install
-pnpm infra:up      # PostgreSQL, Redis y Wazuh locales (infra/local/README.md)
-pnpm dev:api
-pnpm verify        # lint, typecheck, unit, boundaries
+corepack enable
+pnpm install --frozen-lockfile
+Copy-Item .env.example .env.local
+pnpm run infra:setup-wazuh
+pnpm run infra:up
+pnpm run build
+pnpm run test:unit
+pnpm run test:integration
+pnpm run test:e2e
 ```
 
-Requisitos: Node 24.21 y pnpm 12.4 ([toolchain](docs/reference/toolchain-and-capacity.md)).
+`infra:setup-wazuh` clona el tag oficial fijado bajo `.local/`, genera certificados
+y levanta Manager, Wazuh Indexer basado en OpenSearch y Wazuh Dashboard basado en
+OpenSearch Dashboards. QAPAQ usa el cliente oficial OpenSearch contra el Wazuh
+Indexer; no mantiene un segundo clúster. Las credenciales locales permanecen fuera
+de Git.
 
-## Licencias y atribución
+Si Docker Desktop entra en un ciclo de cierre por sockets AF_UNIX obsoletos, usar
+`pnpm run infra:repair-docker`. El procedimiento conserva respaldos y no elimina
+imágenes ni volúmenes; consultar el
+[runbook local](docs/development/local-environment.md#recuperación-de-docker-desktop-en-windows).
 
-Código QAPAQ: ver [LICENSE](LICENSE). QAPAQ SecOps se basa en software abierto que conserva sus licencias:
-Wazuh (manager, reglas y decoders, GPLv2), Wazuh Indexer y Dashboard / OpenSearch (Apache-2.0) y
-Shuffle (AGPL-3.0), base de Ankay, cuyo código fuente modificado se publica dentro de la imagen
-del frontend. Las reglas derivadas que viven en `wazuh/` y `detections/` mantienen la atribución GPLv2.
+## Entrypoints C-02 sin servicios externos
+
+API y worker requieren un perfil explícito. C-02 no necesita Docker ni secretos:
+
+```powershell
+$env:QAPAQ_PROFILE = 'test'
+pnpm --filter @qapaq/api... build
+node apps/api/dist/main.js
+# En otra terminal: GET http://127.0.0.1:3100/health/ready
+```
+
+Para desarrollo, usar `pnpm dev:api`, `pnpm dev:worker` o `pnpm dev:web`.
+Para verificar artefactos desde la raíz: `pnpm smoke:api`, `pnpm smoke:worker`,
+`pnpm smoke:web` y `pnpm test:e2e` (requiere el build web y Chromium de Playwright).
+No hay login ni datos operativos en la shell inicial.
+
+Semántica de health, lifecycle, configuración pública, evidencia y límites:
+[entrega C-02](docs/development/c-02-entrypoints.md).
+
+## Orden del workspace
+
+- `apps/`: entrypoints API, worker y web;
+- `modules/`: capacidades de negocio, con acceso solo por su superficie pública;
+- `platform/`: configuración, base de datos, auditoría, observabilidad y testing;
+- `packages/contracts`: contratos versionados compartidos;
+- `infra/local`: infraestructura QAPAQ local complementaria a Wazuh;
+- `scripts/dev`: automatización del entorno;
+- `tests/e2e`: recorridos reales entre procesos.
+
+No crear carpetas vacías ni un paquete `shared`. Cada nuevo componente debe estar
+vinculado a un PBI, tener owner, contrato y specs según el
+[plan de componentes](docs/project-management/component-delivery-plan.md).

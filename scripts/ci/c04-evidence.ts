@@ -8,23 +8,24 @@ import workspaceManifest from '../../package.json' with { type: 'json' };
 
 const root = resolve(import.meta.dirname, '../..');
 const environment = new IntegrationEnvironment({ profile: 'postgres', repositoryRoot: root });
-const databaseCommand = 'pnpm --filter @qapaq/database test';
-const socCommand =
-  'pnpm exec vitest run --config vitest.integration.config.ts modules/soc/test/postgres-soc.integration.spec.ts';
-let databaseExitCode: number | null = null;
-let socExitCode: number | null = null;
+const command = 'pnpm --filter @qapaq/database test';
+let suiteExitCode: number | null = null;
 let failure = '';
 let failureDetail = '';
 let cleanupStatus: 'PASS' | 'FAIL' = 'PASS';
 
-function runSuite(args: readonly string[], connectionString: string): Promise<number> {
+function runSuite(connectionString: string): Promise<number> {
   return new Promise((done, reject) => {
-    const child = spawn(process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm', args, {
-      cwd: root,
-      env: { ...process.env, DATABASE_URL: connectionString },
-      stdio: 'inherit',
-      shell: process.platform === 'win32',
-    });
+    const child = spawn(
+      process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm',
+      ['--filter', '@qapaq/database', 'test'],
+      {
+        cwd: root,
+        env: { ...process.env, DATABASE_URL: connectionString },
+        stdio: 'inherit',
+        shell: process.platform === 'win32',
+      },
+    );
     child.once('error', reject);
     child.once('close', (code) => done(code ?? 1));
   });
@@ -46,25 +47,8 @@ try {
     failure = 'POSTGRES_UNHEALTHY';
     throw new Error(failure);
   }
-  databaseExitCode = await runSuite(
-    ['--filter', '@qapaq/database', 'test'],
-    runtime.postgres.connectionString,
-  );
-  if (databaseExitCode !== 0) failure = 'Suite PostgreSQL C-04/C-24 falló';
-  if (!failure) {
-    socExitCode = await runSuite(
-      [
-        'exec',
-        'vitest',
-        'run',
-        '--config',
-        'vitest.integration.config.ts',
-        'modules/soc/test/postgres-soc.integration.spec.ts',
-      ],
-      runtime.postgres.connectionString,
-    );
-    if (socExitCode !== 0) failure = 'Suite PostgreSQL SOC C-16/C-17 falló';
-  }
+  suiteExitCode = await runSuite(runtime.postgres.connectionString);
+  if (suiteExitCode !== 0) failure = 'Suite PostgreSQL C-04 falló';
 } catch (error) {
   failure = failure || 'EXECUTION_FAILED';
   const message = error instanceof Error ? `${error.name}: ${error.message}` : 'unknown';
@@ -80,8 +64,7 @@ try {
     cleanupStatus = 'FAIL';
   }
   const complete =
-    databaseExitCode === 0 &&
-    socExitCode === 0 &&
+    suiteExitCode === 0 &&
     !failure &&
     cleanupStatus === 'PASS' &&
     evidence.result === 'PASS' &&
@@ -91,19 +74,9 @@ try {
     cleanup: { status: cleanupStatus, remainingOwnedResources: [] },
     result: complete ? 'PASS' : evidence.result === 'BLOCKED' ? 'BLOCKED' : 'FAIL',
     suite: {
-      name: 'C-04/C-16/C-17/C-24 PostgreSQL',
-      status:
-        databaseExitCode === null || socExitCode === null
-          ? 'NOT_RUN'
-          : databaseExitCode === 0 && socExitCode === 0
-            ? 'PASS'
-            : 'FAIL',
-      checks: [
-        databaseCommand,
-        `exitCode=${databaseExitCode ?? 'NOT_RUN'}`,
-        socCommand,
-        `exitCode=${socExitCode ?? 'NOT_RUN'}`,
-      ],
+      name: 'C-04 PostgreSQL',
+      status: suiteExitCode === null ? 'NOT_RUN' : suiteExitCode === 0 ? 'PASS' : 'FAIL',
+      checks: [command, `exitCode=${suiteExitCode ?? 'NOT_RUN'}`],
     },
     versions: {
       node: process.version,

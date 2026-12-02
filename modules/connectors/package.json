@@ -3,21 +3,16 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "exports": {
-    ".": {
-      "types": "./src/public/index.ts",
-      "development": "./src/public/index.ts",
-      "default": "./dist/public/index.js"
-    }
-  },
+  "exports": "./src/public/index.ts",
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run --config ../../vitest.config.ts modules/connectors/test"
   },
-  "dependencies": {},
+  "dependencies": {
+    "@opensearch-project/opensearch": "3.6.0"
+  },
   "devDependencies": {
-    "@types/node": "24.13.6",
     "typescript": "6.0.3"
   }
 }
