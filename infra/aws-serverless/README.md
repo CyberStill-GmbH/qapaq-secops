@@ -98,13 +98,13 @@ Workflow manual **Terraform AWS Serverless** (`.github/workflows/terraform-aws-s
 2. Revisar el plan y lanzar `action=apply` con `plan_run_id` y `plan_sha256`. Solo aplica ese plan
    guardado, del mismo commit.
 
-Cuenta destino: **170817959217**, `us-east-1`. El workflow asume
+Cuenta destino: **170817959217**, `us-east-2` (Ohio). El workflow asume
 `arn:aws:iam::170817959217:role/SOC` (se puede reemplazar con la variable de repositorio
 `QAPAQ_AWS_SERVERLESS_TERRAFORM_ROLE_ARN`). La trust policy del rol debe aceptar el proveedor
 `token.actions.githubusercontent.com` con `aud=sts.amazonaws.com` y el `sub` inmutable
 `repo:CyberStill-GmbH@220633794/qapaq-secops@1374673243:ref:refs/heads/main`; verificarlo con
 **AWS QAPAQ OIDC Verify**. El paso «Ensure Terraform state bucket» crea de forma idempotente el
-bucket `qapaq-tfstate-170817959217-us-east-1` (`scripts/bootstrap-state.sh`) antes del `init`.
+bucket `qapaq-tfstate-170817959217-us-east-2` (`scripts/bootstrap-state.sh`) antes del `init`.
 
 **Gate IAM.** Este stack crea roles (Lambda, Step Functions, Scheduler, DLM, nodo Wazuh, acción
 de Budget). El rol de CI hoy es PowerUser: `iam:CreateRole` e `iam:PassRole` devuelven
