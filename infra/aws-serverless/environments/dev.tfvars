@@ -1,10 +1,10 @@
-# Entorno dev en la cuenta QAPAQ 170817959217 (us-east-1) · techo de costo: 150 USD/mes.
-# Estimación (us-east-1, on-demand, sin impuestos) en README → "Perfil dev ≤ 150 USD".
+# Entorno dev en la cuenta QAPAQ 170817959217 (us-east-2, Ohio) · techo de costo: 150 USD/mes.
+# Estimación (us-east-2, on-demand, sin impuestos) en README → "Perfil dev ≤ 150 USD".
 # alert_email llega por TF_VAR_alert_email (variable de repositorio QAPAQ_AWS_ALERT_EMAIL),
 # no se versiona aquí.
 project     = "qapaq"
 environment = "dev"
-aws_region  = "us-east-1"
+aws_region  = "us-east-2"
 
 allowed_admin_cidrs = ["38.250.148.109/32", "38.250.148.107/32", "168.181.8.186/32"]
 

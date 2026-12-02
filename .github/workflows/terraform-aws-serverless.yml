@@ -40,11 +40,11 @@ concurrency:
 env:
   TF_IN_AUTOMATION: "true"
   TF_INPUT: "false"
-  AWS_REGION: us-east-1
+  AWS_REGION: us-east-2
   AWS_ACCOUNT_ID: "170817959217"
   TERRAFORM_VERSION: 1.16.5
   TF_ROOT: infra/aws-serverless
-  BACKEND_BUCKET: qapaq-tfstate-170817959217-us-east-1
+  BACKEND_BUCKET: qapaq-tfstate-170817959217-us-east-2
   BACKEND_KEY: aws-serverless/dev/terraform.tfstate
   WORKFLOW_PATH: .github/workflows/terraform-aws-serverless.yml
 

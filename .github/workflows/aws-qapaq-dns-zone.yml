@@ -30,7 +30,7 @@ jobs:
         uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
         with:
           role-to-assume: ${{ vars.QAPAQ_AWS_POWERUSER_TERRAFORM_ROLE_ARN || 'arn:aws:iam::170817959217:role/SOC' }}
-          aws-region: us-east-1
+          aws-region: us-east-2
           role-session-name: qapaq-dns-zone-${{ github.run_id }}
           allowed-account-ids: "170817959217"
 
