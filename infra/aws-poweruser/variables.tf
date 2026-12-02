@@ -41,6 +41,12 @@ variable "instance_type" {
   default     = "r7i.large"
 }
 
+variable "node_ami_id" {
+  description = "AMI propia para (re)crear el nodo, p. ej. registrada desde un snapshot conservado. Vacío = Ubuntu 24.04 de SSM."
+  type        = string
+  default     = ""
+}
+
 variable "root_volume_gb" {
   type    = number
   default = 100

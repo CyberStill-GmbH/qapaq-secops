@@ -116,7 +116,7 @@ resource "aws_key_pair" "operator" {
 }
 
 resource "aws_instance" "soc" {
-  ami                         = data.aws_ssm_parameter.ubuntu.value
+  ami                         = var.node_ami_id != "" ? var.node_ami_id : data.aws_ssm_parameter.ubuntu.value
   instance_type               = var.instance_type
   subnet_id                   = aws_subnet.public.id
   vpc_security_group_ids      = [aws_security_group.soc.id]
