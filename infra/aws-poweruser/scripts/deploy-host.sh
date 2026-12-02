@@ -240,6 +240,12 @@ else
   [[ $analyst_enabled == true || $analyst_enabled == false ]] || {
     echo 'QAPAQ_ANALYST_ENABLED inválido en secrets/services.env (true|false)' >&2; exit 1;
   }
+  # Encendido exige un proveedor (loadAnalystConfig lanza AssistantConfigError sin él): sin clave de
+  # Claude (y sin IAM para Bedrock en este nodo) el API no arrancaría, así que queda apagado.
+  if [[ $analyst_enabled == true ]] && ! grep -q '^QAPAQ_QAPAQZITO_API_KEY=.' "$SECRETS/api.env"; then
+    analyst_enabled=false
+    log 'Analista IA: sin clave de Claude (QAPAQ_CLAUDE_API) queda apagado; el API exige proveedor si está encendido'
+  fi
   printf 'QAPAQ_ANALYST_ENABLED=%s\n' "$analyst_enabled" >>"$ROOT/config/api.env"
   if [[ $analyst_enabled == true ]] && grep -q '^QAPAQ_QAPAQZITO_API_KEY=.' "$SECRETS/api.env"; then
     analyst_ceiling="$(grep -s '^QAPAQ_ANALYST_DAILY_CEILING_USD=' "$SECRETS/services.env" | tail -1 | cut -d= -f2- || true)"
