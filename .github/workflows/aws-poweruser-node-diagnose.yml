@@ -1,0 +1,48 @@
+name: AWS PowerUser Node Diagnose
+
+# Read-only diagnostics of the QAPAQ SecOps node (account 046372463234): instance and system
+# status, ALB target health, and the tail of the serial console output. Changes nothing.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Configure AWS credentials via OIDC
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: ${{ vars.QAPAQ_AWS_POWERUSER_TERRAFORM_ROLE_ARN }}
+          aws-region: us-east-1
+          role-session-name: qapaq-node-diagnose-${{ github.run_id }}
+          allowed-account-ids: "046372463234"
+
+      - name: Diagnose
+        shell: bash
+        run: |
+          set +e -uo pipefail
+          iid="$(aws ec2 describe-instances --filters Name=tag:Name,Values=qapaq-soc-dev-node Name=instance-state-name,Values=pending,running,stopping,stopped \
+            --query 'Reservations[].Instances[].InstanceId' --output text)"
+          echo "instance: $iid"
+          aws ec2 describe-instances --instance-ids $iid --query 'Reservations[].Instances[].[InstanceType,State.Name,LaunchTime,ImageId,BootMode,CurrentInstanceBootMode]' --output text
+          aws ec2 describe-instance-status --instance-ids $iid --include-all-instances \
+            --query 'InstanceStatuses[].[InstanceStatus.Status,SystemStatus.Status]' --output text
+          echo "== target health"
+          for tg in $(aws elbv2 describe-target-groups --query "TargetGroups[?starts_with(TargetGroupName,'qapaq-soc-dev')].TargetGroupArn" --output text); do
+            aws elbv2 describe-target-groups --target-group-arns "$tg" --query 'TargetGroups[].[TargetGroupName,Protocol,Port,HealthCheckPath,HealthCheckPort]' --output text
+            aws elbv2 describe-target-health --target-group-arn "$tg" --query 'TargetHealthDescriptions[].[Target.Id,Target.Port,TargetHealth.State,TargetHealth.Reason,TargetHealth.Description]' --output text
+          done
+          echo "== CPU (last 30 min, 5-min avg)"
+          aws cloudwatch get-metric-statistics --namespace AWS/EC2 --metric-name CPUUtilization --dimensions Name=InstanceId,Value=$iid \
+            --start-time "$(date -u -d '-30 min' +%FT%TZ)" --end-time "$(date -u +%FT%TZ)" --period 300 --statistics Average \
+            --query 'sort_by(Datapoints,&Timestamp)[].[Timestamp,Average]' --output text
+          echo "== serial console (diagnostic lines only; public repo logs)"
+          aws ec2 get-console-output --instance-id $iid --latest --output text --query Output 2>/dev/null \
+            | grep -aiE 'cloud-init|kernel panic|oom|out of memory|killed process|fail|error|emergency|boot|docker|login:|reached target|EXT4-fs|nvme' \
+            | grep -aviE 'pass|secret|token|key' | tail -60
