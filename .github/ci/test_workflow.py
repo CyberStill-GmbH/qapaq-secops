@@ -29,6 +29,73 @@ class CodeQLWorkflowTests(unittest.TestCase):
 
 
 class WorkflowPolicyTests(unittest.TestCase):
+    def test_qapaq_ops_plugin_tests_are_in_the_required_entrypoints_job(self):
+        workflow = WORKFLOW.read_text(encoding="utf-8")
+        entrypoints = workflow.split("  entrypoints:\n", 1)[1].split(
+            "\n  c04-postgres:", 1
+        )[0]
+
+        self.assertIn("pnpm run test:unit", entrypoints)
+        self.assertIn("pnpm --dir wazuh/dashboard/plugins/qapaq_ops test", entrypoints)
+
+    def test_aws_poweruser_terraform_applies_only_the_reviewed_short_lived_plan(self):
+        workflow = (WORKFLOWS / "terraform-aws-poweruser.yml").read_text(encoding="utf-8")
+
+        self.assertIn("  workflow_dispatch:\n", workflow)
+        self.assertNotRegex(workflow, r"(?m)^  (?:push|pull_request):")
+        self.assertIn("        default: plan\n        options:\n          - plan\n          - apply", workflow)
+        self.assertIn("      plan_run_id:", workflow)
+        self.assertIn("      plan_sha256:", workflow)
+        self.assertIn('group: qapaq-secops-aws-poweruser-terraform', workflow)
+        self.assertIn("cancel-in-progress: false", workflow)
+        self.assertIn("  actions: read", workflow)
+        self.assertIn("  id-token: write", workflow)
+        self.assertIn("working-directory: infra/aws-poweruser", workflow)
+        self.assertIn("AWS_POWERUSER_TERRAFORM_ROLE_ARN: ${{ vars.QAPAQ_AWS_POWERUSER_TERRAFORM_ROLE_ARN }}", workflow)
+        self.assertIn('allowed-account-ids: \'046372463234\'', workflow)
+        self.assertNotIn("123456789012", workflow)
+        self.assertNotIn("aws iam ", workflow)
+        self.assertIn('[[ "$GITHUB_REF" != "refs/heads/main" ]]', workflow)
+        self.assertLess(
+            workflow.index("Require main branch and PowerUser role variable"),
+            workflow.index("Configure AWS credentials via OIDC"),
+        )
+        self.assertIn("terraform init -input=false -backend-config=backend.hcl", workflow)
+        self.assertIn("-var-file=environments/dev.tfvars", workflow)
+        self.assertIn("uses: actions/download-artifact@", workflow)
+        backend = (Path(__file__).resolve().parents[2] / "infra/aws-poweruser/backend.hcl").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn('bucket       = "qapaq-tfstate-046372463234-us-east-1"', backend)
+        self.assertIn('key          = "aws-poweruser/dev/terraform.tfstate"', backend)
+        self.assertIn("use_lockfile = true", backend)
+
+        plan_step = workflow.split("      - name: Terraform Plan\n", 1)[1].split(
+            "\n      - name: Upload short-lived reviewed plan", 1
+        )[0]
+        apply_step = workflow.split("      - name: Terraform Apply reviewed saved plan\n", 1)[1]
+        self.assertIn("-out=poweruser.tfplan", plan_step)
+        self.assertIn("if: inputs.action == 'plan'", plan_step)
+        self.assertIn("terraform show -no-color poweruser.tfplan > plan.txt", plan_step)
+        self.assertIn("commit_sha:$commit_sha", plan_step)
+        self.assertIn("plan_sha256:$plan_sha256", plan_step)
+        self.assertIn("review_sha256:$review_sha256", plan_step)
+        self.assertIn("retention-days: 1", workflow)
+        self.assertIn("poweruser-plan-${{ github.run_id }}", workflow)
+        self.assertIn("Verify plan run provenance", workflow)
+        self.assertIn(".head_sha == $commit", workflow)
+        self.assertIn(".head_repository.full_name == $repository", workflow)
+        self.assertIn("Verify reviewed plan hash and metadata", workflow)
+        self.assertIn('[[ "$actual_plan_sha" == "${PLAN_SHA256,,}" ]]', workflow)
+        self.assertIn("terraform apply -input=false -lock=true -lock-timeout=5m -auto-approve -no-color poweruser.tfplan", apply_step)
+        self.assertNotIn("terraform plan", apply_step)
+        self.assertIn(".status == \"completed\"", workflow)
+        self.assertIn(".conclusion == \"success\"", workflow)
+        self.assertIn(".backend_key == \"aws-poweruser/dev/terraform.tfstate\"", workflow)
+        self.assertIn(".root == \"infra/aws-poweruser\"", workflow)
+        self.assertLess(workflow.index("Verify reviewed plan hash and metadata"), workflow.index("Configure AWS credentials via OIDC"))
+        self.assertLess(workflow.index("terraform plan"), workflow.index("terraform apply"))
+
     def test_pr_workflow_uses_read_only_permissions_and_no_privileged_pr_event(self):
         workflow = WORKFLOW.read_text(encoding="utf-8")
 
@@ -65,6 +132,34 @@ class WorkflowPolicyTests(unittest.TestCase):
         self.assertIn("if: always()", workflow)
         self.assertIn("jobs[name]['result'] != 'success'", workflow)
 
+    def test_qapaq_dashboard_pr_build_is_read_only(self):
+        workflow = (WORKFLOWS / "qapaq-dashboard.yml").read_text(encoding="utf-8")
+        validate_job = workflow.split("  validate-dashboard:\n", 1)[1].split(
+            "\n  build-dashboard:\n", 1
+        )[0]
+
+        self.assertIn("  pull_request:\n", workflow)
+        self.assertIn("github.event_name == 'pull_request'", validate_job)
+        self.assertIn("permissions:\n      contents: read", validate_job)
+        self.assertNotIn("id-token: write", validate_job)
+        self.assertIn("bash wazuh/dashboard/build.sh", validate_job)
+        self.assertIn("sha256sum -c SHA256SUMS", validate_job)
+
+    def test_qapaq_dashboard_uses_its_pinned_yarn_outside_corepack_context(self):
+        build = (Path(__file__).resolve().parents[2] / "wazuh/dashboard/build.sh").read_text(
+            encoding="utf-8"
+        )
+        ensure_node = build.split("ensure_node() {", 1)[1].split("\n}", 1)[0]
+
+        self.assertIn('local yarn_bin="$WORK/yarn/bin/yarn"', ensure_node)
+        self.assertIn(
+            'npm install --global --silent --prefix "$WORK/yarn" "yarn@$YARN_VERSION"',
+            ensure_node,
+        )
+        self.assertIn('export PATH="$WORK/yarn/bin:$WORK/node/bin:$PATH"', ensure_node)
+        self.assertIn("hash -r", ensure_node)
+        self.assertRegex(build, r'\(\s*cd "\$OSD"\s+yarn config set network-timeout')
+
     def test_policy_rejects_unpinned_action_reference(self):
         fixture = "      - uses: actions/checkout@v4 # v4\n"
         reference = re.search(r"(?m)^\s*-\s+uses:\s*([^\s#]+)", fixture).group(1)
@@ -84,7 +179,11 @@ class WorkflowPolicyTests(unittest.TestCase):
             for index, header in enumerate(headers):
                 end = headers[index + 1].start() if index + 1 < len(headers) else len(job_section)
                 block = job_section[header.start():end]
-                self.assertRegex(block, r"(?m)^    timeout-minutes:\s*\d+\s*$", f"{path.name}: {header.group(1)}")
+                self.assertRegex(
+                    block,
+                    r"(?m)^    timeout-minutes:\s*\d+\s*(?:#.*)?$",
+                    f"{path.name}: {header.group(1)}",
+                )
 
     def test_evidence_runs_only_after_successful_main_push_and_scans_before_upload(self):
         workflow = (WORKFLOWS / "evidence.yml").read_text(encoding="utf-8")
@@ -98,6 +197,22 @@ class WorkflowPolicyTests(unittest.TestCase):
         self.assertIn("gitleaks dir --redact=100 --exit-code=1", workflow)
         self.assertLess(workflow.index("gitleaks dir"), workflow.index("actions/upload-artifact@"))
         self.assertIn("retention-days: 14", workflow)
+
+
+    def test_release_bundle_summary_quotes_revision_safely(self):
+        workflow = (WORKFLOWS / "azure-siem-release-bundle.yml").read_text(
+            encoding="utf-8"
+        )
+        summary_step = workflow.split(
+            "      - name: Summarize runtime gates\n", 1
+        )[1].split("\n      - name:", 1)[0]
+
+        self.assertIn("RELEASE_SHA: ${{ inputs.release_sha }}", summary_step)
+        self.assertIn("printf '%s\\n'", summary_step)
+        self.assertIn(r"\`$RELEASE_SHA\`", summary_step)
+        self.assertNotIn(
+            'echo "- QAPAQ source commit: `${{ inputs.release_sha }}`', summary_step
+        )
 
 
 if __name__ == "__main__":

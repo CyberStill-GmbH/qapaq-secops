@@ -3,8 +3,56 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "development": "./src/index.ts",
+      "default": "./dist/src/index.js"
+    },
+    "./admission-contract": {
+      "types": "./src/admission-contract.ts",
+      "development": "./src/admission-contract.ts",
+      "default": "./dist/src/admission-contract.js"
+    },
+    "./notification-stores": {
+      "types": "./src/notification-stores.ts",
+      "development": "./src/notification-stores.ts",
+      "default": "./dist/src/notification-stores.js"
+    },
+    "./session-stores": {
+      "types": "./src/session-stores.ts",
+      "development": "./src/session-stores.ts",
+      "default": "./dist/src/session-stores.js"
+    },
+    "./directory-stores": {
+      "types": "./src/directory-stores.ts",
+      "development": "./src/directory-stores.ts",
+      "default": "./dist/src/directory-stores.js"
+    },
+    "./push-stores": {
+      "types": "./src/push-stores.ts",
+      "development": "./src/push-stores.ts",
+      "default": "./dist/src/push-stores.js"
+    },
+    "./assistant-conversation-stores": {
+      "types": "./src/assistant-conversation-stores.ts",
+      "development": "./src/assistant-conversation-stores.ts",
+      "default": "./dist/src/assistant-conversation-stores.js"
+    },
+    "./assistant-artifact-stores": {
+      "types": "./src/assistant-artifact-stores.ts",
+      "development": "./src/assistant-artifact-stores.ts",
+      "default": "./dist/src/assistant-artifact-stores.js"
+    },
+    "./ai-investigation-store": {
+      "types": "./src/ai-investigation-store.ts",
+      "development": "./src/ai-investigation-store.ts",
+      "default": "./dist/src/ai-investigation-store.js"
+    }
+  },
   "scripts": {
     "generate": "prisma generate",
+    "build": "prisma generate && tsc -p tsconfig.build.json",
     "validate": "prisma validate",
     "migrate:deploy": "prisma migrate deploy",
     "migrate:status": "prisma migrate status",
@@ -14,11 +62,13 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
+    "@qapaq/configuration": "workspace:*",
     "@prisma/adapter-pg": "7.10.0",
     "@prisma/client": "7.10.0",
     "pg": "8.23.0"
   },
   "devDependencies": {
+    "@aws-sdk/client-secrets-manager": "3.1138.0",
     "@types/pg": "8.23.1",
     "prisma": "7.10.0",
     "testcontainers": "12.1.0",
