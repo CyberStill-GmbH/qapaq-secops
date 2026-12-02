@@ -15,6 +15,7 @@ on:
         options:
           - plan
           - plan-retire-compute
+          - plan-destroy
           - apply
       plan_run_id:
         description: Successful plan workflow run ID (required for apply)
@@ -186,7 +187,7 @@ jobs:
         run: terraform validate -no-color
 
       - name: Terraform Plan
-        if: inputs.action == 'plan' || inputs.action == 'plan-retire-compute'
+        if: inputs.action == 'plan' || inputs.action == 'plan-retire-compute' || inputs.action == 'plan-destroy'
         run: |
           set -euo pipefail
           MODE=normal
@@ -202,6 +203,10 @@ jobs:
               -target=aws_acm_certificate.soc
               -target=aws_route53_record.soc -target=aws_route53_record.agents
               -target=aws_ec2_instance_connect_endpoint.admin)
+          elif [[ "${{ inputs.action }}" == plan-destroy ]]; then
+            # Full teardown of every resource in this state.
+            MODE=destroy
+            RETIRE_ARGS=(-destroy)
           fi
           terraform plan "${RETIRE_ARGS[@]}" \
             -input=false \
@@ -245,7 +250,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload short-lived reviewed plan
-        if: inputs.action == 'plan' || inputs.action == 'plan-retire-compute'
+        if: inputs.action == 'plan' || inputs.action == 'plan-retire-compute' || inputs.action == 'plan-destroy'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: poweruser-plan-${{ github.run_id }}
@@ -277,6 +282,25 @@ jobs:
           done
           for i in 1 2 3; do aws ec2 wait snapshot-completed --snapshot-ids "${ids[@]}" && break; done
           echo "### Retire snapshots (kept): ${ids[*]}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Empty stack S3 buckets before full destroy
+        if: inputs.action == 'apply'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mode="$(jq -r '.mode // "normal"' downloaded-plan/plan-manifest.json)"
+          [[ "$mode" == destroy ]] || { echo "Plan mode $mode: buckets untouched."; exit 0; }
+          # Only buckets tracked in this Terraform state (force_destroy=false needs them empty).
+          buckets="$(terraform show -json | jq -r '.values.root_module | [.. | objects | select(.type? == "aws_s3_bucket") | .values.bucket] | .[]')"
+          for b in $buckets; do
+            echo "Emptying s3://$b"
+            while :; do
+              batch="$(aws s3api list-object-versions --bucket "$b" --max-items 500 --output json \
+                | jq -c '{Objects: ([(.Versions // [])[], (.DeleteMarkers // [])[]] | map({Key, VersionId})), Quiet: true}')"
+              [[ "$(jq '.Objects | length' <<<"$batch")" -gt 0 ]] || break
+              aws s3api delete-objects --bucket "$b" --delete "$batch" >/dev/null
+            done
+          done
 
       - name: Terraform Apply reviewed saved plan
         if: inputs.action == 'apply'
