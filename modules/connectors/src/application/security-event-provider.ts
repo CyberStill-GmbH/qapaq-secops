@@ -13,38 +13,7 @@ export interface SourceCapabilities {
   readonly ordering: { readonly primaryField: string; readonly tieBreaker: string };
 }
 
-/**
- * Filtros neutrales del explorador de eventos (Sprint 5 · fase 1), en el vocabulario del
- * contrato `SecurityEvent`. Cada proveedor los compila a su consulta; el llamador nunca envía
- * lenguaje de consulta del proveedor.
- */
-export interface EventFilters {
-  readonly severity?: readonly string[];
-  readonly category?: readonly string[];
-  readonly outcome?: string;
-  /**
-   * Eventos que mencionan alguna de estas entidades (OR). Uso interno del API (Analista IA):
-   * acota la lectura a la entidad en vez de recorrer todo el tenant. Valor literal, nunca consulta.
-   */
-  readonly entities?: readonly EventEntityFilter[];
-}
-
-export interface EventEntityFilter {
-  readonly kind: 'user' | 'ip';
-  /** 3–256 caracteres, sin caracteres de control. */
-  readonly value: string;
-}
-
-/** Límites del filtro por entidad (validados por el proveedor). */
-export const EVENT_ENTITY_FILTER_LIMITS = Object.freeze({ maxEntities: 10, minChars: 3, maxChars: 256 });
-
 export interface EventQuery {
-  readonly filters?: EventFilters;
-  /**
-   * Orden por hora del evento. `asc` (por defecto) sirve a la ingesta, que avanza una marca de
-   * agua; `desc` sirve al explorador, que muestra primero lo más reciente.
-   */
-  readonly order?: 'asc' | 'desc';
   readonly sourceId: string;
   readonly dataset: string;
   readonly from: string;
@@ -52,25 +21,6 @@ export interface EventQuery {
   readonly pageSize: number;
   readonly cursor?: string;
   readonly signal?: AbortSignal;
-}
-
-/**
- * Actividad por *stream* de la fuente (p. ej. cada suscripción de un servicio SaaS) en una
- * ventana: cuántos eventos llegaron y cuándo fue el último. Es una medición informativa para la
- * salud por fuente; no prueba que la fuente esté sana.
- */
-export interface ActivityQuery {
-  readonly sourceId: string;
-  readonly dataset: string;
-  readonly from: string;
-  readonly to: string;
-  readonly signal?: AbortSignal;
-}
-
-export interface StreamActivity {
-  readonly stream: string;
-  readonly count: number;
-  readonly lastEventAt: string | null;
 }
 
 export interface ProviderRecord {
@@ -91,9 +41,6 @@ export interface EventPage {
 
 export type ProviderErrorCode =
   | 'PROVIDER_CONFIGURATION_INVALID'
-  | 'PROVIDER_GATEWAY_UNAVAILABLE'
-  | 'PROVIDER_UPSTREAM_UNAVAILABLE'
-  | 'PROVIDER_UPSTREAM_SERVER_ERROR'
   | 'PROVIDER_UNAVAILABLE'
   | 'PROVIDER_AUTHENTICATION_FAILED'
   | 'PROVIDER_AUTHORIZATION_DENIED'
@@ -113,7 +60,6 @@ export class SecurityEventProviderError extends Error {
     public readonly operation: 'health' | 'readPage',
     public readonly retryable: boolean,
     message = code,
-    public readonly retryAfterMs?: number,
   ) {
     super(message);
     this.name = 'SecurityEventProviderError';
@@ -138,6 +84,4 @@ export interface SecurityEventProvider {
   capabilities(): Promise<SourceCapabilities>;
   health(): Promise<ProviderHealth>;
   readPage(query: EventQuery): Promise<EventPage>;
-  /** Actividad por stream (opcional: no todo proveedor la ofrece). */
-  readActivity?(query: ActivityQuery): Promise<readonly StreamActivity[]>;
 }

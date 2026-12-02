@@ -97,6 +97,12 @@ export function checkEntrypoints(root = process.cwd()) {
           )
         )
           report('public-package-exports-only');
+        if (
+          location.startsWith('apps/web/') &&
+          (/^(node:|@qapaq\/configuration|@nestjs\/)/u.test(specifier) ||
+            (owner && slash(relative(root, owner.directory)).startsWith('platform/')))
+        )
+          report('browser-public-config-only');
         if (!processMain && /^(?:node:)?process$/u.test(specifier))
           report('environment-at-process-boundary');
         if (
@@ -144,17 +150,8 @@ export function checkEntrypoints(root = process.cwd()) {
           if (argument && ts.isStringLiteralLike(argument)) inspectImport(argument.text);
           else report('statically-resolvable-imports-only');
         }
-        // Cubre accesos por propiedad o índice, desestructuración y alias de process. Un nombre de
-        // propiedad (`{ process: 'Procesos' }`, `x.process`) no es el global y no se reporta.
-        if (
-          !processMain &&
-          ts.isIdentifier(node) &&
-          node.text === 'process' &&
-          !(
-            (ts.isPropertyAssignment(node.parent) || ts.isPropertyAccessExpression(node.parent)) &&
-            node.parent.name === node
-          )
-        )
+        // Cubre accesos por propiedad o índice, desestructuración y alias de process.
+        if (!processMain && ts.isIdentifier(node) && node.text === 'process')
           report('environment-at-process-boundary');
         if (
           main &&

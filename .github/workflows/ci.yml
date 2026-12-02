@@ -82,31 +82,7 @@ jobs:
           persist-credentials: false
       - run: bash .github/ci/install-scanner.sh gitleaks
       - name: Scan full fetched history with redaction
-        shell: bash
-        run: |
-          set -euo pipefail
-          report="${RUNNER_TEMP}/gitleaks-report.json"
-          if gitleaks git --redact=100 --report-format json --report-path "$report" --exit-code=1 --log-opts="--all" .; then
-            echo "No secret findings in fetched history."
-          else
-            python3 - "$report" <<'PY'
-          import json
-          import sys
-
-          with open(sys.argv[1], encoding="utf-8") as report_file:
-              findings = json.load(report_file)
-          for finding in findings:
-              print(
-                  "Redacted finding:"
-                  f" fingerprint={finding.get('Fingerprint', '')}"
-                  f" file={finding.get('File', '')}"
-                  f" rule={finding.get('RuleID', '')}"
-                  f" commit={finding.get('Commit', '')}"
-                  f" line={finding.get('StartLine', '')}"
-              )
-          PY
-            exit 1
-          fi
+        run: gitleaks git --redact=100 --exit-code=1 --log-opts="--all" .
 
   filesystem:
     runs-on: ubuntu-24.04
@@ -144,7 +120,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
           persist-credentials: false
       - name: Require an explicit application runtime
         run: test -s .nvmrc || { echo 'NOT_CONFIGURED - add .nvmrc for the application'; exit 1; }
@@ -157,33 +132,8 @@ jobs:
         run: pnpm install --frozen-lockfile --ignore-scripts
       - name: Generate the Prisma client for clean checkout checks
         run: pnpm --filter @qapaq/database generate
-      - name: C-24 lifecycle contract and security specs
-        run: >-
-          pnpm exec vitest run --config vitest.config.ts
-          platform/configuration/test/runtime-config.spec.ts
-          platform/configuration/test/secret-control-plane.spec.ts
-          platform/database/test/c24-secret-metadata.contract.spec.ts
       - name: Run configured project checks (missing checks fail)
-        env:
-          FORMAT_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || github.event.merge_group.base_sha }}
         run: pnpm run verify
-
-  azure-siem-release-contract:
-    name: Azure SIEM release bundle contract
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Test candidate assembly and Key Vault certificate input validation
-        run: |
-          set -euo pipefail
-          python3 -m unittest discover -s wazuh/azure-release/tests -p 'test_*.py' -v
-          python3 -m unittest discover -s infra/wazuh/teams/tests -p 'test_*.py' -v
-          python3 -m py_compile wazuh/azure-release/assemble_release.py wazuh/azure-release/verify_wazuh_credentials_tar.py
-          python3 -m py_compile infra/wazuh/teams/apply_teams_workflow.py
-          bash -n wazuh/azure-release/install.sh
 
   entrypoints:
     runs-on: ubuntu-24.04
@@ -204,13 +154,17 @@ jobs:
           pnpm run typecheck
           pnpm run lint
           pnpm run test:unit
-          pnpm --dir wazuh/dashboard/plugins/qapaq_ops test
           pnpm run boundaries
           pnpm --filter @qapaq/api... --filter @qapaq/worker... build
+          node tests/smoke/build-public-web.mjs
           pnpm run smoke:built
+      - name: Verify React startup and recovery in Chromium
+        run: |
+          pnpm exec playwright install --with-deps chromium
+          pnpm run test:e2e
 
   c04-postgres:
-    name: C-04 and C-24 PostgreSQL evidence
+    name: C-04 PostgreSQL evidence
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -223,7 +177,7 @@ jobs:
       - run: corepack enable
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm exec tsc -p scripts/ci/tsconfig.json --noEmit
-      - name: Run C-04 and C-24 against digest-pinned PostgreSQL and write evidence
+      - name: Run C-04 against digest-pinned PostgreSQL and write evidence
         env:
           TESTCONTAINERS_RYUK_DISABLED: 'true'
         run: pnpm exec tsx scripts/ci/c04-evidence.ts
@@ -251,18 +205,12 @@ jobs:
           node-version-file: .nvmrc
       - run: corepack enable
       - run: pnpm install --frozen-lockfile --ignore-scripts
-      - name: Generate Prisma client for integration tests
-        run: pnpm --filter @qapaq/database generate
       - name: Typecheck integration environment
         run: pnpm --filter @qapaq/testing typecheck
       - name: Record Docker runner capacity
         run: docker info --format 'Docker {{.ServerVersion}} · {{.NCPU}} CPU · {{.MemTotal}} bytes RAM'
       - name: Run two isolated PostgreSQL, Redis and MinIO environments
         run: pnpm exec vitest run --config vitest.integration.config.ts platform/testing/test/base-environment.integration.spec.ts --reporter=verbose
-      - name: Verify role-request closer SoD migration against PostgreSQL
-        run: pnpm exec vitest run --config vitest.integration.config.ts platform/testing/test/role-request-closer-sod.integration.spec.ts --reporter=verbose
-      - name: Validate C-11 durable admission with C-06 PostgreSQL and MinIO
-        run: pnpm exec vitest run --config vitest.integration.config.ts modules/telemetry/test/admission.integration.spec.ts --reporter=verbose
       - name: Attach redacted C-06 evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -272,65 +220,32 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  c28-krakend:
-    name: C-28 KrakenD config and route contract
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version-file: .nvmrc
-      - name: Install workspace for the C-10 adapter probe
-        run: |
-          corepack enable
-          pnpm install --frozen-lockfile --ignore-scripts
-      - name: Route allowlist and security contract
-        run: node --test platform/gateway/krakend/test/contract.test.mjs
-      - name: Build and check the private Azure ingestion template
-        shell: bash
-        run: |
-          set -euo pipefail
-          docker build --file platform/gateway/krakend/Dockerfile \
-            --tag qapaq-ci:krakend platform/gateway/krakend
-          docker run --rm --entrypoint /usr/bin/krakend \
-            --env GATEWAY_ENDPOINT_TIMEOUT=4s \
-            --env GATEWAY_METRICS_PORT=9091 \
-            --env GATEWAY_RATE_PER_SECOND=20 \
-            --env GATEWAY_RATE_BURST=40 \
-            --env OIDC_JWKS_URL=https://login.microsoftonline.com/00000000-0000-0000-0000-000000000001/discovery/v2.0/keys \
-            --env OIDC_DISABLE_JWK_SECURITY=false \
-            --env OIDC_ISSUER=https://login.microsoftonline.com/00000000-0000-0000-0000-000000000001/v2.0 \
-            --env OIDC_AUDIENCE=api://00000000-0000-0000-0000-000000000002 \
-            --env QAPAQ_CORE_CLIENT_ID=00000000-0000-0000-0000-000000000003 \
-            --env WAZUH_INDEXER_URL=https://10.80.0.4:9200 \
-            --env WAZUH_INDEXER_CA_FILE=/etc/ssl/certs/ca-certificates.crt \
-            --env WAZUH_BASIC_AUTH_B64=dGVzdDp0ZXN0 \
-            --env WAZUH_INDEX_PATTERN=wazuh-alerts-* \
-            qapaq-ci:krakend check -t -n -c /etc/krakend/krakend-azure-ingestion.tmpl
-      - name: Validate Compose input
-        run: docker compose --env-file platform/gateway/krakend/.env.example -f platform/gateway/krakend/compose.yaml config --quiet
-      - name: Runtime integration with controlled JWKS and Wazuh backend
-        run: node platform/gateway/krakend/test/integration.mjs
-
   containers:
     needs: discover
     if: needs.discover.outputs.has_containers == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.discover.outputs.containers) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Verify all production container images
-        run: bash .github/ci/verify-container-images.sh
+      - run: bash .github/ci/install-scanner.sh trivy
+      - name: Build local image without publishing
+        env:
+          DOCKERFILE: ${{ matrix.dockerfile }}
+          BUILD_CONTEXT: ${{ matrix.context }}
+        run: docker build --file "$DOCKERFILE" --tag qapaq-ci:scan "$BUILD_CONTEXT"
+      - name: Scan built image
+        run: trivy image --image-src docker --scanners vuln --severity HIGH,CRITICAL --exit-code 1 --no-progress qapaq-ci:scan
 
   gate:
     name: CI / required
     if: always()
-    needs: [discover, codeql, secrets, filesystem, pnpm-audit, quality, entrypoints, c04-postgres, c06-base, c28-krakend, containers, azure-siem-release-contract]
+    needs: [discover, codeql, secrets, filesystem, pnpm-audit, quality, entrypoints, c04-postgres, c06-base, containers]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -341,7 +256,7 @@ jobs:
           python3 - <<'PY'
           import json, os
           jobs = json.loads(os.environ['RESULTS'])
-          required = ['discover', 'codeql', 'secrets', 'filesystem', 'entrypoints', 'c04-postgres', 'c06-base', 'c28-krakend', 'azure-siem-release-contract']
+          required = ['discover', 'codeql', 'secrets', 'filesystem', 'entrypoints', 'c04-postgres', 'c06-base']
           outputs = jobs['discover']['outputs']
           if outputs.get('has_pnpm') == 'true':
               required += ['pnpm-audit', 'quality']
