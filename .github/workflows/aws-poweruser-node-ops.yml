@@ -17,6 +17,14 @@ on:
         options:
           - inspect
           - ship
+      entra_from_github:
+        description: "ship: send the ENTRA_CLIENT_SECRET repository secret to the node (only if the node lacks one)"
+        type: choice
+        required: false
+        default: "false"
+        options:
+          - "false"
+          - "true"
       skip_api_build:
         description: "ship: reuse the API image already on the node (1) or rebuild it (0)"
         type: choice
@@ -93,11 +101,24 @@ jobs:
           echo "== memory per container"; sudo docker stats --no-stream --format 'table {{.Name}}\t{{.MemUsage}}\t{{.CPUPerc}}'
           echo "== compose projects"; sudo docker compose ls 2>/dev/null
           echo "== /opt/qapaq"; sudo ls -la /opt/qapaq | head -30
+          echo "== secret files (names/sizes only)"; sudo ls -l /opt/qapaq/secrets | awk 'NR>1{print $5, $9}'
+          echo "== secret keys present (names only)"
+          for f in services.env api.env compose.env; do printf '%s: ' "$f"; sudo sed -n -E 's/^([A-Z0-9_]+)=.+//p' "/opt/qapaq/secrets/$f" 2>/dev/null | tr '
+' ' '; echo; done
+          echo "== releases"; sudo ls -la /opt/qapaq/releases | tail -5; sudo find /opt/qapaq/releases -maxdepth 6 -name 'qapaqOps-*.zip' 2>/dev/null | head -3
           echo "== edge health (local)"; curl -sk -o /dev/null -w '%{http_code}\n' https://127.0.0.1/health/live
           echo "== recent deploy logs"; sudo ls -t /var/log/qapaq* 2>/dev/null | head -5
           echo "== OOM kills"; sudo journalctl -k --no-pager 2>/dev/null | grep -iE 'out of memory|killed process' | tail -5
           REMOTE
           rm -rf "$k"
+
+      - name: Build QAPAQ dashboard plugins (plugins-dist)
+        if: inputs.operation == 'ship'
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash infra/local/wazuh-dashboard/build-plugins.sh
+          ls -l infra/local/wazuh-dashboard/plugins-dist/
 
       - name: Ship this commit to the node
         if: inputs.operation == 'ship'
@@ -105,10 +126,16 @@ jobs:
         env:
           EC2_INSTANCE_ID: ${{ steps.node.outputs.id }}
           SKIP_API_BUILD: ${{ inputs.skip_api_build }}
+          ENTRA_SECRET: ${{ inputs.entra_from_github == 'true' && secrets.ENTRA_CLIENT_SECRET || '' }}
         run: |
           set -euo pipefail
-          # Without .env, ship.sh keeps the secrets already present on the node (/opt/qapaq/secrets).
+          # Without .env, ship.sh keeps the Entra secret already on the node. With entra_from_github,
+          # the repository secret is written to a runner-only .env and sent to the node via stdin.
+          if [[ -n "$ENTRA_SECRET" ]]; then
+            umask 077; printf 'QAPAQ_MICROSOFT_ENTRA_CLIENT_SECRET=%s\n' "$ENTRA_SECRET" > .env
+          fi
           bash infra/aws-poweruser/scripts/ship.sh
+          rm -f .env
 
       - name: Public health check
         shell: bash
