@@ -21,8 +21,8 @@
         "iam:ListInstanceProfilesForRole"
       ],
       "Resource": [
-        "arn:aws:iam::046372463234:role/qapaq-dev-*",
-        "arn:aws:iam::046372463234:role/qapaq-agent-*-dev"
+        "arn:aws:iam::170817959217:role/qapaq-dev-*",
+        "arn:aws:iam::170817959217:role/qapaq-agent-*-dev"
       ]
     },
     {
@@ -30,8 +30,8 @@
       "Effect": "Allow",
       "Action": ["iam:AttachRolePolicy", "iam:DetachRolePolicy"],
       "Resource": [
-        "arn:aws:iam::046372463234:role/qapaq-dev-*",
-        "arn:aws:iam::046372463234:role/qapaq-agent-*-dev"
+        "arn:aws:iam::170817959217:role/qapaq-dev-*",
+        "arn:aws:iam::170817959217:role/qapaq-agent-*-dev"
       ],
       "Condition": {
         "ArnLike": {
@@ -39,7 +39,7 @@
             "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore",
             "arn:aws:iam::aws:policy/service-role/AWSDataLifecycleManagerServiceRole",
             "arn:aws:iam::aws:policy/AWSBudgetsActions_RolePolicyForResourceAdministrationWithSSM",
-            "arn:aws:iam::046372463234:policy/qapaq-agent-enroll-dev"
+            "arn:aws:iam::170817959217:policy/qapaq-agent-enroll-dev"
           ]
         }
       }
@@ -58,7 +58,7 @@
         "iam:TagPolicy",
         "iam:UntagPolicy"
       ],
-      "Resource": "arn:aws:iam::046372463234:policy/qapaq-agent-enroll-dev"
+      "Resource": "arn:aws:iam::170817959217:policy/qapaq-agent-enroll-dev"
     },
     {
       "Sid": "ManageStackInstanceProfiles",
@@ -73,8 +73,8 @@
         "iam:UntagInstanceProfile"
       ],
       "Resource": [
-        "arn:aws:iam::046372463234:instance-profile/qapaq-dev-*",
-        "arn:aws:iam::046372463234:instance-profile/qapaq-agent-*-dev"
+        "arn:aws:iam::170817959217:instance-profile/qapaq-dev-*",
+        "arn:aws:iam::170817959217:instance-profile/qapaq-agent-*-dev"
       ]
     },
     {
@@ -82,8 +82,8 @@
       "Effect": "Allow",
       "Action": "iam:PassRole",
       "Resource": [
-        "arn:aws:iam::046372463234:role/qapaq-dev-*",
-        "arn:aws:iam::046372463234:role/qapaq-agent-*-dev"
+        "arn:aws:iam::170817959217:role/qapaq-dev-*",
+        "arn:aws:iam::170817959217:role/qapaq-agent-*-dev"
       ],
       "Condition": {
         "StringEquals": {
@@ -105,7 +105,7 @@
       "Sid": "ReadGithubOidcProvider",
       "Effect": "Allow",
       "Action": ["iam:GetOpenIDConnectProvider"],
-      "Resource": "arn:aws:iam::046372463234:oidc-provider/token.actions.githubusercontent.com"
+      "Resource": "arn:aws:iam::170817959217:oidc-provider/token.actions.githubusercontent.com"
     }
   ]
 }

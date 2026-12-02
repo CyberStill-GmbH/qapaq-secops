@@ -1,6 +1,6 @@
 name: Terraform AWS Serverless
 
-# Manual plan/apply for infra/aws-serverless (dev) in the QAPAQ account 046372463234.
+# Manual plan/apply for infra/aws-serverless (dev) in the QAPAQ account 170817959217.
 # - Federation: GitHub OIDC (immutable sub, main only) -> role in
 #   QAPAQ_AWS_SERVERLESS_TERRAFORM_ROLE_ARN (falls back to the PowerUser role variable).
 # - Apply only executes a reviewed saved plan from a successful plan run on the same commit.
@@ -41,10 +41,10 @@ env:
   TF_IN_AUTOMATION: "true"
   TF_INPUT: "false"
   AWS_REGION: us-east-1
-  AWS_ACCOUNT_ID: "046372463234"
+  AWS_ACCOUNT_ID: "170817959217"
   TERRAFORM_VERSION: 1.16.5
   TF_ROOT: infra/aws-serverless
-  BACKEND_BUCKET: qapaq-tfstate-046372463234-us-east-1
+  BACKEND_BUCKET: qapaq-tfstate-170817959217-us-east-1
   BACKEND_KEY: aws-serverless/dev/terraform.tfstate
   WORKFLOW_PATH: .github/workflows/terraform-aws-serverless.yml
 
@@ -56,7 +56,7 @@ jobs:
       run:
         working-directory: infra/aws-serverless
     env:
-      ROLE_ARN: ${{ vars.QAPAQ_AWS_SERVERLESS_TERRAFORM_ROLE_ARN || vars.QAPAQ_AWS_POWERUSER_TERRAFORM_ROLE_ARN }}
+      ROLE_ARN: ${{ vars.QAPAQ_AWS_SERVERLESS_TERRAFORM_ROLE_ARN || vars.QAPAQ_AWS_POWERUSER_TERRAFORM_ROLE_ARN || 'arn:aws:iam::170817959217:role/SOC' }}
       TF_VAR_alert_email: ${{ vars.QAPAQ_AWS_ALERT_EMAIL }}
     steps:
       - name: Checkout
@@ -73,7 +73,7 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$GITHUB_REF" == "refs/heads/main" ]] || { echo '::error::Runs only from main (OIDC trust is main-only).'; exit 1; }
-          [[ "$ROLE_ARN" =~ ^arn:aws:iam::046372463234:role/.+ ]] || { echo '::error::Set QAPAQ_AWS_SERVERLESS_TERRAFORM_ROLE_ARN to a role in 046372463234.'; exit 1; }
+          [[ "$ROLE_ARN" =~ ^arn:aws:iam::170817959217:role/.+ ]] || { echo '::error::Set QAPAQ_AWS_SERVERLESS_TERRAFORM_ROLE_ARN to a role in 170817959217.'; exit 1; }
           if [[ "$ACTION" == "apply" ]]; then
             [[ "$PLAN_RUN_ID" =~ ^[0-9]+$ ]] || { echo '::error::Apply requires the run ID of a successful plan run.'; exit 1; }
             [[ "$PLAN_SHA256" =~ ^[[:xdigit:]]{64}$ ]] || { echo '::error::Apply requires the reviewed plan SHA-256.'; exit 1; }
@@ -167,6 +167,14 @@ jobs:
 
       - name: Terraform Format
         run: terraform fmt -check -recursive
+
+      - name: Ensure Terraform state bucket (idempotent)
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash scripts/bootstrap-state.sh qapaq dev "$AWS_REGION"
+          aws s3api head-bucket --bucket "$BACKEND_BUCKET" >/dev/null || {
+            echo "::error::State bucket ${BACKEND_BUCKET} not reachable after bootstrap."; exit 1; }
 
       - name: Terraform Init
         run: |

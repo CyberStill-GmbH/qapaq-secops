@@ -43,7 +43,7 @@ class WorkflowPolicyTests(unittest.TestCase):
 
         self.assertIn("  workflow_dispatch:\n", workflow)
         self.assertNotRegex(workflow, r"(?m)^  (?:push|pull_request):")
-        self.assertIn("        default: plan\n        options:\n          - plan\n          - apply", workflow)
+        self.assertIn("        default: plan\n        options:\n          - plan\n          - plan-retire-compute\n          - plan-destroy\n          - apply", workflow)
         self.assertIn("      plan_run_id:", workflow)
         self.assertIn("      plan_sha256:", workflow)
         self.assertIn('group: qapaq-secops-aws-poweruser-terraform', workflow)
@@ -51,8 +51,12 @@ class WorkflowPolicyTests(unittest.TestCase):
         self.assertIn("  actions: read", workflow)
         self.assertIn("  id-token: write", workflow)
         self.assertIn("working-directory: infra/aws-poweruser", workflow)
-        self.assertIn("AWS_POWERUSER_TERRAFORM_ROLE_ARN: ${{ vars.QAPAQ_AWS_POWERUSER_TERRAFORM_ROLE_ARN }}", workflow)
-        self.assertIn('allowed-account-ids: \'046372463234\'', workflow)
+        self.assertIn(
+            "AWS_POWERUSER_TERRAFORM_ROLE_ARN: ${{ vars.QAPAQ_AWS_POWERUSER_TERRAFORM_ROLE_ARN || "
+            "'arn:aws:iam::170817959217:role/SOC' }}",
+            workflow,
+        )
+        self.assertIn('allowed-account-ids: \'170817959217\'', workflow)
         self.assertNotIn("123456789012", workflow)
         self.assertNotIn("aws iam ", workflow)
         self.assertIn('[[ "$GITHUB_REF" != "refs/heads/main" ]]', workflow)
@@ -66,7 +70,7 @@ class WorkflowPolicyTests(unittest.TestCase):
         backend = (Path(__file__).resolve().parents[2] / "infra/aws-poweruser/backend.hcl").read_text(
             encoding="utf-8"
         )
-        self.assertIn('bucket       = "qapaq-tfstate-046372463234-us-east-1"', backend)
+        self.assertIn('bucket       = "qapaq-tfstate-170817959217-us-east-1"', backend)
         self.assertIn('key          = "aws-poweruser/dev/terraform.tfstate"', backend)
         self.assertIn("use_lockfile = true", backend)
 

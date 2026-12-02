@@ -89,7 +89,7 @@ Wazuh, agentes) se crea en ese apply; no hay pasos manuales intermedios. Despué
 
 Pruebas offline: `terraform init -backend=false && terraform test`.
 
-## Despliegue desde GitHub (OIDC, cuenta QAPAQ 046372463234)
+## Despliegue desde GitHub (OIDC, cuenta QAPAQ 170817959217)
 
 Workflow manual **Terraform AWS Serverless** (`.github/workflows/terraform-aws-serverless.yml`):
 
@@ -98,9 +98,13 @@ Workflow manual **Terraform AWS Serverless** (`.github/workflows/terraform-aws-s
 2. Revisar el plan y lanzar `action=apply` con `plan_run_id` y `plan_sha256`. Solo aplica ese plan
    guardado, del mismo commit.
 
-Federación verificada el 2026-12-02 con **AWS QAPAQ OIDC Verify**: el token de GitHub usa el `sub`
-inmutable `repo:CyberStill-GmbH@220633794/qapaq-secops@1374673243:ref:refs/heads/main` y asume
-`qapaq-soc-dev-github-terraform`. Desde otras ramas la trust policy lo rechaza (correcto).
+Cuenta destino: **170817959217**, `us-east-1`. El workflow asume
+`arn:aws:iam::170817959217:role/SOC` (se puede reemplazar con la variable de repositorio
+`QAPAQ_AWS_SERVERLESS_TERRAFORM_ROLE_ARN`). La trust policy del rol debe aceptar el proveedor
+`token.actions.githubusercontent.com` con `aud=sts.amazonaws.com` y el `sub` inmutable
+`repo:CyberStill-GmbH@220633794/qapaq-secops@1374673243:ref:refs/heads/main`; verificarlo con
+**AWS QAPAQ OIDC Verify**. El paso «Ensure Terraform state bucket» crea de forma idempotente el
+bucket `qapaq-tfstate-170817959217-us-east-1` (`scripts/bootstrap-state.sh`) antes del `init`.
 
 **Gate IAM.** Este stack crea roles (Lambda, Step Functions, Scheduler, DLM, nodo Wazuh, acción
 de Budget). El rol de CI hoy es PowerUser: `iam:CreateRole` e `iam:PassRole` devuelven
@@ -109,7 +113,7 @@ deja un apply a medias. Un administrador de la cuenta debe adjuntar una vez la p
 `qapaq-dev-*` y `qapaq-agent-*-dev`, con `PassRole` limitado por `iam:PassedToService`:
 
 ```bash
-aws iam put-role-policy --role-name qapaq-soc-dev-github-terraform \
+aws iam put-role-policy --role-name SOC \
   --policy-name qapaq-serverless-dev-iam \
   --policy-document file://infra/aws-serverless/bootstrap/terraform-iam-policy.json
 ```
