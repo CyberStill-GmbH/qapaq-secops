@@ -1,0 +1,68 @@
+name: AWS QAPAQ DNS Zone
+
+# Creates (idempotently) a public Route 53 hosted zone for a subdomain of qapaq.pe in the QAPAQ
+# account and prints the NS records that the qapaq.pe DNS owner (opticalip) must add to delegate
+# it. Also reports whether the delegation is already live. Changes nothing else.
+
+on:
+  workflow_dispatch:
+    inputs:
+      zone:
+        description: Subdomain zone to create and delegate
+        type: choice
+        required: true
+        default: secops.qapaq.pe
+        options:
+          - secops.qapaq.pe
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: aws-qapaq-dns-zone
+  cancel-in-progress: false
+
+jobs:
+  zone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Configure AWS credentials via OIDC
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: ${{ vars.QAPAQ_AWS_POWERUSER_TERRAFORM_ROLE_ARN }}
+          aws-region: us-east-1
+          role-session-name: qapaq-dns-zone-${{ github.run_id }}
+          allowed-account-ids: "046372463234"
+
+      - name: Ensure hosted zone and show delegation records
+        shell: bash
+        env:
+          ZONE: ${{ inputs.zone }}
+        run: |
+          set -euo pipefail
+          id="$(aws route53 list-hosted-zones-by-name --dns-name "$ZONE." --max-items 1 \
+            --query "HostedZones[?Name=='$ZONE.' && Config.PrivateZone==\`false\`].Id | [0]" --output text)"
+          if [[ -z "$id" || "$id" == None ]]; then
+            id="$(aws route53 create-hosted-zone --name "$ZONE" --caller-reference "qapaq-${ZONE}-v1" \
+              --hosted-zone-config Comment="QAPAQ SecOps serverless; delegated from qapaq.pe" \
+              --query HostedZone.Id --output text)"
+            aws route53 change-tags-for-resource --resource-type hostedzone --resource-id "${id##*/}" \
+              --add-tags Key=Project,Value=qapaq Key=Stack,Value=aws-serverless Key=ManagedBy,Value=github-actions
+            echo "Created $id"
+          else
+            echo "Exists $id"
+          fi
+          ns="$(aws route53 get-hosted-zone --id "$id" --query 'DelegationSet.NameServers' --output text | tr '\t' '\n' | sort)"
+          live="$(dig +short NS "$ZONE" @1.1.1.1 | sed 's/\.$//' | sort || true)"
+          {
+            echo "### Zona \`$ZONE\` (${id##*/})"
+            echo
+            echo "Registros que el administrador DNS de **qapaq.pe** (opticalip) debe crear:"
+            echo
+            echo '```'
+            while read -r n; do printf '%s.  3600  IN  NS  %s.\n' "$ZONE" "$n"; done <<<"$ns"
+            echo '```'
+            if [[ -n "$live" && "$live" == "$ns" ]]; then echo "Delegación: **activa** ✅"; else echo "Delegación: **pendiente** (aún no responde con estos NS)"; fi
+          } | tee -a "$GITHUB_STEP_SUMMARY"
