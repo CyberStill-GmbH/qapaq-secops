@@ -141,7 +141,7 @@ jobs:
         env:
           ACTION: ${{ inputs.action }}
         run: |
-          set -uo pipefail
+          set +e -uo pipefail
           ok=true
           # Authorized => MalformedPolicyDocument; denied => AccessDenied. Nothing is created.
           out="$(aws iam create-role --role-name qapaq-dev-authz-probe --assume-role-policy-document '{"x":' 2>&1)"
