@@ -6,11 +6,6 @@ name: AWS QAPAQ OIDC Verify
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - "claude/**"
-    paths:
-      - ".github/workflows/aws-qapaq-oidc-verify.yml"
 
 permissions:
   contents: read
@@ -63,6 +58,10 @@ jobs:
           echo "== PassRole dry-run (EC2) =="
           probe ec2-dryrun-passrole aws ec2 run-instances --dry-run --image-id resolve:ssm:/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64 \
             --instance-type t4g.nano --iam-instance-profile Name=qapaq-probe-nonexistent
+          echo "== Side-effect-free authz probes (invalid input: authorized => validation error, denied => AccessDenied) =="
+          probe iam-create-role aws iam create-role --role-name qapaq-authz-probe --assume-role-policy-document '{"not-a-policy":'
+          printf 'exports.handler=async()=>0' > /tmp/i.js && (cd /tmp && zip -q p.zip i.js)
+          probe iam-passrole-lambda aws lambda create-function --function-name qapaq-authz-probe --runtime nodejs22.x --handler i.handler             --role "arn:aws:iam::046372463234:role/qapaq-authz-probe-does-not-exist" --zip-file fileb:///tmp/p.zip
           echo "== Existing resources =="
           probe sqs aws sqs list-queues
           probe lambda aws lambda list-functions --query 'Functions[].[FunctionName,Runtime,Role]' --output text
