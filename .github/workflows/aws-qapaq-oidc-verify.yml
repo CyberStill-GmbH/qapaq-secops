@@ -51,6 +51,12 @@ jobs:
           probe iam-inline aws iam list-role-policies --role-name "$role_name"
           probe iam-oidc-providers aws iam list-open-id-connect-providers
           probe iam-list-qapaq-roles aws iam list-roles --query "Roles[?contains(RoleName,'qapaq')].RoleName"
+          echo "== Roles trusting a federated (OIDC/SAML) principal =="
+          aws iam list-roles --output json | jq -r '.Roles[] | select([.AssumeRolePolicyDocument.Statement[]?.Principal.Federated?] | map(select(. != null)) | length > 0)
+            | "\(.RoleName)	\(.Arn)
+  trust: \(.AssumeRolePolicyDocument.Statement | map({p: .Principal.Federated, c: .Condition}) | tojson)"' || true
+          echo "== All role names (non service-linked) =="
+          aws iam list-roles --query "Roles[?!starts_with(Path,'/aws-service-role/')].[RoleName,Path]" --output text || true
           probe iam-simulate aws iam simulate-principal-policy \
             --policy-source-arn "arn:aws:iam::046372463234:role/$role_name" \
             --action-names iam:CreateRole iam:PassRole iam:PutRolePolicy lambda:CreateFunction sqs:CreateQueue states:CreateStateMachine apigateway:POST rds:CreateDBCluster cognito-idp:CreateUserPool kms:CreateKey \
