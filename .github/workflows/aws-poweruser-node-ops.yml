@@ -108,6 +108,15 @@ jobs:
           echo "== edge health (local)"; curl -sk -o /dev/null -w '%{http_code}\n' https://127.0.0.1/health/live
           echo "== recent deploy logs"; sudo ls -t /var/log/qapaq* 2>/dev/null | head -5
           echo "== OOM kills"; sudo journalctl -k --no-pager 2>/dev/null | grep -iE 'out of memory|killed process' | tail -5
+          # Unhealthy/restarting containers: health probe output and a log tail. Public logs, so
+          # values after '=' or ':' in key-like positions, bearer tokens and long opaque strings are masked.
+          redact() { sed -E -e 's/([A-Za-z_]*(SECRET|TOKEN|PASSWORD|PASS|KEY|AUTH)[A-Za-z_]*["]?[=:] *["]?)[^ ",}]+/\1***/Ig' \
+            -e 's/(Bearer|Basic) [A-Za-z0-9._~+\/=-]+/\1 ***/g' -e 's#://[^/@ ]+@#://***@#g' -e 's/[A-Za-z0-9+\/_=-]{32,}/***/g' | cut -c1-300; }
+          for c in $(sudo docker ps -a --filter health=unhealthy --format '{{.Names}}'; sudo docker ps -a --filter status=restarting --format '{{.Names}}'; sudo docker ps -a --filter status=exited --format '{{.Names}}' | grep -v acme); do
+            echo "== diag $c"
+            sudo docker inspect "$c" --format '{{json .State.Health}}' 2>/dev/null | redact | tail -c 1500; echo
+            sudo docker logs --tail 60 "$c" 2>&1 | redact
+          done
           REMOTE
           rm -rf "$k"
 
