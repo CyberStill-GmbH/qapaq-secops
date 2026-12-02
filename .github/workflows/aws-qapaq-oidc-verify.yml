@@ -42,7 +42,7 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
-          probe() { local name="$1"; shift; if out="$("$@" 2>&1)"; then echo "ALLOW  $name"; echo "$out" | head -40; else echo "DENY/ERR $name :: $(echo "$out" | tail -1 | cut -c1-220)"; fi; }
+          probe() { local name="$1"; shift; if out="$("$@" 2>&1)"; then echo "ALLOW  $name"; echo "$out" | head -40; else echo "DENY/ERR $name :: $(echo "$out" | tail -1 | cut -c1-600)"; fi; }
           aws sts get-caller-identity
           role_name="$(aws sts get-caller-identity --query Arn --output text | cut -d/ -f2)"
           echo "== IAM =="
