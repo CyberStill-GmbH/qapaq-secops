@@ -1,0 +1,123 @@
+name: AWS PowerUser Node Ops
+
+# Operates the QAPAQ SecOps node (account 046372463234) over EC2 Instance Connect Endpoint:
+# a 60-second ephemeral SSH key and an IAM-authorized tunnel; port 22 is never exposed and no
+# IAM resources are needed. Runs only from main.
+# - inspect: read-only host health (memory, disk, containers, last deploy log tail).
+# - ship:    official deploy (infra/aws-poweruser/scripts/ship.sh) of this commit to the node.
+
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Operation
+        type: choice
+        required: true
+        default: inspect
+        options:
+          - inspect
+          - ship
+      skip_api_build:
+        description: "ship: reuse the API image already on the node (1) or rebuild it (0)"
+        type: choice
+        required: false
+        default: "0"
+        options:
+          - "0"
+          - "1"
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: qapaq-secops-aws-poweruser-node
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: us-east-1
+  SOC_HOSTNAME: app.jappi.net.pe
+
+jobs:
+  node:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Require main
+        run: |
+          [[ "$GITHUB_REF" == refs/heads/main ]] || { echo '::error::Runs only from main.'; exit 1; }
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Configure AWS credentials via OIDC
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: ${{ vars.QAPAQ_AWS_POWERUSER_TERRAFORM_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: qapaq-node-ops-${{ github.run_id }}
+          allowed-account-ids: "046372463234"
+
+      - name: Resolve node
+        id: node
+        shell: bash
+        run: |
+          set -euo pipefail
+          iid="$(aws ec2 describe-instances --filters Name=tag:Name,Values=qapaq-soc-dev-node Name=instance-state-name,Values=running \
+            --query 'Reservations[].Instances[].InstanceId' --output text)"
+          [[ "$iid" =~ ^i-[0-9a-f]{8,17}$ ]] || { echo "::error::Expected exactly one running node, got: '$iid'"; exit 1; }
+          az="$(aws ec2 describe-instances --instance-ids "$iid" --query 'Reservations[0].Instances[0].Placement.AvailabilityZone' --output text)"
+          echo "id=$iid" >> "$GITHUB_OUTPUT"; echo "az=$az" >> "$GITHUB_OUTPUT"
+          echo "Node $iid ($az)"
+
+      - name: Inspect (read-only)
+        if: inputs.operation == 'inspect'
+        shell: bash
+        env:
+          IID: ${{ steps.node.outputs.id }}
+          AZ: ${{ steps.node.outputs.az }}
+        run: |
+          set -euo pipefail
+          k="$(mktemp -d)"; ssh-keygen -q -t ed25519 -N '' -f "$k/id" -C "qapaq-ops-$GITHUB_RUN_ID"
+          aws ec2-instance-connect send-ssh-public-key --instance-id "$IID" --availability-zone "$AZ" \
+            --instance-os-user ubuntu --ssh-public-key "file://$k/id.pub" --query Success --output text
+          ssh -i "$k/id" -o StrictHostKeyChecking=accept-new -o ConnectTimeout=60 \
+            -o "ProxyCommand=aws ec2-instance-connect open-tunnel --instance-id $IID --region $AWS_REGION" \
+            "ubuntu@$IID" 'bash -s' <<'REMOTE'
+          set +e
+          echo "== host"; uptime; free -m; swapon --show; df -h / | tail -1
+          echo "== docker"; systemctl is-active docker
+          sudo docker ps -a --format 'table {{.Names}}\t{{.Status}}\t{{.Image}}' | sed -E 's/@sha256:[0-9a-f]+//'
+          echo "== memory per container"; sudo docker stats --no-stream --format 'table {{.Name}}\t{{.MemUsage}}\t{{.CPUPerc}}'
+          echo "== compose projects"; sudo docker compose ls 2>/dev/null
+          echo "== /opt/qapaq"; sudo ls -la /opt/qapaq | head -30
+          echo "== edge health (local)"; curl -sk -o /dev/null -w '%{http_code}\n' https://127.0.0.1/health/live
+          echo "== recent deploy logs"; sudo ls -t /var/log/qapaq* 2>/dev/null | head -5
+          echo "== OOM kills"; sudo journalctl -k --no-pager 2>/dev/null | grep -iE 'out of memory|killed process' | tail -5
+          REMOTE
+          rm -rf "$k"
+
+      - name: Ship this commit to the node
+        if: inputs.operation == 'ship'
+        shell: bash
+        env:
+          EC2_INSTANCE_ID: ${{ steps.node.outputs.id }}
+          SKIP_API_BUILD: ${{ inputs.skip_api_build }}
+        run: |
+          set -euo pipefail
+          # Without .env, ship.sh keeps the secrets already present on the node (/opt/qapaq/secrets).
+          bash infra/aws-poweruser/scripts/ship.sh
+
+      - name: Public health check
+        shell: bash
+        run: |
+          set +e
+          for i in $(seq 1 20); do
+            code="$(curl -s -m 10 -o /dev/null -w '%{http_code}' "https://${SOC_HOSTNAME}/health/live")"
+            echo "$(date -u +%T) https://${SOC_HOSTNAME}/health/live -> $code"
+            [[ "$code" == 200 ]] && break
+            sleep 15
+          done
+          echo "### https://${SOC_HOSTNAME}/health/live → \`$code\`" >> "$GITHUB_STEP_SUMMARY"
