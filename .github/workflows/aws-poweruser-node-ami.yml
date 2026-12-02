@@ -1,0 +1,59 @@
+name: AWS PowerUser Node AMI from Snapshot
+
+# Registers (idempotently) an AMI from a kept snapshot of the QAPAQ SecOps node root volume, so
+# Terraform can recreate the node with its data, secrets and containers intact. No IAM needed.
+
+on:
+  workflow_dispatch:
+    inputs:
+      snapshot_id:
+        description: Kept root-volume snapshot of qapaq-soc-dev-node
+        type: string
+        required: true
+        default: snap-0f0ce46b70ab851a8
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: qapaq-secops-aws-poweruser-terraform
+  cancel-in-progress: false
+
+jobs:
+  ami:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Configure AWS credentials via OIDC
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: ${{ vars.QAPAQ_AWS_POWERUSER_TERRAFORM_ROLE_ARN }}
+          aws-region: us-east-1
+          role-session-name: qapaq-node-ami-${{ github.run_id }}
+          allowed-account-ids: "046372463234"
+
+      - name: Register AMI from snapshot
+        shell: bash
+        env:
+          SNAP: ${{ inputs.snapshot_id }}
+        run: |
+          set -euo pipefail
+          [[ "$SNAP" =~ ^snap-[0-9a-f]{8,17}$ ]] || { echo '::error::Invalid snapshot id.'; exit 1; }
+          aws ec2 wait snapshot-completed --snapshot-ids "$SNAP"
+          name="qapaq-soc-dev-node-restore-${SNAP}"
+          ami="$(aws ec2 describe-images --owners self --filters "Name=name,Values=$name" --query 'Images[0].ImageId' --output text)"
+          if [[ -z "$ami" || "$ami" == None ]]; then
+            size="$(aws ec2 describe-snapshots --snapshot-ids "$SNAP" --query 'Snapshots[0].VolumeSize' --output text)"
+            ami="$(aws ec2 register-image --name "$name" \
+              --description "Restore of qapaq-soc-dev-node root from $SNAP" \
+              --architecture x86_64 --virtualization-type hvm --ena-support \
+              --boot-mode uefi-preferred --imds-support v2.0 \
+              --root-device-name /dev/sda1 \
+              --block-device-mappings "DeviceName=/dev/sda1,Ebs={SnapshotId=$SNAP,VolumeSize=$size,VolumeType=gp3,DeleteOnTermination=true}" \
+              --tag-specifications "ResourceType=image,Tags=[{Key=Name,Value=$name},{Key=Retain,Value=true}]" \
+              --query ImageId --output text)"
+            echo "Registered $ami"
+          fi
+          aws ec2 wait image-available --image-ids "$ami"
+          echo "### Node AMI: \`$ami\` (from \`$SNAP\`)" | tee -a "$GITHUB_STEP_SUMMARY"
