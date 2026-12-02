@@ -51,7 +51,11 @@ class WorkflowPolicyTests(unittest.TestCase):
         self.assertIn("  actions: read", workflow)
         self.assertIn("  id-token: write", workflow)
         self.assertIn("working-directory: infra/aws-poweruser", workflow)
-        self.assertIn("AWS_POWERUSER_TERRAFORM_ROLE_ARN: ${{ vars.QAPAQ_AWS_POWERUSER_TERRAFORM_ROLE_ARN }}", workflow)
+        self.assertIn(
+            "AWS_POWERUSER_TERRAFORM_ROLE_ARN: ${{ vars.QAPAQ_AWS_POWERUSER_TERRAFORM_ROLE_ARN || "
+            "'arn:aws:iam::170817959217:role/SOC' }}",
+            workflow,
+        )
         self.assertIn('allowed-account-ids: \'170817959217\'', workflow)
         self.assertNotIn("123456789012", workflow)
         self.assertNotIn("aws iam ", workflow)
