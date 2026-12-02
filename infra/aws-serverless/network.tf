@@ -170,8 +170,10 @@ resource "aws_vpc_endpoint" "dynamodb" {
 
 locals {
   interface_endpoint_services = var.enable_interface_endpoints ? toset(concat(
-    # Mínimo para el código en VPC; añadir "events" o "sns" aquí si la app publica directamente.
-    ["secretsmanager", "ssm", "states", "sqs", "kms"],
+    # Mínimo para el código en VPC (var.interface_endpoint_services). Cada endpoint cuesta
+    # ~7,3 USD/mes por subred: KMS no hace falta porque Secrets Manager, SSM y S3 descifran
+    # del lado del servicio. Añadir "events"/"sns"/"kms" solo si la app los llama directo.
+    var.interface_endpoint_services,
     local.qapaqzito_bedrock ? var.qapaqzito_bedrock_endpoint_services : [],
   )) : toset([])
 

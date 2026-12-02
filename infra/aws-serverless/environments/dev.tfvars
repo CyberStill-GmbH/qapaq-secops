@@ -1,36 +1,62 @@
-# Entorno de desarrollo: mínimo costo. Ajustar CIDRs y correo antes de aplicar.
+# Entorno dev en la cuenta QAPAQ 046372463234 · techo de costo: 150 USD/mes.
+# Estimación (us-east-1, on-demand, sin impuestos) en README → "Perfil dev ≤ 150 USD".
+# alert_email llega por TF_VAR_alert_email (variable de repositorio QAPAQ_AWS_ALERT_EMAIL),
+# no se versiona aquí.
 project     = "qapaq"
 environment = "dev"
 aws_region  = "us-east-1"
 
 allowed_admin_cidrs = ["38.250.148.109/32"]
 
-# URL pública: zona security.qapaq.pe de la cuenta (certificado ACM y alias gestionados).
-route53_zone_name  = "security.qapaq.pe"
-domain_name        = "dev.security.qapaq.pe"
-agent_cidrs        = []
-alert_email        = ""
-monthly_budget_usd = 250
+# Sin dominio propio por ahora: la zona security.qapaq.pe no está en esta cuenta y
+# dev.security.qapaq.pe ya lo sirve el stack aws-poweruser. Se usa el dominio de CloudFront.
+route53_zone_name = ""
+domain_name       = ""
+agent_cidrs       = []
 
+# --- Techo de costo -----------------------------------------------------------
+monthly_budget_usd           = 150
+budget_stop_wazuh_at_limit   = true  # al 100 % real: stop (no terminate) del nodo Wazuh
+activate_cost_allocation_tag = false # pasar a true ~24 h después del primer apply
+
+# --- Red: sin NAT; 4 endpoints de interfaz en 1 subred (~29 USD) ---------------
 az_count                        = 2
 enable_interface_endpoints      = true
 interface_endpoint_subnet_count = 1
+interface_endpoint_services     = ["secretsmanager", "ssm", "states", "sqs"]
 enable_flow_logs                = false
-enable_guardduty                = false
-enable_security_hub             = false
-enable_cloudtrail               = false
-enable_waf                      = false
-enable_qapaqzito                    = false
 
+# --- Controles de cuenta con costo variable: apagados en dev -------------------
+enable_guardduty    = false
+enable_security_hub = false
+enable_cloudtrail   = false # la cuenta ya tiene trail (qapaq-soc-dev-cloudtrail)
+enable_waf          = false
+enable_qapaqzito    = false
+
+# --- Aurora Serverless v2: 0 ACU con pausa, tope 1 ACU --------------------------
 aurora_min_capacity             = 0
-aurora_max_capacity             = 2
-aurora_seconds_until_auto_pause = 600
+aurora_max_capacity             = 1
+aurora_seconds_until_auto_pause = 300
 aurora_instance_count           = 1
 deletion_protection             = false
 
-wazuh_instance_type           = "m7g.large"
-wazuh_root_volume_gb          = 100
+# --- Nodo Wazuh: Graviton burstable con créditos standard (costo fijo) ----------
+wazuh_instance_type           = "t4g.large"
+wazuh_cpu_credits             = "standard"
+wazuh_root_volume_gb          = 80
 wazuh_snapshot_retention_days = 7
+
+# --- Colas (docs/11) -------------------------------------------------------------
+# Schedules apagados hasta desplegar el código real del worker: con el placeholder cada
+# mensaje terminaría en la DLQ y despertaría Aurora. Intervalos pensados para dejar pausar
+# Aurora entre disparos.
+enable_queue_schedules = false
+queue_schedules = {
+  ingestion        = "rate(10 minutes)"
+  outbox_reconcile = "rate(10 minutes)"
+  directory_sync   = "rate(15 minutes)"
+}
+worker_max_concurrency = 2
 
 audit_lock_mode    = "GOVERNANCE"
 audit_lock_days    = 7
@@ -39,8 +65,8 @@ log_retention_days = 14
 agent_target_mode       = "tag"
 hybrid_activation_limit = 0
 
-# Despliegue de código desde GitHub Actions. El proveedor OIDC lo crea
-# scripts/bootstrap-github-oidc.sh, por eso Terraform solo lo referencia.
+# Despliegue de código desde GitHub Actions. El proveedor OIDC ya existe en la cuenta.
+# Prefijo con IDs inmutables del token: owner 220633794, repo 1374673243.
 github_repository           = "CyberStill-GmbH/qapaq-secops"
-github_oidc_subject_prefix  = "repo:CyberStill-GmbH@220633794/qapaq-secops@1443659704"
+github_oidc_subject_prefix  = "repo:CyberStill-GmbH@220633794/qapaq-secops@1374673243"
 create_github_oidc_provider = false

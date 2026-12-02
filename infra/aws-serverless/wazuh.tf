@@ -202,6 +202,14 @@ resource "aws_instance" "wazuh" {
 
   associate_public_ip_address = false
 
+  # Familias burstable (t4g): "standard" fija el costo (sin cargos por créditos excedentes).
+  dynamic "credit_specification" {
+    for_each = startswith(var.wazuh_instance_type, "t") ? [1] : []
+    content {
+      cpu_credits = var.wazuh_cpu_credits
+    }
+  }
+
   user_data = templatefile("${path.module}/templates/wazuh-bootstrap.sh.tftpl", {
     aws_region              = local.region
     wazuh_version           = var.wazuh_version

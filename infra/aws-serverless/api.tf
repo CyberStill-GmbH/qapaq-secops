@@ -43,10 +43,14 @@ locals {
 
   config_param_arn = "arn:${local.partition}:ssm:${local.region}:${local.account_id}:parameter${local.ssm_prefix}/*"
 
-  common_lambda_env = {
+  # URLs de cola como variables (además de SSM) para no depender del endpoint ssm en caliente.
+  queue_url_env = { for k, q in aws_sqs_queue.work : "QAPAQ_QUEUE_${upper(replace(k, "-", "_"))}_URL" => q.url }
+
+  common_lambda_env = merge({
     QAPAQ_ENVIRONMENT     = var.environment
     QAPAQ_CONFIG_SSM_PATH = "${local.ssm_prefix}/"
-  }
+    QAPAQ_QUEUE_BACKEND   = "sqs"
+  }, local.queue_url_env)
 
   common_lambda_statements = [
     {
@@ -136,10 +140,10 @@ module "lambda_api" {
       conditions = []
     },
     {
-      sid        = "Ingest"
+      sid        = "EnqueueWork"
       effect     = "Allow"
-      actions    = ["sqs:SendMessage"]
-      resources  = [aws_sqs_queue.ingest.arn]
+      actions    = ["sqs:SendMessage", "sqs:GetQueueAttributes"]
+      resources  = [for k in ["ingest", "notifications", "history-restore"] : aws_sqs_queue.work[k].arn]
       conditions = []
     },
     {
@@ -184,7 +188,15 @@ module "lambda_worker" {
       sid        = "Queue"
       effect     = "Allow"
       actions    = ["sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:GetQueueAttributes", "sqs:ChangeMessageVisibility"]
-      resources  = [aws_sqs_queue.ingest.arn]
+      resources  = [for q in aws_sqs_queue.work : q.arn]
+      conditions = []
+    },
+    {
+      # Reencolar con DelaySeconds (backoff exponencial, docs/11) y reconciliador del outbox.
+      sid        = "Requeue"
+      effect     = "Allow"
+      actions    = ["sqs:SendMessage"]
+      resources  = [for q in aws_sqs_queue.work : q.arn]
       conditions = []
     },
     {
