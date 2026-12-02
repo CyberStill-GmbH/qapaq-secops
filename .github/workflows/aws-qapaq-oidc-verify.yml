@@ -31,6 +31,13 @@ jobs:
           base64 -d <<<"$payload" | jq '{iss, sub, aud, ref, repository, job_workflow_ref}'
           echo "== Direct AssumeRoleWithWebIdentity (full AWS answer, no secrets printed)"
           aws sts assume-role-with-web-identity --region us-east-1             --role-arn "${{ vars.QAPAQ_AWS_POWERUSER_TERRAFORM_ROLE_ARN || 'arn:aws:iam::170817959217:role/SOC' }}"             --role-session-name qapaq-oidc-diagnostics --web-identity-token "$token"             --query 'AssumedRoleUser.Arn' --output text 2>&1 | tail -3 || true
+          echo "== Comparison: STS answer for other role ARNs (read-only)"
+          for r in arn:aws:iam::170817959217:role/SOC                    arn:aws:iam::170817959217:role/qapaq-nonexistent-probe-role                    arn:aws:iam::999999999999:role/qapaq-nonexistent-probe-role; do
+            printf '%s => ' "$r"
+            aws sts assume-role-with-web-identity --region us-east-1 --role-arn "$r"               --role-session-name qapaq-oidc-compare --web-identity-token "$token"               --query 'AssumedRoleUser.Arn' --output text 2>&1 | tail -1 || true
+          done
+          echo "== Same SOC call against the global STS endpoint"
+          aws sts assume-role-with-web-identity --endpoint-url https://sts.amazonaws.com --region us-east-1             --role-arn arn:aws:iam::170817959217:role/SOC --role-session-name qapaq-oidc-global             --web-identity-token "$token" --query 'AssumedRoleUser.Arn' --output text 2>&1 | tail -1 || true
 
       - name: Configure AWS credentials via OIDC
         uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
