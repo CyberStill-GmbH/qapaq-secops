@@ -8,11 +8,13 @@ aws_region  = "us-east-1"
 
 allowed_admin_cidrs = ["38.250.148.109/32", "38.250.148.107/32", "168.181.8.186/32"]
 
-# URL pública: zona jappi.net.pe (Route 53 de esta cuenta, delegada públicamente).
-# secops.jappi.net.pe estaba libre (2026-12-02); Terraform emite el certificado ACM y los
-# alias A/AAAA hacia CloudFront. qapaq.pe está en DNS externo (opticalip), no se toca.
-route53_zone_name = "jappi.net.pe"
-domain_name       = "secops.jappi.net.pe"
+# URL pública: secops.qapaq.pe. qapaq.pe vive en DNS externo (opticalip); se delega la subzona
+# secops.qapaq.pe a Route 53 de esta cuenta (workflow "AWS QAPAQ DNS Zone" la crea e imprime
+# los 4 NS que el administrador DNS de qapaq.pe debe añadir). Terraform emite el certificado
+# ACM y el alias apex A/AAAA hacia CloudFront. El apply necesita la delegación activa para
+# validar el certificado. (qapaq.com no es de QAPAQ: está en venta en un marketplace.)
+route53_zone_name = "secops.qapaq.pe"
+domain_name       = "secops.qapaq.pe"
 agent_cidrs       = []
 
 # --- Techo de costo -----------------------------------------------------------
