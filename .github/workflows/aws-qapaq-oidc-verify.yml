@@ -74,6 +74,10 @@ jobs:
           probe vpce aws ec2 describe-vpc-endpoints --query 'VpcEndpoints[].[ServiceName,VpcEndpointType]' --output text
           probe s3 aws s3api list-buckets --query 'Buckets[].Name' --output text
           probe route53 aws route53 list-hosted-zones --query 'HostedZones[].[Name,Id]' --output text
+          for z in $(aws route53 list-hosted-zones --query 'HostedZones[].Id' --output text); do
+            probe "route53-records-$z" aws route53 list-resource-record-sets --hosted-zone-id "$z" --query 'ResourceRecordSets[].[Name,Type]' --output text
+          done
+          probe soc-node-volumes aws ec2 describe-instances --filters Name=tag:Name,Values=qapaq-soc-dev-node             --query 'Reservations[].Instances[].BlockDeviceMappings[].[DeviceName,Ebs.VolumeId]' --output text
           probe cognito aws cognito-idp list-user-pools --max-results 10 --query 'UserPools[].Name' --output text
           probe budgets aws budgets describe-budgets --account-id 046372463234 --query 'Budgets[].[BudgetName,BudgetLimit.Amount]' --output text
           echo "== Cost (Cost Explorer) =="
