@@ -1,6 +1,6 @@
 name: AWS QAPAQ OIDC Verify
 
-# Read-only verification of the GitHub -> AWS federation for account 046372463234:
+# Read-only verification of the GitHub -> AWS federation for account 170817959217:
 # identity, effective IAM capabilities (dry-run / simulate only), existing serverless
 # resources and month-to-date cost. Creates nothing.
 
@@ -33,10 +33,10 @@ jobs:
       - name: Configure AWS credentials via OIDC
         uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
         with:
-          role-to-assume: ${{ vars.QAPAQ_AWS_POWERUSER_TERRAFORM_ROLE_ARN }}
+          role-to-assume: ${{ vars.QAPAQ_AWS_POWERUSER_TERRAFORM_ROLE_ARN || 'arn:aws:iam::170817959217:role/SOC' }}
           aws-region: us-east-1
           role-session-name: qapaq-secops-oidc-verify
-          allowed-account-ids: "046372463234"
+          allowed-account-ids: "170817959217"
 
       - name: Identity and capability probes
         shell: bash
@@ -57,7 +57,7 @@ jobs:
           echo "== All role names (non service-linked) =="
           aws iam list-roles --query "Roles[?!starts_with(Path,'/aws-service-role/')].[RoleName,Path]" --output text || true
           probe iam-simulate aws iam simulate-principal-policy \
-            --policy-source-arn "arn:aws:iam::046372463234:role/$role_name" \
+            --policy-source-arn "arn:aws:iam::170817959217:role/$role_name" \
             --action-names iam:CreateRole iam:PassRole iam:PutRolePolicy lambda:CreateFunction sqs:CreateQueue states:CreateStateMachine apigateway:POST rds:CreateDBCluster cognito-idp:CreateUserPool kms:CreateKey \
             --resource-arns "*" --query 'EvaluationResults[].[EvalActionName,EvalDecision]' --output text
           echo "== PassRole dry-run (EC2) =="
@@ -66,7 +66,7 @@ jobs:
           echo "== Side-effect-free authz probes (invalid input: authorized => validation error, denied => AccessDenied) =="
           probe iam-create-role aws iam create-role --role-name qapaq-authz-probe --assume-role-policy-document '{"not-a-policy":'
           printf 'exports.handler=async()=>0' > /tmp/i.js && (cd /tmp && zip -q p.zip i.js)
-          probe iam-passrole-lambda aws lambda create-function --function-name qapaq-authz-probe --runtime nodejs22.x --handler i.handler             --role "arn:aws:iam::046372463234:role/qapaq-authz-probe-does-not-exist" --zip-file fileb:///tmp/p.zip
+          probe iam-passrole-lambda aws lambda create-function --function-name qapaq-authz-probe --runtime nodejs22.x --handler i.handler             --role "arn:aws:iam::170817959217:role/qapaq-authz-probe-does-not-exist" --zip-file fileb:///tmp/p.zip
           echo "== Existing resources =="
           probe sqs aws sqs list-queues
           probe lambda aws lambda list-functions --query 'Functions[].[FunctionName,Runtime,Role]' --output text
@@ -79,12 +79,15 @@ jobs:
           probe vpce aws ec2 describe-vpc-endpoints --query 'VpcEndpoints[].[ServiceName,VpcEndpointType]' --output text
           probe s3 aws s3api list-buckets --query 'Buckets[].Name' --output text
           probe route53 aws route53 list-hosted-zones --query 'HostedZones[].[Name,Id]' --output text
+          probe route53domains aws route53domains list-domains --region us-east-1 --query 'Domains[].[DomainName,Expiry]' --output text
+          probe acm-certs aws acm list-certificates --query 'CertificateSummaryList[].[DomainName,Status]' --output text
+          probe cloudtrail aws cloudtrail describe-trails --query 'trailList[].[Name,IsMultiRegionTrail,HomeRegion]' --output text
           for z in $(aws route53 list-hosted-zones --query 'HostedZones[].Id' --output text); do
             probe "route53-records-$z" aws route53 list-resource-record-sets --hosted-zone-id "$z" --query 'ResourceRecordSets[].[Name,Type]' --output text
           done
           probe soc-node-volumes aws ec2 describe-instances --filters Name=tag:Name,Values=qapaq-soc-dev-node             --query 'Reservations[].Instances[].BlockDeviceMappings[].[DeviceName,Ebs.VolumeId]' --output text
           probe cognito aws cognito-idp list-user-pools --max-results 10 --query 'UserPools[].Name' --output text
-          probe budgets aws budgets describe-budgets --account-id 046372463234 --query 'Budgets[].[BudgetName,BudgetLimit.Amount]' --output text
+          probe budgets aws budgets describe-budgets --account-id 170817959217 --query 'Budgets[].[BudgetName,BudgetLimit.Amount]' --output text
           echo "== Cost (Cost Explorer) =="
           start="$(date -u +%Y-%m-01)"; end="$(date -u -d tomorrow +%Y-%m-%d)"
           prev="$(date -u -d "$start -1 month" +%Y-%m-01)"

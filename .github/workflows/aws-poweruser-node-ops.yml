@@ -1,6 +1,6 @@
 name: AWS PowerUser Node Ops
 
-# Operates the QAPAQ SecOps node (account 046372463234) over EC2 Instance Connect Endpoint:
+# Operates the QAPAQ SecOps node (account 170817959217) over EC2 Instance Connect Endpoint:
 # a 60-second ephemeral SSH key and an IAM-authorized tunnel; port 22 is never exposed and no
 # IAM resources are needed. Runs only from main.
 # - inspect: read-only host health (memory, disk, containers, last deploy log tail).
@@ -71,10 +71,10 @@ jobs:
       - name: Configure AWS credentials via OIDC
         uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
         with:
-          role-to-assume: ${{ vars.QAPAQ_AWS_POWERUSER_TERRAFORM_ROLE_ARN }}
+          role-to-assume: ${{ vars.QAPAQ_AWS_POWERUSER_TERRAFORM_ROLE_ARN || 'arn:aws:iam::170817959217:role/SOC' }}
           aws-region: ${{ env.AWS_REGION }}
           role-session-name: qapaq-node-ops-${{ github.run_id }}
-          allowed-account-ids: "046372463234"
+          allowed-account-ids: "170817959217"
 
       - name: Resolve node
         id: node

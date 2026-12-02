@@ -1,4 +1,4 @@
-# Entorno dev en la cuenta QAPAQ 046372463234 · techo de costo: 150 USD/mes.
+# Entorno dev en la cuenta QAPAQ 170817959217 (us-east-1) · techo de costo: 150 USD/mes.
 # Estimación (us-east-1, on-demand, sin impuestos) en README → "Perfil dev ≤ 150 USD".
 # alert_email llega por TF_VAR_alert_email (variable de repositorio QAPAQ_AWS_ALERT_EMAIL),
 # no se versiona aquí.
@@ -32,7 +32,7 @@ enable_flow_logs                = false
 # --- Controles de cuenta con costo variable: apagados en dev -------------------
 enable_guardduty    = false
 enable_security_hub = false
-enable_cloudtrail   = false # la cuenta ya tiene trail (qapaq-soc-dev-cloudtrail)
+enable_cloudtrail   = false # verificar con AWS QAPAQ OIDC Verify que la cuenta 170817959217 ya tenga trail
 enable_waf          = false
 enable_qapaqzito    = false
 
@@ -68,7 +68,7 @@ log_retention_days = 14
 agent_target_mode       = "tag"
 hybrid_activation_limit = 0
 
-# Despliegue de código desde GitHub Actions. El proveedor OIDC ya existe en la cuenta.
+# Despliegue de código desde GitHub Actions. El proveedor OIDC debe existir ya en la cuenta (lo usa el rol SOC).
 # Prefijo con IDs inmutables del token: owner 220633794, repo 1374673243.
 github_repository           = "CyberStill-GmbH/qapaq-secops"
 github_oidc_subject_prefix  = "repo:CyberStill-GmbH@220633794/qapaq-secops@1374673243"
