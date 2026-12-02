@@ -19,6 +19,14 @@ apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin do
 systemctl enable --now docker
 usermod -aG docker ubuntu
 
+# Colchón de memoria para el nodo de 16 GB (dos JVM OpenSearch de 3 GB + servicios). Idempotente.
+if ! swapon --show=NAME --noheadings | grep -q '^/swapfile$'; then
+  [ -f /swapfile ] || { fallocate -l 4G /swapfile; chmod 600 /swapfile; mkswap /swapfile; }
+  swapon /swapfile
+  grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
+fi
+echo 'vm.swappiness=10' > /etc/sysctl.d/98-qapaq-swap.conf
+
 # Requisito del Wazuh Indexer.
 echo 'vm.max_map_count=262144' > /etc/sysctl.d/99-wazuh.conf
 sysctl --system
