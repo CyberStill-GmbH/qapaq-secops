@@ -165,7 +165,6 @@ locals {
     "audit/bucket"                 = module.bucket_audit.id
     "audit/kms-key-arn"            = aws_kms_key.audit.arn
     "events/bus-name"              = aws_cloudwatch_event_bus.security.name
-    "events/ingest-queue-url"      = aws_sqs_queue.ingest.url
     "respond/state-machine-arn"    = aws_sfn_state_machine.respond.arn
     "respond/approvals-topic-arn"  = aws_sns_topic.approvals.arn
     "wazuh/indexer-url"            = "https://${aws_instance.wazuh.private_ip}:9200"
@@ -175,8 +174,15 @@ locals {
   }
 }
 
+locals {
+  app_config_queues = merge(
+    { for k, q in aws_sqs_queue.work : "queues/${k}/url" => q.url },
+    { for k, q in aws_sqs_queue.dlq : "queues/${k}/dlq-url" => q.url },
+  )
+}
+
 resource "aws_ssm_parameter" "app_config" {
-  for_each = local.app_config
+  for_each = merge(local.app_config, local.app_config_queues)
 
   name  = "${local.ssm_prefix}/${each.key}"
   type  = "String"

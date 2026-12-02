@@ -392,3 +392,18 @@ Integrado en `main` y desplegado. Sustituye los cortes fijos (50/20/2–3 págin
 - Runner: el recorte del paquete para el modelo ya no marca `partial` (razón `EVIDENCE_SAMPLED_FOR_MODEL`);
   `partial` queda solo para evidencia realmente faltante. Límites: 24k tokens de entrada, plazo 180 s.
 Revisión pedida: copy de los vacíos nuevos («sin agotar … tope de seguridad»).
+
+### 2026-12-02 · Claude → Codex · `infra/aws-serverless` dev ≤ 150 USD, colas SQS (docs/11) y gate IAM
+
+- Federación GitHub→AWS **verificada** (workflow `AWS QAPAQ OIDC Verify`): `main` asume
+  `qapaq-soc-dev-github-terraform` en 046372463234 con `sub` inmutable `…@1374673243`; ramas no-main
+  rechazadas. `dev.tfvars` tenía el ID de repo incorrecto (`1443659704`); corregido.
+- El rol es **PowerUser**: `iam:CreateRole`/`iam:PassRole` → AccessDenied (pruebas sin efecto). El
+  nuevo workflow `Terraform AWS Serverless` hace plan revisado y **bloquea el apply** hasta que un
+  admin adjunte `infra/aws-serverless/bootstrap/terraform-iam-policy.json` (acotada a `qapaq-dev-*`).
+- Colas: 5 SQS por tarea con DLQ, Scheduler que encola, alarmas DLQ/antigüedad, env
+  `QAPAQ_QUEUE_BACKEND=sqs` + `QAPAQ_QUEUE_<TAREA>_URL`. **Contrato pendiente para el worker real**
+  (owner backend): mensaje `{source, version:1, task, …ids}`; `task ∈ ingestion-poll,
+  outbox-reconcile, directory-sync` más los de API. Schedules apagados hasta que exista consumidor.
+- Para revisar por Codex: compatibilidad de `QAPAQ_QUEUE_*` con `KNOWN_QAPAQ_VARIABLES` antes de
+  desplegar código real (en Azure se retiraron por no estar soportadas).

@@ -89,6 +89,86 @@ Wazuh, agentes) se crea en ese apply; no hay pasos manuales intermedios. Despué
 
 Pruebas offline: `terraform init -backend=false && terraform test`.
 
+## Despliegue desde GitHub (OIDC, cuenta QAPAQ 046372463234)
+
+Workflow manual **Terraform AWS Serverless** (`.github/workflows/terraform-aws-serverless.yml`):
+
+1. `action=plan` en `main` → publica `plan.txt`, el SHA-256 del plan y un resumen (creaciones por
+   tipo, borrados, ingress abiertos, estado del gate IAM).
+2. Revisar el plan y lanzar `action=apply` con `plan_run_id` y `plan_sha256`. Solo aplica ese plan
+   guardado, del mismo commit.
+
+Federación verificada el 2026-12-02 con **AWS QAPAQ OIDC Verify**: el token de GitHub usa el `sub`
+inmutable `repo:CyberStill-GmbH@220633794/qapaq-secops@1374673243:ref:refs/heads/main` y asume
+`qapaq-soc-dev-github-terraform`. Desde otras ramas la trust policy lo rechaza (correcto).
+
+**Gate IAM.** Este stack crea roles (Lambda, Step Functions, Scheduler, DLM, nodo Wazuh, acción
+de Budget). El rol de CI hoy es PowerUser: `iam:CreateRole` e `iam:PassRole` devuelven
+AccessDenied. El workflow lo comprueba con pruebas sin efecto y **no aplica** si faltan; nunca
+deja un apply a medias. Un administrador de la cuenta debe adjuntar una vez la política acotada a
+`qapaq-dev-*` y `qapaq-agent-*-dev`, con `PassRole` limitado por `iam:PassedToService`:
+
+```bash
+aws iam put-role-policy --role-name qapaq-soc-dev-github-terraform \
+  --policy-name qapaq-serverless-dev-iam \
+  --policy-document file://infra/aws-serverless/bootstrap/terraform-iam-policy.json
+```
+
+Variables de repositorio: `QAPAQ_AWS_SERVERLESS_TERRAFORM_ROLE_ARN` (opcional; por defecto usa
+`QAPAQ_AWS_POWERUSER_TERRAFORM_ROLE_ARN`) y `QAPAQ_AWS_ALERT_EMAIL` (destino de alarmas y del
+presupuesto; confirmar la suscripción SNS que llega por correo).
+
+## Perfil dev ≤ 150 USD/mes
+
+`environments/dev.tfvars` fija un techo de **150 USD/mes**. Estimación on-demand en us-east-1,
+sin impuestos; validar con Cost Explorer tras la primera semana:
+
+| Rubro | Configuración | USD/mes |
+| --- | --- | --- |
+| Nodo Wazuh | `t4g.large` con créditos `standard` (costo fijo) | 49,1 |
+| Disco + snapshots | gp3 80 GB + DLM 7 días (incremental) | ≈ 8,5 |
+| IPv4 pública | EIP del nodo | 3,7 |
+| Endpoints de interfaz | secretsmanager, ssm, states, sqs × 1 subred (sin `kms`) | ≈ 29,7 |
+| Aurora Serverless v2 | 0–1 ACU, pausa a los 300 s; ≈ 50 % activo con schedules cada 10 min | ≈ 22–30 |
+| KMS + Secrets Manager | 2 CMK + 5 secretos | ≈ 5 |
+| CloudWatch | Logs 14 días + ~25 alarmas | ≈ 5 |
+| Lambda, HTTP API, SQS, SFN, EventBridge, Scheduler, S3, CloudFront | Volumen dev; mayormente capa gratuita | ≈ 4 |
+| **Total estimado** | | **≈ 127–135** |
+
+Controles del techo:
+
+- **Budget `qapaq-dev-monthly` de 150 USD**, filtrado por `Stack=aws-serverless`: avisos al 50, 80
+  y 100 % real y al 90 y 100 % pronosticado.
+- **Acción automática al 100 % real:** detiene el nodo Wazuh, el rubro dominante (stop, no
+  terminate; conserva EBS, EIP y datos). Reanudar con `aws ec2 start-instances`.
+- La etiqueta `Stack` debe estar activa como etiqueta de asignación de costos; hasta entonces el
+  Budget no acumula. Pasar `activate_cost_allocation_tag = true` unas 24 h después del primer apply.
+- Apagados en dev: NAT, WAF, GuardDuty, Security Hub, trail propio (la cuenta ya tiene uno), Flow
+  Logs, Qapaqzito.
+- **Fuera de este techo:** el stack `aws-poweruser` (nodo `r7i.xlarge`, ALB, WAF) y otras instancias
+  de la cuenta. Mientras convivan, la factura de la cuenta supera 150 USD; retirar el nodo
+  PowerUser tras migrar es una decisión aparte.
+
+## Colas SQS (docs/11)
+
+`events.tf` implementa el mapa de [docs/11](../../docs/11-cache-y-colas.md): una cola SQS estándar
+por tarea, cada una con DLQ (`maxReceiveCount = 5`, redrive solo desde su cola), SSE-SQS y TLS
+obligatorio.
+
+| Cola | Productor | Consumo | Concurrencia |
+| --- | --- | --- | --- |
+| `ingest` | Reglas EventBridge (GuardDuty, Security Hub, `qapaq.wazuh`) y API | worker | `worker_max_concurrency` |
+| `ingestion` | Scheduler (`ingestion-poll`) | worker, lote 1 | 2 (lease con fencing en Aurora) |
+| `notifications` | API tras el commit del outbox; Scheduler (`outbox-reconcile`) | worker | `worker_max_concurrency` |
+| `directory-sync` | Scheduler | worker, lote 1 | 2 |
+| `history-restore` | API tras aprobación | worker, lote 1 | 2 |
+
+Ankay no usa SQS: va por Step Functions. El Scheduler **encola** (no invoca la Lambda), así cada
+disparo hereda reintentos y DLQ. Alarmas por cola: DLQ con mensajes y antigüedad del mensaje más
+viejo. La Lambda recibe `QAPAQ_QUEUE_BACKEND=sqs` y `QAPAQ_QUEUE_<TAREA>_URL`; también se publican
+en SSM bajo `queues/<tarea>/url`. Los schedules quedan **apagados** (`enable_queue_schedules =
+false`) hasta desplegar el worker real: con el placeholder, todo mensaje acabaría en la DLQ.
+
 ## Qué se despliega
 
 | Archivo | Contenido |
@@ -99,13 +179,13 @@ Pruebas offline: `terraform init -backend=false && terraform test`.
 | `data.tf` | Aurora Serverless v2 PostgreSQL 16, 0 ACU con pausa, contraseña gestionada por RDS, IAM auth, `rds.force_ssl`, backups y snapshot final |
 | `identity.tf` | Cognito (MFA TOTP obligatorio, contraseña ≥ 14, alta solo por admin, grupos), cliente BFF con secreto, dominio hospedado, IdP OIDC Entra opcional; parámetros SSM con la config no secreta |
 | `api.tf` | Lambdas `api`, `worker`, `respond` (Node 22 arm64, en VPC), HTTP API `$default` con throttling y access logs, cabecera secreta de origen |
-| `events.tf` | Bus `<name>-security`, reglas GuardDuty / Security Hub / `qapaq.wazuh` → SQS + DLQ → worker (ReportBatchItemFailures), Scheduler cada 5 min |
+| `events.tf` | Bus `<name>-security`; 5 colas SQS por tarea con DLQ (docs/11); reglas GuardDuty / Security Hub / `qapaq.wazuh` → `ingest`; Scheduler que encola; worker con ReportBatchItemFailures |
 | `respond.tf` | Ankay en Step Functions STANDARD con `waitForTaskToken` (24 h), auditoría y notificación en todas las ramas |
 | `wazuh.tf` | Nodo EC2 Graviton Ubuntu 24.04 + EIP, SG restringido, IMDSv2, root gp3 cifrado, alarmas de recover/reboot, DLM diario |
 | `agents.tf` | Documento SSM, asociaciones por tag, política de enrolamiento, perfil base, Lambda de onboarding, activación híbrida |
 | `edge.tf` | CloudFront + WAFv2 (Common, KnownBadInputs, IpReputation, límite de tasa) |
 | `security.tf` | CloudTrail multi-región, GuardDuty, Security Hub (FSBP), Access Analyzer, EBS cifrado por defecto, bloqueo público S3 de cuenta |
-| `monitoring.tf` | SNS de alertas cifrado, alarmas (Lambda, DLQ, 5xx, Step Functions, Aurora, Wazuh), Budget mensual 80/100 % |
+| `monitoring.tf` | SNS de alertas cifrado, alarmas (Lambda, DLQ y antigüedad por cola, 5xx, Step Functions, Aurora, Wazuh), Budget por `Stack` con acción de stop del nodo Wazuh |
 | `cicd.tf` | OIDC de GitHub + rol de despliegue de código (solo con `github_repository`) |
 | `qapaqzito.tf` | Permisos, red y variables de entorno del asistente IA Qapaqzito |
 

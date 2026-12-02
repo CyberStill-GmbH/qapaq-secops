@@ -46,8 +46,8 @@ run "dev_minimo" {
   command = plan
 
   assert {
-    condition     = length(aws_vpc_endpoint.interface) == 5
-    error_message = "Se esperaban 5 endpoints de interfaz sin Qapaqzito."
+    condition     = length(aws_vpc_endpoint.interface) == 4
+    error_message = "Se esperaban 4 endpoints de interfaz sin Qapaqzito."
   }
 
   assert {
@@ -61,7 +61,7 @@ run "prod_completo" {
 
   variables {
     environment             = "prod"
-    enable_qapaqzito            = true
+    enable_qapaqzito        = true
     enable_security_hub     = true
     enable_flow_logs        = true
     hybrid_activation_limit = 10
@@ -111,4 +111,43 @@ run "anthropic_sin_salida_avisa" {
   }
 
   expect_failures = [check.qapaqzito_network_path]
+}
+
+run "dev_techo_150_y_colas_docs11" {
+  command = plan
+
+  variables {
+    monthly_budget_usd         = 150
+    budget_stop_wazuh_at_limit = true
+    wazuh_instance_type        = "t4g.large"
+    wazuh_cpu_credits          = "standard"
+    enable_queue_schedules     = false
+    github_repository          = "CyberStill-GmbH/qapaq-secops"
+    github_oidc_subject_prefix = "repo:CyberStill-GmbH@220633794/qapaq-secops@1374673243"
+  }
+
+  assert {
+    condition     = length(aws_sqs_queue.work) == 5 && length(aws_sqs_queue.dlq) == 5
+    error_message = "docs/11: una cola por tarea (5), cada una con DLQ."
+  }
+
+  assert {
+    condition     = alltrue([for s in aws_scheduler_schedule.queue : s.state == "DISABLED"]) && length(aws_scheduler_schedule.queue) == 3
+    error_message = "Tres schedules que encolan, apagados mientras el worker sea placeholder."
+  }
+
+  assert {
+    condition     = !contains(keys(aws_vpc_endpoint.interface), "kms")
+    error_message = "El endpoint kms no es necesario y cuesta ~7 USD/mes."
+  }
+
+  assert {
+    condition     = length(aws_budgets_budget_action.stop_wazuh) == 1 && aws_budgets_budget.monthly[0].limit_amount == "150"
+    error_message = "Techo de 150 USD con acción de stop del nodo Wazuh."
+  }
+
+  assert {
+    condition     = aws_instance.wazuh.credit_specification[0].cpu_credits == "standard"
+    error_message = "t4g en modo standard para costo fijo."
+  }
 }

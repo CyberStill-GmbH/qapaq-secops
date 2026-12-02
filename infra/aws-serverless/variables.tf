@@ -89,6 +89,12 @@ variable "enable_interface_endpoints" {
   default     = true
 }
 
+variable "interface_endpoint_services" {
+  description = "Servicios con endpoint de interfaz para las Lambdas en VPC (sin NAT). ~7,3 USD/mes cada uno por subred."
+  type        = list(string)
+  default     = ["secretsmanager", "ssm", "states", "sqs"]
+}
+
 variable "interface_endpoint_subnet_count" {
   description = "Número de subredes privadas donde se colocan los endpoints de interfaz (1 abarata, 2+ da alta disponibilidad)."
   type        = number
@@ -213,6 +219,17 @@ variable "wazuh_instance_type" {
   validation {
     condition     = can(regex("^[a-z][0-9]+g[a-z]*\\.", var.wazuh_instance_type))
     error_message = "wazuh_instance_type debe ser una familia Graviton (arm64), p. ej. m7g.xlarge."
+  }
+}
+
+variable "wazuh_cpu_credits" {
+  description = "Modo de créditos si el tipo es burstable (t4g): standard (costo fijo) o unlimited."
+  type        = string
+  default     = "unlimited"
+
+  validation {
+    condition     = contains(["standard", "unlimited"], var.wazuh_cpu_credits)
+    error_message = "wazuh_cpu_credits debe ser standard o unlimited."
   }
 }
 
@@ -413,9 +430,40 @@ variable "alert_email" {
 }
 
 variable "monthly_budget_usd" {
-  description = "Presupuesto mensual en USD (0 = no crear Budget)."
+  description = "Techo mensual en USD del stack (0 = no crear Budget). Filtra por la etiqueta Stack=aws-serverless."
   type        = number
   default     = 500
+}
+
+variable "budget_stop_wazuh_at_limit" {
+  description = "Acción de Budget: al 100 % del gasto REAL detiene (stop, no terminate) el nodo Wazuh, el rubro dominante. Reversible con start-instances."
+  type        = bool
+  default     = false
+}
+
+variable "activate_cost_allocation_tag" {
+  description = "Activa la etiqueta Stack como etiqueta de asignación de costos (necesaria para que el Budget acumule). Requiere que AWS ya haya visto la etiqueta en facturación (~24 h tras el primer apply)."
+  type        = bool
+  default     = false
+}
+
+# ---------------------------------------------------------------------------
+# Colas y tareas programadas (docs/11)
+# ---------------------------------------------------------------------------
+variable "enable_queue_schedules" {
+  description = "Habilita los schedules que encolan tareas periódicas. Con el código placeholder conviene false: los mensajes solo irían a la DLQ."
+  type        = bool
+  default     = true
+}
+
+variable "queue_schedules" {
+  description = "Expresiones de EventBridge Scheduler por tarea. Intervalos más largos permiten que Aurora (0 ACU) se pause y bajan el costo."
+  type = object({
+    ingestion        = optional(string, "rate(5 minutes)")
+    outbox_reconcile = optional(string, "rate(1 minute)")
+    directory_sync   = optional(string, "rate(5 minutes)")
+  })
+  default = {}
 }
 
 # ---------------------------------------------------------------------------
