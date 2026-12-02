@@ -43,7 +43,7 @@ class WorkflowPolicyTests(unittest.TestCase):
 
         self.assertIn("  workflow_dispatch:\n", workflow)
         self.assertNotRegex(workflow, r"(?m)^  (?:push|pull_request):")
-        self.assertIn("        default: plan\n        options:\n          - plan\n          - apply", workflow)
+        self.assertIn("        default: plan\n        options:\n          - plan\n          - plan-retire-compute\n          - plan-destroy\n          - apply", workflow)
         self.assertIn("      plan_run_id:", workflow)
         self.assertIn("      plan_sha256:", workflow)
         self.assertIn('group: qapaq-secops-aws-poweruser-terraform', workflow)
