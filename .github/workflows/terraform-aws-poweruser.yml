@@ -14,6 +14,7 @@ on:
         default: plan
         options:
           - plan
+          - plan-retire-compute
           - apply
       plan_run_id:
         description: Successful plan workflow run ID (required for apply)
@@ -185,10 +186,24 @@ jobs:
         run: terraform validate -no-color
 
       - name: Terraform Plan
-        if: inputs.action == 'plan'
+        if: inputs.action == 'plan' || inputs.action == 'plan-retire-compute'
         run: |
           set -euo pipefail
-          terraform plan \
+          MODE=normal
+          RETIRE_ARGS=()
+          if [[ "${{ inputs.action }}" == plan-retire-compute ]]; then
+            # Retire only the paid compute/edge path (node, EIP, ALB, WAF, cert, DNS records,
+            # EC2 Instance Connect endpoint). VPC, S3 evidence/trail, CloudTrail, KMS and SNS stay.
+            MODE=retire-compute
+            RETIRE_ARGS=(-destroy
+              -target=aws_instance.soc -target=aws_eip.soc
+              -target=aws_lb.soc -target=aws_lb_target_group.edge
+              -target=aws_wafv2_web_acl.soc
+              -target=aws_acm_certificate.soc
+              -target=aws_route53_record.soc -target=aws_route53_record.agents
+              -target=aws_ec2_instance_connect_endpoint.admin)
+          fi
+          terraform plan "${RETIRE_ARGS[@]}" \
             -input=false \
             -refresh=true \
             -lock=true \
@@ -206,12 +221,13 @@ jobs:
             --arg root "infra/aws-poweruser" \
             --arg workflow ".github/workflows/terraform-aws-poweruser.yml" \
             --arg backend_key "aws-poweruser/dev/terraform.tfstate" \
+            --arg mode "$MODE" \
             --arg terraform_version "$TERRAFORM_VERSION" \
             --arg plan_sha256 "$PLAN_SHA256" \
             --arg review_sha256 "$REVIEW_SHA256" \
             '{run_id:$run_id, commit_sha:$commit_sha, repository:$repository,
               root:$root, workflow:$workflow,
-              backend_key:$backend_key, terraform_version:$terraform_version,
+              backend_key:$backend_key, mode:$mode, terraform_version:$terraform_version,
               plan_sha256:$plan_sha256, review_sha256:$review_sha256}' \
             > plan-manifest.json
           {
@@ -229,7 +245,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload short-lived reviewed plan
-        if: inputs.action == 'plan'
+        if: inputs.action == 'plan' || inputs.action == 'plan-retire-compute'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: poweruser-plan-${{ github.run_id }}
@@ -239,6 +255,28 @@ jobs:
             infra/aws-poweruser/plan-manifest.json
           if-no-files-found: error
           retention-days: 1
+
+      - name: Snapshot node volumes before retiring compute
+        if: inputs.action == 'apply'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mode="$(jq -r '.mode // "normal"' downloaded-plan/plan-manifest.json)"
+          [[ "$mode" == retire-compute ]] || { echo "Plan mode $mode: no snapshot needed."; exit 0; }
+          vols="$(aws ec2 describe-instances --filters Name=tag:Name,Values=qapaq-soc-dev-node \
+            Name=instance-state-name,Values=running,stopped \
+            --query 'Reservations[].Instances[].BlockDeviceMappings[].Ebs.VolumeId' --output text)"
+          [[ -n "$vols" ]] || { echo '::error::No node volumes found to snapshot; refusing to retire.'; exit 1; }
+          ids=()
+          for v in $vols; do
+            id="$(aws ec2 create-snapshot --volume-id "$v" \
+              --description "qapaq-soc-dev-node retire ${GITHUB_RUN_ID} (kept)" \
+              --tag-specifications "ResourceType=snapshot,Tags=[{Key=Name,Value=qapaq-soc-dev-node-retire},{Key=Retain,Value=true},{Key=Source,Value=$v}]" \
+              --query SnapshotId --output text)"
+            ids+=("$id"); echo "Snapshot $id from $v"
+          done
+          for i in 1 2 3; do aws ec2 wait snapshot-completed --snapshot-ids "${ids[@]}" && break; done
+          echo "### Retire snapshots (kept): ${ids[*]}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Terraform Apply reviewed saved plan
         if: inputs.action == 'apply'
