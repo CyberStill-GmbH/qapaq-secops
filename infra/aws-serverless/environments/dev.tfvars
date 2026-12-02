@@ -33,7 +33,7 @@ enable_flow_logs                = false
 # --- Controles de cuenta con costo variable: apagados en dev -------------------
 enable_guardduty    = false
 enable_security_hub = false
-enable_cloudtrail   = true  # la cuenta 170817959217 no tenía trail (verificado 2026-12-02); solo eventos de gestión
+enable_cloudtrail   = true # la cuenta 170817959217 no tenía trail (verificado 2026-12-02); solo eventos de gestión
 enable_waf          = false
 enable_qapaqzito    = false
 
