@@ -25,6 +25,14 @@ on:
         options:
           - "false"
           - "true"
+      services_from_github:
+        description: "ship: upsert QAPAQ_CLAUDE_API and QAPAQ_TEAMS_WORKFLOW_URL repository secrets into the node's services.env"
+        type: choice
+        required: false
+        default: "false"
+        options:
+          - "false"
+          - "true"
       skip_api_build:
         description: "ship: reuse the API image already on the node (1) or rebuild it (0)"
         type: choice
@@ -129,6 +137,34 @@ jobs:
           install -d -m 0777 infra/local/wazuh-dashboard/plugins-dist
           bash infra/local/wazuh-dashboard/build-plugins.sh
           ls -l infra/local/wazuh-dashboard/plugins-dist/
+
+      - name: Upsert service secrets into the node (services.env)
+        if: inputs.operation == 'ship' && inputs.services_from_github == 'true'
+        shell: bash
+        env:
+          IID: ${{ steps.node.outputs.id }}
+          AZ: ${{ steps.node.outputs.az }}
+          CLAUDE_API: ${{ secrets.QAPAQ_CLAUDE_API }}
+          TEAMS_URL: ${{ secrets.QAPAQ_TEAMS_WORKFLOW_URL }}
+        run: |
+          set -euo pipefail
+          # Values travel only over the SSH stdin; never in arguments or logs. Empty secrets are skipped.
+          k="$(mktemp -d)"; ssh-keygen -q -t ed25519 -N '' -f "$k/id" -C "qapaq-ops-$GITHUB_RUN_ID"
+          aws ec2-instance-connect send-ssh-public-key --instance-id "$IID" --availability-zone "$AZ" \
+            --instance-os-user ubuntu --ssh-public-key "file://$k/id.pub" --query Success --output text
+          {
+            [[ -n "$CLAUDE_API" ]] && printf 'QAPAQ_CLAUDE_API=%s\n' "$CLAUDE_API"
+            [[ -n "$TEAMS_URL" ]] && printf 'QAPAQ_TEAMS_WORKFLOW_URL=%s\n' "$TEAMS_URL"
+            true
+          } | ssh -i "$k/id" -o StrictHostKeyChecking=accept-new -o ConnectTimeout=60 \
+            -o "ProxyCommand=aws ec2-instance-connect open-tunnel --instance-id $IID --region $AWS_REGION" \
+            "ubuntu@$IID" 'sudo bash -c '"'"'set -euo pipefail; f=/opt/qapaq/secrets/services.env; umask 077; touch "$f"
+              while IFS= read -r line; do
+                key="${line%%=*}"; [[ $key =~ ^QAPAQ_(CLAUDE_API|TEAMS_WORKFLOW_URL)$ ]] || continue
+                grep -v "^${key}=" "$f" > "$f.tmp" || true; printf "%s\n" "$line" >> "$f.tmp"; mv "$f.tmp" "$f"
+                echo "upserted $key"
+              done; chmod 600 "$f"; chown root:root "$f"'"'"
+          rm -rf "$k"
 
       - name: Ship this commit to the node
         if: inputs.operation == 'ship'
