@@ -116,6 +116,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # The build container runs as uid 1000; the runner checkout belongs to uid 1001.
+          install -d -m 0777 infra/local/wazuh-dashboard/plugins-dist
           bash infra/local/wazuh-dashboard/build-plugins.sh
           ls -l infra/local/wazuh-dashboard/plugins-dist/
 
