@@ -1,0 +1,139 @@
+name: AWS Personal Account Cleanup
+
+# Account 046372463234 is a personal account, not QAPAQ's. After the Terraform PowerUser stack is
+# destroyed, this removes the QAPAQ leftovers created outside Terraform: AMIs/snapshots/volumes,
+# the Route 53 zones app.jappi.net.pe and secops.qapaq.pe, qapaq log groups, budgets and KMS
+# aliases, and finally the Terraform state bucket. Only qapaq-named resources are touched.
+# execute=false lists; execute=true deletes. Runs only from main.
+
+on:
+  workflow_dispatch:
+    inputs:
+      execute:
+        description: "Delete (true) or only list (false)"
+        type: choice
+        required: true
+        default: "false"
+        options:
+          - "false"
+          - "true"
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: qapaq-secops-aws-poweruser
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: us-east-1
+  STATE_BUCKET: qapaq-tfstate-046372463234-us-east-1
+  ZONES: "app.jappi.net.pe. secops.qapaq.pe."
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Require main
+        run: |
+          [[ "$GITHUB_REF" == refs/heads/main ]] || { echo '::error::Runs only from main.'; exit 1; }
+
+      - name: Configure AWS credentials via OIDC
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: arn:aws:iam::046372463234:role/qapaq-soc-dev-github-terraform
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: qapaq-personal-cleanup-${{ github.run_id }}
+          allowed-account-ids: "046372463234"
+
+      - name: Cleanup
+        shell: bash
+        env:
+          EXECUTE: ${{ inputs.execute }}
+        run: |
+          set -uo pipefail
+          run() { if [[ "$EXECUTE" == true ]]; then echo "DELETE: $*"; "$@" || echo "::warning::failed: $*"; else echo "WOULD: $*"; fi; }
+
+          echo "== Remaining instances (any state except terminated)"
+          aws ec2 describe-instances --filters Name=instance-state-name,Values=pending,running,stopping,stopped \
+            --query 'Reservations[].Instances[].[InstanceId,InstanceType,State.Name,Tags[?Key==`Name`]|[0].Value]' --output text
+
+          echo "== AMIs (qapaq)"
+          for ami in $(aws ec2 describe-images --owners self --query 'Images[?contains(Name, `qapaq`)].ImageId' --output text); do
+            snaps="$(aws ec2 describe-images --image-ids "$ami" --query 'Images[0].BlockDeviceMappings[].Ebs.SnapshotId' --output text)"
+            run aws ec2 deregister-image --image-id "$ami"
+            for s in $snaps; do run aws ec2 delete-snapshot --snapshot-id "$s"; done
+          done
+
+          echo "== Snapshots (qapaq description or Name tag)"
+          for s in $( { aws ec2 describe-snapshots --owner-ids self --query 'Snapshots[?contains(Description, `qapaq`)].SnapshotId' --output text
+              aws ec2 describe-snapshots --owner-ids self --filters Name=tag:Name,Values='qapaq*' --query 'Snapshots[].SnapshotId' --output text; } | tr '\t' '\n' | sort -u); do
+            run aws ec2 delete-snapshot --snapshot-id "$s"
+          done
+
+          echo "== Unattached volumes (qapaq Name tag)"
+          for v in $(aws ec2 describe-volumes --filters Name=status,Values=available Name=tag:Name,Values='qapaq*' --query 'Volumes[].VolumeId' --output text); do
+            run aws ec2 delete-volume --volume-id "$v"
+          done
+
+          echo "== Unassociated Elastic IPs (qapaq Name tag)"
+          for a in $(aws ec2 describe-addresses --filters Name=tag:Name,Values='qapaq*' --query 'Addresses[?AssociationId==null].AllocationId' --output text); do
+            run aws ec2 release-address --allocation-id "$a"
+          done
+
+          echo "== Route 53 zones"
+          for zname in $ZONES; do
+            for zid in $(aws route53 list-hosted-zones-by-name --dns-name "$zname" \
+                --query "HostedZones[?Name=='$zname'].Id" --output text); do
+              zid="${zid##*/}"; echo "zone $zname $zid"
+              changes="$(aws route53 list-resource-record-sets --hosted-zone-id "$zid" --output json \
+                | jq -c --arg apex "$zname" '[.ResourceRecordSets[] | select(.Name != $apex or (.Type != "NS" and .Type != "SOA")) | {Action:"DELETE", ResourceRecordSet:.}]')"
+              n="$(jq length <<<"$changes")"; echo "  records to delete: $n"
+              jq -r '.[].ResourceRecordSet | "  \(.Type) \(.Name)"' <<<"$changes"
+              if [[ "$n" -gt 0 ]]; then
+                run aws route53 change-resource-record-sets --hosted-zone-id "$zid" --change-batch "{\"Changes\":$changes}"
+              fi
+              run aws route53 delete-hosted-zone --id "$zid"
+            done
+          done
+
+          echo "== CloudWatch log groups (qapaq) in every enabled region"
+          for r in $(aws ec2 describe-regions --query 'Regions[].RegionName' --output text); do
+            for g in $(aws logs describe-log-groups --region "$r" --query 'logGroups[?contains(logGroupName, `qapaq`)].logGroupName' --output text 2>/dev/null); do
+              run aws logs delete-log-group --region "$r" --log-group-name "$g"
+            done
+          done
+
+          echo "== Budgets (qapaq)"
+          acct="$(aws sts get-caller-identity --query Account --output text)"
+          for b in $(aws budgets describe-budgets --account-id "$acct" --query 'Budgets[?contains(BudgetName, `qapaq`)].BudgetName' --output text 2>/dev/null); do
+            run aws budgets delete-budget --account-id "$acct" --budget-name "$b"
+          done
+
+          echo "== KMS keys with qapaq aliases (scheduled deletion, 7 days)"
+          for k in $(aws kms list-aliases --query 'Aliases[?contains(AliasName, `qapaq`) && TargetKeyId!=null].TargetKeyId' --output text); do
+            state="$(aws kms describe-key --key-id "$k" --query KeyMetadata.KeyState --output text)"
+            echo "  key $k $state"
+            [[ "$state" == PendingDeletion ]] || run aws kms schedule-key-deletion --key-id "$k" --pending-window-in-days 7
+          done
+
+          echo "== Terraform state bucket (last)"
+          if aws s3api head-bucket --bucket "$STATE_BUCKET" 2>/dev/null; then
+            aws s3api list-object-versions --bucket "$STATE_BUCKET" --query '[Versions[].Key, DeleteMarkers[].Key]' --output text | tr '\t' '\n' | sort | uniq -c
+            if [[ "$EXECUTE" == true ]]; then
+              while :; do
+                batch="$(aws s3api list-object-versions --bucket "$STATE_BUCKET" --max-items 500 --output json \
+                  | jq -c '{Objects: ([(.Versions // [])[], (.DeleteMarkers // [])[]] | map({Key, VersionId})), Quiet: true}')"
+                [[ "$(jq '.Objects | length' <<<"$batch")" -gt 0 ]] || break
+                aws s3api delete-objects --bucket "$STATE_BUCKET" --delete "$batch" >/dev/null
+              done
+            fi
+            run aws s3api delete-bucket --bucket "$STATE_BUCKET"
+          else
+            echo "  $STATE_BUCKET not found"
+          fi
+
+          echo "== Other qapaq buckets still present"
+          aws s3api list-buckets --query 'Buckets[?contains(Name, `qapaq`)].Name' --output text
