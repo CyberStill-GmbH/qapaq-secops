@@ -1,2 +1,34 @@
 # Historical smoke-test fixture injected as SECRET_TOKEN; scoped to its exact finding.
 8ff6c78f2779fc25b05a0355849647a770225a0f:tests/smoke/support.mjs:generic-api-key:6
+# Synthetic Wazuh provider-test credential; scoped to its exact historical finding.
+ec76604a0e5bd7307e048dcce85f123d86bca892:modules/connectors/test/wazuh-security-event.provider.spec.ts:generic-api-key:10
+# Exact historical synthetic test fixtures; no live credentials.
+cbdd0661c45a95d84b4fc67f72920e24ef186623:platform/configuration/src/control-plane/secret-audit.ts:generic-api-key:10
+cbdd0661c45a95d84b4fc67f72920e24ef186623:platform/configuration/src/control-plane/secret-audit.ts:generic-api-key:12
+7e46282ee461f2b9c5b4d73435df4ea41c3ff495:modules/connectors/test/wazuh-gateway.client.spec.ts:generic-api-key:43
+7e46282ee461f2b9c5b4d73435df4ea41c3ff495:modules/connectors/test/wazuh-gateway.client.spec.ts:generic-api-key:126
+7e46282ee461f2b9c5b4d73435df4ea41c3ff495:modules/connectors/test/wazuh-gateway.client.spec.ts:generic-api-key:160
+7e46282ee461f2b9c5b4d73435df4ea41c3ff495:modules/connectors/test/wazuh-gateway.client.spec.ts:generic-api-key:183
+7e46282ee461f2b9c5b4d73435df4ea41c3ff495:platform/configuration/src/testing/secret-lifecycle-provider.contract.ts:generic-api-key:17
+7e46282ee461f2b9c5b4d73435df4ea41c3ff495:platform/configuration/src/testing/secret-lifecycle-provider.contract.ts:generic-api-key:30
+7e46282ee461f2b9c5b4d73435df4ea41c3ff495:platform/configuration/src/testing/secret-lifecycle-provider.contract.ts:generic-api-key:36
+7e46282ee461f2b9c5b4d73435df4ea41c3ff495:platform/configuration/src/testing/secret-lifecycle-provider.contract.ts:generic-api-key:44
+7e46282ee461f2b9c5b4d73435df4ea41c3ff495:platform/configuration/src/testing/secret-lifecycle-provider.contract.ts:generic-api-key:49
+7e46282ee461f2b9c5b4d73435df4ea41c3ff495:platform/configuration/src/testing/secret-lifecycle-provider.contract.ts:generic-api-key:60
+# Public Entra client ID in the temporary demo MFA guard; exact historical false positive, not a credential.
+4ce580b03f5bbcf4147d1730b1f68b35e9047f97:apps/api/src/runtime/secops-runtime.ts:generic-api-key:727
+# Public Go module checksums in the Moby v29 patch; exact findings are Go sum metadata, not credentials.
+79a1964f31fde18d5ba7db1f0eafd0ea3a4366f3:ankay/runtime/shuffle-runtime-moby-v29.patch:generic-api-key:272
+79a1964f31fde18d5ba7db1f0eafd0ea3a4366f3:ankay/runtime/shuffle-runtime-moby-v29.patch:generic-api-key:308
+79a1964f31fde18d5ba7db1f0eafd0ea3a4366f3:ankay/runtime/shuffle-shared-moby-v29.patch:generic-api-key:247
+79a1964f31fde18d5ba7db1f0eafd0ea3a4366f3:ankay/runtime/shuffle-shared-moby-v29.patch:generic-api-key:311
+48529ce74ed2fe5c6492b281252cb33fbe10bb80:ankay/runtime/shuffle-worker-moby-v29.patch:generic-api-key:102
+# False positive: the OpenSearch smoke healthcheck passes a runtime env variable, not a literal password.
+2deecc085522db22f502fce031de52963bb6668e:ankay/runtime/opensearch-smoke.compose.yml:curl-auth-user:10
+# Exact false positives from the KrakenD go-jose/v4 dependency patch commit: public upstream commit SHA, synthetic test-only signing keys, and a public SumDB checksum.
+2923e024c48dc64cca63dce6704eaaa0caf4ee98:platform/gateway/krakend/Dockerfile:generic-api-key:16
+2923e024c48dc64cca63dce6704eaaa0caf4ee98:platform/gateway/krakend/patches/go-auth0-v2.0.1-go-jose-v4.patch:generic-api-key:164
+2923e024c48dc64cca63dce6704eaaa0caf4ee98:platform/gateway/krakend/patches/go-auth0-v2.0.1-go-jose-v4.patch:generic-api-key:174
+2923e024c48dc64cca63dce6704eaaa0caf4ee98:platform/gateway/krakend/patches/go-auth0-v2.0.1-go-jose-v4.patch:generic-api-key:179
+2923e024c48dc64cca63dce6704eaaa0caf4ee98:platform/gateway/krakend/patches/go-auth0-v2.0.1-go-jose-v4.patch:generic-api-key:184
+2923e024c48dc64cca63dce6704eaaa0caf4ee98:platform/gateway/krakend/patches/krakend-jose-v3.0.1-go-jose-v4.patch:generic-api-key:120
