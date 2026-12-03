@@ -216,8 +216,9 @@ jobs:
             # stack (other stacks in the account rely on them), so they are forgotten, not deleted.
             MODE=destroy
             PLAN_ARGS=(-destroy)
+            state_list="$(terraform state list)"
             for addr in 'aws_s3_account_public_access_block.this[0]' 'aws_ebs_encryption_by_default.this[0]'; do
-              if terraform state list | grep -Fxq "$addr"; then
+              if grep -Fxq "$addr" <<<"$state_list"; then
                 terraform state rm -lock-timeout=5m "$addr"
                 echo "Kept in AWS, removed from state: $addr" | tee -a "$GITHUB_STEP_SUMMARY"
               fi
