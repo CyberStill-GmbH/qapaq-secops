@@ -12,6 +12,7 @@
 #      en /source/, con la licencia, para cualquier persona que use Ankay por red.
 #   6. docker build con el Dockerfile oficial de Shuffle. Etiqueta IMAGE_REF (por defecto
 #      ankay-qapaq-frontend:<sha-qapaq>) y deja el código fuente también en OUT_DIR.
+#      ANKAY_SKIP_IMAGE=1 omite la imagen (el nodo PowerUser la construye desde el fuente).
 set -euo pipefail
 OUT_DIR="${1:?uso: build.sh <OUT_DIR> [IMAGE_REF]}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -67,7 +68,7 @@ cat >"$FE/public/source/index.html" <<HTML
 </body></html>
 HTML
 
-if command -v docker >/dev/null 2>&1; then
+if [[ ${ANKAY_SKIP_IMAGE:-0} != 1 ]] && command -v docker >/dev/null 2>&1; then
   docker build --pull -t "$IMAGE_REF" "$FE"
   echo "imagen lista: $IMAGE_REF"
 else

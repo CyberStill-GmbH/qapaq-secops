@@ -87,7 +87,8 @@ services:
     image: opensearchproject/opensearch:3.2.0
     hostname: shuffle-opensearch
     environment:
-      - 'OPENSEARCH_JAVA_OPTS=-Xms3g -Xmx3g'
+      # r6a.large (16 GB) comparte con el indexer de Wazuh (~3,5 GB): 1 GB basta para el volumen de Ankay.
+      - 'OPENSEARCH_JAVA_OPTS=-Xms1g -Xmx1g'
       - bootstrap.memory_lock=true
       - DISABLE_PERFORMANCE_ANALYZER_AGENT_CLI=true
       - cluster.initial_master_nodes=shuffle-opensearch
