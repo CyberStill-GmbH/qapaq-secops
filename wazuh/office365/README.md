@@ -26,6 +26,7 @@ valor de detección y la lista de cuentas de emergencia.
 | `rules/qapaq_office365_rules.xml` | Reglas locales 100502–100530 (rango reservado 100500–100549).                                                     |
 | `lists/qapaq-break-glass.example` | Formato de la lista CDB de cuentas break-glass. En Azure se provisiona por ambiente desde Key Vault como secreto. |
 | `apply-office365.sh`            | Aplica todo de forma idempotente: respalda, valida con `wazuh-analysisd -t`, restaura si falla y reinicia.        |
+| `office365_state.py`            | Siembra el estado del módulo (último escaneo) para el backfill opcional de historia.                              |
 | `tests/`                        | Casos sintéticos para `wazuh-logtest` y su runner.                                                                |
 
 El bundle `.github/workflows/azure-siem-release-bundle.yml` incluye estos archivos fijados
@@ -143,3 +144,25 @@ Management APIs, aplicación, consentimiento de administrador). Graph tiene
 `SecurityEvents.Read.All` (API heredada `/security/alerts`), pero el módulo `ms-graph`
 (`security/alerts_v2`, `security/incidents`) necesita `SecurityAlert.Read.All` y
 `SecurityIncident.Read.All`, que faltan.
+
+## Historia (backfill) y continuidad
+
+La plantilla usa `only_future_events=no` y `curl_max_size=10M`. El módulo `office365` de Wazuh
+guarda, por tenant y suscripción, el último escaneo en
+`/var/ossec/var/wodles/office365-<tenant>-<suscripción>` (8 bytes, `time_t`). Con `no`, tras un
+reinicio continúa desde ese punto; pero **sin archivo de estado arranca "desde ahora"**, así que
+borrar el estado no trae historia. Para traerla, `apply-office365.sh` acepta
+`QAPAQ_O365_BACKFILL_SINCE=<epoch>` y escribe ese instante como último escaneo justo antes del
+reinicio (`office365_state.py`, con respaldo y restauración si el reinicio falla).
+
+`apply-office365-docker.sh` lo expone como `QAPAQ_O365_BACKFILL=1`: siembra desde hace 7 días
+menos 2 h y deja la marca `/opt/qapaq/state/office365-backfill-<tenant>.done`, de modo que las
+siguientes ejecuciones no repiten el backfill ni duplican alertas. `QAPAQ_O365_BACKFILL=force`
+lo repite a propósito. La operación `integrations` de `aws-poweruser-node-ops.yml` lo activa.
+
+Límites: la Management Activity API solo retiene el contenido **unos 7 días**; lo anterior no se
+puede recuperar por esta vía (usar la búsqueda del Unified Audit Log en Purview). Además solo
+devuelve contenido de suscripciones que ya estaban activas en ese período. `/var/ossec/var/wodles`
+no es un volumen persistente en wazuh-docker: si se recrea el contenedor, el módulo vuelve a
+arrancar "desde ahora" y la marca del host impide un segundo backfill (usar `force` si hace falta).
+Verificar tras aplicar con `grep office365 /var/ossec/logs/ossec.log` en el manager.

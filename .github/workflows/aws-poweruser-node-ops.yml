@@ -261,7 +261,7 @@ jobs:
                 grep -v "^${key}=" "$f" > "$f.tmp" || true; printf "%s\n" "$line" >> "$f.tmp"; mv "$f.tmp" "$f"
                 echo "upserted $key"
               done; chmod 600 "$f"; chown root:root "$f"'"'"
-          remote 'sudo bash -c "set -euo pipefail; bash /opt/qapaq/src/wazuh/provider-ingestion/install-qapaq-collectors.sh; bash /opt/qapaq/src/wazuh/office365/apply-office365-docker.sh"'
+          remote 'sudo bash -c "set -euo pipefail; bash /opt/qapaq/src/wazuh/provider-ingestion/install-qapaq-collectors.sh; QAPAQ_O365_BACKFILL=1 bash /opt/qapaq/src/wazuh/office365/apply-office365-docker.sh"'
           rm -rf "$k"
 
       - name: Return the demo admin password encrypted to the requester

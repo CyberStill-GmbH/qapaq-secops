@@ -3,9 +3,12 @@
   <enabled>yes</enabled>
   <!-- La Management Activity API publica contenido con minutos de demora; 1m no adelanta nada y 5m mantiene el consumo bajo. -->
   <interval>5m</interval>
-  <curl_max_size>1M</curl_max_size>
-  <!-- Solo eventos posteriores a la activación: la primera ejecución no reprocesa días de historia. -->
-  <only_future_events>yes</only_future_events>
+  <!-- 10M: las páginas de contenido del backfill (bloques de hasta 24 h) superan con facilidad 1M. -->
+  <curl_max_size>10M</curl_max_size>
+  <!-- no: el módulo continúa desde el último escaneo guardado en var/wodles/office365-TENANT-SUSCRIPCION
+       en lugar de saltar a "ahora" tras un reinicio. Microsoft retiene el contenido ~7 días; el backfill
+       inicial lo siembra apply-office365.sh con QAPAQ_O365_BACKFILL_SINCE (ver README). -->
+  <only_future_events>no</only_future_events>
   <api_auth>
     <tenant_id>__TENANT_ID__</tenant_id>
     <client_id>__CLIENT_ID__</client_id>

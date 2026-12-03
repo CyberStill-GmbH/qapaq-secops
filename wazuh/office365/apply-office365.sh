@@ -21,6 +21,10 @@
 #   QAPAQ_O365_ENABLE_DLP      true | false (por defecto false; requiere ActivityFeed.ReadDlp)
 #   QAPAQ_WAZUH_HOME           por defecto /var/ossec
 #   QAPAQ_APPLY_MODE           apply | render (render solo valida y muestra el bloque, sin tocar nada)
+#   QAPAQ_O365_BACKFILL_SINCE  epoch UTC (opcional, como máximo 7 días atrás). Justo antes del reinicio
+#                              escribe ese instante como último escaneo del módulo para cada suscripción
+#                              (var/wodles/office365-<tenant>-<suscripción>), de modo que al arrancar
+#                              descargue la historia que Microsoft aún retiene. Vacío = no toca el estado.
 set -Eeuo pipefail
 umask 077
 
@@ -29,6 +33,7 @@ readonly WAZUH_HOME="${QAPAQ_WAZUH_HOME:-/var/ossec}"
 readonly MODE="${QAPAQ_APPLY_MODE:-apply}"
 readonly API_TYPE="${QAPAQ_O365_API_TYPE:-commercial}"
 readonly ENABLE_DLP="${QAPAQ_O365_ENABLE_DLP:-false}"
+readonly BACKFILL_SINCE="${QAPAQ_O365_BACKFILL_SINCE:-}"
 readonly RULES_NAME='qapaq_office365_rules.xml'
 readonly LIST_NAME='qapaq-break-glass'
 readonly GUID_PATTERN='^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
@@ -45,6 +50,7 @@ fail() {
 [[ "${QAPAQ_O365_CLIENT_ID:-}" =~ ${GUID_PATTERN} ]] || fail 'QAPAQ_O365_CLIENT_ID no es un GUID.'
 case "${API_TYPE}" in commercial | gcc | gcc-high) ;; *) fail 'QAPAQ_O365_API_TYPE inválido.' ;; esac
 case "${ENABLE_DLP}" in true | false) ;; *) fail 'QAPAQ_O365_ENABLE_DLP debe ser true o false.' ;; esac
+[[ -z "${BACKFILL_SINCE}" || "${BACKFILL_SINCE}" =~ ^[0-9]{9,11}$ ]] || fail 'QAPAQ_O365_BACKFILL_SINCE debe ser un epoch UTC.'
 [[ -f "${SCRIPT_DIR}/rules/${RULES_NAME}" ]] || fail 'no se encontró el archivo de reglas junto al script.'
 
 # Lee un secreto de la fuente declarada y lo escribe en $2 sin pasar por stdout ni argv.
@@ -106,6 +112,11 @@ cp -p "${CONF}" "${backup}/ossec.conf"
 [[ -f "${RULES_TARGET}" ]] && cp -p "${RULES_TARGET}" "${backup}/${RULES_NAME}"
 [[ -f "${LIST_TARGET}" ]] && cp -p "${LIST_TARGET}" "${backup}/${LIST_NAME}"
 [[ -f "${SECRET_TARGET}" ]] && cp -p "${SECRET_TARGET}" "${backup}/client_secret"
+readonly STATE_DIR="${WAZUH_HOME}/var/wodles"
+if [[ -n "${BACKFILL_SINCE}" ]]; then
+  mkdir -p "${backup}/wodles-state"
+  find "${STATE_DIR}" -maxdepth 1 -type f -name 'office365-*' -exec cp -p {} "${backup}/wodles-state/" \; 2>/dev/null || true
+fi
 chmod 700 "${backup}"
 
 restore() {
@@ -114,6 +125,10 @@ restore() {
   if [[ -f "${backup}/${RULES_NAME}" ]]; then cp -p "${backup}/${RULES_NAME}" "${RULES_TARGET}"; else rm -f "${RULES_TARGET}"; fi
   if [[ -f "${backup}/${LIST_NAME}" ]]; then cp -p "${backup}/${LIST_NAME}" "${LIST_TARGET}"; else rm -f "${LIST_TARGET}" "${LIST_TARGET}.cdb"; fi
   if [[ -f "${backup}/client_secret" ]]; then cp -p "${backup}/client_secret" "${SECRET_TARGET}"; else rm -f "${SECRET_TARGET}"; fi
+  if [[ -d "${backup}/wodles-state" ]]; then
+    find "${STATE_DIR}" -maxdepth 1 -type f -name 'office365-*' -delete 2>/dev/null || true
+    find "${backup}/wodles-state" -maxdepth 1 -type f -exec cp -p {} "${STATE_DIR}/" \; 2>/dev/null || true
+  fi
 }
 
 # ---------------------------------------------------------------- 3. Secreto
@@ -186,6 +201,18 @@ if ! "${WAZUH_HOME}/bin/wazuh-analysisd" -t >"${work}/analysisd-test.log" 2>&1; 
   grep -iE 'error|critical' "${work}/analysisd-test.log" | tail -n 20 >&2 || true
   restore
   fail 'wazuh-analysisd rechazó la configuración; se restauró el estado previo.'
+fi
+
+# ------------------------------------------------- 6b. Backfill (opcional, único)
+# Borrar el estado no trae historia: sin estado el módulo arranca "desde ahora". Se escribe un
+# último escaneo antiguo justo antes del reinicio para que el primer escaneo descargue lo retenido.
+if [[ -n "${BACKFILL_SINCE}" ]]; then
+  phase='backfill-state'
+  mapfile -t subscriptions < <(grep -oE '<subscription>[A-Za-z0-9.]+</subscription>' "${work}/office365.xml" |
+    sed -E 's#</?subscription>##g')
+  python3 "${SCRIPT_DIR}/office365_state.py" "${STATE_DIR}" "${QAPAQ_O365_TENANT_ID,,}" "${BACKFILL_SINCE}" \
+    "${subscriptions[@]}" || { restore; fail 'no se pudo sembrar el estado del módulo office365.'; }
+  chown root:wazuh "${STATE_DIR}"/office365-* 2>/dev/null || true
 fi
 
 # -------------------------------------------------------------- 7. Reinicio

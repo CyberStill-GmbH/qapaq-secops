@@ -15,10 +15,10 @@ si la validación o los reinicios fallan, el script restaura `ossec.conf` y `fil
 
 El archivo crudo comienza cuando el cambio queda activo. Los eventos M365 que ya se encuentran en
 `wazuh-alerts-*` siguen visibles y consultables allí; activar archives no los convierte ni los
-duplica retroactivamente. La configuración Office 365 actual usa `only_future_events=yes` para no
-reprocesar actividad anterior. Por ese motivo, este paso no fuerza un replay masivo que pueda crear
-alertas duplicadas. La recuperación de contenido aún disponible en Microsoft (hasta siete días
-desde la notificación de disponibilidad) requiere un procedimiento de replay separado con dedupe
+duplica retroactivamente. La configuración Office 365 usa `only_future_events=no` y un backfill
+único por tenant (hasta siete días, ver [`wazuh/office365/README.md`](../office365/README.md));
+este paso de archives no fuerza ningún replay adicional que pueda crear alertas duplicadas.
+Un replay posterior de contenido aún disponible en Microsoft requiere un procedimiento con dedupe
 por `Id` y prueba controlada antes de habilitarlo.
 
 Una vez que existan documentos archive, crear/seleccionar el patrón de Dashboard `wazuh-archives-*`
