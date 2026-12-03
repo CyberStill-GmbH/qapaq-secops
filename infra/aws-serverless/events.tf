@@ -71,6 +71,9 @@ locals {
   }
 
   scheduled_queues = { for k, q in local.work_queues : k => q if q.schedule != null }
+
+  # SQS solo admite en los valores de etiqueta letras, dígitos, espacios y _ . : / = + - @.
+  sqs_purpose_tag = { for k, q in local.work_queues : k => trimspace(replace(q.purpose, "/[^\\p{L}\\p{N}\\s_.:/=+@-]/", " ")) }
 }
 
 resource "aws_sqs_queue" "dlq" {
@@ -79,7 +82,7 @@ resource "aws_sqs_queue" "dlq" {
   name                      = "${local.name}-${each.key}-dlq"
   sqs_managed_sse_enabled   = true
   message_retention_seconds = 1209600
-  tags                      = { Purpose = "DLQ: ${each.value.purpose}" }
+  tags                      = { Purpose = "DLQ: ${local.sqs_purpose_tag[each.key]}" }
 }
 
 resource "aws_sqs_queue" "work" {
@@ -96,7 +99,7 @@ resource "aws_sqs_queue" "work" {
     maxReceiveCount     = 5
   })
 
-  tags = { Purpose = each.value.purpose }
+  tags = { Purpose = local.sqs_purpose_tag[each.key] }
 }
 
 resource "aws_sqs_queue_redrive_allow_policy" "dlq" {

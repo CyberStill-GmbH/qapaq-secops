@@ -126,6 +126,8 @@ jobs:
              .terraform_version == $tfv and .plan_sha256 == $plan_sha and .review_sha256 == $review_sha' \
             $d/plan-manifest.json >/dev/null || { echo '::error::Plan manifest mismatch.'; exit 1; }
           cp $d/serverless.tfplan serverless.tfplan
+          # Lambda placeholder zips built at plan time (archive_file); the saved plan references them.
+          if [[ -d $d/.build ]]; then mkdir -p .build && cp -a $d/.build/. .build/; fi
 
       - name: Configure AWS credentials via OIDC
         uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
@@ -234,6 +236,8 @@ jobs:
             infra/aws-serverless/serverless.tfplan
             infra/aws-serverless/plan.txt
             infra/aws-serverless/plan-manifest.json
+            infra/aws-serverless/.build/
+          include-hidden-files: true
           if-no-files-found: error
           retention-days: 1
 
