@@ -42,11 +42,8 @@ resource "azurerm_resource_group" "state" {
   }
 }
 
-# Time-bound exception: the owner authorized a public endpoint for GitHub-hosted
-# runners. The data plane still requires Entra ID/RBAC; anonymous blobs and
-# shared keys stay disabled. Reassess before expiry and prefer private networking
-# if a runner with controlled egress becomes available.
-#trivy:ignore:AZU-0012:exp:2026-11-20
+# The bootstrap is fail-closed. Add only fixed, approved runner egress CIDRs
+# through state_allowed_cidrs; an empty list leaves the state endpoint unreachable.
 resource "azurerm_storage_account" "state" {
   name                            = var.state_storage_account_name
   resource_group_name             = azurerm_resource_group.state.name
@@ -61,10 +58,9 @@ resource "azurerm_storage_account" "state" {
   default_to_oauth_authentication = true
   allow_nested_items_to_be_public = false
   network_rules {
-    # Public endpoint supports GitHub-hosted runners with dynamic egress.
-    # Data access still requires Entra ID RBAC: shared keys and anonymous blobs are disabled.
-    default_action = "Allow"
+    default_action = "Deny"
     bypass         = ["AzureServices"]
+    ip_rules       = var.state_allowed_cidrs
   }
   blob_properties {
     versioning_enabled = true

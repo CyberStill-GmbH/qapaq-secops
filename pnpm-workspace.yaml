@@ -5,7 +5,15 @@ packages:
   - packages/*
 
 overrides:
+  '@stablelib/ed25519@<=2.0.2': ^2.1.0
+  '@vitest/mocker@>=5.0.0-beta.1 <5.0.3': ^5.0.3
+  '@vitest/mocker@>=5.0.0-rc.2 <5.0.3': ^5.0.3
   deepmerge-ts: 8.0.2
+  effect@<=3.22.0: ^3.22.1
+  fastify@>=5.12.2 <5.12.6: ^5.12.6
+  glob@>=9.0.0 <13.0.7: ^13.0.7
+  minimatch@>=7.0.0 <11.0.1: ^11.0.1
+  minimatch@>=7.4.0 <=11.0.7: ^11.0.8
   mysql2: 3.24.4
   source-map-js: 1.2.2
   undici: 8.12.2
