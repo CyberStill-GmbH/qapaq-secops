@@ -102,7 +102,7 @@ describe('renderLoginPage', () => {
     expect(html).toContain('autocomplete="current-password"');
     expect(html).toContain('name="returnTo" value="/dash/app/home?x=1"');
     // El destino viaja codificado en la URL de Entra y escapado en el campo oculto.
-    expect(html).toContain('Bienvenido a QAPAQ SecOps');
+    expect(html).toContain('Inicia sesión en tu cuenta');
   });
 
   it('la contraseña nunca se escribe en la página ni viaja por la URL', () => {
@@ -166,12 +166,13 @@ describe('renderLoginPage', () => {
 
   it('usa la ilustración y la paleta de marca', () => {
     const html = renderLoginPage({ ...base, nextUrl: '/dash/app/home', notice: clean });
-    expect(html).toContain('/dash/ui/qapaq/qapaq_login_hero.webp');
-    expect(html).not.toContain('qapaq_login_hero_sm.webp');
-    expect(html).toContain('.login-hero{display:none}');
+    expect(html).toContain('/dash/ui/qapaq/qapaq_analyst.webp');
+    expect(html).toContain('/dash/ui/qapaq/qapaq_q_mask.png');
+    expect(html).toContain('/dash/ui/qapaq/qapaq_analyst_hair_mask.png');
+    expect(html).toContain('.brand-panel{display:none}');
     expect(html).toContain('--qapaq-black:#080808');
     expect(html).toContain('--qapaq-amber:#c49a5a');
-    expect(html).toContain('/dash/ui/qapaq/qapaq-head-mark.webp');
+    expect(html).toContain('/dash/ui/qapaq/qapaq_mark_on_dark.svg');
   });
 
   it('muestra el mensaje público del catálogo como alerta, nunca el código crudo', () => {

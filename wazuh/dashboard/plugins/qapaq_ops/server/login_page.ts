@@ -381,6 +381,17 @@ export function renderLoginPage(options: LoginPageOptions): string {
     <div class="hero-fade"></div>
     <div class="hero-grain"></div>
     <img class="hero-analyst" src="${brand}/qapaq_analyst.webp" alt="">
+    <img class="hero-analyst hero-hair" src="${brand}/qapaq_analyst.webp" alt="">
+    <svg class="hero-defs" width="0" height="0" focusable="false">
+      <filter id="qapaq-hair-wind" x="-4%" y="-4%" width="108%" height="108%" color-interpolation-filters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency="0.005 0.016" numOctaves="2" seed="7" result="noise"/>
+        <feOffset in="noise" result="wind">
+          <animate attributeName="dx" values="0;46;0" dur="9s" repeatCount="indefinite" calcMode="spline" keyTimes="0;0.5;1" keySplines=".45 0 .55 1;.45 0 .55 1"/>
+          <animate attributeName="dy" values="0;-28;0" dur="6.5s" repeatCount="indefinite" calcMode="spline" keyTimes="0;0.5;1" keySplines=".45 0 .55 1;.45 0 .55 1"/>
+        </feOffset>
+        <feDisplacementMap in="SourceGraphic" in2="wind" scale="13" xChannelSelector="R" yChannelSelector="G"/>
+      </filter>
+    </svg>
     <svg class="login-glass-mark" viewBox="0 0 447 447" focusable="false">
       <defs>
         <linearGradient id="qapaq-glass-fill" x1="0%" y1="52%" x2="100%" y2="45%">
@@ -390,6 +401,7 @@ export function renderLoginPage(options: LoginPageOptions): string {
           <stop offset="100%" stop-color="#fff0d1" stop-opacity="0.19"/>
         </linearGradient>
         <linearGradient id="qapaq-glass-reflection" x1="24%" y1="100%" x2="82%" y2="0%">
+          <animateTransform attributeName="gradientTransform" type="translate" values="-0.8 0.4;0.8 -0.4;0.8 -0.4" keyTimes="0;0.4;1" dur="7s" begin="1.8s" repeatCount="indefinite" calcMode="spline" keySplines=".4 0 .2 1;0 0 1 1"/>
           <stop offset="0%" stop-color="#fff8e9" stop-opacity="0"/>
           <stop offset="54%" stop-color="#fff8e9" stop-opacity="0"/>
           <stop offset="61%" stop-color="#fff8e9" stop-opacity="0.035"/>

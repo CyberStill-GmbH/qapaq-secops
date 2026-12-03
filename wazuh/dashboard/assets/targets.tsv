@@ -57,6 +57,9 @@ svg/qapaq_mark_on_dark.svg	plugins	plugins/main/public/assets/images/themes/dark
 svg/qapaq_mark_on_light.svg	plugins	plugins/main/public/assets/images/themes/light/icon.svg
 wazuh-app/logo_reports.png	plugins	plugins/main/public/assets/images/logo_reports.png
 images/qapaq_login_hero.webp	dashboard	src/core/server/core_app/assets/qapaq/qapaq_login_hero.webp
+images/qapaq_analyst.webp	dashboard	src/core/server/core_app/assets/qapaq/qapaq_analyst.webp
+images/qapaq_q_mask.png	dashboard	src/core/server/core_app/assets/qapaq/qapaq_q_mask.png
+images/qapaq_analyst_hair_mask.png	dashboard	src/core/server/core_app/assets/qapaq/qapaq_analyst_hair_mask.png
 images/qapaq-qapaqzito.webp	dashboard	src/core/server/core_app/assets/qapaq/qapaq-qapaqzito.webp
 images/qapaq-ai-analyst-qapaqzito.webp	dashboard	src/core/server/core_app/assets/qapaq/qapaq-ai-analyst-qapaqzito.webp
 images/qapaq-ai-analyst-qapaqzito-160.webp	dashboard	src/core/server/core_app/assets/qapaq/qapaq-ai-analyst-qapaqzito-160.webp

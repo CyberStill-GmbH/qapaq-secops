@@ -27,7 +27,7 @@ export const LOGIN_THEME = `:root{
 }
 *{box-sizing:border-box}
 html,body{min-height:100%;margin:0}
-body{background:var(--qapaq-black);color:var(--qapaq-ink);font-family:var(--font-sans);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+body{overflow-x:hidden;background:var(--qapaq-black);color:var(--qapaq-ink);font-family:var(--font-sans);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 h1,h2,p{margin:0}
 a{color:inherit}
 img,svg{display:block;max-width:100%}
@@ -83,7 +83,10 @@ img,svg{display:block;max-width:100%}
 .hero-fade{position:absolute;inset:0;z-index:10;pointer-events:none;opacity:.8;background:linear-gradient(to bottom,#000,transparent,#000)}
 .hero-grain{position:absolute;inset:0;z-index:20;pointer-events:none;mix-blend-mode:overlay;opacity:.07;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
 .hero-analyst{position:absolute;right:2%;bottom:0;z-index:5;width:auto;height:min(82%,760px);max-width:70%;object-fit:contain;object-position:bottom;opacity:.92;pointer-events:none;-webkit-mask-image:linear-gradient(90deg,transparent 0%,#000 25%,#000 92%,transparent 100%);mask-image:linear-gradient(90deg,transparent 0%,#000 25%,#000 92%,transparent 100%)}
-.login-glass-mark{position:absolute;top:50%;left:-18%;z-index:10;width:auto;height:88%;max-width:none;pointer-events:none;transform:translateY(-50%);filter:drop-shadow(0 5px 14px rgb(0 0 0 / 62%)) drop-shadow(0 0 1px rgb(255 255 255 / 20%));animation:login-mark-relight 1700ms var(--ease-out) 100ms both}
+.login-glass-mark{position:absolute;top:50%;left:-18%;z-index:10;width:auto;height:88%;max-width:none;pointer-events:none;transform:translateY(-50%);filter:drop-shadow(0 5px 14px rgb(0 0 0 / 62%)) drop-shadow(0 0 1px rgb(255 255 255 / 20%));animation:login-mark-relight 1700ms var(--ease-out) 100ms both,login-mark-breathe 6s ease-in-out 2.2s infinite}
+.hero-hair{z-index:6;filter:url(#qapaq-hair-wind);-webkit-mask-image:url(__UI__/qapaq_analyst_hair_mask.png),linear-gradient(90deg,transparent 0%,#000 25%,#000 92%,transparent 100%);mask-image:url(__UI__/qapaq_analyst_hair_mask.png),linear-gradient(90deg,transparent 0%,#000 25%,#000 92%,transparent 100%);-webkit-mask-size:contain,100% 100%;mask-size:contain,100% 100%;-webkit-mask-position:bottom,center;mask-position:bottom,center;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-composite:source-in;mask-composite:intersect}
+.hero-defs{position:absolute;width:0;height:0;overflow:hidden}
+@keyframes login-mark-breathe{0%,100%{filter:drop-shadow(0 5px 14px rgb(0 0 0 / 62%)) drop-shadow(0 0 1px rgb(255 255 255 / 20%)) brightness(.9)}50%{filter:drop-shadow(0 5px 14px rgb(0 0 0 / 62%)) drop-shadow(0 0 12px rgb(255 229 190 / 22%)) brightness(1.15)}}
 
 @keyframes login-enter{0%{filter:blur(6px);opacity:0;transform:translateY(12px)}72%,100%{filter:blur(0);opacity:1;transform:translateY(0)}}
 @keyframes login-light-flash{0%,100%{opacity:0;transform:translateX(18%)}18%{opacity:.9}54%{opacity:.36;transform:translateX(-5%)}}
@@ -106,5 +109,5 @@ img,svg{display:block;max-width:100%}
 .qapaqLoginSplash{position:fixed;inset:0;z-index:100000;display:grid;place-items:center;background:var(--qapaq-black);pointer-events:none;animation:qapaqLoginSplashOut 1600ms ease-out forwards}
 .qapaqLoginSplash img{width:min(28vh,180px);max-width:70vw;height:auto}
 @keyframes qapaqLoginSplashOut{0%,75%{opacity:1;visibility:visible}100%{opacity:0;visibility:hidden}}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}.brand-panel::after{opacity:0}.qapaqLoginSplash{display:none}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}.brand-panel::after{opacity:0}.hero-hair{display:none}.qapaqLoginSplash{display:none}}
 `;
