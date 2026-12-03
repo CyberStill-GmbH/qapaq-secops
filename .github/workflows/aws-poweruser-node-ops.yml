@@ -5,6 +5,8 @@ name: AWS PowerUser Node Ops
 # IAM resources are needed. Runs only from main.
 # - inspect: read-only host health (memory, disk, containers, last deploy log tail).
 # - ship:    official deploy (infra/aws-poweruser/scripts/ship.sh) of this commit to the node.
+# - respond: Ankay (Shuffle + SSO bridge) on the node: builds the frontend source (ankay/build.sh)
+#            here and runs deploy-respond.sh there. Needs a prior ship; later ships keep Ankay up.
 
 on:
   workflow_dispatch:
@@ -17,6 +19,7 @@ on:
         options:
           - inspect
           - ship
+          - respond
       entra_from_github:
         description: "ship: send the ENTRA_CLIENT_SECRET repository secret to the node (only if the node lacks one)"
         type: choice
@@ -182,6 +185,43 @@ jobs:
           fi
           bash infra/aws-poweruser/scripts/ship.sh
           rm -f .env
+
+      - name: Set up Node.js (Ankay codemod)
+        if: inputs.operation == 'respond'
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24.21.0
+
+      - name: Build the Ankay frontend source
+        if: inputs.operation == 'respond'
+        shell: bash
+        run: |
+          set -euo pipefail
+          corepack enable
+          pnpm install --frozen-lockfile --filter qapaq-secops
+          ANKAY_SKIP_IMAGE=1 bash ankay/build.sh "$RUNNER_TEMP/ankay-build"
+          mapfile -t sources < <(find "$RUNNER_TEMP/ankay-build" -maxdepth 1 -type f -name 'ankay-qapaq-frontend-source-*.tar.gz')
+          [[ "${#sources[@]}" == 1 ]] || { echo '::error::Expected one Ankay source bundle.'; exit 1; }
+          tar -tzf "${sources[0]}" | grep -Fxq 'LICENSE'
+          mv "${sources[0]}" "$RUNNER_TEMP/frontend-source.tar.gz"
+          ls -l "$RUNNER_TEMP/frontend-source.tar.gz"
+
+      - name: Deploy Ankay on the node
+        if: inputs.operation == 'respond'
+        shell: bash
+        env:
+          IID: ${{ steps.node.outputs.id }}
+          AZ: ${{ steps.node.outputs.az }}
+        run: |
+          set -euo pipefail
+          k="$(mktemp -d)"; ssh-keygen -q -t ed25519 -N '' -f "$k/id" -C "qapaq-ops-$GITHUB_RUN_ID"
+          remote() {
+            aws ec2-instance-connect send-ssh-public-key --instance-id "$IID" --availability-zone "$AZ"               --instance-os-user ubuntu --ssh-public-key "file://$k/id.pub" --query Success --output text >/dev/null
+            ssh -i "$k/id" -o StrictHostKeyChecking=accept-new -o ConnectTimeout=60 -o ServerAliveInterval=30               -o "ProxyCommand=aws ec2-instance-connect open-tunnel --instance-id $IID --region $AWS_REGION"               "ubuntu@$IID" "$@"
+          }
+          remote 'sudo bash -c "install -d -m 0755 /opt/qapaq/respond && cat > /opt/qapaq/respond/frontend-source.tar.gz"'             < "$RUNNER_TEMP/frontend-source.tar.gz"
+          remote "sudo SOC_HOSTNAME=$SOC_HOSTNAME bash /opt/qapaq/src/infra/aws-poweruser/scripts/deploy-respond.sh"
+          rm -rf "$k"
 
       - name: Public health check
         shell: bash
