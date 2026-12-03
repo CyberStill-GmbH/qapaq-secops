@@ -171,6 +171,99 @@ $qapaqInvAccent: linear-gradient(#c49a5a, #c49a5a);
   overflow-wrap: anywhere;
 }
 
+.qapaqInvestigationChart {
+  margin: $ouiSizeM 0;
+  padding: $ouiSizeM;
+  border: 1px solid $ouiBorderColor;
+  border-radius: 10px;
+  background: $ouiColorEmptyShade;
+}
+
+.qapaqInvestigationChart__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: $ouiSizeM;
+  margin-bottom: $ouiSizeM;
+
+  > div:first-child {
+    display: grid;
+    gap: 2px;
+  }
+
+  strong {
+    color: $ouiTitleColor;
+    font-size: $ouiFontSizeS;
+  }
+
+  span {
+    color: $ouiTextSubduedColor;
+    font-size: $ouiFontSizeXS;
+  }
+
+  @media (max-width: $qapaqInvMobile) {
+    flex-direction: column;
+  }
+}
+
+.qapaqInvestigationChart__plot {
+  display: grid;
+  gap: $ouiSizeXS;
+}
+
+.qapaqInvestigationChart__series {
+  display: grid;
+  grid-template-columns: minmax(100px, 150px) minmax(0, 1fr) 38px;
+  align-items: center;
+  gap: $ouiSizeS;
+  font-size: $ouiFontSizeXS;
+
+  > span:first-child {
+    overflow: hidden;
+    color: $ouiTextSubduedColor;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.qapaqInvestigationChart__bars {
+  display: flex;
+  height: 32px;
+  align-items: flex-end;
+  gap: 2px;
+  border-bottom: 1px solid $ouiBorderColor;
+}
+
+.qapaqInvestigationChart__bar {
+  display: block;
+  flex: 1 1 0;
+  min-width: 2px;
+  border-radius: 2px 2px 0 0;
+  cursor: help;
+
+  &:focus-visible {
+    outline: 2px solid $ouiColorPrimary;
+    outline-offset: 1px;
+  }
+}
+
+.qapaqInvestigationChart__series > strong {
+  text-align: right;
+}
+
+.qapaqInvestigationChart__axis {
+  display: flex;
+  justify-content: space-between;
+  gap: $ouiSizeS;
+  margin-top: $ouiSizeXS;
+  color: $ouiTextSubduedColor;
+  font-size: $ouiFontSizeXS;
+
+  span:nth-child(2) {
+    text-align: center;
+  }
+}
+
 .qapaqCard {
   border-radius: 14px;
 }

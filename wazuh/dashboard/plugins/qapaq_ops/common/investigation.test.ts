@@ -82,6 +82,32 @@ describe('entidades de un evento de wazuh-alerts-*', () => {
     expect(extractEntities(source).map(entityKey)).toEqual(['host:web-01', 'ip:10.0.0.5']);
   });
 
+  it('permite investigar Cato y Sophos usando sus equipos, usuarios e IPs reales', () => {
+    const source = {
+      agent: { id: '000', name: 'wazuh.manager' },
+      data: {
+        dhost: 'LAPTOP-22',
+        suser: 'ana@example.test',
+        src: '198.51.100.22',
+        cato: {
+          account_id: '12345',
+          fields: { src_ip: '198.51.100.22', dest_ip: '10.0.0.20', dest_host_name: 'srv-20' },
+        },
+      },
+    };
+    expect(extractEntities(source).map(entityKey)).toEqual([
+      'host:LAPTOP-22',
+      'host:srv-20',
+      'user:ana@example.test',
+      'ip:198.51.100.22',
+      'ip:10.0.0.20',
+      'account:12345',
+    ]);
+    expect(entityClauses([{ kind: 'ip', value: '10.0.0.20' }])).toContainEqual({
+      term: { 'data.cato.fields.dest_ip': '10.0.0.20' },
+    });
+  });
+
   it('valida las claves de pivote', () => {
     expect(parseEntityKey('ip:2001:db8::1')).toEqual({ kind: 'ip', value: '2001:db8::1' });
     expect(parseEntityKey('ip:no-es-ip')).toBeNull();
@@ -91,11 +117,15 @@ describe('entidades de un evento de wazuh-alerts-*', () => {
   });
 
   it('consulta todos los campos de cada entidad (Indexer y KQL)', () => {
-    expect(entityClauses([{ kind: 'zone', value: 'qapaq.pe' }])).toEqual([
-      { term: { 'data.cloudflare.zone_name': 'qapaq.pe' } },
-      { term: { 'data.cloudflare.audit.zone_name': 'qapaq.pe' } },
+    expect(entityClauses([{ kind: 'account', value: '12345' }])).toEqual([
+      { term: { 'data.aws.account': '12345' } },
+      { term: { 'data.cato.account_id': '12345' } },
+      { term: { 'data.customer_id': '12345' } },
+      { term: { 'data.cloudflare.account_id': '12345' } },
     ]);
-    expect(entityKql([{ kind: 'project', value: 'a"b' }])).toBe('data.snyk.project.name:"a\\"b"');
+    expect(entityKql([{ kind: 'account', value: '12345' }])).toBe(
+      'data.aws.account:"12345" or data.cato.account_id:"12345" or data.customer_id:"12345" or data.cloudflare.account_id:"12345"',
+    );
   });
 });
 

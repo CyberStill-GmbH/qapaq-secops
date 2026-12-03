@@ -150,6 +150,9 @@ resource "aws_s3_bucket_ownership_controls" "alb_logs" {
   }
 }
 
+# AWS limita los logs de Application Load Balancer a SSE-S3; SSE-KMS haría fallar la entrega.
+# Revalidar si ELB amplía sus opciones de cifrado antes de esta fecha.
+#trivy:ignore:AVD-AWS-0132:exp:2027-01-03
 resource "aws_s3_bucket_server_side_encryption_configuration" "alb_logs" {
   bucket = aws_s3_bucket.alb_logs.id
   rule {
@@ -206,6 +209,9 @@ resource "aws_s3_bucket_policy" "alb_logs" {
 
 # --- ALB ---------------------------------------------------------------------
 
+# El servicio debe aceptar analistas por Internet; ACM/TLS y WAF protegen este edge público.
+# Revalidar el diseño de acceso antes de esta fecha.
+#trivy:ignore:AVD-AWS-0053:exp:2027-01-03
 resource "aws_lb" "soc" {
   name                       = "${var.name}-alb"
   load_balancer_type         = "application"

@@ -1,0 +1,16 @@
+{
+  "approved": {
+    "dae7b3594cd00de1971b0108a4df1b03b15d91bf:apps/api/test/assistant-mcp.spec.ts:generic-api-key:98": "Historical synthetic test fixture; no provider credential is used.",
+    "dae7b3594cd00de1971b0108a4df1b03b15d91bf:apps/api/test/assistant-anthropic.spec.ts:generic-api-key:106": "Historical synthetic test fixture; no provider credential is used.",
+    "dae7b3594cd00de1971b0108a4df1b03b15d91bf:apps/api/test/assistant-anthropic.spec.ts:jwt:58": "Historical synthetic test token used only by a unit test.",
+    "dae7b3594cd00de1971b0108a4df1b03b15d91bf:apps/api/test/assistant-anthropic.spec.ts:aws-access-token:59": "Historical synthetic test fixture; no AWS credential is used.",
+    "dae7b3594cd00de1971b0108a4df1b03b15d91bf:apps/api/test/assistant-anthropic.spec.ts:aws-access-token:69": "Historical synthetic test fixture; no AWS credential is used.",
+    "dae7b3594cd00de1971b0108a4df1b03b15d91bf:apps/api/test/analyst-model.spec.ts:generic-api-key:24": "Historical synthetic test fixture; no provider credential is used.",
+    "dae7b3594cd00de1971b0108a4df1b03b15d91bf:apps/api/test/ingestion-static-token.spec.ts:generic-api-key:17": "Historical synthetic test fixture; no deployed ingestion token is used.",
+    "dae7b3594cd00de1971b0108a4df1b03b15d91bf:apps/api/test/correlator.spec.ts:generic-api-key:17": "Historical synthetic test fixture; no correlator credential is used.",
+    "dae7b3594cd00de1971b0108a4df1b03b15d91bf:apps/api/test/correlator.spec.ts:generic-api-key:161": "Historical synthetic test fixture; no correlator credential is used.",
+    "dae7b3594cd00de1971b0108a4df1b03b15d91bf:infra/local/edge/apply-indexer-security.sh:curl-auth-user:87": "Historical shell command passes runtime variables; it contains no credential value.",
+    "dae7b3594cd00de1971b0108a4df1b03b15d91bf:platform/configuration/test/ingestion-config.spec.ts:generic-api-key:53": "Historical synthetic test fixture; no deployed ingestion token is used.",
+    "dae7b3594cd00de1971b0108a4df1b03b15d91bf:platform/configuration/test/ingestion-config.spec.ts:generic-api-key:96": "Historical synthetic test fixture; no deployed ingestion token is used."
+  }
+}

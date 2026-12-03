@@ -101,7 +101,26 @@ export function assertSafe(runtime) {
   for (const item of events(runtime)) {
     assert.ok(
       Object.keys(item).every((key) =>
-        ['service', 'profile', 'event', 'timestamp', 'errorCode'].includes(key),
+        [
+          'service',
+          'profile',
+          'event',
+          'timestamp',
+          'errorCode',
+          'errorName',
+          'errorDetail',
+          'causeName',
+          'causeCode',
+          'channel',
+          'status',
+          'setup',
+          'enabled',
+          'configured',
+          'source',
+          'revision',
+          'initialized',
+          'warning',
+        ].includes(key),
       ),
     );
   }

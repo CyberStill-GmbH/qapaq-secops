@@ -94,17 +94,90 @@ function SourcesContent() {
           {health.data.sources.length === 0 ? (
             <EmptyLine>No hay fuentes configuradas para este tenant.</EmptyLine>
           ) : (
-            <EuiFlexGrid columns={2} gutterSize="m" responsive>
-              {health.data.sources.map((source) => (
-                <EuiFlexItem key={`${source.sourceId}:${source.dataset}`}>
-                  <SourceCard source={source} />
-                </EuiFlexItem>
-              ))}
-            </EuiFlexGrid>
+            <>
+              <SourceActivityChart sources={health.data.sources} />
+              <EuiSpacer size="m" />
+              <EuiFlexGrid columns={2} gutterSize="m" responsive>
+                {health.data.sources.map((source) => (
+                  <EuiFlexItem key={`${source.sourceId}:${source.dataset}`}>
+                    <SourceCard source={source} />
+                  </EuiFlexItem>
+                ))}
+              </EuiFlexGrid>
+            </>
           )}
         </>
       )}
     </QapaqPage>
+  );
+}
+
+/** Comparación visual de resultados del último sondeo, con recuentos medidos por la API. */
+export function SourceActivityChart({ sources }: { sources: readonly SourceHealth[] }) {
+  const rows = sources
+    .filter((source) => source.processing)
+    .map((source) => ({ source, value: source.processing! }))
+    .sort((left, right) => right.value.recordsSeen - left.value.recordsSeen);
+  if (rows.length === 0) return null;
+  const max = Math.max(
+    1,
+    ...rows.flatMap(({ value }) => [
+      value.recordsSeen,
+      value.normalized ?? 0,
+      value.promoted,
+      value.quarantined,
+    ]),
+  );
+  const series = [
+    { key: 'recordsSeen', label: 'Recibidos', color: '#718096' },
+    { key: 'normalized', label: 'Normalizados', color: '#4c9a78' },
+    { key: 'promoted', label: 'Alertas', color: '#c49a5a' },
+    { key: 'quarantined', label: 'Cuarentena', color: '#c45a5a' },
+  ] as const;
+  return (
+    <EuiPanel hasBorder paddingSize="m" className="qapaqCard qapaqSourceAnalytics">
+      <EuiTitle size="xs">
+        <h2>Actividad del último sondeo</h2>
+      </EuiTitle>
+      <EuiText size="xs" color="subdued">
+        <p>
+          Recuentos reales del sondeo más reciente por fuente; la escala común facilita comparar.
+        </p>
+      </EuiText>
+      <div className="qapaqSourceAnalytics__legend" aria-label="Series del gráfico">
+        {series.map((item) => (
+          <span key={item.key}>
+            <i style={{ backgroundColor: item.color }} aria-hidden="true" /> {item.label}
+          </span>
+        ))}
+      </div>
+      <div className="qapaqSourceAnalytics__rows" role="list" aria-label="Eventos por fuente">
+        {rows.map(({ source, value }) => (
+          <div
+            key={`${source.sourceId}:${source.dataset}`}
+            className="qapaqSourceAnalytics__row"
+            role="listitem"
+            aria-label={`${source.displayName}: ${value.recordsSeen} recibidos, ${value.normalized ?? 'sin dato'} normalizados, ${value.promoted} alertas, ${value.quarantined} en cuarentena`}
+          >
+            <span className="qapaqSourceAnalytics__name">{source.displayName}</span>
+            <div className="qapaqSourceAnalytics__bars">
+              {series.map((item) => {
+                const count = value[item.key] ?? 0;
+                return (
+                  <span className="qapaqSourceAnalytics__barLine" key={item.key}>
+                    <span
+                      className="qapaqSourceAnalytics__bar"
+                      style={{ width: `${(count / max) * 100}%`, backgroundColor: item.color }}
+                    />
+                    <span className="qapaqTabular">{value[item.key] === null ? '—' : count}</span>
+                  </span>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
+    </EuiPanel>
   );
 }
 
@@ -241,7 +314,10 @@ export function ProcessingSummary({ processing }: { processing: SourceHealth['pr
               },
               { title: 'Duplicados', description: processingCount(processing.duplicates) },
               { title: 'Sin promoción', description: processingCount(processing.notPromoted) },
-              { title: 'Bajo umbral QAPAQ', description: processingCount(processing.belowThreshold) },
+              {
+                title: 'Bajo umbral QAPAQ',
+                description: processingCount(processing.belowThreshold),
+              },
               {
                 title: 'Suprimidos por política',
                 description: processingCount(processing.suppressed),

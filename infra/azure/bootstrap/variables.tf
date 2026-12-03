@@ -85,6 +85,17 @@ variable "state_storage_account_name" {
   }
 }
 
+variable "state_allowed_cidrs" {
+  description = "Optional fixed egress CIDRs allowed to reach the private-by-default Terraform state endpoint. Empty denies public network access."
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition     = alltrue([for cidr in var.state_allowed_cidrs : can(cidrnetmask(cidr))])
+    error_message = "Every state_allowed_cidrs entry must be a valid IPv4 CIDR."
+  }
+}
+
 variable "state_container_name" {
   description = "Private blob container for Terraform state."
   type        = string

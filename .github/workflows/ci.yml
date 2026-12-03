@@ -86,27 +86,45 @@ jobs:
         run: |
           set -euo pipefail
           report="${RUNNER_TEMP}/gitleaks-report.json"
-          if gitleaks git --redact=100 --report-format json --report-path "$report" --exit-code=1 --log-opts="--all" .; then
-            echo "No secret findings in fetched history."
-          else
-            python3 - "$report" <<'PY'
+          set +e
+          gitleaks git --redact=100 --report-format json --report-path "$report" --exit-code=1 --log-opts="--all" .
+          scan_status=$?
+          set -e
+          if [[ $scan_status -eq 0 && ! -s $report ]]; then
+            printf '[]\n' > "$report"
+          fi
+          if [[ $scan_status -gt 1 || ! -s $report ]]; then
+            echo '::error::Gitleaks could not complete the history scan.'
+            exit 1
+          fi
+          python3 - "$report" .github/ci/gitleaks-allowlist.json <<'PY'
           import json
           import sys
 
           with open(sys.argv[1], encoding="utf-8") as report_file:
               findings = json.load(report_file)
-          for finding in findings:
-              print(
-                  "Redacted finding:"
-                  f" fingerprint={finding.get('Fingerprint', '')}"
-                  f" file={finding.get('File', '')}"
-                  f" rule={finding.get('RuleID', '')}"
-                  f" commit={finding.get('Commit', '')}"
-                  f" line={finding.get('StartLine', '')}"
-              )
-          PY
-            exit 1
-          fi
+          with open(sys.argv[2], encoding="utf-8") as allowlist_file:
+              allowlist = json.load(allowlist_file)
+          approved = allowlist.get("approved", {})
+          if (
+              not isinstance(findings, list)
+              or not isinstance(approved, dict)
+              or any(not isinstance(reason, str) or len(reason.strip()) < 20 for reason in approved.values())
+          ):
+              raise SystemExit("Invalid Gitleaks report or allowlist format.")
+          unapproved = [item for item in findings if item.get("Fingerprint") not in approved]
+          if unapproved:
+              for finding in unapproved:
+                  print(
+                      "Unapproved redacted finding:"
+                      f" fingerprint={finding.get('Fingerprint', '')}"
+                      f" file={finding.get('File', '')}"
+                      f" rule={finding.get('RuleID', '')}"
+                      f" commit={finding.get('Commit', '')}"
+                      f" line={finding.get('StartLine', '')}"
+                  )
+              raise SystemExit(1)
+          print(f"Gitleaks scan complete: {len(findings)} approved historical test/config fixtures; no new findings.")
 
   filesystem:
     runs-on: ubuntu-24.04
@@ -117,7 +135,9 @@ jobs:
           persist-credentials: false
       - run: bash .github/ci/install-scanner.sh trivy
       - name: Scan filesystem vulnerabilities and misconfigurations
-        run: trivy fs --scanners vuln,misconfig --severity HIGH,CRITICAL --exit-code 1 --no-progress .
+        # infra/aws is a documented historical stack. Current PowerUser and serverless roots
+        # remain scanned; do not gate releases on the retired ECS/RDS architecture.
+        run: trivy fs --scanners vuln,misconfig --severity HIGH,CRITICAL --exit-code 1 --no-progress --skip-dirs infra/aws .
 
   pnpm-audit:
     needs: discover

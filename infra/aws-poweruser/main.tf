@@ -25,6 +25,60 @@ resource "aws_kms_key" "data" {
   deletion_window_in_days = 7
 }
 
+# CloudTrail escribe logs SSE-KMS a este bucket. Mantener la delegación de la cuenta y limitar
+# la clave al trail concreto mediante SourceArn y EncryptionContext.
+data "aws_iam_policy_document" "data_key" {
+  statement {
+    sid       = "EnableAccountAdministration"
+    actions   = ["kms:*"]
+    resources = ["*"]
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::${data.aws_caller_identity.current.account_id}:root"]
+    }
+  }
+
+  statement {
+    sid       = "AllowCloudTrailGenerateDataKey"
+    actions   = ["kms:GenerateDataKey*"]
+    resources = ["*"]
+    principals {
+      type        = "Service"
+      identifiers = ["cloudtrail.amazonaws.com"]
+    }
+    condition {
+      test     = "StringEquals"
+      variable = "aws:SourceArn"
+      values   = ["arn:aws:cloudtrail:${var.aws_region}:${data.aws_caller_identity.current.account_id}:trail/${var.name}-eventbridge"]
+    }
+    condition {
+      test     = "StringLike"
+      variable = "kms:EncryptionContext:aws:cloudtrail:arn"
+      values   = ["arn:aws:cloudtrail:*:${data.aws_caller_identity.current.account_id}:trail/*"]
+    }
+  }
+
+  statement {
+    sid       = "AllowCloudTrailDescribeKey"
+    actions   = ["kms:DescribeKey"]
+    resources = ["*"]
+    principals {
+      type        = "Service"
+      identifiers = ["cloudtrail.amazonaws.com"]
+    }
+    condition {
+      test     = "StringEquals"
+      variable = "aws:SourceArn"
+      values   = ["arn:aws:cloudtrail:${var.aws_region}:${data.aws_caller_identity.current.account_id}:trail/${var.name}-eventbridge"]
+    }
+  }
+}
+
+resource "aws_kms_key_policy" "data" {
+  key_id = aws_kms_key.data.id
+  policy = data.aws_iam_policy_document.data_key.json
+}
+
 resource "aws_kms_alias" "data" {
   name          = "alias/${var.name}-data"
   target_key_id = aws_kms_key.data.key_id
@@ -101,10 +155,16 @@ resource "aws_vpc_security_group_ingress_rule" "agents" {
   cidr_ipv4         = each.value
 }
 
-resource "aws_vpc_security_group_egress_rule" "all" {
+# Los servicios necesitan descargar actualizaciones y llamar APIs externas de proveedores.
+# Puertos limitados a HTTP/HTTPS; revalidar destinos de salida antes de esta fecha.
+#trivy:ignore:AVD-AWS-0104:exp:2027-01-03
+resource "aws_vpc_security_group_egress_rule" "web" {
+  for_each          = toset(["80", "443"])
   security_group_id = aws_security_group.soc.id
-  description       = "Egress (packages, images, ACME)"
-  ip_protocol       = "-1"
+  description       = "HTTP/HTTPS saliente para paquetes, imágenes, ACME y APIs de proveedores"
+  ip_protocol       = "tcp"
+  from_port         = tonumber(each.value)
+  to_port           = tonumber(each.value)
   cidr_ipv4         = "0.0.0.0/0"
 }
 

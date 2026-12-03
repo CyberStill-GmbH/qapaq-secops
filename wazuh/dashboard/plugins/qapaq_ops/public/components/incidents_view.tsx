@@ -42,6 +42,9 @@ import {
   TASK_STATUS_LABEL,
   TaskCommandName,
   Timeline,
+  VENDORS,
+  VENDOR_IDS,
+  vendorOfTitle,
 } from '../../common';
 import { QapaqApiError } from '../api/client';
 import { QapaqPage, useChanges, useConsole } from './console_context';
@@ -56,6 +59,7 @@ import {
   useIsMobile,
 } from './primitives';
 import { alertInvestigationHref } from './investigation_links';
+import { SourceBadge } from './vendor_logo';
 
 type IncidentFilter = 'active' | IncidentStatus;
 
@@ -509,6 +513,12 @@ function LinkedAlertsPanel({ incident }: { incident: Incident }) {
   const untriaged = data.items.filter(
     (alert) => alert.status === 'new' || alert.status === 'acknowledged',
   );
+  const byVendor = data.items.reduce<Record<string, number>>((counts, alert) => {
+    const vendor = vendorOfTitle(alert.title);
+    counts[vendor] = (counts[vendor] ?? 0) + 1;
+    return counts;
+  }, {});
+  const maxVendorCount = Math.max(1, ...Object.values(byVendor));
 
   return (
     <>
@@ -522,6 +532,36 @@ function LinkedAlertsPanel({ incident }: { incident: Incident }) {
           {data.truncated ? ' · se muestran las más recientes' : ''}
         </p>
       </EuiText>
+      {data.items.length > 0 && (
+        <div className="qapaqIncidentSources" aria-label="Alertas vinculadas por fuente">
+          <EuiTitle size="xxs">
+            <h3>Fuentes del incidente</h3>
+          </EuiTitle>
+          <EuiText size="xs" color="subdued">
+            <p>Distribución de las alertas vinculadas cargadas ({data.items.length}).</p>
+          </EuiText>
+          <div className="qapaqSourceAnalytics__rows" role="list">
+            {VENDOR_IDS.filter((vendor) => byVendor[vendor] > 0).map((vendor) => (
+              <div
+                className="qapaqSourceAnalytics__row"
+                role="listitem"
+                aria-label={`${VENDORS[vendor].name}: ${byVendor[vendor]} alertas`}
+                key={vendor}
+              >
+                <span className="qapaqSourceAnalytics__name">{VENDORS[vendor].name}</span>
+                <span className="qapaqSourceAnalytics__barLine">
+                  <span
+                    className="qapaqSourceAnalytics__bar"
+                    style={{ width: `${(byVendor[vendor] / maxVendorCount) * 100}%` }}
+                  />
+                  <span className="qapaqTabular">{byVendor[vendor]}</span>
+                </span>
+              </div>
+            ))}
+          </div>
+          <EuiSpacer size="s" />
+        </div>
+      )}
       <EuiSpacer size="s" />
       {data.items.length === 0 ? (
         <EmptyLine>Este incidente no tiene alertas legibles vinculadas.</EmptyLine>
@@ -540,6 +580,7 @@ function LinkedAlertsPanel({ incident }: { incident: Incident }) {
                   </a>
                 </span>
                 <span className="qapaqCellMeta">
+                  <SourceBadge id={vendorOfTitle(alert.title)} basePath={basePath} />{' '}
                   {ALERT_STATUS_LABEL[alert.status]}
                   {alert.verdict ? ` · ${VERDICT_LABEL[alert.verdict]}` : ''} ·{' '}
                   <Timestamp iso={alert.occurredAt} /> ·{' '}

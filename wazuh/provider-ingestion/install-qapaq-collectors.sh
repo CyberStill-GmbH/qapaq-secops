@@ -177,7 +177,8 @@ write("cloudflare.json", {"token_file": f"{cs}/cloudflare-api-token", "state_fil
     "output_file": f"{out}/cloudflare-security.jsonl", "initial_lookback_hours": 1, "max_lookback_hours": 24})
 write("sharepoint-audit.json", {"credentials_dir": cs, "mode": "auto",
     "state_file": f"{state}/sharepoint-audit.json", "output_file": f"{out}/sharepoint-audit.jsonl",
-    "initial_lookback_hours": 24, "lag_minutes": 30, "overlap_minutes": 120})
+    "initial_lookback_hours": 168, "max_lookback_days": 7,
+    "max_window_hours": 24, "lag_minutes": 30, "overlap_minutes": 120})
 write("sharepoint-posture.json", {"credentials_dir": cs, "state_file": f"{state}/sharepoint-posture.json",
     "output_file": f"{out}/sharepoint-posture.jsonl", "snapshot_hours": 24})
 write("alert-mail.json", {"tenant_id_file": f"{cs}/entra-tenant-id", "client_id_file": f"{cs}/entra-client-id",
@@ -469,6 +470,8 @@ for p in sophos cato bitdefender snyk cloudflare; do
     systemctl enable --now "qapaq-collector-$p.timer" >/dev/null
     rc="$(systemctl show -p ExecMainStatus --value "qapaq-collector-$p.service" || true)"
     # Solo mensajes propios "qapaq-<proveedor>:" (sin cuerpos de respuesta); el cliente Sophos no se muestra.
+    # La ausencia de una línea en journald no debe abortar la configuración de proveedores
+    # (Sophos --quiet y eventos de primera ejecución pueden no emitir una línea coincidente).
     msg="$(journalctl -u "qapaq-collector-$p.service" --no-pager -o cat 2>/dev/null | grep -E "^qapaq-$p(-ingest)?:" | tail -1 || true)"
     log "$p: exit=$rc · $msg · líneas JSONL=$(wc -l <"$OUT/$(jsonl_of "$p").jsonl" 2>/dev/null || echo 0)"
   else
