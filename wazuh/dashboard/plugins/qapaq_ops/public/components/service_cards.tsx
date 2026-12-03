@@ -44,14 +44,6 @@ export interface ServiceModel {
 const isProvider = (id: ServiceId): id is ProviderId =>
   (PROVIDER_IDS as readonly string[]).includes(id);
 
-/** Eventos Snyk de una severidad: la lista donde se investiga cada hallazgo contado. */
-function snykDrill(severity: string): Metric['drill'] {
-  return {
-    kql: `rule.groups: "snyk" and data.snyk.issue.severity: "${severity}" and data.snyk.issue.status: "open"`,
-    from: 'now-30d',
-  };
-}
-
 /** Convierte cada conteo con consulta en un enlace a Discover con esas alertas. */
 export function linkedMetrics(metrics: readonly Metric[], basePath: string): Metric[] {
   return metrics.map((metric) =>
@@ -67,64 +59,14 @@ export function linkedMetrics(metrics: readonly Metric[], basePath: string): Met
 function providerMetrics(id: ProviderId, data: PlatformData): Metric[] {
   const stats = data.overview.data?.providers?.[id];
   if (!stats) return [];
-  const m = stats.metrics;
-  const events: Metric = { label: 'Eventos 24 h', value: formatNumber(stats.events24h) };
-  switch (id) {
-    case 'bitdefender':
-      return [
-        {
-          label: 'Endpoints con hallazgos',
-          value: formatNumber(m.endpoints ?? 0),
-          hint: 'Endpoints distintos con algún hallazgo en 30 días',
-        },
-        {
-          label: 'Infectados',
-          value: formatNumber(m.infected ?? 0),
-          emphasis: (m.infected ?? 0) > 0 ? 'danger' : undefined,
-        },
-        events,
-      ];
-    case 'snyk':
-      return [
-        {
-          label: 'Críticas',
-          value: formatNumber(m.open_critical ?? 0),
-          drill: snykDrill('critical'),
-          emphasis: (m.open_critical ?? 0) > 0 ? 'danger' : undefined,
-        },
-        {
-          label: 'Altas',
-          value: formatNumber(m.open_high ?? 0),
-          drill: snykDrill('high'),
-          emphasis: (m.open_high ?? 0) > 0 ? 'warning' : undefined,
-        },
-        {
-          label: 'Medias',
-          value: formatNumber(m.open_medium ?? 0),
-          drill: snykDrill('medium'),
-        },
-        {
-          label: 'Bajas',
-          value: formatNumber(m.open_low ?? 0),
-          drill: snykDrill('low'),
-        },
-      ];
-    case 'cloudflare':
-      return [
-        { label: 'Bloqueos WAF 24 h', value: formatNumber(m.waf_blocks ?? 0) },
-        { label: 'Auditoría 24 h', value: formatNumber(m.audit ?? 0) },
-        { label: 'Zonas', value: formatNumber(m.zones ?? 0) },
-      ];
-    default:
-      return [
-        events,
-        {
-          label: 'Altas y críticas 24 h',
-          value: formatNumber(stats.levels24h.high + stats.levels24h.critical),
-          drill: { kql: attentionQuery(id, false), from: 'now-24h' },
-        },
-      ];
-  }
+  return [
+    { label: 'Eventos 24 h', value: formatNumber(stats.events24h) },
+    {
+      label: 'Altas y críticas 24 h',
+      value: formatNumber(stats.levels24h.high + stats.levels24h.critical),
+      drill: { kql: attentionQuery(id, false), from: 'now-24h' },
+    },
+  ];
 }
 
 function serviceModel(spec: IntegrationSpec, data: PlatformData): ServiceModel {

@@ -49,10 +49,10 @@ export const STATUS_LABEL = {
 export const STALE_AFTER_HOURS: Readonly<Record<ProviderId, number>> = {
   office365: 2,
   sharepoint: 24,
-  bitdefender: 24,
-  // Snyk emite un evento por cambio de issue: días sin cambios son normales.
-  snyk: 24 * 7,
-  cloudflare: 24,
+  // Los cambios en el directorio son esporádicos: días sin eventos son normales.
+  activeDirectory: 24 * 7,
+  cato: 24,
+  sophos: 24,
   aws: 24,
 };
 

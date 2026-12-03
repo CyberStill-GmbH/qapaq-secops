@@ -29,6 +29,10 @@ it('filters by critical band and title, rule or host without mixing service quer
   expect(attentionQuery('sharepoint', true)).toBe(
     'rule.level >= 12 and rule.groups: "qapaq_sharepoint"',
   );
+  expect(attentionQuery('activeDirectory', false)).toBe(
+    'rule.level >= 8 and rule.groups: ("qapaq_ad" or "qapaq_identity")',
+  );
+  expect(attentionQuery('respond', true)).toBe('rule.level >= 12');
 });
 it('shows event context without opening cards, escapes source text and states truncation', () => {
   const html = renderToStaticMarkup(

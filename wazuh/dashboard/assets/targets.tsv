@@ -68,13 +68,11 @@ images/qapaq-head-mark.webp	dashboard	src/core/server/core_app/assets/qapaq/qapa
 # Logotipos de proveedores integrados (uso nominativo; fuente y titulares en svg/vendors/NOTICE.md), servidos en /ui/qapaq/vendors/.
 svg/vendors/aws-on-dark.svg	dashboard	src/core/server/core_app/assets/qapaq/vendors/aws-on-dark.svg
 svg/vendors/aws.svg	dashboard	src/core/server/core_app/assets/qapaq/vendors/aws.svg
-svg/vendors/bitdefender-on-dark.svg	dashboard	src/core/server/core_app/assets/qapaq/vendors/bitdefender-on-dark.svg
-svg/vendors/bitdefender.svg	dashboard	src/core/server/core_app/assets/qapaq/vendors/bitdefender.svg
-svg/vendors/cloudflare-on-dark.svg	dashboard	src/core/server/core_app/assets/qapaq/vendors/cloudflare-on-dark.svg
-svg/vendors/cloudflare.svg	dashboard	src/core/server/core_app/assets/qapaq/vendors/cloudflare.svg
+svg/vendors/cato-on-dark.svg	dashboard	src/core/server/core_app/assets/qapaq/vendors/cato-on-dark.svg
+svg/vendors/cato.svg	dashboard	src/core/server/core_app/assets/qapaq/vendors/cato.svg
 svg/vendors/microsoft-entra-id-on-dark.svg	dashboard	src/core/server/core_app/assets/qapaq/vendors/microsoft-entra-id-on-dark.svg
 svg/vendors/microsoft-entra-id.svg	dashboard	src/core/server/core_app/assets/qapaq/vendors/microsoft-entra-id.svg
-svg/vendors/snyk-on-dark.svg	dashboard	src/core/server/core_app/assets/qapaq/vendors/snyk-on-dark.svg
-svg/vendors/snyk.svg	dashboard	src/core/server/core_app/assets/qapaq/vendors/snyk.svg
+svg/vendors/sophos-on-dark.svg	dashboard	src/core/server/core_app/assets/qapaq/vendors/sophos-on-dark.svg
+svg/vendors/sophos.svg	dashboard	src/core/server/core_app/assets/qapaq/vendors/sophos.svg
 svg/vendors/wazuh-on-dark.svg	dashboard	src/core/server/core_app/assets/qapaq/vendors/wazuh-on-dark.svg
 svg/vendors/wazuh.svg	dashboard	src/core/server/core_app/assets/qapaq/vendors/wazuh.svg

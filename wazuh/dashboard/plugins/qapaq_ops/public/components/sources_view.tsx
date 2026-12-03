@@ -30,9 +30,9 @@ const STREAM_LABEL: Readonly<Record<string, string>> = {
   'Audit.Exchange': 'Exchange',
   'Audit.SharePoint': 'SharePoint',
   'Audit.General': 'Microsoft 365 General',
-  'provider.bitdefender': 'Bitdefender GravityZone',
-  'provider.snyk': 'Snyk',
-  'provider.cloudflare': 'Cloudflare',
+  'provider.activeDirectory': 'Active Directory / Entra ID',
+  'provider.cato': 'Cato Networks',
+  'provider.sophos': 'Sophos Central',
   'provider.aws': 'AWS',
 };
 

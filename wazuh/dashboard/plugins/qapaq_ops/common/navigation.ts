@@ -154,7 +154,7 @@ export const NAV_HIDDEN: Readonly<Record<string, string>> = {
   'amazon-web-services':
     'El módulo filtra rule.groups: amazon y el receptor QAPAQ usa aws (siempre vacío): el menú abre el panel QAPAQ de AWS.',
   'google-cloud': 'Sin integración de Google Cloud en este despliegue.',
-  github: 'Sin integración de GitHub (la de código es Snyk).',
+  github: 'Sin integración de GitHub en este despliegue.',
   'microsoft-graph-api':
     'Microsoft 365 entra por el módulo office365; el módulo Graph de Wazuh no está configurado.',
   cluster: 'Manager de un solo nodo: no hay clúster que mostrar.',

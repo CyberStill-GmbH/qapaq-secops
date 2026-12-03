@@ -57,16 +57,14 @@ export interface PlatformHealth {
 export const SERVICE_HEALTH_SOURCE: Readonly<Record<string, readonly string[]>> = {
   wazuh: ['wazuh', 'wazuh-agents'],
   office365: ['office365'],
-  bitdefender: ['bitdefender'],
-  snyk: ['snyk'],
-  cloudflare: ['cloudflare'],
+  cato: ['cato'],
+  sophos: ['sophos'],
   aws: ['aws'],
 };
 
 export const PLATFORM_SOURCE_LABEL: Readonly<Record<string, string>> = {
-  snyk: 'Snyk',
-  cloudflare: 'Cloudflare',
-  bitdefender: 'Bitdefender',
+  cato: 'Cato Networks',
+  sophos: 'Sophos Central',
   aws: 'AWS',
   office365: 'Microsoft 365',
   'wazuh-agents': 'Agentes Wazuh',

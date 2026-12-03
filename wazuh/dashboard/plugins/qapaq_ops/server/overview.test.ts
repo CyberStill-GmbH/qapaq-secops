@@ -6,7 +6,6 @@ import {
   alertsAggregationQuery,
   buildOverview,
   isoInstant,
-  openSnykIssues,
   parseAgents,
   parseAlertsAggregation,
   parseTopEvents,
@@ -19,9 +18,9 @@ const INTEGRATIONS: IntegrationsConfig = {
   wazuh: AUTO,
   office365: { state: 'blocked', missingPermissions: ['ActivityFeed.Read'], note: '' },
   sharepoint: { state: 'disabled', missingPermissions: [], note: 'Permisos pendientes de validar.' },
-  bitdefender: AUTO,
-  snyk: AUTO,
-  cloudflare: AUTO,
+  activeDirectory: AUTO,
+  cato: AUTO,
+  sophos: AUTO,
   aws: AUTO,
   respond: AUTO,
   qapaqzito: AUTO,
@@ -37,15 +36,6 @@ const levels = (low: number, medium: number, high: number, critical: number) => 
   ],
 });
 
-const snykIssue = (id: string, severity: string, status: string, ignored = 'false') => ({
-  key: id,
-  latest: {
-    hits: {
-      hits: [{ _source: { data: { snyk: { issue: { severity, status, ignored } } } } }],
-    },
-  },
-});
-
 const AGGREGATION = {
   aggregations: {
     last24h: {
@@ -55,37 +45,17 @@ const AGGREGATION = {
       trend: { buckets: [{ key: Date.parse('2026-11-04T10:00:00Z'), levels: levels(1, 0, 0, 0) }] },
       providers: {
         buckets: {
-          snyk: { doc_count: 5, levels: levels(1, 2, 2, 0), waf_blocks: { doc_count: 0 } },
-          cloudflare: {
-            doc_count: 9,
-            levels: levels(9, 0, 0, 0),
-            waf_blocks: { doc_count: 4 },
-            audit: { doc_count: 5 },
-          },
+          sophos: { doc_count: 5, levels: levels(1, 2, 1, 1) },
+          cato: { doc_count: 9, levels: levels(9, 0, 0, 0) },
         },
       },
     },
     last7d: { trend: { buckets: [] } },
     providers: {
       buckets: {
-        snyk: {
-          last: { value: Date.parse('2026-11-04T14:40:00Z') },
-          projects: { value: 3 },
-          snyk_issues: {
-            buckets: [
-              snykIssue('a', 'high', 'open'),
-              snykIssue('b', 'high', 'resolved'),
-              snykIssue('c', 'critical', 'open', 'true'),
-              snykIssue('d', 'low', 'open'),
-            ],
-          },
-        },
-        bitdefender: {
-          last: { value: null },
-          endpoints: { value: 2 },
-          infected: { endpoints: { value: 1 } },
-        },
-        cloudflare: { last: { value: Date.parse('2026-11-04T15:00:00Z') }, zones: { value: 1 } },
+        sophos: { last: { value: Date.parse('2026-11-04T14:40:00Z') } },
+        activeDirectory: { last: { value: null } },
+        cato: { last: { value: Date.parse('2026-11-04T15:00:00Z') } },
       },
     },
   },
@@ -101,22 +71,21 @@ describe('overview: consultas', () => {
     expect(Object.keys(query.aggs.providers.filters.filters)).toEqual([
       'office365',
       'sharepoint',
-      'bitdefender',
-      'snyk',
-      'cloudflare',
+      'activeDirectory',
+      'cato',
+      'sophos',
       'aws',
     ]);
+    expect(query.aggs.providers.filters.filters.cato).toEqual({
+      term: { 'rule.groups': 'qapaq_cato' },
+    });
+    expect(query.aggs.providers.filters.filters.activeDirectory).toEqual({
+      terms: { 'rule.groups': ['qapaq_ad', 'qapaq_identity'] },
+    });
   });
 });
 
 describe('overview: lectura', () => {
-  it('cuenta issues de Snyk abiertos por su último estado (ni resueltos ni ignorados)', () => {
-    const counts = openSnykIssues(
-      (AGGREGATION.aggregations.providers.buckets.snyk as { snyk_issues: unknown }).snyk_issues,
-    );
-    expect(counts).toEqual({ critical: 0, high: 1, medium: 0, low: 1 });
-  });
-
   it('arma cifras del SIEM y de cada proveedor; uno sin datos queda en cero', () => {
     const { siem, providers } = parseAlertsAggregation(AGGREGATION);
     expect(siem.total24h).toBe(30);
@@ -125,13 +94,16 @@ describe('overview: lectura', () => {
       at: '2026-11-04T10:00:00.000Z',
       levels: { low: 1, medium: 0, high: 0, critical: 0 },
     });
-    expect(providers.snyk.metrics.open_high).toBe(1);
-    expect(providers.snyk.lastEventAt).toBe('2026-11-04T14:40:00.000Z');
-    expect(providers.cloudflare.metrics).toMatchObject({ waf_blocks: 4, audit: 5, zones: 1 });
-    expect(providers.bitdefender).toMatchObject({
+    expect(providers.sophos).toMatchObject({
+      events24h: 5,
+      lastEventAt: '2026-11-04T14:40:00.000Z',
+      levels24h: { low: 1, medium: 2, high: 1, critical: 1 },
+    });
+    expect(providers.cato.lastEventAt).toBe('2026-11-04T15:00:00.000Z');
+    expect(providers.activeDirectory).toMatchObject({
       events24h: 0,
       lastEventAt: null,
-      metrics: { endpoints: 2, infected: 1 },
+      metrics: {},
     });
     expect(providers.aws.events24h).toBe(0);
   });
@@ -144,7 +116,12 @@ describe('overview: lectura', () => {
             _id: 'x1',
             _source: {
               timestamp: '2026-11-04T14:40:00.885+0000',
-              rule: { id: '101455', level: 10, description: 'QAPAQ Snyk: ALTA', groups: ['snyk'] },
+              rule: {
+                id: '101201',
+                level: 15,
+                description: 'QAPAQ Sophos: amenaza activa',
+                groups: ['qapaq_provider', 'qapaq_malware', 'qapaq_sophos'],
+              },
               agent: { name: 'wazuh.manager' },
             },
           },
@@ -154,11 +131,11 @@ describe('overview: lectura', () => {
     expect(event).toEqual({
       id: 'x1',
       at: '2026-11-04T14:40:00.885Z',
-      level: 10,
-      ruleId: '101455',
-      description: 'QAPAQ Snyk: ALTA',
+      level: 15,
+      ruleId: '101201',
+      description: 'QAPAQ Sophos: amenaza activa',
       agent: 'wazuh.manager',
-      provider: 'snyk',
+      provider: 'sophos',
     });
     expect(isoInstant('nada')).toBe('');
   });

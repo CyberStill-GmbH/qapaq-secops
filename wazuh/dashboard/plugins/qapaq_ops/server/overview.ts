@@ -14,6 +14,7 @@ import {
   ServiceAttention,
   ServiceId,
   PROVIDER_IDS,
+  PROVIDER_RULE_GROUPS,
   ProviderId,
   ProviderStats,
   Readability,
@@ -36,25 +37,6 @@ import { parsePlatformHealth, platformHealthQuery } from '../common/platform_hea
 export const ALERTS_INDEX = 'wazuh-alerts-*';
 export const MONITORING_INDEX = 'wazuh-monitoring-*';
 
-/** Bloqueos y desafíos del WAF de Cloudflare (data.cloudflare.firewall.action). */
-const WAF_BLOCK_ACTIONS = [
-  'block',
-  'challenge',
-  'jschallenge',
-  'js_challenge',
-  'managed_challenge',
-  'drop',
-];
-
-const PROVIDER_GROUP: Readonly<Record<ProviderId, string>> = {
-  office365: 'office365',
-  sharepoint: 'qapaq_sharepoint',
-  bitdefender: 'bitdefender',
-  snyk: 'snyk',
-  cloudflare: 'cloudflare',
-  aws: 'aws',
-};
-
 type Json = Record<string, unknown>;
 
 function levelRanges(): Json {
@@ -66,14 +48,18 @@ function levelRanges(): Json {
   };
 }
 
-function groupFilter(group: string): Json {
-  return { term: { 'rule.groups': group } };
+/** Filtro de los grupos de regla de un proveedor (cualquiera de ellos). */
+function providerFilter(id: ProviderId): Json {
+  const groups = PROVIDER_RULE_GROUPS[id];
+  return groups.length === 1
+    ? { term: { 'rule.groups': groups[0] } }
+    : { terms: { 'rule.groups': [...groups] } };
 }
 
 /** Una sola búsqueda con todas las agregaciones de alertas (ventana de 30 días). */
 export function alertsAggregationQuery(): Json {
   const providerFilters: Json = {};
-  for (const id of PROVIDER_IDS) providerFilters[id] = groupFilter(PROVIDER_GROUP[id]);
+  for (const id of PROVIDER_IDS) providerFilters[id] = providerFilter(id);
   return {
     size: 0,
     track_total_hits: false,
@@ -95,20 +81,7 @@ export function alertsAggregationQuery(): Json {
           },
           providers: {
             filters: { filters: providerFilters },
-            aggs: {
-              levels: levelRanges(),
-              waf_blocks: {
-                filter: {
-                  bool: {
-                    filter: [
-                      groupFilter('qapaq_waf'),
-                      { terms: { 'data.cloudflare.firewall.action': WAF_BLOCK_ACTIONS } },
-                    ],
-                  },
-                },
-              },
-              audit: { filter: groupFilter('qapaq_audit') },
-            },
+            aggs: { levels: levelRanges() },
           },
         },
       },
@@ -128,33 +101,7 @@ export function alertsAggregationQuery(): Json {
       },
       providers: {
         filters: { filters: providerFilters },
-        aggs: {
-          last: { max: { field: 'timestamp' } },
-          endpoints: { cardinality: { field: 'data.bitdefender.endpoint.id' } },
-          infected: {
-            filter: { term: { 'data.bitdefender.endpoint.infected': 'true' } },
-            aggs: { endpoints: { cardinality: { field: 'data.bitdefender.endpoint.id' } } },
-          },
-          zones: { cardinality: { field: 'data.cloudflare.zone_name' } },
-          projects: { cardinality: { field: 'data.snyk.project.id' } },
-          // Estado vigente de cada issue de Snyk: el último evento por issue.
-          snyk_issues: {
-            terms: { field: 'data.snyk.issue.id', size: 5000 },
-            aggs: {
-              latest: {
-                top_hits: {
-                  size: 1,
-                  sort: [{ timestamp: { order: 'desc' } }],
-                  _source: [
-                    'data.snyk.issue.severity',
-                    'data.snyk.issue.status',
-                    'data.snyk.issue.ignored',
-                  ],
-                },
-              },
-            },
-          },
-        },
+        aggs: { last: { max: { field: 'timestamp' } } },
       },
     },
   };
@@ -188,7 +135,7 @@ export function topEventsQuery(): Json {
 /** Bounded, per-service previews share one request and the caller's Indexer identity. */
 export function serviceAttentionQuery(): Json {
   const filters: Json = { wazuh: { match_all: {} } };
-  for (const id of PROVIDER_IDS) filters[id] = groupFilter(PROVIDER_GROUP[id]);
+  for (const id of PROVIDER_IDS) filters[id] = providerFilter(id);
   return {
     size: 0,
     query: {
@@ -302,23 +249,6 @@ function sourceOf(hit: unknown): Json {
   return obj(obj(hit)._source);
 }
 
-function path(source: Json, dotted: string): unknown {
-  return dotted.split('.').reduce<unknown>((value, key) => obj(value)[key], source);
-}
-
-/** Issues de Snyk abiertos (ni resueltos ni ignorados) por severidad. */
-export function openSnykIssues(aggregation: unknown): Record<string, number> {
-  const counts: Record<string, number> = { critical: 0, high: 0, medium: 0, low: 0 };
-  for (const bucket of list(obj(aggregation).buckets)) {
-    const latest = sourceOf(list(obj(obj(obj(bucket).latest).hits).hits)[0]);
-    const status = String(path(latest, 'data.snyk.issue.status') ?? '');
-    const ignored = String(path(latest, 'data.snyk.issue.ignored') ?? 'false');
-    const severity = String(path(latest, 'data.snyk.issue.severity') ?? '');
-    if (status === 'open' && ignored !== 'true' && severity in counts) counts[severity] += 1;
-  }
-  return counts;
-}
-
 export function parseAlertsAggregation(body: unknown): {
   siem: NonNullable<OverviewResponse['siem']>;
   providers: Record<ProviderId, ProviderStats>;
@@ -333,21 +263,6 @@ export function parseAlertsAggregation(body: unknown): {
     const recent = obj(providers24h[id]);
     const all = obj(providersAll[id]);
     const lastValue = obj(all.last).value;
-    const metrics: Record<string, number> = {};
-    if (id === 'bitdefender') {
-      metrics.endpoints = num(obj(all.endpoints).value);
-      metrics.infected = num(obj(obj(all.infected).endpoints).value);
-    }
-    if (id === 'snyk') {
-      const open = openSnykIssues(all.snyk_issues);
-      for (const [severity, count] of Object.entries(open)) metrics[`open_${severity}`] = count;
-      metrics.projects = num(obj(all.projects).value);
-    }
-    if (id === 'cloudflare') {
-      metrics.waf_blocks = num(obj(recent.waf_blocks).doc_count);
-      metrics.audit = num(obj(recent.audit).doc_count);
-      metrics.zones = num(obj(all.zones).value);
-    }
     providers[id] = {
       events24h: num(recent.doc_count),
       lastEventAt:
@@ -355,7 +270,7 @@ export function parseAlertsAggregation(body: unknown): {
           ? new Date(lastValue).toISOString()
           : null,
       levels24h: readLevels(recent.levels),
-      metrics,
+      metrics: {},
     };
   }
   return {
@@ -379,7 +294,10 @@ export function isoInstant(value: unknown): string {
 
 function providerOf(groups: unknown): ProviderId | null {
   const values = list(groups).map(String);
-  return PROVIDER_IDS.find((id) => values.includes(PROVIDER_GROUP[id])) ?? null;
+  return (
+    PROVIDER_IDS.find((id) => PROVIDER_RULE_GROUPS[id].some((group) => values.includes(group))) ??
+    null
+  );
 }
 
 export function parseTopEvents(body: unknown): TopEvent[] {
