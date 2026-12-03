@@ -467,9 +467,9 @@ for p in sophos cato bitdefender snyk cloudflare; do
   if [[ $on == true ]]; then
     systemctl start "qapaq-collector-$p.service" || true
     systemctl enable --now "qapaq-collector-$p.timer" >/dev/null
-    rc="$(systemctl show -p ExecMainStatus --value "qapaq-collector-$p.service")"
+    rc="$(systemctl show -p ExecMainStatus --value "qapaq-collector-$p.service" || true)"
     # Solo mensajes propios "qapaq-<proveedor>:" (sin cuerpos de respuesta); el cliente Sophos no se muestra.
-    msg="$(journalctl -u "qapaq-collector-$p.service" --no-pager -o cat 2>/dev/null | grep -E "^qapaq-$p(-ingest)?:" | tail -1)"
+    msg="$(journalctl -u "qapaq-collector-$p.service" --no-pager -o cat 2>/dev/null | grep -E "^qapaq-$p(-ingest)?:" | tail -1 || true)"
     log "$p: exit=$rc · $msg · líneas JSONL=$(wc -l <"$OUT/$(jsonl_of "$p").jsonl" 2>/dev/null || echo 0)"
   else
     systemctl disable --now "qapaq-collector-$p.timer" >/dev/null 2>&1 || true
