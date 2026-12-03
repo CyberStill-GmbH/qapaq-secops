@@ -85,7 +85,7 @@ variable "enable_aws_events" {
 }
 
 variable "tls_self_signed" {
-  description = "true = certificado autofirmado importado en ACM (mientras la zona no esté delegada); false = certificado ACM público validado por DNS en route53_zone_id."
+  description = "true = certificado autofirmado importado en ACM (mientras la zona no esté delegada); false = certificado ACM público (validado en route53_zone_id o, con DNS externo, por el CNAME publicado a mano)."
   type        = bool
   default     = false
 }

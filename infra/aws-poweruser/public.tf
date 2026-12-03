@@ -16,12 +16,17 @@ resource "aws_route_table_association" "public_b" {
 }
 
 # --- Certificado -------------------------------------------------------------
-# Público (ACM, validación DNS en route53_zone_id) cuando la zona está delegada. Mientras no lo
-# esté, tls_self_signed = true importa en ACM un certificado autofirmado para domain_name: el ALB
-# sirve HTTPS (el navegador advierte) y el apply no queda bloqueado esperando la validación.
+# DNS del dominio: en Route 53 de esta cuenta (route53_zone_id) o externo (route53_zone_id = ""),
+# p. ej. qapaq.pe en Optical IP. En modo externo Terraform no crea registros: el output
+# dns_records_for_parent_zone lista lo que hay que crear (CNAME del sitio, A de agentes y CNAME de
+# validación de ACM). Mientras tls_self_signed = true el ALB sirve un certificado autofirmado;
+# con los registros publicados se pasa a false y el ALB usa el certificado público de ACM.
+
+locals {
+  route53_dns = var.route53_zone_id != ""
+}
 
 resource "aws_acm_certificate" "soc" {
-  count             = var.tls_self_signed ? 0 : 1
   domain_name       = var.domain_name
   validation_method = "DNS"
   lifecycle {
@@ -30,9 +35,9 @@ resource "aws_acm_certificate" "soc" {
 }
 
 resource "aws_route53_record" "acm_validation" {
-  for_each = var.tls_self_signed ? {} : {
-    for o in aws_acm_certificate.soc[0].domain_validation_options : o.domain_name => o
-  }
+  for_each = local.route53_dns ? {
+    for o in aws_acm_certificate.soc.domain_validation_options : o.domain_name => o
+  } : {}
   zone_id         = var.route53_zone_id
   name            = each.value.resource_record_name
   type            = each.value.resource_record_type
@@ -43,8 +48,8 @@ resource "aws_route53_record" "acm_validation" {
 
 resource "aws_acm_certificate_validation" "soc" {
   count                   = var.tls_self_signed ? 0 : 1
-  certificate_arn         = aws_acm_certificate.soc[0].arn
-  validation_record_fqdns = [for r in aws_route53_record.acm_validation : r.fqdn]
+  certificate_arn         = aws_acm_certificate.soc.arn
+  validation_record_fqdns = local.route53_dns ? [for r in aws_route53_record.acm_validation : r.fqdn] : null
 }
 
 resource "tls_private_key" "self_signed" {
