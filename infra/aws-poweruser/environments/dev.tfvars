@@ -8,4 +8,4 @@ monthly_budget_usd  = 150                     # ~125-130 USD/mes (EC2 r6a.large,
 instance_type       = "r6a.large"             # x86 16 GB: mínimo de diseño (antes r7i.xlarge, ~193 USD/mes solo cómputo)
 node_ami_id         = ""                      # Ubuntu 24.04 oficial (SSM); la AMI restaurada era de la cuenta anterior
 tls_self_signed     = true                    # pasar a false cuando los NS de jappi.net.pe apunten a Route 53
-enable_aws_events   = false                   # monitoreo de cuenta: se rehace con SQS (long polling desde el nodo)
+enable_aws_events   = true                    # EventBridge -> SQS -> long polling desde el nodo (aws-monitoring.tf)

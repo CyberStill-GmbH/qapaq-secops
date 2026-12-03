@@ -124,11 +124,15 @@ resource "aws_instance" "soc" {
   associate_public_ip_address = false
   user_data_replace_on_change = false
   user_data                   = file("${path.module}/templates/cloud-init.sh")
+  # Rol mínimo para consumir la cola aws-events (aws-monitoring.tf). Asociar o quitar el perfil es un
+  # cambio en sitio (AssociateIamInstanceProfile), no reemplaza el nodo.
+  iam_instance_profile = var.enable_aws_events ? aws_iam_instance_profile.node[0].name : null
 
   metadata_options {
-    http_endpoint               = "enabled"
-    http_tokens                 = "required"
-    http_put_response_hop_limit = 1
+    http_endpoint = "enabled"
+    http_tokens   = "required"
+    # 2 saltos: el poller corre en un contenedor Docker (red bridge) y obtiene el token IMDSv2.
+    http_put_response_hop_limit = var.enable_aws_events ? 2 : 1
   }
 
   root_block_device {

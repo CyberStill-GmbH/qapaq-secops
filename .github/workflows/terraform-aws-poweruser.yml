@@ -194,7 +194,7 @@ jobs:
           RETIRE_ARGS=()
           if [[ "${{ inputs.action }}" == plan-retire-compute ]]; then
             # Retire only the paid compute/edge path (node, EIP, ALB, WAF, cert, DNS records,
-            # EC2 Instance Connect endpoint). VPC, S3 evidence/trail, CloudTrail, KMS and SNS stay.
+            # EC2 Instance Connect endpoint). VPC, S3 evidence/trail, CloudTrail, KMS and the aws-events SQS queue stay.
             MODE=retire-compute
             RETIRE_ARGS=(-destroy
               -target=aws_instance.soc -target=aws_eip.soc

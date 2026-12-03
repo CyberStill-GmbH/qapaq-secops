@@ -14,7 +14,7 @@ updated: '2026-11-08'
 hypothesis: TagResource y ajustes del pipeline hechos por el rol SSO del SOC son mantenimiento; el mismo cambio
   por otro principal sigue siendo sospechoso.
 data_sources:
-- CloudTrail vía EventBridge → SNS → receptor QAPAQ (trail de la cuenta, 598294a)
+- CloudTrail vía EventBridge → SQS → poller QAPAQ (trail de la cuenta, 598294a)
 rules:
   file: detections/aws/trusted-principals/rule.xml
   ids:

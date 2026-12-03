@@ -227,7 +227,7 @@ export const INTEGRATIONS: readonly IntegrationSpec[] = [
     vendor: 'Amazon Web Services',
     monogram: 'AWS',
     summary:
-      'Cuenta 061098277310: EventBridge → SNS → webhook (sin IAM). 17 regiones (us-east-1 + 16 centinelas).',
+      'EventBridge → SQS → long polling desde el nodo (rol de instancia). Región principal + 16 centinelas que reenvían a ella.',
     collects: [
       'Consola y root, IAM y Organizations',
       'Red, S3 y KMS',
@@ -235,17 +235,17 @@ export const INTEGRATIONS: readonly IntegrationSpec[] = [
       'Actividad en regiones no habituales',
     ],
     interval:
-      'Push casi en tiempo real: EventBridge → SNS → /hooks/aws-sns (contenedor aws-events) → /var/ossec/logs/qapaq-collectors/aws/aws-events.jsonl',
+      'Casi en tiempo real: EventBridge → cola SQS → long polling de 20 s (contenedor aws-events) → /var/ossec/logs/qapaq-collectors/aws/aws-events.jsonl',
     ruleRange: '101600–101673',
     ruleGroup: 'aws',
     policy:
-      'Activo: 17 suscripciones confirmadas. El módulo AWS nativo de Wazuh no se usa: requiere credenciales IAM que el nodo PowerUser no tiene.',
+      'Se activa con enable_aws_events (Terraform). El módulo AWS nativo de Wazuh no se usa: el rol del nodo solo puede consumir la cola.',
     permissions: [
-      'Sin IAM: políticas de recurso SNS/KMS',
+      'Rol de instancia: sqs:ReceiveMessage, DeleteMessage, ChangeMessageVisibility y GetQueueAttributes sobre la cola',
       'GuardDuty y Security Hub apagados (de pago, opcionales)',
     ],
     nextSteps: [
-      'Si no hay eventos, revisar el contenedor aws-events y las suscripciones SNS confirmadas.',
+      'Si no hay eventos, revisar el contenedor aws-events (sano = long polling reciente), la DLQ y el perfil de instancia del nodo.',
     ],
     links: [],
   },

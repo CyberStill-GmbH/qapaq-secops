@@ -10,6 +10,7 @@ on:
       - 'wazuh/provider-ingestion/tests/**'
       - 'wazuh/aws-events/rules/**'
       - 'wazuh/aws-events/tests/**'
+      - 'wazuh/aws-events/receiver/**'
       - 'infra/wazuh/*/rules/**'
       - 'infra/wazuh/*/tests/**'
       - 'wazuh/dashboard/saved-objects/detection/**'
@@ -45,6 +46,8 @@ jobs:
         run: python3 detections/tools/qapaq_detections.py lint
       - name: Playbook contract (approval gate, no secrets)
         run: node --test ankay/playbooks/playbooks.test.mjs
+      - name: AWS events poller (SQS → JSONL mapping, SigV4, IMDSv2)
+        run: node --test wazuh/aws-events/receiver/*.test.mjs
       - name: MITRE coverage report and dashboards are up to date (warning)
         # Aviso, no falla: el informe se genera con las reglas desplegadas, que pueden incluir archivos de
         # otros owners todavía sin commitear. Regenerar y commitear cuando cambien reglas (docs/detection-engineering/01).

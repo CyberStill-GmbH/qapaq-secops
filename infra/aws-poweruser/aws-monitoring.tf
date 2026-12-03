@@ -1,46 +1,40 @@
-# Monitoreo de la propia cuenta AWS por el SOC QAPAQ, SIN IAM (SOC-PowerUser no puede crear roles
-# ni hacer iam:PassRole, así que el módulo AWS de Wazuh — que necesita credenciales — no se usa).
+# Monitoreo de la propia cuenta AWS por el SOC QAPAQ: EventBridge → SQS → long polling desde el nodo.
 #
-#   CloudTrail (trail de organización, ya existente) → EventBridge (bus default, reglas regionales)
-#     → SNS (política de recurso del tema: events.amazonaws.com + aws:SourceArn; sin rol)
-#     → HTTPS https://<dominio>/hooks/aws-sns (ALB + WAF → edge nginx)
-#     → receptor aws-events (verifica firma SNS v2, TopicArn, dedupe) → JSONL en logs del manager
-#     → Wazuh reglas 101600-101699 (wazuh/aws-events).
+#   CloudTrail (trail de organización, ya existente) → EventBridge (bus default)
+#     · región principal (var.aws_region): reglas por categoría → cola SQS
+#     · demás regiones habilitadas (modules/aws-events-sentinel): toda escritura/login → bus default de
+#       la región principal (destino entre regiones con rol IAM events:PutEvents) → regla «forwarded» → cola
+#   → cola SQS ${name}-aws-events (SSE-SQS, DLQ tras 5 recepciones, 4 días de retención, solo TLS;
+#     política: events.amazonaws.com + aws:SourceArn de las reglas de la región principal)
+#   → poller aws-events en el nodo (wazuh/aws-events/receiver/sqs-poller.mjs): long polling saliente
+#     (WaitTimeSeconds=20) con el rol de instancia del nodo vía IMDSv2; sin dominio, certificado ni puerto público
+#   → JSONL en logs del manager → Wazuh reglas 101600-101699 (wazuh/aws-events).
 #
-# La región de trabajo (var.aws_region; aquí llegan también IAM/Organizations/sign-in) tiene reglas por
-# categoría. El resto de regiones habilitadas tienen un centinela (modules/aws-events-sentinel)
-# que reenvía toda actividad de escritura: en una región sin uso, cualquier actividad es anómala.
+# Los eventos de servicios globales (IAM, Organizations, sign-in) se emiten en us-east-1: llegan por su
+# centinela, que reenvía toda escritura a la región principal.
 #
 # EventBridge solo entrega eventos de escritura (las lecturas exigen el estado
-# ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS y no se piden aquí). Los eventos de servicios AWS
-# en el bus default no tienen costo; SNS HTTPS cuesta 0,60 USD/millón; la CMK 1 USD/mes.
+# ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS y no se piden aquí). Costo: los eventos de servicios AWS en
+# el bus default no cuestan; el reenvío entre regiones cuesta 1 USD/millón; SQS 0,40 USD/millón de
+# solicitudes (el long polling continuo son ~130 000/mes, dentro de la capa gratuita de 1 millón).
 
 locals {
-  aws_events_topic   = "${var.name}-aws-events"
-  aws_events_webhook = "https://${var.domain_name}/hooks/aws-sns"
+  aws_events_queue         = "${var.name}-aws-events"
+  aws_events_sentinel_rule = "${var.name}-aws-events-region-activity"
+  aws_events_home_bus_arn  = "arn:aws:events:${var.aws_region}:${data.aws_caller_identity.current.account_id}:event-bus/default"
   aws_events_tags = {
     project     = "qapaq"
     environment = var.environment
     managed-by  = "terraform"
     stack       = "aws-poweruser"
   }
-  # Reintentos HTTPS de SNS acotados a < 1 h en total (límite de SNS): cubren reinicios del nodo.
-  aws_events_delivery_policy = jsonencode({
-    healthyRetryPolicy = {
-      minDelayTarget     = 20
-      maxDelayTarget     = 600
-      numRetries         = 12
-      numNoDelayRetries  = 0
-      numMinDelayRetries = 2
-      numMaxDelayRetries = 3
-      backoffFunction    = "exponential"
-    }
-    throttlePolicy = {
-      maxReceivesPerSecond = 10
-    }
-  })
+  aws_events_activity_types = [
+    "AWS API Call via CloudTrail",
+    "AWS Console Sign In via CloudTrail",
+    "AWS Console Signin via CloudTrail",
+  ]
 
-  # Patrones us-east-1. Todas las reglas apuntan al mismo tema.
+  # Patrones por categoría (región principal). Todas las reglas apuntan a la misma cola.
   ct_api = ["AWS API Call via CloudTrail"]
   aws_events_patterns = {
     # Inicios de sesión de consola (éxito/fallo, MFA): IAM, root y federados.
@@ -121,11 +115,12 @@ locals {
         }]
       }
     }
-    # Antimanipulación del propio pipeline (EventBridge y SNS), sin publicaciones.
+    # Antimanipulación del propio pipeline (EventBridge, SQS; SNS por compatibilidad), sin publicaciones.
+    # SendMessage/ReceiveMessage/DeleteMessage de SQS son eventos de datos: no llegan aquí.
     pipeline = {
       "detail-type" = local.ct_api
       detail = {
-        eventSource = ["events.amazonaws.com", "sns.amazonaws.com"]
+        eventSource = ["events.amazonaws.com", "sns.amazonaws.com", "sqs.amazonaws.com"]
         eventName   = [{ "anything-but" = ["Publish", "PublishBatch", "PutEvents"] }]
       }
     }
@@ -146,76 +141,72 @@ locals {
       }
     }
   }
+
+  # Reglas de la región principal: las categorías se limitan a eventos emitidos en ella (los eventos
+  # reenviados por los centinelas también pasan por este bus) y «forwarded» toma todo lo reenviado.
+  aws_events_home_rules = merge(
+    { for k, v in local.aws_events_patterns : k => jsonencode(merge(v, { region = [var.aws_region] })) },
+    {
+      forwarded = jsonencode({
+        source        = [{ prefix = "aws." }]
+        "detail-type" = local.aws_events_activity_types
+        region        = [{ "anything-but" = [var.aws_region] }]
+      })
+    },
+  )
 }
 
-# --- CMK del tema (EventBridge no puede publicar en temas cifrados con alias/aws/sns) ----------
-# Política según la guía de SNS: events.amazonaws.com con GenerateDataKey*/Decrypt. SNS no admite
-# condiciones aws:SourceAccount/SourceArn en la clave para EventBridge → temas cifrados.
+# --- Cola SQS (SSE-SQS: sin CMK) y DLQ ---------------------------------------------------------
 
-data "aws_iam_policy_document" "aws_events_kms" {
-  count = var.enable_aws_events ? 1 : 0
-  statement {
-    sid       = "AccountAdministration"
-    actions   = ["kms:*"]
-    resources = ["*"]
-    principals {
-      type        = "AWS"
-      identifiers = ["arn:aws:iam::${data.aws_caller_identity.current.account_id}:root"]
-    }
-  }
-  statement {
-    sid       = "EventBridgeToEncryptedTopic"
-    actions   = ["kms:GenerateDataKey*", "kms:Decrypt"]
-    resources = ["*"]
-    principals {
-      type        = "Service"
-      identifiers = ["events.amazonaws.com"]
-    }
-  }
+resource "aws_sqs_queue" "aws_events_dlq" {
+  count                     = var.enable_aws_events ? 1 : 0
+  name                      = "${local.aws_events_queue}-dlq"
+  sqs_managed_sse_enabled   = true
+  message_retention_seconds = 1209600 # 14 días para revisar lo que no se pudo procesar
 }
 
-resource "aws_kms_key" "aws_events" {
-  count                   = var.enable_aws_events ? 1 : 0
-  description             = "${var.name} SNS aws-events (EventBridge -> SNS)"
-  enable_key_rotation     = true
-  deletion_window_in_days = 7
-  policy                  = data.aws_iam_policy_document.aws_events_kms[0].json
+resource "aws_sqs_queue" "aws_events" {
+  count                      = var.enable_aws_events ? 1 : 0
+  name                       = local.aws_events_queue
+  sqs_managed_sse_enabled    = true
+  message_retention_seconds  = 345600 # 4 días: cubre caídas del nodo
+  visibility_timeout_seconds = 60
+  receive_wait_time_seconds  = 20
+  redrive_policy = jsonencode({
+    deadLetterTargetArn = aws_sqs_queue.aws_events_dlq[0].arn
+    maxReceiveCount     = 5
+  })
 }
 
-resource "aws_kms_alias" "aws_events" {
-  count         = var.enable_aws_events ? 1 : 0
-  name          = "alias/${var.name}-aws-events"
-  target_key_id = aws_kms_key.aws_events[0].key_id
-}
-
-# --- Tema principal us-east-1 -----------------------------------------------------------------
-
-resource "aws_sns_topic" "aws_events" {
-  count             = var.enable_aws_events ? 1 : 0
-  name              = local.aws_events_topic
-  kms_master_key_id = aws_kms_alias.aws_events[0].arn
-  signature_version = 2
+resource "aws_sqs_queue_redrive_allow_policy" "aws_events_dlq" {
+  count     = var.enable_aws_events ? 1 : 0
+  queue_url = aws_sqs_queue.aws_events_dlq[0].id
+  redrive_allow_policy = jsonencode({
+    redrivePermission = "byQueue"
+    sourceQueueArns   = [aws_sqs_queue.aws_events[0].arn]
+  })
 }
 
 resource "aws_cloudwatch_event_rule" "aws_events" {
-  for_each      = { for k, v in local.aws_events_patterns : k => v if var.enable_aws_events }
+  for_each      = var.enable_aws_events ? local.aws_events_home_rules : {}
   name          = "${var.name}-aws-${each.key}"
-  description   = "QAPAQ SecOps: ${each.key} -> SNS ${local.aws_events_topic}"
-  event_pattern = jsonencode(each.value)
+  description   = "QAPAQ SecOps: ${each.key} -> SQS ${local.aws_events_queue}"
+  event_pattern = each.value
 }
 
 resource "aws_cloudwatch_event_target" "aws_events" {
-  for_each = { for k, v in local.aws_events_patterns : k => v if var.enable_aws_events }
-  rule     = aws_cloudwatch_event_rule.aws_events[each.key].name
-  arn      = aws_sns_topic.aws_events[0].arn
+  for_each  = aws_cloudwatch_event_rule.aws_events
+  rule      = each.value.name
+  target_id = "sqs"
+  arn       = aws_sqs_queue.aws_events[0].arn
 }
 
-data "aws_iam_policy_document" "aws_events_topic" {
+data "aws_iam_policy_document" "aws_events_queue" {
   count = var.enable_aws_events ? 1 : 0
   statement {
-    sid       = "EventBridgePublish"
-    actions   = ["sns:Publish"]
-    resources = [aws_sns_topic.aws_events[0].arn]
+    sid       = "EventBridgeSend"
+    actions   = ["sqs:SendMessage"]
+    resources = [aws_sqs_queue.aws_events[0].arn]
     principals {
       type        = "Service"
       identifiers = ["events.amazonaws.com"]
@@ -227,19 +218,10 @@ data "aws_iam_policy_document" "aws_events_topic" {
     }
   }
   statement {
-    sid       = "OwnerManage"
-    actions   = ["sns:GetTopicAttributes", "sns:SetTopicAttributes", "sns:Subscribe", "sns:ListSubscriptionsByTopic", "sns:DeleteTopic", "sns:TagResource", "sns:UntagResource"]
-    resources = [aws_sns_topic.aws_events[0].arn]
-    principals {
-      type        = "AWS"
-      identifiers = ["arn:aws:iam::${data.aws_caller_identity.current.account_id}:root"]
-    }
-  }
-  statement {
     sid       = "DenyInsecureTransport"
     effect    = "Deny"
-    actions   = ["sns:Publish", "sns:Subscribe"]
-    resources = [aws_sns_topic.aws_events[0].arn]
+    actions   = ["sqs:*"]
+    resources = [aws_sqs_queue.aws_events[0].arn]
     principals {
       type        = "*"
       identifiers = ["*"]
@@ -252,24 +234,123 @@ data "aws_iam_policy_document" "aws_events_topic" {
   }
 }
 
-resource "aws_sns_topic_policy" "aws_events" {
+resource "aws_sqs_queue_policy" "aws_events" {
+  count     = var.enable_aws_events ? 1 : 0
+  queue_url = aws_sqs_queue.aws_events[0].id
+  policy    = data.aws_iam_policy_document.aws_events_queue[0].json
+}
+
+data "aws_iam_policy_document" "aws_events_dlq" {
+  count = var.enable_aws_events ? 1 : 0
+  statement {
+    sid       = "DenyInsecureTransport"
+    effect    = "Deny"
+    actions   = ["sqs:*"]
+    resources = [aws_sqs_queue.aws_events_dlq[0].arn]
+    principals {
+      type        = "*"
+      identifiers = ["*"]
+    }
+    condition {
+      test     = "Bool"
+      variable = "aws:SecureTransport"
+      values   = ["false"]
+    }
+  }
+}
+
+resource "aws_sqs_queue_policy" "aws_events_dlq" {
+  count     = var.enable_aws_events ? 1 : 0
+  queue_url = aws_sqs_queue.aws_events_dlq[0].id
+  policy    = data.aws_iam_policy_document.aws_events_dlq[0].json
+}
+
+# --- Rol del nodo: solo consumir la cola (el poller usa IMDSv2) -----------------------------------
+
+data "aws_iam_policy_document" "node_assume" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "Service"
+      identifiers = ["ec2.amazonaws.com"]
+    }
+  }
+}
+
+resource "aws_iam_role" "node" {
+  count                = var.enable_aws_events ? 1 : 0
+  name                 = "${var.name}-node"
+  description          = "Nodo SOC QAPAQ: consumo de la cola aws-events (long polling)"
+  assume_role_policy   = data.aws_iam_policy_document.node_assume.json
+  max_session_duration = 3600
+}
+
+data "aws_iam_policy_document" "node_aws_events" {
+  count = var.enable_aws_events ? 1 : 0
+  statement {
+    sid = "ConsumeAwsEventsQueue"
+    actions = [
+      "sqs:ReceiveMessage",
+      "sqs:DeleteMessage",
+      "sqs:ChangeMessageVisibility",
+      "sqs:GetQueueAttributes",
+    ]
+    resources = [aws_sqs_queue.aws_events[0].arn]
+  }
+}
+
+resource "aws_iam_role_policy" "node_aws_events" {
   count  = var.enable_aws_events ? 1 : 0
-  arn    = aws_sns_topic.aws_events[0].arn
-  policy = data.aws_iam_policy_document.aws_events_topic[0].json
+  name   = "aws-events-sqs"
+  role   = aws_iam_role.node[0].id
+  policy = data.aws_iam_policy_document.node_aws_events[0].json
 }
 
-# El receptor confirma solo (GET SubscribeURL verificado); Terraform espera la confirmación.
-resource "aws_sns_topic_subscription" "aws_events" {
-  count                           = var.enable_aws_events ? 1 : 0
-  topic_arn                       = aws_sns_topic.aws_events[0].arn
-  protocol                        = "https"
-  endpoint                        = local.aws_events_webhook
-  endpoint_auto_confirms          = true
-  confirmation_timeout_in_minutes = 5
-  delivery_policy                 = local.aws_events_delivery_policy
+resource "aws_iam_instance_profile" "node" {
+  count = var.enable_aws_events ? 1 : 0
+  name  = "${var.name}-node"
+  role  = aws_iam_role.node[0].name
 }
 
-# --- Centinelas en las demás regiones habilitadas (sin uso de QAPAQ) ------------------------------
+# --- Reenvío entre regiones: rol que EventBridge asume para PutEvents en el bus principal ----------
+
+data "aws_iam_policy_document" "aws_events_forward_assume" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "Service"
+      identifiers = ["events.amazonaws.com"]
+    }
+    condition {
+      test     = "StringEquals"
+      variable = "aws:SourceAccount"
+      values   = [data.aws_caller_identity.current.account_id]
+    }
+  }
+}
+
+resource "aws_iam_role" "aws_events_forward" {
+  count              = var.enable_aws_events ? 1 : 0
+  name               = "${var.name}-aws-events-forward"
+  description        = "EventBridge: reenvio de los centinelas regionales al bus default de ${var.aws_region}"
+  assume_role_policy = data.aws_iam_policy_document.aws_events_forward_assume.json
+}
+
+data "aws_iam_policy_document" "aws_events_forward" {
+  statement {
+    actions   = ["events:PutEvents"]
+    resources = [local.aws_events_home_bus_arn]
+  }
+}
+
+resource "aws_iam_role_policy" "aws_events_forward" {
+  count  = var.enable_aws_events ? 1 : 0
+  name   = "put-events-home-bus"
+  role   = aws_iam_role.aws_events_forward[0].id
+  policy = data.aws_iam_policy_document.aws_events_forward.json
+}
+
+# --- Centinelas en las demás regiones habilitadas (sin uso de QAPAQ, salvo servicios globales en us-east-1)
 
 provider "aws" {
   alias  = "use1"
@@ -280,13 +361,13 @@ provider "aws" {
 }
 
 module "aws_events_use1" {
-  count           = var.enable_aws_events ? 1 : 0
-  source          = "./modules/aws-events-sentinel"
-  providers       = { aws = aws.use1 }
-  topic_name      = local.aws_events_topic
-  account_id      = data.aws_caller_identity.current.account_id
-  webhook_url     = local.aws_events_webhook
-  delivery_policy = local.aws_events_delivery_policy
+  count         = var.enable_aws_events ? 1 : 0
+  source        = "./modules/aws-events-sentinel"
+  providers     = { aws = aws.use1 }
+  rule_name     = local.aws_events_sentinel_rule
+  event_bus_arn = local.aws_events_home_bus_arn
+  role_arn      = aws_iam_role.aws_events_forward[0].arn
+  depends_on    = [aws_iam_role_policy.aws_events_forward]
 }
 
 provider "aws" {
@@ -298,13 +379,13 @@ provider "aws" {
 }
 
 module "aws_events_usw1" {
-  count           = var.enable_aws_events ? 1 : 0
-  source          = "./modules/aws-events-sentinel"
-  providers       = { aws = aws.usw1 }
-  topic_name      = local.aws_events_topic
-  account_id      = data.aws_caller_identity.current.account_id
-  webhook_url     = local.aws_events_webhook
-  delivery_policy = local.aws_events_delivery_policy
+  count         = var.enable_aws_events ? 1 : 0
+  source        = "./modules/aws-events-sentinel"
+  providers     = { aws = aws.usw1 }
+  rule_name     = local.aws_events_sentinel_rule
+  event_bus_arn = local.aws_events_home_bus_arn
+  role_arn      = aws_iam_role.aws_events_forward[0].arn
+  depends_on    = [aws_iam_role_policy.aws_events_forward]
 }
 
 provider "aws" {
@@ -316,13 +397,13 @@ provider "aws" {
 }
 
 module "aws_events_usw2" {
-  count           = var.enable_aws_events ? 1 : 0
-  source          = "./modules/aws-events-sentinel"
-  providers       = { aws = aws.usw2 }
-  topic_name      = local.aws_events_topic
-  account_id      = data.aws_caller_identity.current.account_id
-  webhook_url     = local.aws_events_webhook
-  delivery_policy = local.aws_events_delivery_policy
+  count         = var.enable_aws_events ? 1 : 0
+  source        = "./modules/aws-events-sentinel"
+  providers     = { aws = aws.usw2 }
+  rule_name     = local.aws_events_sentinel_rule
+  event_bus_arn = local.aws_events_home_bus_arn
+  role_arn      = aws_iam_role.aws_events_forward[0].arn
+  depends_on    = [aws_iam_role_policy.aws_events_forward]
 }
 
 provider "aws" {
@@ -334,13 +415,13 @@ provider "aws" {
 }
 
 module "aws_events_cac1" {
-  count           = var.enable_aws_events ? 1 : 0
-  source          = "./modules/aws-events-sentinel"
-  providers       = { aws = aws.cac1 }
-  topic_name      = local.aws_events_topic
-  account_id      = data.aws_caller_identity.current.account_id
-  webhook_url     = local.aws_events_webhook
-  delivery_policy = local.aws_events_delivery_policy
+  count         = var.enable_aws_events ? 1 : 0
+  source        = "./modules/aws-events-sentinel"
+  providers     = { aws = aws.cac1 }
+  rule_name     = local.aws_events_sentinel_rule
+  event_bus_arn = local.aws_events_home_bus_arn
+  role_arn      = aws_iam_role.aws_events_forward[0].arn
+  depends_on    = [aws_iam_role_policy.aws_events_forward]
 }
 
 provider "aws" {
@@ -352,13 +433,13 @@ provider "aws" {
 }
 
 module "aws_events_sae1" {
-  count           = var.enable_aws_events ? 1 : 0
-  source          = "./modules/aws-events-sentinel"
-  providers       = { aws = aws.sae1 }
-  topic_name      = local.aws_events_topic
-  account_id      = data.aws_caller_identity.current.account_id
-  webhook_url     = local.aws_events_webhook
-  delivery_policy = local.aws_events_delivery_policy
+  count         = var.enable_aws_events ? 1 : 0
+  source        = "./modules/aws-events-sentinel"
+  providers     = { aws = aws.sae1 }
+  rule_name     = local.aws_events_sentinel_rule
+  event_bus_arn = local.aws_events_home_bus_arn
+  role_arn      = aws_iam_role.aws_events_forward[0].arn
+  depends_on    = [aws_iam_role_policy.aws_events_forward]
 }
 
 provider "aws" {
@@ -370,13 +451,13 @@ provider "aws" {
 }
 
 module "aws_events_euc1" {
-  count           = var.enable_aws_events ? 1 : 0
-  source          = "./modules/aws-events-sentinel"
-  providers       = { aws = aws.euc1 }
-  topic_name      = local.aws_events_topic
-  account_id      = data.aws_caller_identity.current.account_id
-  webhook_url     = local.aws_events_webhook
-  delivery_policy = local.aws_events_delivery_policy
+  count         = var.enable_aws_events ? 1 : 0
+  source        = "./modules/aws-events-sentinel"
+  providers     = { aws = aws.euc1 }
+  rule_name     = local.aws_events_sentinel_rule
+  event_bus_arn = local.aws_events_home_bus_arn
+  role_arn      = aws_iam_role.aws_events_forward[0].arn
+  depends_on    = [aws_iam_role_policy.aws_events_forward]
 }
 
 provider "aws" {
@@ -388,13 +469,13 @@ provider "aws" {
 }
 
 module "aws_events_eun1" {
-  count           = var.enable_aws_events ? 1 : 0
-  source          = "./modules/aws-events-sentinel"
-  providers       = { aws = aws.eun1 }
-  topic_name      = local.aws_events_topic
-  account_id      = data.aws_caller_identity.current.account_id
-  webhook_url     = local.aws_events_webhook
-  delivery_policy = local.aws_events_delivery_policy
+  count         = var.enable_aws_events ? 1 : 0
+  source        = "./modules/aws-events-sentinel"
+  providers     = { aws = aws.eun1 }
+  rule_name     = local.aws_events_sentinel_rule
+  event_bus_arn = local.aws_events_home_bus_arn
+  role_arn      = aws_iam_role.aws_events_forward[0].arn
+  depends_on    = [aws_iam_role_policy.aws_events_forward]
 }
 
 provider "aws" {
@@ -406,13 +487,13 @@ provider "aws" {
 }
 
 module "aws_events_euw1" {
-  count           = var.enable_aws_events ? 1 : 0
-  source          = "./modules/aws-events-sentinel"
-  providers       = { aws = aws.euw1 }
-  topic_name      = local.aws_events_topic
-  account_id      = data.aws_caller_identity.current.account_id
-  webhook_url     = local.aws_events_webhook
-  delivery_policy = local.aws_events_delivery_policy
+  count         = var.enable_aws_events ? 1 : 0
+  source        = "./modules/aws-events-sentinel"
+  providers     = { aws = aws.euw1 }
+  rule_name     = local.aws_events_sentinel_rule
+  event_bus_arn = local.aws_events_home_bus_arn
+  role_arn      = aws_iam_role.aws_events_forward[0].arn
+  depends_on    = [aws_iam_role_policy.aws_events_forward]
 }
 
 provider "aws" {
@@ -424,13 +505,13 @@ provider "aws" {
 }
 
 module "aws_events_euw2" {
-  count           = var.enable_aws_events ? 1 : 0
-  source          = "./modules/aws-events-sentinel"
-  providers       = { aws = aws.euw2 }
-  topic_name      = local.aws_events_topic
-  account_id      = data.aws_caller_identity.current.account_id
-  webhook_url     = local.aws_events_webhook
-  delivery_policy = local.aws_events_delivery_policy
+  count         = var.enable_aws_events ? 1 : 0
+  source        = "./modules/aws-events-sentinel"
+  providers     = { aws = aws.euw2 }
+  rule_name     = local.aws_events_sentinel_rule
+  event_bus_arn = local.aws_events_home_bus_arn
+  role_arn      = aws_iam_role.aws_events_forward[0].arn
+  depends_on    = [aws_iam_role_policy.aws_events_forward]
 }
 
 provider "aws" {
@@ -442,13 +523,13 @@ provider "aws" {
 }
 
 module "aws_events_euw3" {
-  count           = var.enable_aws_events ? 1 : 0
-  source          = "./modules/aws-events-sentinel"
-  providers       = { aws = aws.euw3 }
-  topic_name      = local.aws_events_topic
-  account_id      = data.aws_caller_identity.current.account_id
-  webhook_url     = local.aws_events_webhook
-  delivery_policy = local.aws_events_delivery_policy
+  count         = var.enable_aws_events ? 1 : 0
+  source        = "./modules/aws-events-sentinel"
+  providers     = { aws = aws.euw3 }
+  rule_name     = local.aws_events_sentinel_rule
+  event_bus_arn = local.aws_events_home_bus_arn
+  role_arn      = aws_iam_role.aws_events_forward[0].arn
+  depends_on    = [aws_iam_role_policy.aws_events_forward]
 }
 
 provider "aws" {
@@ -460,13 +541,13 @@ provider "aws" {
 }
 
 module "aws_events_apne1" {
-  count           = var.enable_aws_events ? 1 : 0
-  source          = "./modules/aws-events-sentinel"
-  providers       = { aws = aws.apne1 }
-  topic_name      = local.aws_events_topic
-  account_id      = data.aws_caller_identity.current.account_id
-  webhook_url     = local.aws_events_webhook
-  delivery_policy = local.aws_events_delivery_policy
+  count         = var.enable_aws_events ? 1 : 0
+  source        = "./modules/aws-events-sentinel"
+  providers     = { aws = aws.apne1 }
+  rule_name     = local.aws_events_sentinel_rule
+  event_bus_arn = local.aws_events_home_bus_arn
+  role_arn      = aws_iam_role.aws_events_forward[0].arn
+  depends_on    = [aws_iam_role_policy.aws_events_forward]
 }
 
 provider "aws" {
@@ -478,13 +559,13 @@ provider "aws" {
 }
 
 module "aws_events_apne2" {
-  count           = var.enable_aws_events ? 1 : 0
-  source          = "./modules/aws-events-sentinel"
-  providers       = { aws = aws.apne2 }
-  topic_name      = local.aws_events_topic
-  account_id      = data.aws_caller_identity.current.account_id
-  webhook_url     = local.aws_events_webhook
-  delivery_policy = local.aws_events_delivery_policy
+  count         = var.enable_aws_events ? 1 : 0
+  source        = "./modules/aws-events-sentinel"
+  providers     = { aws = aws.apne2 }
+  rule_name     = local.aws_events_sentinel_rule
+  event_bus_arn = local.aws_events_home_bus_arn
+  role_arn      = aws_iam_role.aws_events_forward[0].arn
+  depends_on    = [aws_iam_role_policy.aws_events_forward]
 }
 
 provider "aws" {
@@ -496,13 +577,13 @@ provider "aws" {
 }
 
 module "aws_events_apne3" {
-  count           = var.enable_aws_events ? 1 : 0
-  source          = "./modules/aws-events-sentinel"
-  providers       = { aws = aws.apne3 }
-  topic_name      = local.aws_events_topic
-  account_id      = data.aws_caller_identity.current.account_id
-  webhook_url     = local.aws_events_webhook
-  delivery_policy = local.aws_events_delivery_policy
+  count         = var.enable_aws_events ? 1 : 0
+  source        = "./modules/aws-events-sentinel"
+  providers     = { aws = aws.apne3 }
+  rule_name     = local.aws_events_sentinel_rule
+  event_bus_arn = local.aws_events_home_bus_arn
+  role_arn      = aws_iam_role.aws_events_forward[0].arn
+  depends_on    = [aws_iam_role_policy.aws_events_forward]
 }
 
 provider "aws" {
@@ -514,13 +595,13 @@ provider "aws" {
 }
 
 module "aws_events_aps1" {
-  count           = var.enable_aws_events ? 1 : 0
-  source          = "./modules/aws-events-sentinel"
-  providers       = { aws = aws.aps1 }
-  topic_name      = local.aws_events_topic
-  account_id      = data.aws_caller_identity.current.account_id
-  webhook_url     = local.aws_events_webhook
-  delivery_policy = local.aws_events_delivery_policy
+  count         = var.enable_aws_events ? 1 : 0
+  source        = "./modules/aws-events-sentinel"
+  providers     = { aws = aws.aps1 }
+  rule_name     = local.aws_events_sentinel_rule
+  event_bus_arn = local.aws_events_home_bus_arn
+  role_arn      = aws_iam_role.aws_events_forward[0].arn
+  depends_on    = [aws_iam_role_policy.aws_events_forward]
 }
 
 provider "aws" {
@@ -532,13 +613,13 @@ provider "aws" {
 }
 
 module "aws_events_apse1" {
-  count           = var.enable_aws_events ? 1 : 0
-  source          = "./modules/aws-events-sentinel"
-  providers       = { aws = aws.apse1 }
-  topic_name      = local.aws_events_topic
-  account_id      = data.aws_caller_identity.current.account_id
-  webhook_url     = local.aws_events_webhook
-  delivery_policy = local.aws_events_delivery_policy
+  count         = var.enable_aws_events ? 1 : 0
+  source        = "./modules/aws-events-sentinel"
+  providers     = { aws = aws.apse1 }
+  rule_name     = local.aws_events_sentinel_rule
+  event_bus_arn = local.aws_events_home_bus_arn
+  role_arn      = aws_iam_role.aws_events_forward[0].arn
+  depends_on    = [aws_iam_role_policy.aws_events_forward]
 }
 
 provider "aws" {
@@ -550,41 +631,24 @@ provider "aws" {
 }
 
 module "aws_events_apse2" {
-  count           = var.enable_aws_events ? 1 : 0
-  source          = "./modules/aws-events-sentinel"
-  providers       = { aws = aws.apse2 }
-  topic_name      = local.aws_events_topic
-  account_id      = data.aws_caller_identity.current.account_id
-  webhook_url     = local.aws_events_webhook
-  delivery_policy = local.aws_events_delivery_policy
+  count         = var.enable_aws_events ? 1 : 0
+  source        = "./modules/aws-events-sentinel"
+  providers     = { aws = aws.apse2 }
+  rule_name     = local.aws_events_sentinel_rule
+  event_bus_arn = local.aws_events_home_bus_arn
+  role_arn      = aws_iam_role.aws_events_forward[0].arn
+  depends_on    = [aws_iam_role_policy.aws_events_forward]
 }
 
-locals {
-  aws_events_topic_arns = !var.enable_aws_events ? [] : concat([aws_sns_topic.aws_events[0].arn], [
-    module.aws_events_use1[0].topic_arn,
-    module.aws_events_usw1[0].topic_arn,
-    module.aws_events_usw2[0].topic_arn,
-    module.aws_events_cac1[0].topic_arn,
-    module.aws_events_sae1[0].topic_arn,
-    module.aws_events_euc1[0].topic_arn,
-    module.aws_events_eun1[0].topic_arn,
-    module.aws_events_euw1[0].topic_arn,
-    module.aws_events_euw2[0].topic_arn,
-    module.aws_events_euw3[0].topic_arn,
-    module.aws_events_apne1[0].topic_arn,
-    module.aws_events_apne2[0].topic_arn,
-    module.aws_events_apne3[0].topic_arn,
-    module.aws_events_aps1[0].topic_arn,
-    module.aws_events_apse1[0].topic_arn,
-    module.aws_events_apse2[0].topic_arn,
-  ])
+output "aws_events_queue_url" {
+  value = var.enable_aws_events ? aws_sqs_queue.aws_events[0].url : null
 }
 
-output "aws_events_topic_arns" {
-  value = local.aws_events_topic_arns
+output "aws_events_dlq_url" {
+  value = var.enable_aws_events ? aws_sqs_queue.aws_events_dlq[0].url : null
 }
 
-# Contenido de infra/aws-poweruser/host/aws-events.env (lista de temas que acepta el receptor).
+# Contenido de infra/aws-poweruser/host/aws-events.env (cola que consume el poller del nodo).
 output "aws_events_receiver_env" {
-  value = "QAPAQ_AWS_SNS_TOPIC_ARNS=${join(",", local.aws_events_topic_arns)}"
+  value = var.enable_aws_events ? "QAPAQ_AWS_SQS_QUEUE_URL=${aws_sqs_queue.aws_events[0].url}" : null
 }
