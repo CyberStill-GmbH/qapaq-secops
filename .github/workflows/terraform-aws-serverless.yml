@@ -7,6 +7,10 @@ name: Terraform AWS Serverless
 # - IAM gate: the stack creates IAM roles for Lambda/Step Functions/Scheduler. Before apply
 #   the workflow proves iam:CreateRole and iam:PassRole with side-effect-free probes and stops
 #   if they are denied, so a PowerUser-only role can never leave a half-applied stack.
+# - plan-destroy: reviewed full teardown. The plan records mode=destroy in plan-manifest.json;
+#   apply then empties every S3 bucket tracked in the state (all versions and delete markers,
+#   bypassing GOVERNANCE Object Lock retention) before running the saved destroy plan. The IAM
+#   gate does not block a destroy (it needs no iam:CreateRole/PassRole).
 
 on:
   workflow_dispatch:
@@ -18,6 +22,7 @@ on:
         default: plan
         options:
           - plan
+          - plan-destroy
           - apply
       plan_run_id:
         description: Successful plan workflow run ID (required for apply)
@@ -145,6 +150,8 @@ jobs:
         run: |
           set +e -uo pipefail
           ok=true
+          mode=normal
+          if [[ "$ACTION" == apply ]]; then mode="$(jq -r '.mode // "normal"' downloaded-plan/plan-manifest.json)"; fi
           # Authorized => MalformedPolicyDocument; denied => AccessDenied. Nothing is created.
           out="$(aws iam create-role --role-name qapaq-dev-authz-probe --assume-role-policy-document '{"x":' 2>&1)"
           if grep -q AccessDenied <<<"$out"; then ok=false; echo '::warning::iam:CreateRole is DENIED for the Terraform role.'; else echo 'iam:CreateRole authorized.'; fi
@@ -158,7 +165,9 @@ jobs:
               echo 'The OIDC role cannot create/pass IAM roles. An account admin must attach'
               echo '`infra/aws-serverless/bootstrap/terraform-iam-policy.json` (scoped to `qapaq-dev-*`).'
             } >> "$GITHUB_STEP_SUMMARY"
-            if [[ "$ACTION" == apply ]]; then echo '::error::Apply blocked by IAM gate (nothing was changed).'; exit 1; fi
+            # Only a create/update apply needs these permissions; plan, plan-destroy and a
+            # reviewed destroy apply are never blocked by this gate.
+            if [[ "$ACTION" == apply && "$mode" != destroy ]]; then echo '::error::Apply blocked by IAM gate (nothing was changed).'; exit 1; fi
           fi
 
       - name: Setup Terraform
@@ -193,27 +202,50 @@ jobs:
           terraform test -no-color
 
       - name: Terraform Plan
-        if: inputs.action == 'plan'
+        if: inputs.action == 'plan' || inputs.action == 'plan-destroy'
         shell: bash
+        env:
+          ACTION: ${{ inputs.action }}
         run: |
           set -euo pipefail
-          terraform plan -input=false -lock=true -lock-timeout=5m -no-color \
+          MODE=normal
+          PLAN_ARGS=()
+          if [[ "$ACTION" == plan-destroy ]]; then
+            # Full teardown of every resource in this state, except account-wide guardrails:
+            # the account S3 Public Access Block and EBS encryption by default must outlive this
+            # stack (other stacks in the account rely on them), so they are forgotten, not deleted.
+            MODE=destroy
+            PLAN_ARGS=(-destroy)
+            for addr in 'aws_s3_account_public_access_block.this[0]' 'aws_ebs_encryption_by_default.this[0]'; do
+              if terraform state list | grep -Fxq "$addr"; then
+                terraform state rm -lock-timeout=5m "$addr"
+                echo "Kept in AWS, removed from state: $addr" | tee -a "$GITHUB_STEP_SUMMARY"
+              fi
+            done
+          fi
+          terraform plan "${PLAN_ARGS[@]}" -input=false -lock=true -lock-timeout=5m -no-color \
             -var-file=environments/dev.tfvars -out=serverless.tfplan
           terraform show -no-color serverless.tfplan > plan.txt
           terraform show -json serverless.tfplan > plan.json
           PLAN_SHA256="$(sha256sum serverless.tfplan | cut -d ' ' -f 1)"
           REVIEW_SHA256="$(sha256sum plan.txt | cut -d ' ' -f 1)"
           jq -n --arg run_id "$GITHUB_RUN_ID" --arg commit_sha "$GITHUB_SHA" --arg repository "$GITHUB_REPOSITORY" \
-            --arg root "$TF_ROOT" --arg workflow "$WORKFLOW_PATH" --arg backend_key "$BACKEND_KEY" \
+            --arg root "$TF_ROOT" --arg workflow "$WORKFLOW_PATH" --arg backend_key "$BACKEND_KEY" --arg mode "$MODE" \
             --arg terraform_version "$TERRAFORM_VERSION" --arg plan_sha256 "$PLAN_SHA256" --arg review_sha256 "$REVIEW_SHA256" \
             '{run_id:$run_id, commit_sha:$commit_sha, repository:$repository, root:$root, workflow:$workflow,
-              backend_key:$backend_key, terraform_version:$terraform_version,
+              backend_key:$backend_key, mode:$mode, terraform_version:$terraform_version,
               plan_sha256:$plan_sha256, review_sha256:$review_sha256}' > plan-manifest.json
           destructive="$(jq '[.resource_changes[] | select(.change.actions | index("delete"))] | length' plan.json)"
           public_sg="$(jq '[.resource_changes[] | select(.type=="aws_vpc_security_group_ingress_rule") | select(.change.after.cidr_ipv4=="0.0.0.0/0")] | length' plan.json)"
           {
             echo '### Terraform AWS Serverless plan (dev)'
             echo
+            if [[ "$MODE" == destroy ]]; then
+              echo '> **Mode: `destroy`** (full teardown). Apply empties every stack S3 bucket (all versions,'
+              echo '> GOVERNANCE Object Lock bypassed) and then destroys every resource in this state.'
+              echo
+            fi
+            echo "- Mode: \`$MODE\`"
             echo "- Commit: \`$GITHUB_SHA\` · Plan run ID: \`$GITHUB_RUN_ID\`"
             echo "- Plan SHA-256: \`$PLAN_SHA256\`"
             echo "- IAM gate: \`${{ steps.iam_gate.outputs.ok }}\` · deletes/replacements: \`$destructive\` · ingress 0.0.0.0/0: \`$public_sg\`"
@@ -228,7 +260,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload short-lived reviewed plan
-        if: inputs.action == 'plan'
+        if: inputs.action == 'plan' || inputs.action == 'plan-destroy'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: serverless-plan-${{ github.run_id }}
@@ -240,6 +272,48 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 1
+
+      - name: Empty stack S3 buckets before full destroy
+        if: inputs.action == 'apply'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mode="$(jq -r '.mode // "normal"' downloaded-plan/plan-manifest.json)"
+          [[ "$mode" == destroy ]] || { echo "Plan mode $mode: buckets untouched."; exit 0; }
+          # Only buckets tracked in this Terraform state. The audit bucket has Object Lock
+          # (force_destroy is always false there), so every version must go before the destroy.
+          mapfile -t buckets < <(terraform show -json | jq -r \
+            '(.values.root_module // {}) | [.. | objects | select(.type? == "aws_s3_bucket") | .values.bucket] | unique | .[]')
+          batch_file="$RUNNER_TEMP/s3-delete-batch.json"
+          for b in "${buckets[@]}"; do
+            if ! aws s3api head-bucket --bucket "$b" 2>/dev/null; then echo "s3://$b not found; skipping."; continue; fi
+            bypass=()
+            if aws s3api get-object-lock-configuration --bucket "$b" >/dev/null 2>&1; then
+              bypass=(--bypass-governance-retention)
+              echo "s3://$b has Object Lock: deleting with --bypass-governance-retention."
+            fi
+            deleted=0
+            while :; do
+              # One ListObjectVersions call returns at most 1000 versions + delete markers combined,
+              # which is also the DeleteObjects limit.
+              aws s3api list-object-versions --bucket "$b" --max-keys 1000 --no-paginate --output json \
+                | jq -c '{Objects: ([(.Versions // [])[], (.DeleteMarkers // [])[]] | map({Key, VersionId}) | .[:1000]), Quiet: true}' \
+                > "$batch_file"
+              n="$(jq '.Objects | length' "$batch_file")"
+              (( n > 0 )) || break
+              result="$(aws s3api delete-objects --bucket "$b" "${bypass[@]}" --delete "file://$batch_file" --output json)"
+              [[ -n "$result" ]] || result='{}'
+              errors="$(jq '(.Errors // []) | length' <<<"$result")"
+              if (( errors > 0 )); then
+                jq -r '.Errors[:10][] | "  \(.Code) \(.Key) \(.VersionId // "-"): \(.Message)"' <<<"$result"
+                echo "::error::Could not delete $errors object versions from s3://$b (COMPLIANCE lock or missing permission). Nothing was destroyed."
+                exit 1
+              fi
+              deleted=$(( deleted + n ))
+            done
+            echo "s3://$b emptied ($deleted versions/delete markers removed)."
+            echo "- Emptied \`s3://$b\` ($deleted versions/delete markers)" >> "$GITHUB_STEP_SUMMARY"
+          done
 
       - name: Terraform Apply reviewed saved plan
         if: inputs.action == 'apply'

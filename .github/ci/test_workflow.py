@@ -100,6 +100,30 @@ class WorkflowPolicyTests(unittest.TestCase):
         self.assertLess(workflow.index("Verify reviewed plan hash and metadata"), workflow.index("Configure AWS credentials via OIDC"))
         self.assertLess(workflow.index("terraform plan"), workflow.index("terraform apply"))
 
+    def test_aws_serverless_terraform_supports_reviewed_full_destroy(self):
+        workflow = (WORKFLOWS / "terraform-aws-serverless.yml").read_text(encoding="utf-8")
+
+        self.assertIn("        options:\n          - plan\n          - plan-destroy\n          - apply\n", workflow)
+        plan_step = workflow.split("      - name: Terraform Plan\n", 1)[1].split(
+            "\n      - name: Upload short-lived reviewed plan", 1
+        )[0]
+        self.assertIn("if: inputs.action == 'plan' || inputs.action == 'plan-destroy'", plan_step)
+        self.assertIn("PLAN_ARGS=(-destroy)", plan_step)
+        self.assertIn("mode:$mode", plan_step)
+        upload_step = workflow.split("      - name: Upload short-lived reviewed plan\n", 1)[1]
+        self.assertIn("if: inputs.action == 'plan' || inputs.action == 'plan-destroy'", upload_step.split("\n", 1)[0])
+        self.assertIn('[[ "$ACTION" == apply && "$mode" != destroy ]]', workflow)
+        empty_step = workflow.split("      - name: Empty stack S3 buckets before full destroy\n", 1)[1].split(
+            "\n      - name: Terraform Apply reviewed saved plan", 1
+        )[0]
+        self.assertIn('[[ "$mode" == destroy ]] || {', empty_step)
+        self.assertIn("--bypass-governance-retention", empty_step)
+        self.assertIn('select(.type? == "aws_s3_bucket")', empty_step)
+        self.assertLess(
+            workflow.index("Empty stack S3 buckets before full destroy"),
+            workflow.index("Terraform Apply reviewed saved plan"),
+        )
+
     def test_pr_workflow_uses_read_only_permissions_and_no_privileged_pr_event(self):
         workflow = WORKFLOW.read_text(encoding="utf-8")
 
