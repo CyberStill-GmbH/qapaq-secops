@@ -305,14 +305,32 @@ COMPOSE=(docker compose --env-file "$SECRETS/compose.env" -f "$WD/docker-compose
 [[ -d $ROOT/respond/frontend ]] && COMPOSE+=(-f "$HOST_DIR/compose.respond.yaml")
 
 # --- 5. Certificado público (HTTP-01 con webroot servido por un nginx temporal) ------
-if [[ ! -s /etc/letsencrypt/live/$SOC_HOSTNAME/fullchain.pem ]]; then
+# Si el dominio aún no resuelve (zona sin delegar), Let's Encrypt falla: el edge arranca con un
+# certificado autofirmado en la misma ruta (el ALB no valida el certificado del destino) y una
+# marca .qapaq-self-signed hace que el próximo deploy vuelva a intentar Let's Encrypt.
+LIVE_DIR=/etc/letsencrypt/live/$SOC_HOSTNAME
+if [[ -f $LIVE_DIR/.qapaq-self-signed ]]; then
+  rm -rf "$LIVE_DIR"
+fi
+if [[ ! -s $LIVE_DIR/fullchain.pem ]]; then
   log "emitiendo certificado Let's Encrypt para $SOC_HOSTNAME"
   docker rm -f qapaq-acme >/dev/null 2>&1 || true
   docker run -d --name qapaq-acme -p 80:80 -v /var/www/certbot:/usr/share/nginx/html:ro nginx:1.29.3 >/dev/null
-  certbot certonly --non-interactive --agree-tos --register-unsafely-without-email \
-    --webroot --webroot-path /var/www/certbot -d "$SOC_HOSTNAME"
+  if certbot certonly --non-interactive --agree-tos --register-unsafely-without-email \
+    --webroot --webroot-path /var/www/certbot -d "$SOC_HOSTNAME"; then
+    log "certificado Let's Encrypt emitido"
+  else
+    log "AVISO: Let's Encrypt falló (¿DNS de $SOC_HOSTNAME sin delegar?); certificado autofirmado temporal"
+    install -d -m 0755 "$LIVE_DIR"
+    openssl req -x509 -newkey rsa:2048 -nodes -days 90 -subj "/CN=$SOC_HOSTNAME/O=QAPAQ SecOps" \
+      -addext "subjectAltName=DNS:$SOC_HOSTNAME" \
+      -keyout "$LIVE_DIR/privkey.pem" -out "$LIVE_DIR/fullchain.pem" 2>/dev/null
+    chmod 0600 "$LIVE_DIR/privkey.pem"
+    touch "$LIVE_DIR/.qapaq-self-signed"
+  fi
   docker rm -f qapaq-acme >/dev/null
 fi
+install -d -m 0755 /etc/letsencrypt/renewal-hooks/deploy
 SOC_HOSTNAME="$SOC_HOSTNAME" envsubst '${SOC_HOSTNAME}' <"$HOST_DIR/edge.conf.template" >"$ROOT/config/edge.conf"
 chmod 0644 "$ROOT/config/edge.conf"
 cat >/etc/letsencrypt/renewal-hooks/deploy/qapaq-edge.sh <<'EOF'
