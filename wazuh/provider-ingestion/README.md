@@ -55,7 +55,34 @@ Los timers consultan cada 60 s con jitter; el Manager supervisa JSONL de cada pr
 - Cato: [GraphQL API reference](https://api.catonetworks.com/documentation/) (`eventsFeed`; permission `Events`; queue marker semantics).
 - Wazuh: [JSON log labels](https://documentation.wazuh.com/current/user-manual/reference/ossec-conf/localfile.html) y [command monitoring](https://documentation.wazuh.com/current/user-manual/capabilities/command-monitoring/configuration.html).
 
+## Sophos Central y Cato en el nodo AWS (Docker)
+
+En el nodo PowerUser no se usan `configure.py` ni los units `qapaq-{sophos,cato}-ingest` (suponen Wazuh
+en el host); `install-qapaq-collectors.sh` los reemplaza siguiendo el patrón de los demás collectors y
+deshabilita esos timers heredados si existen.
+
+| Proveedor | Secretos en `services.env` | Config resultante | Timer | JSONL / reglas |
+| --- | --- | --- | --- | --- |
+| Sophos | `SOPHOS_ID_CLIENT`, `SOPHOS_SECRET` (obligatorios); `SOPHOS_TENANT_ID` (GUID; solo lo exigen credenciales de partner/organización); `SOPHOS_DATA_REGION` (informativo: el host regional sale de `/whoami`) | `etc/sophos-alerts.ini` y `etc/sophos-events.ini` (0600) para el cliente oficial `sophos/upstream/siem.py`, `SOPHOS_SIEM_HOME=state/sophos` | `qapaq-collector-sophos` 5 min (alertas y luego eventos; dos ejecuciones porque con `endpoint=all` el cliente duplica las alertas) | `sophos.jsonl` con etiqueta `qapaq.vendor=sophos`; 101550–101569 |
+| Cato | `CATO_ACCESS_KEY`/`CATO_SECRET_KEY` (la API key; si ambas, gana `CATO_SECRET_KEY`), ID numérico de cuenta (`CATO_ACCOUNT_ID`, o una de las dos claves si es numérica), `CATO_REGION` (vacío/`us` → `api.catonetworks.com`; `us1`, `jp1`… → `api.<r>.catonetworks.com`; o la URL GraphQL oficial) | `etc/cato.json` (0600) para `cato/events_feed.py` | `qapaq-collector-cato` 60 s | `cato.jsonl`; 101570–101599 |
+
+- Se activan solos con sus secretos; `QAPAQ_ENABLE_SOPHOS=false` / `QAPAQ_ENABLE_CATO=false` los apagan. Si
+  falta un dato obligatorio (p. ej. la cuenta Cato), el proveedor queda apagado con un mensaje y la
+  instalación continúa.
+- Histórico: Sophos guarda 24 h; en la primera instalación (sin cursor) se descargan ~23 h 50 min de
+  alertas y eventos (`--since`). Cato `eventsFeed` empieza en la posición actual de la cola: no hay
+  histórico previo a la primera consulta.
+- Desde GitHub: secretos de repositorio `QAPAQ_SOPHOS_ID_CLIENT`, `QAPAQ_SOPHOS_SECRET`,
+  `QAPAQ_SOPHOS_TENANT_ID`, `QAPAQ_SOPHOS_DATA_REGION`, `QAPAQ_CATO_REGION`, `QAPAQ_CATO_ACCESS_KEY`,
+  `QAPAQ_CATO_SECRET_KEY` y `QAPAQ_CATO_ACCOUNT_ID`; el operativo `integrations` de
+  `aws-poweruser-node-ops.yml` los sube por stdin y ejecuta este instalador desde el commit de `main`.
+- Las reglas 101550–101574 son una base monitor-only por severidad (Sophos) y por tipo/acción (Cato,
+  campos `event_type`, `event_sub_type`, `action` del fieldsMap); calibrarlas con datos reales del tenant.
+
 ## Bitdefender GravityZone, Snyk y Cloudflare (QAPAQ AWS, Docker)
+
+> Fuera del alcance actual del cliente: el instalador los deja **apagados** (y deshabilita sus timers)
+> salvo `QAPAQ_ENABLE_BITDEFENDER=true`, `QAPAQ_ENABLE_SNYK=true` o `QAPAQ_ENABLE_CLOUDFLARE=true`.
 
 Collectors de solo lectura con la librería común `common/qapaq_collector.py` (secretos en archivos
 0600, JSONL con `fsync`, checkpoint write-ahead como Cato, errores sin cuerpo de respuesta).

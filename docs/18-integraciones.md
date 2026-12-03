@@ -238,6 +238,8 @@ Procedimiento paso a paso: [06 · Operación](06-operacion.md#inicialización-de
   la ruta no se considera activa ni casi en tiempo real; el pull periódico sigue como recuperación.
   Estado y gates: [07](07-deteccion-ml-y-soar.md#ingesta-push-mas-reconciliacion) y
   [25](25-programa-confiabilidad-e-investigacion.md#punto-1--ingesta-push-durable-en-el-perfil-vigente).
-- Sophos Central y Cato: código en `wazuh/provider-ingestion` (copiado a
-  `/opt/qapaq/provider-ingestion` sin timers). No son fuentes contratadas por QAPAQ; su rango
-  101550–101599 está reservado.
+- Sophos Central y Cato: el operativo `integrations` de `aws-poweruser-node-ops.yml` sube los secretos
+  `QAPAQ_SOPHOS_*`/`QAPAQ_CATO_*` a `services.env` y `install-qapaq-collectors.sh` activa sus timers
+  (`qapaq-collector-sophos`, `qapaq-collector-cato`) cuando están presentes; reglas 101550–101599 en
+  `wazuh/provider-ingestion/rules/qapaq_sophos_cato_rules.xml`. Bitdefender, Snyk y Cloudflare quedan
+  apagados salvo `QAPAQ_ENABLE_<X>=true`. Ver [provider-ingestion](../wazuh/provider-ingestion/README.md).

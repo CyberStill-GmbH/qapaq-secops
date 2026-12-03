@@ -41,7 +41,7 @@ id_ranges:
   - {from: 101400, to: 101449, source: bitdefender, owner: provider-ingestion,        note: "Collector GravityZone"}
   - {from: 101450, to: 101499, source: snyk,        owner: provider-ingestion,        note: "Collector de issues"}
   - {from: 101500, to: 101549, source: cloudflare,  owner: provider-ingestion,        note: "Collector de auditoría y WAF"}
-  - {from: 101550, to: 101599, source: reserved,    owner: soc-detection-engineering, note: "Reservado: Sophos/Cato directos"}
+  - {from: 101550, to: 101599, source: sophos,      owner: provider-ingestion,        note: "Sophos Central SIEM API (101550-101569) y Cato eventsFeed (101570-101599) directos"}
   - {from: 101600, to: 101699, source: aws,         owner: aws-monitoring,            note: "Poller EventBridge→SQS (archivo de otro owner)"}
   - {from: 101700, to: 101709, source: m365,        owner: soc-detection-engineering, note: "Programa: cadenas M365/Entra"}
   - {from: 101710, to: 101719, source: aws,         owner: soc-detection-engineering, note: "Programa: correlación AWS"}
@@ -82,6 +82,10 @@ rule_files:
     installer: wazuh/provider-ingestion/install-qapaq-collectors.sh
     suite: {name: collectors}
   - path: wazuh/provider-ingestion/rules/qapaq_cloudflare_rules.xml
+    owner: provider-ingestion
+    installer: wazuh/provider-ingestion/install-qapaq-collectors.sh
+    suite: {name: collectors}
+  - path: wazuh/provider-ingestion/rules/qapaq_sophos_cato_rules.xml
     owner: provider-ingestion
     installer: wazuh/provider-ingestion/install-qapaq-collectors.sh
     suite: {name: collectors}
