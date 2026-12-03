@@ -178,7 +178,7 @@ locals {
       Notificar = {
         Type       = "Task"
         Resource   = "arn:${local.partition}:states:::sns:publish"
-        Parameters = { TopicArn = aws_sns_topic.approvals.arn, Subject = "Ankay: acción ejecutada", "Message.$" = "States.JsonToString($)" }
+        Parameters = { TopicArn = aws_sns_topic.approvals.arn, Subject = "Ankay: accion ejecutada", "Message.$" = "States.JsonToString($)" }
         ResultPath = null
         Next       = "Completado"
       }
