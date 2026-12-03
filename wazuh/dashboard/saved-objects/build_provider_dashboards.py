@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Genera qapaq-provider-dashboards.ndjson: un dashboard de OSD por proveedor integrado.
 
-Bitdefender GravityZone, Snyk y Cloudflare no tienen módulo nativo en la app de Wazuh; sus
-alertas llegan a wazuh-alerts-* por los collectors QAPAQ (wazuh/provider-ingestion) y se filtran por
-grupo de regla. El de AWS vive aparte (qapaq-aws.ndjson, receptor EventBridge → SNS). Microsoft 365 sí tiene módulo (Cloud security → Office 365); su dashboard QAPAQ lo
+Cato Networks y Sophos Central no tienen módulo nativo en la app de Wazuh; sus alertas llegan a
+wazuh-alerts-* por los collectors QAPAQ (wazuh/provider-ingestion) normalizados al contrato
+`qapaq-provider` y se filtran por grupo de regla. Active Directory reúne las reglas de los
+controladores de dominio (agentes Wazuh) y las señales de identidad de Entra ID/AD. El de AWS vive aparte (qapaq-aws.ndjson, receptor EventBridge → SNS). Microsoft 365 sí tiene módulo (Cloud security → Office 365); su dashboard QAPAQ lo
 complementa con las reglas QAPAQ 100502–100530.
 
 Cada dashboard: nota de la integración, eventos, severidad en el tiempo, top de entidades, top de
@@ -27,64 +28,68 @@ OSD_VERSION = "2.19.6"
 # los rangos tal cual al Indexer y `label` no es un campo de la agregación range de OpenSearch
 # (x_content_parse_exception «[range] failed to parse field [ranges]» y el panel queda en error).
 
-# Logotipo oficial del proveedor en la nota de cada panel (uso nominativo; fuentes y titulares en
-# wazuh/dashboard/assets/svg/vendors/NOTICE.md). El tema del dashboard es oscuro: Snyk usa su
-# variante monocroma clara para tener contraste.
+# Logotipo del proveedor en la nota de cada panel (uso nominativo; fuentes y titulares en
+# wazuh/dashboard/assets/svg/vendors/NOTICE.md). El tema del dashboard es oscuro: Cato y Sophos usan
+# la variante clara de su marca textual neutra (no son logotipos del titular).
 LOGO_PATH = "/ui/qapaq/vendors"
 LOGOS = {
-    "bitdefender": "bitdefender.svg",
-    "snyk": "snyk-on-dark.svg",
-    "cloudflare": "cloudflare.svg",
+    "active-directory": "microsoft-entra-id.svg",
+    "cato": "cato-on-dark.svg",
+    "sophos": "sophos-on-dark.svg",
     "microsoft-365": "microsoft-entra-id.svg",
     "sharepoint": "microsoft-entra-id.svg",
 }
 LOGO_ALT = {
-    "bitdefender": "Bitdefender",
-    "snyk": "Snyk",
-    "cloudflare": "Cloudflare",
+    "active-directory": "Microsoft Entra ID",
+    "cato": "Cato Networks",
+    "sophos": "Sophos Central",
     "microsoft-365": "Microsoft Entra ID",
     "sharepoint": "Microsoft 365",
 }
 
 PROVIDERS = [
     {
-        "id": "bitdefender",
-        "title": "QAPAQ · Bitdefender GravityZone",
-        "query": "rule.groups:bitdefender",
-        "rules": "101400–101411",
-        "about": "Estado de protección de los endpoints (infección, aislamiento, módulos deshabilitados, "
-        "firmas y agente desactualizados) y cuarentena. Collector `qapaq-collector-bitdefender` cada 10 min. "
-        "Monitor-only: QAPAQ no ejecuta acciones en GravityZone.",
-        "entity": ("data.bitdefender.endpoint.name", "Endpoint"),
-        "unique": ("data.bitdefender.endpoint.id", "Endpoints con hallazgos"),
-        "columns": ["rule.level", "rule.description", "data.bitdefender.endpoint.name",
-                    "data.bitdefender.endpoint.policy_name"],
+        "id": "active-directory",
+        "title": "QAPAQ · Active Directory",
+        "query": "rule.groups:(qapaq_ad or qapaq_identity)",
+        "rules": "101300–101307 (+ identidad 101205–101207)",
+        "about": "Directorio e identidad: cambios en grupos privilegiados, auditoría y Kerberos en los "
+        "controladores de dominio (agentes Wazuh del grupo domain-controllers) y señales de identidad "
+        "de Entra ID/AD (inicios de sesión de riesgo, escalada de privilegios). Monitor-only: QAPAQ no "
+        "modifica el directorio.",
+        "entity": ("agent.name", "Controlador / equipo"),
+        "unique": ("data.win.eventdata.targetUserName", "Cuentas afectadas"),
+        "extra": ("data.win.system.eventID", "Evento de Windows"),
+        "columns": ["rule.level", "rule.description", "agent.name", "data.win.eventdata.targetUserName",
+                    "data.win.eventdata.subjectUserName"],
     },
     {
-        "id": "snyk",
-        "title": "QAPAQ · Snyk",
-        "query": "rule.groups:snyk",
-        "rules": "101450–101458",
-        "about": "Vulnerabilidades de dependencias y código por proyecto. Un evento por cambio de issue "
-        "(collector `qapaq-collector-snyk` cada 15 min). Crítica nivel 12 (13 con exploit maduro), alta 10, "
-        "media 5, baja 3; resueltos e ignorados en nivel 2.",
-        "entity": ("data.snyk.project.name", "Proyecto"),
-        "unique": ("data.snyk.issue.id", "Issues distintos"),
-        "columns": ["rule.level", "data.snyk.issue.severity", "data.snyk.issue.title",
-                    "data.snyk.issue.package.name", "data.snyk.project.name"],
+        "id": "cato",
+        "title": "QAPAQ · Cato Networks",
+        "query": "rule.groups:qapaq_cato",
+        "rules": "101203–101204",
+        "about": "Eventos de red y seguridad del SASE (API eventsFeed de Cato, marcador secuencial cada "
+        "1 min): amenazas permitidas (nivel 13) y bloqueadas (nivel 5, para correlación). Monitor-only: "
+        "QAPAQ no cambia políticas en Cato.",
+        "entity": ("data.qapaq_source_ip", "IP de origen"),
+        "unique": ("data.qapaq_destination", "Destinos distintos"),
+        "extra": ("data.qapaq_action", "Acción"),
+        "columns": ["rule.level", "rule.description", "data.qapaq_action", "data.qapaq_severity",
+                    "data.qapaq_source_ip", "data.qapaq_destination"],
     },
     {
-        "id": "cloudflare",
-        "title": "QAPAQ · Cloudflare",
-        "query": "rule.groups:cloudflare",
-        "rules": "101500–101513",
-        "about": "Eventos del WAF por zona (bloqueos, desafíos, solo-log) y audit logs de la cuenta "
-        "(DNS, controles de seguridad, credenciales). Collector `qapaq-collector-cloudflare` cada 5 min.",
-        "entity": ("data.cloudflare.zone_name", "Zona"),
-        "unique": ("data.cloudflare.firewall.client_ip", "IPs de cliente en el WAF"),
-        "extra": ("data.cloudflare.firewall.client_ip", "IP de cliente (WAF)"),
-        "columns": ["rule.level", "rule.description", "data.cloudflare.firewall.action",
-                    "data.cloudflare.firewall.client_ip", "data.cloudflare.audit.actor_email"],
+        "id": "sophos",
+        "title": "QAPAQ · Sophos Central",
+        "query": "rule.groups:qapaq_sophos",
+        "rules": "101201–101202",
+        "about": "Eventos y alertas de endpoints (API SIEM de Sophos Central, cursor cada 1 min; la API "
+        "conserva 24 h). Amenaza alta/crítica activa nivel 15; remediación fallida nivel 14. "
+        "Monitor-only: QAPAQ no ejecuta acciones en Sophos Central.",
+        "entity": ("data.qapaq_endpoint_id", "Endpoint"),
+        "unique": ("data.qapaq_endpoint_id", "Endpoints con hallazgos"),
+        "extra": ("data.qapaq_event_type", "Tipo de evento"),
+        "columns": ["rule.level", "rule.description", "data.qapaq_endpoint_id", "data.qapaq_severity",
+                    "data.qapaq_event_type"],
     },
     {
         "id": "microsoft-365",
@@ -115,6 +120,11 @@ PROVIDERS = [
                     "data.office365.Operation", "data.sharepoint.site.url", "data.qapaq.event_type"],
     },
 ]
+
+
+def short_title(title: str) -> str:
+    """Nombre del proveedor sin el prefijo de producto («QAPAQ · »)."""
+    return title.removeprefix("QAPAQ · ")
 
 
 def search_source(query: str) -> str:
@@ -358,7 +368,7 @@ def dashboard(provider: dict, panels: list[tuple[dict, dict]]):
         "attributes": {
             "title": provider["title"],
             "hits": 0,
-            "description": f"Alertas de {provider['title'][6:]} en wazuh-alerts-* ({provider['query']}).",
+            "description": f"Alertas de {short_title(provider['title'])} en wazuh-alerts-* ({provider['query']}).",
             "panelsJSON": json.dumps(panels_json),
             "optionsJSON": json.dumps({"hidePanelTitles": False, "useMargins": True}),
             "version": 1,
@@ -385,7 +395,7 @@ def build() -> list[dict]:
         note = markdown(
             f"{prefix}-about",
             f"{name} · integración",
-            f"### ![{LOGO_ALT[pid]}]({LOGO_PATH}/{LOGOS[pid]}) {name[6:]}\n\n{provider['about']}\n\n"
+            f"### ![{LOGO_ALT[pid]}]({LOGO_PATH}/{LOGOS[pid]}) {short_title(name)}\n\n{provider['about']}\n\n"
             f"**Reglas Wazuh:** {provider['rules']} · **Filtro:** `{query}` · "
             f"Estado y permisos en **QAPAQ SecOps → Integraciones**.",
             description="Contexto de la fuente, cobertura de eventos y referencia de reglas.",

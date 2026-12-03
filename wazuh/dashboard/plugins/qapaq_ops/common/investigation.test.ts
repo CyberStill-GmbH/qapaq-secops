@@ -258,12 +258,18 @@ describe('enlaces de investigación', () => {
 
 describe('proveedores', () => {
   it('reconoce el origen por grupo, por data.qapaq.vendor y por título', () => {
-    expect(vendorOfGroups(['qapaq_waf', 'cloudflare'])).toBe('cloudflare');
-    expect(vendorOfGroups(['syslog'], 'snyk')).toBe('snyk');
+    expect(vendorOfGroups(['qapaq_provider', 'qapaq_cato'])).toBe('cato');
+    expect(vendorOfGroups(['qapaq_malware', 'qapaq_sophos'])).toBe('sophos');
+    expect(vendorOfGroups(['windows', 'qapaq_ad'])).toBe('office365');
+    expect(vendorOfGroups(['syslog'], 'sophos')).toBe('sophos');
     expect(vendorOfGroups(['sshd'])).toBe('wazuh');
-    expect(vendorOfTitle('QAPAQ Bitdefender: firmas desactualizadas en X. (wazuh 101407)')).toBe(
-      'bitdefender',
+    // Proveedores retirados del catálogo: su origen ya no tiene marca propia.
+    expect(vendorOfGroups(['qapaq_waf', 'cloudflare'])).toBe('wazuh');
+    expect(vendorOfTitle('QAPAQ Sophos: no pudo remediar la amenaza en X. (wazuh 101202)')).toBe(
+      'sophos',
     );
+    expect(vendorOfTitle('QAPAQ Cato: bloqueó un evento de amenaza')).toBe('cato');
+    expect(vendorOfTitle('QAPAQ Bitdefender: firmas desactualizadas')).toBe('wazuh');
     expect(vendorOfTitle('Inicio de sesión en Office 365')).toBe('office365');
     expect(vendorOfTitle('sshd: autenticación fallida')).toBe('wazuh');
     expect(wazuhRuleIdOfTitle('QAPAQ Cloudflare: cambio DNS. (wazuh 101503)')).toBe('101503');

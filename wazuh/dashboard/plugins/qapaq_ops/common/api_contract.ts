@@ -447,7 +447,7 @@ export interface NotificationSubject {
   readonly title: string;
   readonly priority?: Priority | null;
   readonly ruleId?: string | null;
-  /** `wazuh | office365 | bitdefender | snyk | cloudflare | aws | sharepoint`. */
+  /** `wazuh | office365 | sharepoint | activeDirectory | cato | sophos | aws`. */
   readonly source?: string | null;
   /** Entidad afectada YA enmascarada por la API (p. ej. `is***@qapaq.pe`). */
   readonly entity?: string | null;

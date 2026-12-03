@@ -70,7 +70,8 @@ describe('evento de origen', () => {
     );
     expect(result.match).toBe('matched');
     expect(result.event?.id).toBe('b');
-    expect(result.event?.vendor).toBe('cloudflare');
+    // Cloudflare ya no es un proveedor integrado: el origen se muestra como el propio SIEM.
+    expect(result.event?.vendor).toBe('wazuh');
     expect(result.event?.mitre.ids).toEqual(['T1584.002']);
     expect(seen[0].index).toBe('wazuh-alerts-*');
     expect(JSON.stringify(seen[0].body)).toContain(

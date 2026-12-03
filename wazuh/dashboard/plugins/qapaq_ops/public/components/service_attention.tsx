@@ -1,18 +1,20 @@
 import React, { useState } from 'react';
-import { discoverUrlForQuery, ServiceAttention, ServiceId, TopEvent } from '../../common';
+import {
+  discoverUrlForQuery,
+  PROVIDER_IDS,
+  providerGroupsKql,
+  ProviderId,
+  ServiceAttention,
+  ServiceId,
+  TopEvent,
+} from '../../common';
 import { DataZone, Timestamp } from './primitives';
 
-const GROUPS: Partial<Record<ServiceId, string>> = {
-  office365: 'office365',
-  sharepoint: 'qapaq_sharepoint',
-  aws: 'aws',
-  cloudflare: 'cloudflare',
-  bitdefender: 'bitdefender',
-  snyk: 'snyk',
-};
-
 export function attentionQuery(service: ServiceId, criticalOnly: boolean): string {
-  return `rule.level >= ${criticalOnly ? 12 : 8}${GROUPS[service] ? ` and rule.groups: "${GROUPS[service]}"` : ''}`;
+  const level = `rule.level >= ${criticalOnly ? 12 : 8}`;
+  return (PROVIDER_IDS as readonly string[]).includes(service)
+    ? `${level} and ${providerGroupsKql(service as ProviderId)}`
+    : level;
 }
 
 export function filterAttention(events: readonly TopEvent[], criticalOnly: boolean, query: string) {

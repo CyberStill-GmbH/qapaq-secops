@@ -19,12 +19,32 @@ export const OVERVIEW_ROUTE = '/api/qapaq_ops/overview';
 export const PROVIDER_IDS = [
   'office365',
   'sharepoint',
-  'bitdefender',
-  'snyk',
-  'cloudflare',
+  'activeDirectory',
+  'cato',
+  'sophos',
   'aws',
 ] as const;
 export type ProviderId = (typeof PROVIDER_IDS)[number];
+
+/**
+ * Grupos de regla de cada proveedor en `wazuh-alerts-*`. Un evento pertenece al proveedor si trae
+ * cualquiera de sus grupos (Active Directory reúne los controladores de dominio y las señales de
+ * identidad de Entra ID/AD del perfil multifuente).
+ */
+export const PROVIDER_RULE_GROUPS: Readonly<Record<ProviderId, readonly string[]>> = {
+  office365: ['office365'],
+  sharepoint: ['qapaq_sharepoint'],
+  activeDirectory: ['qapaq_ad', 'qapaq_identity'],
+  cato: ['qapaq_cato'],
+  sophos: ['qapaq_sophos'],
+  aws: ['aws'],
+};
+
+/** Filtro KQL de los grupos de un proveedor (`rule.groups: "a"` o `rule.groups: ("a" or "b")`). */
+export function providerGroupsKql(id: ProviderId): string {
+  const groups = PROVIDER_RULE_GROUPS[id].map((group) => `"${group}"`);
+  return groups.length === 1 ? `rule.groups: ${groups[0]}` : `rule.groups: (${groups.join(' or ')})`;
+}
 
 /** Servicios de la plataforma que no son proveedores de eventos. */
 export type ServiceId = ProviderId | 'wazuh' | 'respond' | 'qapaqzito' | 'alertMail';
@@ -73,9 +93,9 @@ export interface IntegrationSpec {
 export const PROVIDER_DASHBOARDS: Readonly<Record<ProviderId, string>> = {
   office365: 'qapaq-dashboard-microsoft-365',
   sharepoint: 'qapaq-dashboard-sharepoint-onedrive',
-  bitdefender: 'qapaq-dashboard-bitdefender',
-  snyk: 'qapaq-dashboard-snyk',
-  cloudflare: 'qapaq-dashboard-cloudflare',
+  activeDirectory: 'qapaq-dashboard-active-directory',
+  cato: 'qapaq-dashboard-cato',
+  sophos: 'qapaq-dashboard-sophos',
   aws: 'qapaq-dashboard-aws',
 };
 
@@ -167,59 +187,75 @@ export const INTEGRATIONS: readonly IntegrationSpec[] = [
     ],
   },
   {
-    id: 'bitdefender',
-    name: 'Bitdefender GravityZone',
-    vendor: 'Bitdefender',
-    monogram: 'BD',
-    summary: 'Estado de protección de los endpoints y cuarentena.',
+    id: 'activeDirectory',
+    name: 'Active Directory / Entra ID',
+    vendor: 'Microsoft',
+    monogram: 'AD',
+    summary:
+      'Directorio e identidad: controladores de dominio y Entra ID (grupo de admisión al SOC por Microsoft Graph).',
     collects: [
-      'Estado de cada endpoint (infección, aislamiento, módulos deshabilitados)',
-      'Firmas y agente desactualizados, política no aplicada',
-      'Amenazas en cuarentena',
+      'Cambios en grupos privilegiados, cuentas y auditoría de los controladores de dominio (agentes Wazuh)',
+      'Señales de identidad de Entra ID: inicios de sesión de riesgo y escalada de privilegios',
+      'Miembros del grupo de admisión al SOC (Microsoft Graph)',
     ],
-    interval: 'Cada 10 min (qapaq-collector-bitdefender.timer)',
-    ruleRange: '101400–101411',
-    ruleGroup: 'bitdefender',
+    interval: 'Tiempo real (agentes en los DC); auditoría de Entra ID cada 1 min (módulo office365)',
+    ruleRange: '101300–101307 (+ identidad 101205–101207)',
+    ruleGroup: 'qapaq_ad',
     policy:
-      'Monitor-only: QAPAQ no ejecuta acciones en GravityZone. Infección activa nivel 12; 3+ cuarentenas en 1 h nivel 13.',
-    permissions: ['API key de GravityZone con Network y Quarantine (solo lectura)'],
-    nextSteps: ['Si no hay eventos, revisar `journalctl -u qapaq-collector-bitdefender` en el nodo.'],
-    links: [],
+      'Grupo de agentes domain-controllers (SYSVOL, NTDS, Netlogon, KDC); cambios en grupos privilegiados nivel 12. Monitor-only: QAPAQ no modifica el directorio.',
+    permissions: [
+      'Agente Wazuh en cada controlador de dominio (grupo domain-controllers)',
+      'GroupMember.Read.All (Microsoft Graph, permiso de aplicación) para el grupo de admisión',
+    ],
+    nextSteps: [
+      'Enrolar los controladores de dominio con WAZUH_AGENT_GROUP=domain-controllers.',
+      'La auditoría de Entra ID llega por la integración Microsoft 365 (Audit.AzureActiveDirectory).',
+    ],
+    links: [{ label: 'Dashboard Active Directory', href: dashboardHref('qapaq-dashboard-active-directory') }],
   },
   {
-    id: 'snyk',
-    name: 'Snyk',
-    vendor: 'Snyk',
-    monogram: 'SN',
-    summary: 'Vulnerabilidades abiertas de dependencias y código de los proyectos.',
-    collects: ['Issues por proyecto con severidad, paquete, CVE y madurez del exploit'],
-    interval: 'Cada 15 min (qapaq-collector-snyk.timer)',
-    ruleRange: '101450–101458',
-    ruleGroup: 'snyk',
+    id: 'cato',
+    name: 'Cato Networks (SASE)',
+    vendor: 'Cato Networks',
+    monogram: 'CATO',
+    summary: 'Eventos de red y seguridad del SASE: amenazas, firewall e IPS por sitio y usuario.',
+    collects: [
+      'Eventos de seguridad (amenazas permitidas y bloqueadas, IPS, antimalware)',
+      'Eventos de firewall y conectividad por sitio y usuario remoto',
+    ],
+    interval: 'Cada 1 min (API eventsFeed de Cato, marcador secuencial)',
+    ruleRange: '101203–101204',
+    ruleGroup: 'qapaq_cato',
     policy:
-      'Crítica nivel 12 (13 con exploit maduro), alta 10 (11), media 5, baja 3. Resueltos e ignorados en nivel 2.',
-    permissions: ['Token de servicio Snyk con lectura de la organización'],
-    nextSteps: ['Un evento por cambio de issue: si no cambia nada, no hay eventos nuevos.'],
-    links: [],
+      'Monitor-only: QAPAQ no cambia políticas en Cato. Amenaza alta/crítica permitida nivel 13; bloqueada nivel 5 para correlación.',
+    permissions: ['API key de Cato con permiso Events (solo lectura) y el ID de cuenta'],
+    nextSteps: [
+      'La primera consulta solo fija la posición de la cola: los eventos llegan desde la siguiente.',
+      'Cato conserva la cola unos 3 días: una interrupción mayor deja eventos fuera de la ventana.',
+    ],
+    links: [{ label: 'Dashboard Cato Networks', href: dashboardHref('qapaq-dashboard-cato') }],
   },
   {
-    id: 'cloudflare',
-    name: 'Cloudflare',
-    vendor: 'Cloudflare',
-    monogram: 'CF',
-    summary: 'Bloqueos del WAF por zona y auditoría de la cuenta.',
+    id: 'sophos',
+    name: 'Sophos Central',
+    vendor: 'Sophos',
+    monogram: 'SPH',
+    summary: 'Eventos y alertas de los endpoints protegidos por Sophos.',
     collects: [
-      'Eventos de firewall/WAF (bloqueos, desafíos, solo-log) por zona',
-      'Audit logs de la cuenta (DNS, reglas de seguridad, credenciales)',
+      'Alertas de amenazas en endpoints y servidores',
+      'Eventos de remediación (limpieza, cuarentena, fallos)',
     ],
-    interval: 'Cada 5 min (qapaq-collector-cloudflare.timer)',
-    ruleRange: '101500–101513',
-    ruleGroup: 'cloudflare',
+    interval: 'Cada 1 min (API SIEM de Sophos Central, cursor; ventana máxima de 24 h)',
+    ruleRange: '101201–101202',
+    ruleGroup: 'qapaq_sophos',
     policy:
-      'Eliminar o deshabilitar un control de seguridad nivel 10; 20+ bloqueos de una IP en 5 min nivel 10.',
-    permissions: ['API token con Account Audit Logs:Read y Zone Analytics:Read'],
-    nextSteps: ['Los bloqueos del WAF dependen del tráfico real: 0 eventos puede ser normal.'],
-    links: [],
+      'Monitor-only: QAPAQ no ejecuta acciones en Sophos Central. Amenaza alta/crítica activa nivel 15; remediación fallida nivel 14.',
+    permissions: ['Credencial de API de Sophos Central con rol Service Principal Read-only'],
+    nextSteps: [
+      'Sophos limita la API a 24 h: un apagado más largo puede perder eventos.',
+      'Si no hay eventos, revisar el tenant ID y la región de datos asignada por Sophos.',
+    ],
+    links: [{ label: 'Dashboard Sophos Central', href: dashboardHref('qapaq-dashboard-sophos') }],
   },
   {
     id: 'aws',
@@ -430,7 +466,7 @@ export interface ProviderStats {
   readonly events24h: number;
   readonly lastEventAt: string | null;
   readonly levels24h: LevelCounts;
-  /** Métricas propias del proveedor (p. ej. `endpoints`, `waf_blocks`). */
+  /** Métricas propias del proveedor (si las tiene). */
   readonly metrics: Readonly<Record<string, number>>;
 }
 

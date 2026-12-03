@@ -3,21 +3,15 @@
  */
 
 /**
- * Logotipos oficiales de los proveedores integrados (uso nominativo: identifican el origen del
- * dato). Los SVG viven en `wazuh/dashboard/assets/svg/vendors/` con su NOTICE (fuente, versión y
- * titular) y el core los sirve en `/ui/qapaq/vendors/`. Siempre se muestran junto al nombre completo.
+ * Logotipos de los proveedores integrados (uso nominativo: identifican el origen del dato). Los SVG
+ * viven en `wazuh/dashboard/assets/svg/vendors/` con su NOTICE (fuente, versión y titular) y el core
+ * los sirve en `/ui/qapaq/vendors/`. Siempre se muestran junto al nombre completo. Cato y Sophos
+ * usan una marca textual neutra de QAPAQ, no el logotipo del titular.
  */
 
 export const VENDOR_ASSETS_PATH = '/ui/qapaq/vendors';
 
-export const VENDOR_IDS = [
-  'wazuh',
-  'office365',
-  'bitdefender',
-  'snyk',
-  'cloudflare',
-  'aws',
-] as const;
+export const VENDOR_IDS = ['wazuh', 'office365', 'cato', 'sophos', 'aws'] as const;
 export type VendorId = (typeof VENDOR_IDS)[number];
 
 export interface VendorMark {
@@ -28,7 +22,7 @@ export interface VendorMark {
   readonly file: string;
   /** Variante para fondo oscuro (monocromo o la oficial «dark»). */
   readonly fileOnDark: string;
-  /** Color oficial principal (borde/acento del distintivo). */
+  /** Color oficial principal (borde/acento del distintivo); gris neutro en las marcas textuales. */
   readonly color: string;
 }
 
@@ -47,26 +41,19 @@ export const VENDORS: Readonly<Record<VendorId, VendorMark>> = {
     fileOnDark: 'microsoft-entra-id-on-dark.svg',
     color: '#0294E4',
   },
-  bitdefender: {
-    id: 'bitdefender',
-    name: 'Bitdefender',
-    file: 'bitdefender.svg',
-    fileOnDark: 'bitdefender-on-dark.svg',
-    color: '#ED1C24',
+  cato: {
+    id: 'cato',
+    name: 'Cato Networks',
+    file: 'cato.svg',
+    fileOnDark: 'cato-on-dark.svg',
+    color: '#5A6270',
   },
-  snyk: {
-    id: 'snyk',
-    name: 'Snyk',
-    file: 'snyk.svg',
-    fileOnDark: 'snyk-on-dark.svg',
-    color: '#4C4A73',
-  },
-  cloudflare: {
-    id: 'cloudflare',
-    name: 'Cloudflare',
-    file: 'cloudflare.svg',
-    fileOnDark: 'cloudflare-on-dark.svg',
-    color: '#F38020',
+  sophos: {
+    id: 'sophos',
+    name: 'Sophos Central',
+    file: 'sophos.svg',
+    fileOnDark: 'sophos-on-dark.svg',
+    color: '#5A6270',
   },
   aws: {
     id: 'aws',
@@ -81,13 +68,23 @@ export function isVendorId(value: unknown): value is VendorId {
   return typeof value === 'string' && (VENDOR_IDS as readonly string[]).includes(value);
 }
 
+/** Grupos de regla de Microsoft: Microsoft 365, SharePoint, Active Directory y Entra ID. */
+const MICROSOFT_GROUPS: readonly string[] = [
+  'office365',
+  'ms-graph',
+  'qapaq_sharepoint',
+  'qapaq_ad',
+  'qapaq_identity',
+  'qapaq_entra',
+];
+
 /**
- * Logotipo para un proveedor del catálogo. SharePoint/OneDrive todavía no tiene marca propia en
- * `assets/svg/vendors/` (familia Microsoft 365): usa la de Microsoft hasta añadirla.
+ * Logotipo para un proveedor del catálogo. SharePoint/OneDrive y Active Directory no tienen marca
+ * propia en `assets/svg/vendors/` (familia Microsoft): usan la de Microsoft Entra ID.
  */
 export function vendorOfProvider(provider: string | null | undefined): VendorId {
   if (isVendorId(provider)) return provider;
-  if (provider === 'sharepoint') return 'office365';
+  if (provider === 'sharepoint' || provider === 'activeDirectory') return 'office365';
   return 'wazuh';
 }
 
@@ -100,24 +97,23 @@ export function vendorLogoUrl(basePath: string, id: VendorId, onDark = false): s
 export function vendorOfGroups(groups: readonly unknown[], qapaqVendor?: unknown): VendorId {
   if (isVendorId(qapaqVendor)) return qapaqVendor;
   const values = groups.map(String);
-  if (values.includes('office365') || values.includes('ms-graph') || values.includes('qapaq_sharepoint')) return 'office365';
-  for (const id of ['bitdefender', 'snyk', 'cloudflare', 'aws'] as const) {
-    if (values.includes(id)) return id;
-  }
+  if (values.some((group) => MICROSOFT_GROUPS.includes(group))) return 'office365';
+  if (values.includes('qapaq_cato')) return 'cato';
+  if (values.includes('qapaq_sophos')) return 'sophos';
+  if (values.includes('aws')) return 'aws';
   return 'wazuh';
 }
 
 const TITLE_PATTERNS: ReadonlyArray<readonly [RegExp, VendorId]> = [
-  [/\b(office ?365|microsoft 365|entra|exchange|sharepoint|m365)\b/iu, 'office365'],
-  [/\bbitdefender\b|\bgravityzone\b/iu, 'bitdefender'],
-  [/\bsnyk\b/iu, 'snyk'],
-  [/\bcloudflare\b/iu, 'cloudflare'],
+  [/\b(office ?365|microsoft 365|entra|exchange|sharepoint|m365|active directory)\b/iu, 'office365'],
+  [/\bcato\b/iu, 'cato'],
+  [/\bsophos\b/iu, 'sophos'],
   [/\baws\b|\bamazon\b|\bcloudtrail\b|\biam\b/iu, 'aws'],
 ];
 
 /**
- * Proveedor de una alerta QAPAQ a partir de su título («QAPAQ Cloudflare: …») cuando la API no
- * trae el grupo de la regla. Sin coincidencia, el origen es el propio SIEM (Wazuh).
+ * Proveedor de una alerta QAPAQ a partir de su título («QAPAQ Sophos: …») cuando la API no trae
+ * el grupo de la regla. Sin coincidencia, el origen es el propio SIEM (Wazuh).
  */
 export function vendorOfTitle(title: string): VendorId {
   for (const [pattern, id] of TITLE_PATTERNS) if (pattern.test(title)) return id;

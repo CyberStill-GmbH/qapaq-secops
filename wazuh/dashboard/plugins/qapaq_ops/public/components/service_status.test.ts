@@ -21,9 +21,9 @@ function overview(patch: Partial<OverviewResponse> = {}): OverviewResponse {
       note: 'Pedir consentimiento',
     },
     sharepoint: { state: 'disabled', missingPermissions: [], note: 'Permisos pendientes de validar.' },
-    bitdefender: AUTO,
-    snyk: AUTO,
-    cloudflare: AUTO,
+    activeDirectory: AUTO,
+    cato: AUTO,
+    sophos: AUTO,
     aws: { state: 'disabled', missingPermissions: [], note: '' },
     respond: AUTO,
     qapaqzito: AUTO,
@@ -37,9 +37,9 @@ function overview(patch: Partial<OverviewResponse> = {}): OverviewResponse {
     providers: {
       office365: stats(null),
       sharepoint: stats(null),
-      bitdefender: stats('2026-11-04T15:50:00Z'),
-      snyk: stats('2026-10-30T10:00:00Z'),
-      cloudflare: stats('2026-11-02T10:00:00Z'),
+      activeDirectory: stats('2026-10-30T10:00:00Z'),
+      cato: stats('2026-11-04T15:50:00Z'),
+      sophos: stats('2026-11-02T10:00:00Z'),
       aws: stats(null),
     },
     topEvents: [],
@@ -60,18 +60,18 @@ describe('estado de servicios', () => {
   });
 
   it('lo medido: reciente, callado según el ritmo del proveedor', () => {
-    expect(providerStatus('bitdefender', overview(), NOW).tone).toBe('ok');
-    // Snyk solo emite por cambio: 5 días sin eventos sigue siendo normal.
-    expect(providerStatus('snyk', overview(), NOW).tone).toBe('ok');
-    expect(providerStatus('cloudflare', overview(), NOW)).toMatchObject({
+    expect(providerStatus('cato', overview(), NOW).tone).toBe('ok');
+    // Los cambios del directorio son esporádicos: 5 días sin eventos sigue siendo normal.
+    expect(providerStatus('activeDirectory', overview(), NOW).tone).toBe('ok');
+    expect(providerStatus('sophos', overview(), NOW)).toMatchObject({
       tone: 'warn',
       label: 'Silencioso',
     });
-    expect(providerStatus('bitdefender', overview(), NOW).label).toBe('Operativo');
+    expect(providerStatus('cato', overview(), NOW).label).toBe('Operativo');
   });
 
   it('sin permiso de lectura no se presenta como caída', () => {
-    expect(providerStatus('snyk', overview({ alertsAccess: 'forbidden' }), NOW)).toMatchObject({
+    expect(providerStatus('sophos', overview({ alertsAccess: 'forbidden' }), NOW)).toMatchObject({
       tone: 'neutral',
       label: 'Sin permiso de lectura',
     });
