@@ -23,11 +23,11 @@ monthly_budget_usd           = 150
 budget_stop_wazuh_at_limit   = true  # al 100 % real: stop (no terminate) del nodo Wazuh
 activate_cost_allocation_tag = false # pasar a true ~24 h después del primer apply
 
-# --- Red: sin NAT; 4 endpoints de interfaz en 1 subred (~29 USD) ---------------
+# --- Red: sin NAT; 7 endpoints de interfaz en 1 subred (~51 USD): las Lambdas en VPC llaman a EventBridge, SNS y Cognito
 az_count                        = 2
 enable_interface_endpoints      = true
 interface_endpoint_subnet_count = 1
-interface_endpoint_services     = ["secretsmanager", "ssm", "states", "sqs"]
+interface_endpoint_services     = ["secretsmanager", "ssm", "states", "sqs", "events", "sns", "cognito-idp"]
 enable_flow_logs                = false
 
 # --- Controles de cuenta con costo variable: apagados en dev -------------------
@@ -42,6 +42,7 @@ aurora_min_capacity             = 0
 aurora_max_capacity             = 1
 aurora_seconds_until_auto_pause = 300
 aurora_instance_count           = 1
+aurora_engine_version           = "16.15" # 16.6 ya no existe en us-east-2 (verificado 2026-12-03)
 deletion_protection             = false
 
 # --- Nodo Wazuh: Graviton burstable con créditos standard (costo fijo) ----------
