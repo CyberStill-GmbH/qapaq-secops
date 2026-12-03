@@ -211,9 +211,17 @@ jobs:
           MODE=normal
           PLAN_ARGS=()
           if [[ "$ACTION" == plan-destroy ]]; then
-            # Full teardown of every resource in this state.
+            # Full teardown of every resource in this state, except account-wide guardrails:
+            # the account S3 Public Access Block and EBS encryption by default must outlive this
+            # stack (other stacks in the account rely on them), so they are forgotten, not deleted.
             MODE=destroy
             PLAN_ARGS=(-destroy)
+            for addr in 'aws_s3_account_public_access_block.this[0]' 'aws_ebs_encryption_by_default.this[0]'; do
+              if terraform state list | grep -Fxq "$addr"; then
+                terraform state rm -lock-timeout=5m "$addr"
+                echo "Kept in AWS, removed from state: $addr" | tee -a "$GITHUB_STEP_SUMMARY"
+              fi
+            done
           fi
           terraform plan "${PLAN_ARGS[@]}" -input=false -lock=true -lock-timeout=5m -no-color \
             -var-file=environments/dev.tfvars -out=serverless.tfplan
