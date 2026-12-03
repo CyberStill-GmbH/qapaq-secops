@@ -285,7 +285,9 @@ jobs:
           # for a ship; the office365 module keeps using the release in /opt/qapaq/src.
           tar -czf - -C "$GITHUB_WORKSPACE" wazuh/provider-ingestion wazuh/alert-mail \
             | remote 'sudo bash -c "set -euo pipefail; rm -rf /opt/qapaq/integrations-src; install -d -m 0700 /opt/qapaq/integrations-src; tar -xzf - --no-same-owner -C /opt/qapaq/integrations-src"'
-          remote 'sudo bash -c "set -euo pipefail; bash /opt/qapaq/integrations-src/wazuh/provider-ingestion/install-qapaq-collectors.sh; bash /opt/qapaq/src/wazuh/office365/apply-office365-docker.sh"'
+          # SharePoint/OneDrive audit collection is explicitly requested for this tenant. The
+          # installer verifies a permitted audit path before enabling the systemd timers.
+          remote 'sudo env QAPAQ_ENABLE_SHAREPOINT=true bash -c "set -euo pipefail; bash /opt/qapaq/integrations-src/wazuh/provider-ingestion/install-qapaq-collectors.sh; bash /opt/qapaq/src/wazuh/office365/apply-office365-docker.sh"'
           rm -rf "$k"
 
       - name: Return the demo admin password encrypted to the requester

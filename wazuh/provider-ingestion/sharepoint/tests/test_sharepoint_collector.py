@@ -121,11 +121,12 @@ class AuditGraphTests(unittest.TestCase):
         status = {"value": "running"}
         routes[("GET", "/security/auditLog/queries/q1")] = lambda url, _b: (200, {"status": status["value"]})
         graph = FakeGraph(FakeTokens(self.roles), routes)
-        config = {"credentials_dir": "-", "initial_lookback_hours": 24}
+        config = {"credentials_dir": "-", "initial_lookback_hours": 168, "max_lookback_days": 7}
         events, state = SP.collect_audit(config, {}, graph, NOW)
         self.assertEqual(state["query"]["id"], "q1")
         self.assertEqual(created["recordTypeFilters"], SP.SHAREPOINT_TYPES + SP.ONEDRIVE_TYPES)
-        self.assertEqual(created["filterEndDateTime"], SP.iso(NOW - timedelta(minutes=30)))
+        self.assertEqual(created["filterStartDateTime"], SP.iso(NOW - timedelta(days=7)))
+        self.assertEqual(created["filterEndDateTime"], SP.iso(NOW - timedelta(days=6)))
         # Todavía corriendo: no avanza.
         events, state = SP.collect_audit(config, state, graph, NOW + timedelta(minutes=10))
         self.assertEqual([e for e in events if e["qapaq"]["event_type"] == "audit"], [])
@@ -140,7 +141,7 @@ class AuditGraphTests(unittest.TestCase):
         self.assertEqual(first["qapaq"]["after_hours"], "false")  # 09:00 en Lima
         self.assertEqual(audits[2]["qapaq"]["user_disabled"], "true")
         self.assertNotIn("query", state)
-        self.assertEqual(state["cursor"], SP.iso(NOW - timedelta(minutes=30)))
+        self.assertEqual(state["cursor"], SP.iso(NOW - timedelta(days=6)))
         # Siguiente ventana con solape: los ids vistos no se repiten.
         self.assertIn("rec-1", state["seen"])
 
