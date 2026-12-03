@@ -176,6 +176,23 @@ export interface SignInDiagnostic {
   readonly correlationId: string;
 }
 
+/**
+ * Despliegues donde rige la excepción temporal de MFA (QAPAQ_DEMO_MFA_EXCEPTION_UNTIL, tope 30 días):
+ * el de pruebas y el SOC en AWS (app.jappi.net.pe), cuyo id_token v2 de Entra no trae `amr`.
+ */
+const DEMO_MFA_EXCEPTION_DEPLOYMENTS = [
+  {
+    redirectUri: 'https://app.qapaq.pe/api/auth/callback',
+    tenantId: '11111111-1111-4111-8111-111111111111',
+    clientId: '22222222-2222-4222-8222-222222222222',
+  },
+  {
+    redirectUri: 'https://app.jappi.net.pe/api/auth/callback',
+    tenantId: '45f2f938-dbe3-4a3e-8a54-930893f94ef8',
+    clientId: '336d44fe-b99d-4cfd-9c6e-0ed2d7e48998',
+  },
+] as const;
+
 const DIAGNOSTIC_CODE = /^[A-Za-z0-9_.,-]{1,80}$/u;
 
 function diagnosticCode(value: unknown): string | undefined {
@@ -1382,9 +1399,12 @@ export class SecOpsRuntime {
       (decision.reason === 'MFA_REQUIRED' || decision.reason === 'PASSKEY_REQUIRED') &&
       validation.ok &&
       capabilities.size > 0 &&
-      this.options.access.redirectUri === 'https://app.qapaq.pe/api/auth/callback' &&
-      this.options.access.tenantId === '11111111-1111-4111-8111-111111111111' &&
-      this.options.access.clientId === '22222222-2222-4222-8222-222222222222' &&
+      DEMO_MFA_EXCEPTION_DEPLOYMENTS.some(
+        (d) =>
+          this.options.access.redirectUri === d.redirectUri &&
+          this.options.access.tenantId === d.tenantId &&
+          this.options.access.clientId === d.clientId,
+      ) &&
       Number.isFinite(exceptionUntil) &&
       exceptionUntil <= at.getTime() + 30 * 86_400_000 &&
       at.getTime() < exceptionUntil;
