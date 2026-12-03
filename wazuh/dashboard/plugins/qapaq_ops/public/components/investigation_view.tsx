@@ -191,7 +191,7 @@ export function InvestigationView({
   const queryEntities = entities.slice(0, MAX_QUERY_ENTITIES);
   const activeEntities = selectQueryEntities(entities, selected);
   const active = activeEntities.map(entityKey);
-  const [range, setRange] = useState<RelatedWindow>('24h');
+  const [range, setRange] = useState<RelatedWindow>('7d');
   const span = RELATED_WINDOW_MS[range];
   const from = new Date(Date.parse(anchor) - span).toISOString();
   const to = new Date(Date.parse(anchor) + span).toISOString();

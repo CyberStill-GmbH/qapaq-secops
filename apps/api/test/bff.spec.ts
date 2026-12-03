@@ -50,6 +50,13 @@ function server() {
   return application.getHttpAdapter().getInstance();
 }
 
+function auditEventsUrl() {
+  const now = Date.now();
+  const from = new Date(now - 24 * 60 * 60 * 1000).toISOString();
+  const to = new Date(now + 24 * 60 * 60 * 1000).toISOString();
+  return `/api/audit/events?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`;
+}
+
 function cookiePair(response: { headers: Record<string, unknown> }, prefix: string): string {
   const header = response.headers['set-cookie'];
   const cookies = Array.isArray(header) ? (header as string[]) : header ? [header as string] : [];
@@ -831,7 +838,7 @@ describe('C-19/C-20 · auditoría y notificación sobre HTTP', () => {
     const lead = await signIn('lider@qapaq.pe');
     const response = await server().inject({
       method: 'GET',
-      url: '/api/audit/events?from=2026-10-01T00:00:00.000Z&to=2026-12-01T00:00:00.000Z',
+      url: auditEventsUrl(),
       headers: { cookie: lead.cookie },
       remoteAddress: OFFICE_IP,
     });
@@ -848,7 +855,7 @@ describe('C-19/C-20 · auditoría y notificación sobre HTTP', () => {
     const auditor = await signIn('auditor@qapaq.pe');
     const events = await server().inject({
       method: 'GET',
-      url: '/api/audit/events?from=2026-10-01T00:00:00.000Z&to=2026-12-01T00:00:00.000Z',
+      url: auditEventsUrl(),
       headers: { cookie: auditor.cookie },
       remoteAddress: OFFICE_IP,
     });
@@ -867,7 +874,7 @@ describe('C-19/C-20 · auditoría y notificación sobre HTTP', () => {
     const analyst = await signIn('analista@qapaq.pe');
     const response = await server().inject({
       method: 'GET',
-      url: '/api/audit/events?from=2026-10-01T00:00:00.000Z&to=2026-12-01T00:00:00.000Z',
+      url: auditEventsUrl(),
       headers: { cookie: analyst.cookie },
       remoteAddress: OFFICE_IP,
     });
