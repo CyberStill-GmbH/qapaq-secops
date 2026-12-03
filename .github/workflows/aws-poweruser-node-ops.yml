@@ -279,7 +279,7 @@ jobs:
           openssl pkey -pubin -in pub.pem -noout
           k="$(mktemp -d)"; ssh-keygen -q -t ed25519 -N '' -f "$k/id" -C "qapaq-ops-$GITHUB_RUN_ID"
           aws ec2-instance-connect send-ssh-public-key --instance-id "$IID" --availability-zone "$AZ"             --instance-os-user ubuntu --ssh-public-key "file://$k/id.pub" --query Success --output text >/dev/null
-          cipher="$(ssh -i "$k/id" -o StrictHostKeyChecking=accept-new -o ConnectTimeout=60             -o "ProxyCommand=aws ec2-instance-connect open-tunnel --instance-id $IID --region $AWS_REGION"             "ubuntu@$IID" 'cat > /tmp/qapaq-recipient.pem; sudo tr -d "\r\n" < /opt/qapaq/secrets/demo-admin-password.txt | openssl pkeyutl -encrypt -pubin -inkey /tmp/qapaq-recipient.pem -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 | base64 -w0; rm -f /tmp/qapaq-recipient.pem' < pub.pem)"
+          cipher="$(ssh -i "$k/id" -o StrictHostKeyChecking=accept-new -o ConnectTimeout=60             -o "ProxyCommand=aws ec2-instance-connect open-tunnel --instance-id $IID --region $AWS_REGION"             "ubuntu@$IID" 'cat > /tmp/qapaq-recipient.pem; set -o pipefail; sudo cat /opt/qapaq/secrets/demo-admin-password.txt | tr -d "\r\n" | openssl pkeyutl -encrypt -pubin -inkey /tmp/qapaq-recipient.pem -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 | base64 -w0; rm -f /tmp/qapaq-recipient.pem' < pub.pem)"
           rm -rf "$k" pub.pem
           echo "ENCRYPTED_ADMIN_PASSWORD=$cipher"
 
