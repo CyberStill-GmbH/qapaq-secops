@@ -119,7 +119,7 @@ for key in ("pattern", "alerts.sample.prefix", "cron.prefix"):
 # Informes PDF de la app de Wazuh con identidad QAPAQ (claves customization.* de 4.14; cabecera
 # 3 líneas × 40, pie 2 × 50). El logo es el de assets/wazuh-app/logo_reports.png (targets.tsv).
 data["customization.enabled"] = True
-data["customization.reports.header"] = "QAPAQ SecOps · Operaciones de Seguridad\nsoc@qapaq.pe\nhttps://soc.qapaq.pe"
+data["customization.reports.header"] = "QAPAQ SecOps · Operaciones de Seguridad\nsoc@qapaq.pe\nhttps://app.jappi.net.pe"
 data["customization.reports.footer"] = "QAPAQ SecOps · Informe confidencial\nGenerado por QAPAQ SecOps (motor Wazuh)"
 yaml.safe_dump(data, open(path, "w"), sort_keys=False)
 PY
@@ -315,7 +315,11 @@ fi
 if [[ ! -s $LIVE_DIR/fullchain.pem ]]; then
   log "emitiendo certificado Let's Encrypt para $SOC_HOSTNAME"
   docker rm -f qapaq-acme >/dev/null 2>&1 || true
-  docker run -d --name qapaq-acme -p 80:80 -v /var/www/certbot:/usr/share/nginx/html:ro nginx:1.29.3 >/dev/null
+  # Con el edge ya arriba (redeploy o cambio de dominio), él sirve /.well-known/acme-challenge/
+  # desde el mismo webroot en :80; el nginx temporal solo hace falta en el primer arranque.
+  if ! ss -Hltn 'sport = :80' | grep -q .; then
+    docker run -d --name qapaq-acme -p 80:80 -v /var/www/certbot:/usr/share/nginx/html:ro nginx:1.29.3 >/dev/null
+  fi
   if certbot certonly --non-interactive --agree-tos --register-unsafely-without-email \
     --webroot --webroot-path /var/www/certbot -d "$SOC_HOSTNAME"; then
     log "certificado Let's Encrypt emitido"
@@ -328,7 +332,7 @@ if [[ ! -s $LIVE_DIR/fullchain.pem ]]; then
     chmod 0600 "$LIVE_DIR/privkey.pem"
     touch "$LIVE_DIR/.qapaq-self-signed"
   fi
-  docker rm -f qapaq-acme >/dev/null
+  docker rm -f qapaq-acme >/dev/null 2>&1 || true
 fi
 install -d -m 0755 /etc/letsencrypt/renewal-hooks/deploy
 SOC_HOSTNAME="$SOC_HOSTNAME" envsubst '${SOC_HOSTNAME}' <"$HOST_DIR/edge.conf.template" >"$ROOT/config/edge.conf"
