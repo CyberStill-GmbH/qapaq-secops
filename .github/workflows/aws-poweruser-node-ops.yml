@@ -52,7 +52,7 @@ concurrency:
 
 env:
   AWS_REGION: us-east-2
-  SOC_HOSTNAME: soc.qapaq.pe
+  SOC_HOSTNAME: app.jappi.net.pe
 
 jobs:
   node:
