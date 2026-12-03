@@ -91,6 +91,9 @@ resource "aws_vpc_security_group_ingress_rule" "wazuh_from_lambda" {
 }
 
 resource "aws_vpc_security_group_egress_rule" "wazuh_https" {
+  # Wazuh debe consumir HTTPS de AWS y proveedores; egress limitado al puerto 443.
+  # Revalidar la necesidad de salida pública antes de esta fecha.
+  #trivy:ignore:AWS-0104:exp:2027-01-03
   security_group_id = aws_security_group.wazuh.id
   description       = "HTTPS saliente (paquetes Wazuh, APIs AWS)"
   ip_protocol       = "tcp"
@@ -100,6 +103,8 @@ resource "aws_vpc_security_group_egress_rule" "wazuh_https" {
 }
 
 resource "aws_vpc_security_group_egress_rule" "wazuh_http" {
+  # Solo para espejos de paquetes Ubuntu que aún no ofrecen HTTPS.
+  #trivy:ignore:AWS-0104:exp:2027-01-03
   security_group_id = aws_security_group.wazuh.id
   description       = "HTTP saliente (espejos apt de Ubuntu)"
   ip_protocol       = "tcp"
