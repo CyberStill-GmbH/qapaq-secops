@@ -99,7 +99,7 @@
 
   <rule id="101611" level="10">
     <if_sid>101602</if_sid>
-    <field name="aws.region" negate="yes">^us-east-(1|2)$</field>
+    <field name="aws.region" type="pcre2" negate="yes">^us-east-[12]$</field>
     <description>QAPAQ AWS: actividad en región no habitual $(aws.region): $(aws.event_name) por $(aws.principal).</description>
     <options>no_full_log</options>
     <mitre><id>T1535</id></mitre>
