@@ -161,7 +161,7 @@ resource "aws_vpc_security_group_ingress_rule" "agents" {
 resource "aws_vpc_security_group_egress_rule" "web" {
   for_each          = toset(["80", "443"])
   security_group_id = aws_security_group.soc.id
-  description       = "HTTP/HTTPS saliente para paquetes, imágenes, ACME y APIs de proveedores"
+  description       = "HTTP HTTPS outbound for packages, images, ACME and provider APIs"
   ip_protocol       = "tcp"
   from_port         = tonumber(each.value)
   to_port           = tonumber(each.value)
