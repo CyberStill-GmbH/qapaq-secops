@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.7
-FROM --platform=linux/amd64 node:24.21.0-trixie-slim@sha256:8ec5d7557396cfe32d21c3f9c13072355ceab22b584578ca4bb28af31120cffe AS build
+FROM --platform=linux/amd64 node:24.23.0-trixie-slim@sha256:efb444a6c8b45a1ebdd70974912147dc2be917714174f52334e236aa23c0e3a6 AS build
 
 ENV COREPACK_HOME=/corepack
 WORKDIR /workspace
@@ -29,7 +29,7 @@ RUN pnpm --filter '@qapaq/worker...' run build \
     && pnpm --filter @qapaq/worker deploy --prod --legacy /runtime \
     && node scripts/docker/prune-deploy.mjs /runtime
 
-FROM --platform=linux/amd64 gcr.io/distroless/nodejs24-debian13:nonroot@sha256:9eeb7f5887d0e239e78264b06f7f11d2e14be534050481803a9e4728fcdd278e AS runtime
+FROM --platform=linux/amd64 gcr.io/distroless/nodejs24-debian13:nonroot@sha256:f9f75f48618a01ccf6871e0781f0381700b974943d703f17b26dec3dd6cec51f AS runtime
 
 ENV NODE_ENV=production \
     QAPAQ_PROFILE=production
