@@ -7,7 +7,7 @@
 #     → receptor aws-events (verifica firma SNS v2, TopicArn, dedupe) → JSONL en logs del manager
 #     → Wazuh reglas 101600-101699 (wazuh/aws-events).
 #
-# us-east-1 (región de trabajo; aquí llegan también IAM/Organizations/sign-in) tiene reglas por
+# La región de trabajo (var.aws_region; aquí llegan también IAM/Organizations/sign-in) tiene reglas por
 # categoría. El resto de regiones habilitadas tienen un centinela (modules/aws-events-sentinel)
 # que reenvía toda actividad de escritura: en una región sin uso, cualquier actividad es anómala.
 #
@@ -153,6 +153,7 @@ locals {
 # condiciones aws:SourceAccount/SourceArn en la clave para EventBridge → temas cifrados.
 
 data "aws_iam_policy_document" "aws_events_kms" {
+  count = var.enable_aws_events ? 1 : 0
   statement {
     sid       = "AccountAdministration"
     actions   = ["kms:*"]
@@ -174,43 +175,47 @@ data "aws_iam_policy_document" "aws_events_kms" {
 }
 
 resource "aws_kms_key" "aws_events" {
+  count                   = var.enable_aws_events ? 1 : 0
   description             = "${var.name} SNS aws-events (EventBridge -> SNS)"
   enable_key_rotation     = true
   deletion_window_in_days = 7
-  policy                  = data.aws_iam_policy_document.aws_events_kms.json
+  policy                  = data.aws_iam_policy_document.aws_events_kms[0].json
 }
 
 resource "aws_kms_alias" "aws_events" {
+  count         = var.enable_aws_events ? 1 : 0
   name          = "alias/${var.name}-aws-events"
-  target_key_id = aws_kms_key.aws_events.key_id
+  target_key_id = aws_kms_key.aws_events[0].key_id
 }
 
 # --- Tema principal us-east-1 -----------------------------------------------------------------
 
 resource "aws_sns_topic" "aws_events" {
+  count             = var.enable_aws_events ? 1 : 0
   name              = local.aws_events_topic
-  kms_master_key_id = aws_kms_alias.aws_events.arn
+  kms_master_key_id = aws_kms_alias.aws_events[0].arn
   signature_version = 2
 }
 
 resource "aws_cloudwatch_event_rule" "aws_events" {
-  for_each      = local.aws_events_patterns
+  for_each      = { for k, v in local.aws_events_patterns : k => v if var.enable_aws_events }
   name          = "${var.name}-aws-${each.key}"
   description   = "QAPAQ SecOps: ${each.key} -> SNS ${local.aws_events_topic}"
   event_pattern = jsonencode(each.value)
 }
 
 resource "aws_cloudwatch_event_target" "aws_events" {
-  for_each = local.aws_events_patterns
+  for_each = { for k, v in local.aws_events_patterns : k => v if var.enable_aws_events }
   rule     = aws_cloudwatch_event_rule.aws_events[each.key].name
-  arn      = aws_sns_topic.aws_events.arn
+  arn      = aws_sns_topic.aws_events[0].arn
 }
 
 data "aws_iam_policy_document" "aws_events_topic" {
+  count = var.enable_aws_events ? 1 : 0
   statement {
     sid       = "EventBridgePublish"
     actions   = ["sns:Publish"]
-    resources = [aws_sns_topic.aws_events.arn]
+    resources = [aws_sns_topic.aws_events[0].arn]
     principals {
       type        = "Service"
       identifiers = ["events.amazonaws.com"]
@@ -224,7 +229,7 @@ data "aws_iam_policy_document" "aws_events_topic" {
   statement {
     sid       = "OwnerManage"
     actions   = ["sns:GetTopicAttributes", "sns:SetTopicAttributes", "sns:Subscribe", "sns:ListSubscriptionsByTopic", "sns:DeleteTopic", "sns:TagResource", "sns:UntagResource"]
-    resources = [aws_sns_topic.aws_events.arn]
+    resources = [aws_sns_topic.aws_events[0].arn]
     principals {
       type        = "AWS"
       identifiers = ["arn:aws:iam::${data.aws_caller_identity.current.account_id}:root"]
@@ -234,7 +239,7 @@ data "aws_iam_policy_document" "aws_events_topic" {
     sid       = "DenyInsecureTransport"
     effect    = "Deny"
     actions   = ["sns:Publish", "sns:Subscribe"]
-    resources = [aws_sns_topic.aws_events.arn]
+    resources = [aws_sns_topic.aws_events[0].arn]
     principals {
       type        = "*"
       identifiers = ["*"]
@@ -248,13 +253,15 @@ data "aws_iam_policy_document" "aws_events_topic" {
 }
 
 resource "aws_sns_topic_policy" "aws_events" {
-  arn    = aws_sns_topic.aws_events.arn
-  policy = data.aws_iam_policy_document.aws_events_topic.json
+  count  = var.enable_aws_events ? 1 : 0
+  arn    = aws_sns_topic.aws_events[0].arn
+  policy = data.aws_iam_policy_document.aws_events_topic[0].json
 }
 
 # El receptor confirma solo (GET SubscribeURL verificado); Terraform espera la confirmación.
 resource "aws_sns_topic_subscription" "aws_events" {
-  topic_arn                       = aws_sns_topic.aws_events.arn
+  count                           = var.enable_aws_events ? 1 : 0
+  topic_arn                       = aws_sns_topic.aws_events[0].arn
   protocol                        = "https"
   endpoint                        = local.aws_events_webhook
   endpoint_auto_confirms          = true
@@ -265,16 +272,17 @@ resource "aws_sns_topic_subscription" "aws_events" {
 # --- Centinelas en las demás regiones habilitadas (sin uso de QAPAQ) ------------------------------
 
 provider "aws" {
-  alias  = "use2"
-  region = "us-east-2"
+  alias  = "use1"
+  region = "us-east-1"
   default_tags {
     tags = local.aws_events_tags
   }
 }
 
-module "aws_events_use2" {
+module "aws_events_use1" {
+  count           = var.enable_aws_events ? 1 : 0
   source          = "./modules/aws-events-sentinel"
-  providers       = { aws = aws.use2 }
+  providers       = { aws = aws.use1 }
   topic_name      = local.aws_events_topic
   account_id      = data.aws_caller_identity.current.account_id
   webhook_url     = local.aws_events_webhook
@@ -290,6 +298,7 @@ provider "aws" {
 }
 
 module "aws_events_usw1" {
+  count           = var.enable_aws_events ? 1 : 0
   source          = "./modules/aws-events-sentinel"
   providers       = { aws = aws.usw1 }
   topic_name      = local.aws_events_topic
@@ -307,6 +316,7 @@ provider "aws" {
 }
 
 module "aws_events_usw2" {
+  count           = var.enable_aws_events ? 1 : 0
   source          = "./modules/aws-events-sentinel"
   providers       = { aws = aws.usw2 }
   topic_name      = local.aws_events_topic
@@ -324,6 +334,7 @@ provider "aws" {
 }
 
 module "aws_events_cac1" {
+  count           = var.enable_aws_events ? 1 : 0
   source          = "./modules/aws-events-sentinel"
   providers       = { aws = aws.cac1 }
   topic_name      = local.aws_events_topic
@@ -341,6 +352,7 @@ provider "aws" {
 }
 
 module "aws_events_sae1" {
+  count           = var.enable_aws_events ? 1 : 0
   source          = "./modules/aws-events-sentinel"
   providers       = { aws = aws.sae1 }
   topic_name      = local.aws_events_topic
@@ -358,6 +370,7 @@ provider "aws" {
 }
 
 module "aws_events_euc1" {
+  count           = var.enable_aws_events ? 1 : 0
   source          = "./modules/aws-events-sentinel"
   providers       = { aws = aws.euc1 }
   topic_name      = local.aws_events_topic
@@ -375,6 +388,7 @@ provider "aws" {
 }
 
 module "aws_events_eun1" {
+  count           = var.enable_aws_events ? 1 : 0
   source          = "./modules/aws-events-sentinel"
   providers       = { aws = aws.eun1 }
   topic_name      = local.aws_events_topic
@@ -392,6 +406,7 @@ provider "aws" {
 }
 
 module "aws_events_euw1" {
+  count           = var.enable_aws_events ? 1 : 0
   source          = "./modules/aws-events-sentinel"
   providers       = { aws = aws.euw1 }
   topic_name      = local.aws_events_topic
@@ -409,6 +424,7 @@ provider "aws" {
 }
 
 module "aws_events_euw2" {
+  count           = var.enable_aws_events ? 1 : 0
   source          = "./modules/aws-events-sentinel"
   providers       = { aws = aws.euw2 }
   topic_name      = local.aws_events_topic
@@ -426,6 +442,7 @@ provider "aws" {
 }
 
 module "aws_events_euw3" {
+  count           = var.enable_aws_events ? 1 : 0
   source          = "./modules/aws-events-sentinel"
   providers       = { aws = aws.euw3 }
   topic_name      = local.aws_events_topic
@@ -443,6 +460,7 @@ provider "aws" {
 }
 
 module "aws_events_apne1" {
+  count           = var.enable_aws_events ? 1 : 0
   source          = "./modules/aws-events-sentinel"
   providers       = { aws = aws.apne1 }
   topic_name      = local.aws_events_topic
@@ -460,6 +478,7 @@ provider "aws" {
 }
 
 module "aws_events_apne2" {
+  count           = var.enable_aws_events ? 1 : 0
   source          = "./modules/aws-events-sentinel"
   providers       = { aws = aws.apne2 }
   topic_name      = local.aws_events_topic
@@ -477,6 +496,7 @@ provider "aws" {
 }
 
 module "aws_events_apne3" {
+  count           = var.enable_aws_events ? 1 : 0
   source          = "./modules/aws-events-sentinel"
   providers       = { aws = aws.apne3 }
   topic_name      = local.aws_events_topic
@@ -494,6 +514,7 @@ provider "aws" {
 }
 
 module "aws_events_aps1" {
+  count           = var.enable_aws_events ? 1 : 0
   source          = "./modules/aws-events-sentinel"
   providers       = { aws = aws.aps1 }
   topic_name      = local.aws_events_topic
@@ -511,6 +532,7 @@ provider "aws" {
 }
 
 module "aws_events_apse1" {
+  count           = var.enable_aws_events ? 1 : 0
   source          = "./modules/aws-events-sentinel"
   providers       = { aws = aws.apse1 }
   topic_name      = local.aws_events_topic
@@ -528,6 +550,7 @@ provider "aws" {
 }
 
 module "aws_events_apse2" {
+  count           = var.enable_aws_events ? 1 : 0
   source          = "./modules/aws-events-sentinel"
   providers       = { aws = aws.apse2 }
   topic_name      = local.aws_events_topic
@@ -537,23 +560,23 @@ module "aws_events_apse2" {
 }
 
 locals {
-  aws_events_topic_arns = concat([aws_sns_topic.aws_events.arn], [
-    module.aws_events_use2.topic_arn,
-    module.aws_events_usw1.topic_arn,
-    module.aws_events_usw2.topic_arn,
-    module.aws_events_cac1.topic_arn,
-    module.aws_events_sae1.topic_arn,
-    module.aws_events_euc1.topic_arn,
-    module.aws_events_eun1.topic_arn,
-    module.aws_events_euw1.topic_arn,
-    module.aws_events_euw2.topic_arn,
-    module.aws_events_euw3.topic_arn,
-    module.aws_events_apne1.topic_arn,
-    module.aws_events_apne2.topic_arn,
-    module.aws_events_apne3.topic_arn,
-    module.aws_events_aps1.topic_arn,
-    module.aws_events_apse1.topic_arn,
-    module.aws_events_apse2.topic_arn,
+  aws_events_topic_arns = !var.enable_aws_events ? [] : concat([aws_sns_topic.aws_events[0].arn], [
+    module.aws_events_use1[0].topic_arn,
+    module.aws_events_usw1[0].topic_arn,
+    module.aws_events_usw2[0].topic_arn,
+    module.aws_events_cac1[0].topic_arn,
+    module.aws_events_sae1[0].topic_arn,
+    module.aws_events_euc1[0].topic_arn,
+    module.aws_events_eun1[0].topic_arn,
+    module.aws_events_euw1[0].topic_arn,
+    module.aws_events_euw2[0].topic_arn,
+    module.aws_events_euw3[0].topic_arn,
+    module.aws_events_apne1[0].topic_arn,
+    module.aws_events_apne2[0].topic_arn,
+    module.aws_events_apne3[0].topic_arn,
+    module.aws_events_aps1[0].topic_arn,
+    module.aws_events_apse1[0].topic_arn,
+    module.aws_events_apse2[0].topic_arn,
   ])
 }
 

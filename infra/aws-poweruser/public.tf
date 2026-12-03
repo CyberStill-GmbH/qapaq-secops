@@ -16,8 +16,12 @@ resource "aws_route_table_association" "public_b" {
 }
 
 # --- Certificado -------------------------------------------------------------
+# Público (ACM, validación DNS en route53_zone_id) cuando la zona está delegada. Mientras no lo
+# esté, tls_self_signed = true importa en ACM un certificado autofirmado para domain_name: el ALB
+# sirve HTTPS (el navegador advierte) y el apply no queda bloqueado esperando la validación.
 
 resource "aws_acm_certificate" "soc" {
+  count             = var.tls_self_signed ? 0 : 1
   domain_name       = var.domain_name
   validation_method = "DNS"
   lifecycle {
@@ -26,8 +30,8 @@ resource "aws_acm_certificate" "soc" {
 }
 
 resource "aws_route53_record" "acm_validation" {
-  for_each = {
-    for o in aws_acm_certificate.soc.domain_validation_options : o.domain_name => o
+  for_each = var.tls_self_signed ? {} : {
+    for o in aws_acm_certificate.soc[0].domain_validation_options : o.domain_name => o
   }
   zone_id         = var.route53_zone_id
   name            = each.value.resource_record_name
@@ -38,8 +42,40 @@ resource "aws_route53_record" "acm_validation" {
 }
 
 resource "aws_acm_certificate_validation" "soc" {
-  certificate_arn         = aws_acm_certificate.soc.arn
+  count                   = var.tls_self_signed ? 0 : 1
+  certificate_arn         = aws_acm_certificate.soc[0].arn
   validation_record_fqdns = [for r in aws_route53_record.acm_validation : r.fqdn]
+}
+
+resource "tls_private_key" "self_signed" {
+  count     = var.tls_self_signed ? 1 : 0
+  algorithm = "RSA"
+  rsa_bits  = 2048
+}
+
+resource "tls_self_signed_cert" "soc" {
+  count                 = var.tls_self_signed ? 1 : 0
+  private_key_pem       = tls_private_key.self_signed[0].private_key_pem
+  dns_names             = [var.domain_name]
+  validity_period_hours = 2160
+  allowed_uses          = ["key_encipherment", "digital_signature", "server_auth"]
+  subject {
+    common_name  = var.domain_name
+    organization = "QAPAQ SecOps"
+  }
+}
+
+resource "aws_acm_certificate" "self_signed" {
+  count            = var.tls_self_signed ? 1 : 0
+  private_key      = tls_private_key.self_signed[0].private_key_pem
+  certificate_body = tls_self_signed_cert.soc[0].cert_pem
+  lifecycle {
+    create_before_destroy = true
+  }
+}
+
+locals {
+  alb_certificate_arn = var.tls_self_signed ? aws_acm_certificate.self_signed[0].arn : aws_acm_certificate_validation.soc[0].certificate_arn
 }
 
 # --- Grupos de seguridad -------------------------------------------------------
@@ -211,7 +247,7 @@ resource "aws_lb_listener" "https" {
   port              = 443
   protocol          = "HTTPS"
   ssl_policy        = "ELBSecurityPolicy-TLS13-1-2-2021-06"
-  certificate_arn   = aws_acm_certificate_validation.soc.certificate_arn
+  certificate_arn   = local.alb_certificate_arn
 
   default_action {
     type             = "forward"

@@ -70,7 +70,7 @@ class WorkflowPolicyTests(unittest.TestCase):
         backend = (Path(__file__).resolve().parents[2] / "infra/aws-poweruser/backend.hcl").read_text(
             encoding="utf-8"
         )
-        self.assertIn('bucket       = "qapaq-tfstate-170817959217-us-east-1"', backend)
+        self.assertIn('bucket       = "qapaq-tfstate-170817959217-us-east-2"', backend)
         self.assertIn('key          = "aws-poweruser/dev/terraform.tfstate"', backend)
         self.assertIn("use_lockfile = true", backend)
 
