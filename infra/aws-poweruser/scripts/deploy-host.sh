@@ -228,7 +228,7 @@ unset qapaqzito_key
 
 # Analista IA (24/7): el proceso vive dentro del API y lo enciende QAPAQ_ANALYST_ENABLED. Por decisión
 # del dueño queda ENCENDIDO por defecto; services.env puede apagarlo (QAPAQ_ANALYST_ENABLED=false) o
-# cambiar el techo diario de gasto estimado (QAPAQ_ANALYST_DAILY_CEILING_USD, por defecto 2 USD).
+# cambiar el techo diario de gasto estimado (QAPAQ_ANALYST_DAILY_CEILING_USD, por defecto 9 USD).
 # Sin clave de Claude no hay inferencia: el techo no se escribe y todo se resuelve por reglas.
 # Lo que el admin elige en Analista IA → Configuración (modo, acciones, techo menor) se aplica
 # encima de esto: la configuración solo puede restringir lo que el despliegue habilita.
@@ -249,7 +249,7 @@ else
   printf 'QAPAQ_ANALYST_ENABLED=%s\n' "$analyst_enabled" >>"$ROOT/config/api.env"
   if [[ $analyst_enabled == true ]] && grep -q '^QAPAQ_QAPAQZITO_API_KEY=.' "$SECRETS/api.env"; then
     analyst_ceiling="$(grep -s '^QAPAQ_ANALYST_DAILY_CEILING_USD=' "$SECRETS/services.env" | tail -1 | cut -d= -f2- || true)"
-    analyst_ceiling="${analyst_ceiling:-2}"
+    analyst_ceiling="${analyst_ceiling:-9}"  # decisión del dueño 2026-12-03: 9 USD/día
     [[ $analyst_ceiling =~ ^[0-9]{1,4}(\.[0-9]{1,2})?$ ]] || {
       echo 'QAPAQ_ANALYST_DAILY_CEILING_USD inválido en secrets/services.env' >&2; exit 1;
     }
