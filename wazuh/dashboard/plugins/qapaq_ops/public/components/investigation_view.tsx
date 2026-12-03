@@ -47,6 +47,7 @@ import {
   threatHuntingUrl,
   validEntity,
   VendorId,
+  VENDOR_IDS,
   vendorOfTitle,
   VENDORS,
   wazuhRuleIdOfTitle,
@@ -491,6 +492,32 @@ function Timeline({
     () => (data?.access === 'ok' ? [...data.events, ...pages.flatMap((page) => page.events)] : []),
     [data, pages],
   );
+  const [vendorFilter, setVendorFilter] = useState<VendorId | 'all'>('all');
+  const vendorCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const event of allEvents) counts[event.vendor] = (counts[event.vendor] ?? 0) + 1;
+    return counts;
+  }, [allEvents]);
+  const filteredEvents = useMemo(
+    () =>
+      vendorFilter === 'all'
+        ? allEvents
+        : allEvents.filter((event) => event.vendor === vendorFilter),
+    [allEvents, vendorFilter],
+  );
+  const chartStart = Date.parse(anchor) - RELATED_WINDOW_MS[window];
+  const chartEnd = Date.parse(anchor) + RELATED_WINDOW_MS[window];
+  const chartBuckets = useMemo(() => {
+    const buckets = Array.from({ length: 12 }, () => [] as InvestigationEventSummary[]);
+    const duration = Math.max(1, chartEnd - chartStart);
+    for (const event of allEvents) {
+      const position = (Date.parse(event.at) - chartStart) / duration;
+      if (position < 0 || position > 1) continue;
+      const index = Math.min(11, Math.floor(position * 12));
+      buckets[index].push(event);
+    }
+    return buckets;
+  }, [allEvents, chartEnd, chartStart]);
   const loadMore = useCallback(async () => {
     const cursor = continuationCursor;
     if (!cursor || loadingMore) return;
@@ -583,9 +610,72 @@ function Timeline({
           .map(([key, count]) => `${key.slice(key.indexOf(':') + 1)}: ${count}`)
           .join(' · ')}
       </p>
+      {allEvents.length > 0 && (
+        <section className="qapaqInvestigationChart" aria-label="Actividad por fuente">
+          <div className="qapaqInvestigationChart__header">
+            <div>
+              <strong>Actividad por fuente</strong>
+              <span>Eventos relacionados cargados · {RELATED_WINDOW_LABEL[window]}</span>
+            </div>
+            <EuiButtonGroup
+              legend="Filtrar eventos de la línea de tiempo por fuente"
+              buttonSize="compressed"
+              options={[
+                { id: 'all', label: `Todas (${allEvents.length})` },
+                ...VENDOR_IDS.filter((id) => vendorCounts[id] > 0).map((id) => ({
+                  id,
+                  label: `${VENDORS[id].name} (${vendorCounts[id]})`,
+                })),
+              ]}
+              idSelected={vendorFilter}
+              onChange={(id) => setVendorFilter(id as VendorId | 'all')}
+            />
+          </div>
+          <div
+            className="qapaqInvestigationChart__plot"
+            role="img"
+            aria-label="Barras por fuente y tramo horario"
+          >
+            {VENDOR_IDS.filter((id) => vendorCounts[id] > 0).map((id) => (
+              <div className="qapaqInvestigationChart__series" key={id}>
+                <span>{VENDORS[id].name}</span>
+                <div className="qapaqInvestigationChart__bars">
+                  {chartBuckets.map((bucket, index) => {
+                    const count = bucket.filter((event) => event.vendor === id).length;
+                    const bucketStart = new Date(
+                      chartStart + ((chartEnd - chartStart) * index) / 12,
+                    );
+                    const label = `${VENDORS[id].name} · ${bucketStart.toLocaleString('es-PE')}: ${count} eventos`;
+                    return (
+                      <EuiToolTip key={`${id}:${index}`} content={label} position="top">
+                        <span
+                          className="qapaqInvestigationChart__bar"
+                          tabIndex={0}
+                          aria-label={label}
+                          style={{
+                            height: `${Math.max(3, Math.min(100, count * 16))}%`,
+                            backgroundColor: VENDORS[id].color,
+                            opacity: count > 0 ? 0.95 : 0.12,
+                          }}
+                        />
+                      </EuiToolTip>
+                    );
+                  })}
+                </div>
+                <strong className="qapaqTabular">{vendorCounts[id]}</strong>
+              </div>
+            ))}
+          </div>
+          <div className="qapaqInvestigationChart__axis" aria-hidden="true">
+            <span>{new Date(chartStart).toLocaleString('es-PE')}</span>
+            <span>Momento de la alerta</span>
+            <span>{new Date(chartEnd).toLocaleString('es-PE')}</span>
+          </div>
+        </section>
+      )}
       <InvestigationActivityGroups events={allEvents} />
       <ol className="qapaqTimeline">
-        {allEvents.map((item) => {
+        {filteredEvents.map((item) => {
           const before = !anchorShown && Date.parse(item.at) < anchorMs;
           if (before) anchorShown = true;
           return (
@@ -600,6 +690,9 @@ function Timeline({
           );
         })}
       </ol>
+      {filteredEvents.length === 0 && (
+        <EmptyLine>No hay eventos cargados para esta fuente en la ventana elegida.</EmptyLine>
+      )}
       {continuationCursor && (
         <div className="qapaqInvestigation__pagination">
           <InvestigationPagination

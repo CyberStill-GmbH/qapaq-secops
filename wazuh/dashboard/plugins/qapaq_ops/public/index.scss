@@ -404,6 +404,82 @@ $qapaqBreakpointTablet: 1023px;
   height: 100%;
 }
 
+.qapaqSourceAnalytics__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $ouiSizeM;
+  margin: $ouiSizeS 0;
+  color: $ouiTextSubduedColor;
+  font-size: $ouiFontSizeXS;
+
+  span {
+    display: inline-flex;
+    align-items: center;
+    gap: $ouiSizeXS;
+  }
+
+  i {
+    width: 9px;
+    height: 9px;
+    border-radius: 2px;
+  }
+}
+
+.qapaqSourceAnalytics__rows {
+  display: grid;
+  gap: $ouiSizeS;
+  margin-top: $ouiSizeS;
+}
+
+.qapaqSourceAnalytics__row {
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) minmax(180px, 2fr);
+  align-items: center;
+  gap: $ouiSizeM;
+  font-size: $ouiFontSizeXS;
+
+  @media (max-width: $qapaqBreakpointMobile) {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+}
+
+.qapaqSourceAnalytics__name {
+  overflow-wrap: anywhere;
+  color: $ouiTitleColor;
+}
+
+.qapaqSourceAnalytics__bars {
+  display: grid;
+  gap: 3px;
+}
+
+.qapaqSourceAnalytics__barLine {
+  display: grid;
+  grid-template-columns: minmax(48px, 1fr) 48px;
+  align-items: center;
+  gap: $ouiSizeXS;
+  min-height: 8px;
+  text-align: right;
+}
+
+.qapaqSourceAnalytics__bar {
+  display: block;
+  min-width: 2px;
+  height: 7px;
+  border-radius: 99px;
+  background: #c49a5a;
+  transition: width 180ms ease-out;
+}
+
+.qapaqIncidentSources {
+  margin-top: $ouiSizeM;
+  padding: $ouiSizeS $ouiSizeM;
+  border: 1px solid $ouiBorderColor;
+  border-radius: 8px;
+  background: $ouiColorEmptyShade;
+}
+
 .qapaqModal {
   @media (max-width: $qapaqBreakpointMobile) {
     width: 100vw;
