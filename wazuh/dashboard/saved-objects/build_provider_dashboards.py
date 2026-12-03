@@ -350,6 +350,23 @@ def verified_locations_map(mid: str, title: str, query: str):
     }
 
 
+def geo_map(vid: str, title: str, query: str):
+    """Coordinate map over GeoLocation.location (Wazuh GeoIP enrichment)."""
+    aggs = [
+        {**count_metric(), "params": {"customLabel": "Eventos"}},
+        {"id": "2", "enabled": True, "type": "geohash_grid", "schema": "segment",
+         "params": {"field": "GeoLocation.location", "autoPrecision": True, "precision": 2,
+                    "useGeocentroid": True, "isFilteredByCollar": True,
+                    "mapZoom": 2, "mapCenter": [0, 0]}},
+    ]
+    params = {"colorSchema": "Yellow to Red", "mapType": "Scaled Circle Markers",
+              "isDesaturated": True, "addTooltip": True, "heatClusterSize": 1.5,
+              "legendPosition": "bottomright", "mapZoom": 2, "mapCenter": [0, 0],
+              "wms": {"enabled": False, "options": {"format": "image/png", "transparent": True}}}
+    return visualization(vid, title, "tile_map", aggs, params, f"({query}) and GeoLocation.location:*",
+                         "Origen geográfico de los eventos según GeoIP de Wazuh (IP de cliente/origen).")
+
+
 def dashboard(provider: dict, panels: list[tuple[dict, dict]]):
     panels_json, references = [], []
     for index, (obj, grid) in enumerate(panels):
@@ -451,33 +468,12 @@ def build() -> list[dict]:
             panels.append((extra_table, {"x": 0, "y": y, "w": 48, "h": 12}))
             built.append(extra_table)
             y += 12
-        # No geolocation is inferred from a raw IP. Keep the map area visible until the
-        # alerts index has a verified GeoIP geo_point and the Maps plugin is confirmed.
-        if pid in {"microsoft-365", "sharepoint"}:
-            geo = verified_locations_map(
-                f"{prefix}-verified-map",
-                f"{name} · mapamundi de ubicaciones verificadas",
-                query,
-            )
-            # El objeto `map` de OSD 2.19 usa layerList/mapState/uiState (no *JSON) y su import
-            # falla: un panel que apunta a un mapa inexistente rompe el dashboard con
-            # «"undefined" is not valid JSON». Hasta tener GeoIP verificado solo va el estado vacío.
-            del geo
-            empty_state = markdown(
-                f"{prefix}-verified-map-empty",
-                f"{name} · estado del mapamundi",
-                "### Estado del mapamundi\n\n"
-                "**Sin ubicaciones verificables por ahora.** `wazuh-alerts-*` no expone actualmente "
-                "`data.office365.geoip.location` como `geo_point` para estos eventos. El mapa solo muestra registros "
-                "con GeoIP confiable; nunca deriva coordenadas a partir de una IP.\n\n"
-                "Para habilitar datos: incorporar enriquecimiento GeoIP confiable y mapear el campo "
-                "`data.office365.geoip.location` como `geo_point`. Confirmar que Maps está disponible en la imagen "
-                "Wazuh Dashboard 4.14.8.",
-                description="Explica cuándo el mapamundi podrá mostrar eventos con ubicaciones GeoIP verificadas.",
-            )
-            panels.append((empty_state, {"x": 0, "y": y + 16, "w": 48, "h": 8}))
-            built.append(empty_state)
-            y += 24
+        # Mapa de geolocalización: GeoLocation.location lo rellena el pipeline GeoIP de Wazuh
+        # (srcip, office365.ClientIP, aws ...). Mapa de coordenadas clásico (tile_map).
+        geo = geo_map(f"{prefix}-geo-map", f"{name} · mapa de geolocalización", query)
+        panels.append((geo, {"x": 0, "y": y, "w": 48, "h": 18}))
+        built.append(geo)
+        y += 18
         panels.append((latest, {"x": 0, "y": y, "w": 48, "h": 18}))
         built.append(latest)
         objects.extend(built)
