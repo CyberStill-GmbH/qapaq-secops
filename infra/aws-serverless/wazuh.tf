@@ -246,7 +246,8 @@ resource "aws_instance" "wazuh" {
   }
 
   lifecycle {
-    ignore_changes = [ami, user_data]
+    # associate_public_ip_address: con la EIP asociada AWS lo reporta true y forzaría reemplazo.
+    ignore_changes = [ami, user_data, associate_public_ip_address]
   }
 
   depends_on = [aws_secretsmanager_secret_version.agent_registration, aws_iam_role_policy.wazuh]
