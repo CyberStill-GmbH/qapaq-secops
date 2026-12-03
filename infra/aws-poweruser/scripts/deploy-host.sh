@@ -315,7 +315,11 @@ fi
 if [[ ! -s $LIVE_DIR/fullchain.pem ]]; then
   log "emitiendo certificado Let's Encrypt para $SOC_HOSTNAME"
   docker rm -f qapaq-acme >/dev/null 2>&1 || true
-  docker run -d --name qapaq-acme -p 80:80 -v /var/www/certbot:/usr/share/nginx/html:ro nginx:1.29.3 >/dev/null
+  # Con el edge ya arriba (redeploy o cambio de dominio), él sirve /.well-known/acme-challenge/
+  # desde el mismo webroot en :80; el nginx temporal solo hace falta en el primer arranque.
+  if ! ss -Hltn 'sport = :80' | grep -q .; then
+    docker run -d --name qapaq-acme -p 80:80 -v /var/www/certbot:/usr/share/nginx/html:ro nginx:1.29.3 >/dev/null
+  fi
   if certbot certonly --non-interactive --agree-tos --register-unsafely-without-email \
     --webroot --webroot-path /var/www/certbot -d "$SOC_HOSTNAME"; then
     log "certificado Let's Encrypt emitido"
@@ -328,7 +332,7 @@ if [[ ! -s $LIVE_DIR/fullchain.pem ]]; then
     chmod 0600 "$LIVE_DIR/privkey.pem"
     touch "$LIVE_DIR/.qapaq-self-signed"
   fi
-  docker rm -f qapaq-acme >/dev/null
+  docker rm -f qapaq-acme >/dev/null 2>&1 || true
 fi
 install -d -m 0755 /etc/letsencrypt/renewal-hooks/deploy
 SOC_HOSTNAME="$SOC_HOSTNAME" envsubst '${SOC_HOSTNAME}' <"$HOST_DIR/edge.conf.template" >"$ROOT/config/edge.conf"
