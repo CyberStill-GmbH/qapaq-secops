@@ -1,0 +1,4 @@
+# Debian has marked these OpenSSL QUIC findings fix_deferred. The Node containers do not
+# enable --experimental-quic; reassess when Debian publishes a fixed package or by this date.
+CVE-2026-107494 exp:2027-01-03
+CVE-2026-124709 exp:2027-01-03
