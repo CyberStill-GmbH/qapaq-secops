@@ -51,12 +51,16 @@ export function patchApp(source) {
 
 export function patchIndex(source) {
   if (source.includes("id='qapaq-back-to-siem'")) return source;
-  if (!/<\/style>/u.test(source) || !/<div id="root"><\/div>/u.test(source) || !/<\/title>/u.test(source)) {
+  const hasStyle = /<\/style>/u.test(source);
+  // El parche 0002 quita el <style> de Shuffle: entonces el estilo va en su propio bloque antes de </head>.
+  if ((!hasStyle && !/<\/head>/u.test(source)) || !/<div id="root"><\/div>/u.test(source) || !/<\/title>/u.test(source)) {
     throw new Error('SSO_OVERLAY_ANCHOR_MISSING: index.html');
   }
-  return source
+  const styled = hasStyle
+    ? source.replace(/<\/style>/u, `${BACK_BUTTON_STYLE}    </style>`)
+    : source.replace(/<\/head>/u, `  <style>${BACK_BUTTON_STYLE}    </style>\n  </head>`);
+  return styled
     .replace(/<\/title>/u, `</title>\n    ${I18N_SCRIPT}`)
-    .replace(/<\/style>/u, `${BACK_BUTTON_STYLE}    </style>`)
     .replace(/<div id="root"><\/div>/u, `${BACK_BUTTON}\n    <div id="root"></div>`);
 }
 

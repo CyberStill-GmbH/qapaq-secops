@@ -34,3 +34,11 @@ test('index.html: botón Volver al SIEM con comillas simples y script de i18n', 
   assert.equal(patchIndex(out), out);
   assert.throws(() => patchIndex('<html></html>'), /ANCHOR_MISSING/u);
 });
+
+test('index.html sin <style> (parche 0002): el estilo va en su propio bloque antes de </head>', () => {
+  const html = '<head>\n<title>Ankay Qapaq</title>\n</head>\n<body>\n<div id="root"></div>\n</body>';
+  const out = patchIndex(html);
+  assert.match(out, /<style>[\s\S]*#qapaq-back-to-siem[\s\S]*<\/style>\n {2}<\/head>/u);
+  assert.ok(out.includes("id='qapaq-back-to-siem'"));
+  assert.equal(patchIndex(out), out);
+});
