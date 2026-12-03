@@ -217,7 +217,9 @@ export function OverviewView({ basePath }: { basePath: string }) {
               <p className="qapaqPanel__empty">Sin datos del Indexer.</p>
             )
           ) : overview.topEvents.length === 0 ? (
-            <p className="qapaqPanel__empty">Ningún evento de severidad alta o crítica en 7 días.</p>
+            <p className="qapaqPanel__empty">
+              Ningún evento de severidad alta o crítica en 7 días.
+            </p>
           ) : (
             <ol className="qapaqFeed">
               {overview.topEvents.map((event) => (
@@ -246,7 +248,12 @@ function TopEventItem({ event, basePath }: { event: TopEvent; basePath: string }
         <span className="qapaqFeed__body">
           <DataZone className="qapaqFeed__title">{event.description}</DataZone>
           <span className="qapaqFeed__meta">
-            <VendorLogo id={vendorOfProvider(event.provider)} basePath={basePath} size="s" decorative />{' '}
+            <VendorLogo
+              id={vendorOfProvider(event.provider)}
+              basePath={basePath}
+              size="s"
+              decorative
+            />{' '}
             {source} · regla {event.ruleId}
           </span>
         </span>
@@ -285,7 +292,9 @@ function KpiRow({
             ? PRIORITIES.filter((p) => p !== 'P4').map((priority) => (
                 <span key={priority} className="qapaqKpi__chip">
                   <PriorityMark priority={priority} />
-                  <strong className="qapaqTabular">{formatNumber(queue.byPriority[priority])}</strong>
+                  <strong className="qapaqTabular">
+                    {formatNumber(queue.byPriority[priority])}
+                  </strong>
                 </span>
               ))
             : 'Cola QAPAQ no disponible'}

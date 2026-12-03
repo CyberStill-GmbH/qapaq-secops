@@ -5,7 +5,7 @@ bash .github/ci/install-scanner.sh trivy
 export PATH="$RUNNER_TEMP/scanners:$PATH"
 
 docker build --file apps/api/Dockerfile --tag qapaq-ci:api .
-test "$(docker run --rm qapaq-ci:api --version)" = v24.21.0
+test "$(docker run --rm qapaq-ci:api --version)" = v24.23.0
 
 docker run --detach --name qapaq-ci-api \
   --publish 127.0.0.1:3000:3000 \
@@ -49,7 +49,7 @@ test "$(docker inspect --format '{{.State.ExitCode}}' qapaq-ci-api)" = 0
 trivy image --image-src docker --scanners vuln --severity HIGH,CRITICAL --exit-code 1 --no-progress qapaq-ci:api
 
 docker build --file apps/worker/Dockerfile --tag qapaq-ci:worker .
-test "$(docker run --rm qapaq-ci:worker --version)" = v24.21.0
+test "$(docker run --rm qapaq-ci:worker --version)" = v24.23.0
 docker run --detach --name qapaq-ci-worker qapaq-ci:worker
 sleep 3
 test "$(docker inspect --format '{{.State.Running}}' qapaq-ci-worker)" = true
