@@ -328,13 +328,13 @@ export function renderLoginPage(options: LoginPageOptions): string {
   const passwordForm = `<form id="qapaq-password-form" class="login-form" method="post" action="${escapeHtml(`${apiPrefix}/auth/password`)}" autocomplete="on">
       <input type="hidden" name="returnTo" value="${escapeHtml(nextUrl)}">
       <div class="field">
-        <label for="qapaq-username">Usuario</label>
-        <input id="qapaq-username" name="username" type="text" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="nombre@qapaq.pe" maxlength="254" required>
+        <label class="sr-only" for="qapaq-username">Usuario</label>
+        <input id="qapaq-username" name="username" type="text" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Usuario" maxlength="254" required>
       </div>
       <div class="field">
-        <label for="qapaq-password">Contraseña</label>
+        <label class="sr-only" for="qapaq-password">Contraseña</label>
         <div class="password-field">
-          <input id="qapaq-password" name="password" type="password" autocomplete="current-password" placeholder="Tu contraseña" maxlength="256" required>
+          <input id="qapaq-password" name="password" type="password" autocomplete="current-password" placeholder="Contraseña" maxlength="256" required>
           <button id="qapaq-password-toggle" class="password-toggle" type="button" aria-label="Mostrar contraseña" aria-pressed="false">${EYE_ICON}</button>
         </div>
       </div>
@@ -356,46 +356,63 @@ export function renderLoginPage(options: LoginPageOptions): string {
 <link rel="icon" type="image/png" sizes="32x32" href="${ui}/favicons/favicon-32x32.png">
 <link rel="apple-touch-icon" sizes="180x180" href="${ui}/favicons/apple-touch-icon.png">
 <link rel="manifest" href="${ui}/favicons/manifest.json">
-<link rel="preload" as="image" type="image/webp" href="${brand}/qapaq_login_hero.webp" media="(min-width: 1001px)">
+<link rel="preload" as="image" type="image/webp" href="${brand}/qapaq_analyst.webp" media="(min-width: 901px)">
 <title>Iniciar sesión · QAPAQ SecOps</title>
 <style nonce="${nonce}">${css}</style>
 </head>
 <body>
 <div class="qapaqLoginSplash" aria-hidden="true"><img src="${basePath}/ui/logos/spinner.svg" alt="" width="180" height="180" loading="eager"></div>
-<main class="login-shell">
+<main class="login-shell" aria-label="${escapeHtml(`Iniciar sesión en ${destinationLabel}`)}">
   <section class="login-side">
-    <header class="login-brand">
-      <img class="brand-badge" src="${brand}/qapaq-head-mark.webp" alt="QAPAQ SecOps">
-      <span class="brand-name">SOC</span>
-      <span class="login-destination">Estás iniciando sesión en ${escapeHtml(destinationLabel)}</span>
-    </header>
     <div class="login-core" aria-labelledby="login-title">
-      <h1 id="login-title">Bienvenido a QAPAQ SecOps</h1>
-      <p class="login-subtitle">${
-        !passwordEnabled
-          ? 'Ingresa con tu cuenta institucional.'
-          : entraEnabled
-            ? 'Ingresa con tu usuario o con tu cuenta institucional.'
-            : 'Ingresa con tu usuario y contraseña.'
-      }</p>
+      <img class="login-mark" src="${brand}/qapaq_mark_on_dark.svg" alt="" aria-hidden="true">
+      <h1 id="login-title">Inicia sesión en tu cuenta</h1>
+      <p class="login-subtitle">QAPAQ SecOps</p>
       ${passwordEnabled ? passwordForm : `<div class="login-only-entra">${entraButton}</div>`}
       <p id="qapaq-auth-message" class="auth-message${status.alert ? ' auth-message-error' : ''}" role="${
         status.alert ? 'alert' : 'status'
       }">${escapeHtml(status.text)}</p>
     </div>
-    <footer class="auth-footer">
-      <span>El acceso requiere una identidad autorizada y verificación multifactor.</span>
-      <span class="auth-attribution">${escapeHtml(ATTRIBUTION)}</span>
-    </footer>
+    <footer class="auth-footer"><span class="auth-attribution">${escapeHtml(ATTRIBUTION)}</span></footer>
   </section>
-  <aside class="login-hero" role="img" aria-label="Ilustración de QAPAQ: una analista del SOC"></aside>
+  <aside class="brand-panel" aria-hidden="true">
+    <div class="hero-light-amber"></div>
+    <div class="hero-light-core"></div>
+    <div class="hero-fade"></div>
+    <div class="hero-grain"></div>
+    <img class="hero-analyst" src="${brand}/qapaq_analyst.webp" alt="">
+    <svg class="login-glass-mark" viewBox="0 0 447 447" focusable="false">
+      <defs>
+        <linearGradient id="qapaq-glass-fill" x1="0%" y1="52%" x2="100%" y2="45%">
+          <stop offset="0%" stop-color="#d8dce0" stop-opacity="0.035"/>
+          <stop offset="42%" stop-color="#d8dce0" stop-opacity="0.06"/>
+          <stop offset="72%" stop-color="#f2dcb7" stop-opacity="0.13"/>
+          <stop offset="100%" stop-color="#fff0d1" stop-opacity="0.19"/>
+        </linearGradient>
+        <linearGradient id="qapaq-glass-reflection" x1="24%" y1="100%" x2="82%" y2="0%">
+          <stop offset="0%" stop-color="#fff8e9" stop-opacity="0"/>
+          <stop offset="54%" stop-color="#fff8e9" stop-opacity="0"/>
+          <stop offset="61%" stop-color="#fff8e9" stop-opacity="0.035"/>
+          <stop offset="65%" stop-color="#fff8e9" stop-opacity="0.15"/>
+          <stop offset="69%" stop-color="#fff8e9" stop-opacity="0.055"/>
+          <stop offset="75%" stop-color="#fff8e9" stop-opacity="0"/>
+          <stop offset="100%" stop-color="#fff8e9" stop-opacity="0"/>
+        </linearGradient>
+        <mask id="qapaq-q-shape" x="0" y="0" width="447" height="447" maskUnits="userSpaceOnUse" mask-type="alpha">
+          <image href="${brand}/qapaq_q_mask.png" width="447" height="447" preserveAspectRatio="none"/>
+        </mask>
+      </defs>
+      <rect width="447" height="447" fill="url(#qapaq-glass-fill)" mask="url(#qapaq-q-shape)"/>
+      <rect width="447" height="447" fill="url(#qapaq-glass-reflection)" mask="url(#qapaq-q-shape)"/>
+    </svg>
+  </aside>
 </main>
 <aside id="qapaq-cookie-notice" class="qapaq-cookie-notice qapaq-cookie-bar" aria-labelledby="cookie-notice-title" hidden>
   <div class="qapaq-cookie-notice__mark" aria-hidden="true">${COOKIE_ICON}</div>
   <div class="qapaq-cookie-notice__content">
     <div class="qapaq-cookie-notice__text">
       <h2 id="cookie-notice-title">Cookies necesarias</h2>
-      <p>QAPAQ usa cookies técnicas para mantener tu sesión institucional y proteger el inicio de sesión.</p>
+      <p>Solo usamos cookies técnicas para mantener tu sesión segura.</p>
       <details>
         <summary>Ver para qué se usan</summary>
         <ul>
