@@ -79,7 +79,7 @@ variable "monthly_budget_usd" {
 }
 
 variable "enable_aws_events" {
-  description = "Monitoreo de la cuenta (EventBridge -> SNS -> webhook del nodo). Requiere el dominio delegado y un certificado público válido: SNS confirma la suscripción HTTPS contra https://<domain_name>/hooks/aws-sns."
+  description = "Monitoreo de la cuenta (EventBridge -> SQS -> long polling desde el nodo con su rol de instancia). No requiere dominio ni certificado público."
   type        = bool
   default     = true
 }

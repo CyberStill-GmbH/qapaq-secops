@@ -334,11 +334,11 @@ fi
 log 'arrancando Wazuh y PostgreSQL'
 "${COMPOSE[@]}" up -d wazuh.indexer wazuh.manager postgres --wait
 
-# The aws-events receiver must not write until its JSONL target and Wazuh localfile are ready.
+# The aws-events SQS poller must not write until its JSONL target and Wazuh localfile are ready.
 # The installer validates and rolls back an invalid ossec.conf before restarting only Manager.
 log 'instalando localfile y reglas AWS en Wazuh'
 QAPAQ_RESTART=true bash "$SRC/wazuh/aws-events/install-aws-events.sh"
-log 'arrancando receptor AWS después de preparar el localfile'
+log 'arrancando poller AWS (SQS) después de preparar el localfile'
 "${COMPOSE[@]}" up -d --wait aws-events
 
 log 'roles de base de datos'

@@ -98,6 +98,31 @@ Git. Sin ese secreto el canal queda desactivado. Las tarjetas incluyen título, 
 puntaje, señal, regla, motivos de prioridad, alertas relacionadas, fecha y enlace directo a QAPAQ;
 no incluyen el evento crudo ni datos de identidades o IP.
 
+## Monitoreo de la cuenta AWS (EventBridge → SQS → long polling)
+
+`aws-monitoring.tf`, activado con `enable_aws_events`. Detalle y reglas en
+[wazuh/aws-events/README.md](../../wazuh/aws-events/README.md).
+
+- Región principal (`aws_region`): reglas de EventBridge por categoría (consola, root, IAM, red, S3, KMS,
+  defensas, pipeline, hallazgos) y la regla `forwarded`, todas con destino la cola SQS `<name>-aws-events`
+  (SSE-SQS, 4 días, DLQ `<name>-aws-events-dlq` tras 5 recepciones, política solo TLS y
+  `events.amazonaws.com` limitado por `aws:SourceArn` a esas reglas).
+- Otras 16 regiones (`modules/aws-events-sentinel`): una regla con toda escritura/login de consola cuyo
+  destino es el bus default de la región principal, con el rol `<name>-aws-events-forward`
+  (`events:PutEvents` solo en ese bus). us-east-1 trae así los eventos de IAM/Organizations/sign-in.
+- Nodo: perfil de instancia `<name>-node` con `sqs:ReceiveMessage`, `DeleteMessage`,
+  `ChangeMessageVisibility` y `GetQueueAttributes` sobre la cola, nada más; IMDSv2 obligatorio con hop
+  limit 2 (el poller corre en Docker). Asociar el perfil y cambiar el hop limit son cambios en sitio: el
+  nodo no se reemplaza.
+- Servicio `aws-events` del compose (`wazuh/aws-events/receiver/sqs-poller.mjs`): long polling saliente
+  (`WaitTimeSeconds=20`); la cola va en `host/aws-events.env` (`terraform output -raw aws_events_receiver_env`).
+  No usa dominio, certificado ni ruta en el edge.
+
+Activación: plan/apply del workflow con `enable_aws_events = true` en `environments/dev.tfvars`; después,
+publicar el código al nodo (`ship.sh` → `deploy-host.sh` recrea `aws-events`). Costo estimado: < 1 USD/mes
+(SQS dentro de la capa gratuita; reenvío entre regiones 1 USD/millón de eventos; eventos de servicios
+AWS en el bus default sin costo).
+
 ## Ingesta de alertas de Wazuh (sin Entra)
 
 `deploy-host.sh` lo deja configurado (`scripts/setup-ingestion.sh` crea `qapaq_reader`, el token y el
@@ -132,8 +157,9 @@ Opcionales del API: `QAPAQ_INGESTION_SOURCE_ID` (por defecto `wazuh-indexer`),
 
 Todo lo que necesita una identidad IAM para el host o un rol de servicio:
 
-- Secrets Manager / SSM Parameter Store: el host no tiene credenciales; los secretos son archivos locales.
-- SQS/EventBridge (GuardDuty, Security Hub → SOC), Step Functions (Ankay), Scheduler,
+- Secrets Manager / SSM Parameter Store: el rol del host (solo con `enable_aws_events`) únicamente
+  consume la cola aws-events; los secretos son archivos locales.
+- Step Functions (Ankay), Scheduler,
   Lambdas de onboarding y la asociación SSM que enrola agentes: requieren roles.
 - Session Manager: el acceso es SSH, restringido a `allowed_admin_cidrs`.
 - Snapshots automáticos (DLM) y subida de respaldos a S3 desde el host: requieren rol. El

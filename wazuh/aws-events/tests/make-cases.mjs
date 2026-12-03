@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { normalize } from '../receiver/sns-receiver.mjs';
+import { normalize } from '../receiver/aws-events-core.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const ACCOUNT = '061098277310';
@@ -79,7 +79,9 @@ const sh = (label) => ({
   region: 'us-east-1',
   detail: { findings: [{ Id: `sh-${label}`, Title: `Control ${label}`, Severity: { Label: label }, ProductName: 'Security Hub', Resources: [{ Type: 'AwsS3Bucket', Id: 'arn:aws:s3:::x' }] }] },
 });
-const TOPIC = `arn:aws:sns:us-east-1:${ACCOUNT}:qapaq-soc-dev-aws-events`;
+const QUEUE = 'qapaq-soc-dev-aws-events';
+const QUEUE_URL = `https://sqs.us-east-2.amazonaws.com/${ACCOUNT}/${QUEUE}`;
+const RULE_ARN = `arn:aws:events:us-east-2:${ACCOUNT}:rule/qapaq-soc-dev-aws-identity`;
 const fail = signin({ type: 'IAMUser', userName: 'victima', accountId: ACCOUNT }, 'Failure', 'No', '192.0.2.66');
 
 export const CASES = [
@@ -121,8 +123,11 @@ export const CASES = [
   [api('kms.amazonaws.com', 'PutKeyPolicy'), '101655'],
   [api('kms.amazonaws.com', 'DisableKey'), '101656'],
   [api('kms.amazonaws.com', 'ScheduleKeyDeletion'), '101657'],
-  [api('sns.amazonaws.com', 'DeleteTopic', { rp: { topicArn: TOPIC } }), '101615'],
-  [api('sns.amazonaws.com', 'TagResource', { rp: { resourceArn: TOPIC, tags: [{ key: 'qapaq-e2e', value: '1' }] } }), '101616'],
+  [api('sqs.amazonaws.com', 'DeleteQueue', { region: 'us-east-2', rp: { queueUrl: QUEUE_URL } }), '101615'],
+  [api('sqs.amazonaws.com', 'PurgeQueue', { region: 'us-east-2', rp: { queueUrl: QUEUE_URL } }), '101615'],
+  [api('sqs.amazonaws.com', 'SetQueueAttributes', { region: 'us-east-2', rp: { queueUrl: QUEUE_URL, attributes: { Policy: '{}' } } }), '101616'],
+  [api('events.amazonaws.com', 'RemoveTargets', { region: 'us-east-2', rp: { rule: RULE_ARN, ids: ['sqs'] } }), '101615'],
+  [api('ec2.amazonaws.com', 'CreateRoute', { region: 'us-east-2' }), '101643'],
   [api('dynamodb.amazonaws.com', 'CreateTable'), '101602'],
   [gd(2), '101661'],
   [gd(5.5), '101662'],
@@ -139,7 +144,7 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
   const lines = [];
   const expected = [];
   CASES.forEach(([event, rule], i) => {
-    const [rec] = normalize(event, { messageId: `case-${i + 1}`, topicArn: TOPIC, receivedAt: '2026-11-04T10:00:00.000Z' });
+    const [rec] = normalize(event, { messageId: `case-${i + 1}`, queue: QUEUE, receivedAt: '2026-11-04T10:00:00.000Z' });
     lines.push(JSON.stringify(rec));
     expected.push(rule);
   });

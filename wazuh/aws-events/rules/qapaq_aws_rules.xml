@@ -1,7 +1,8 @@
 <!--
-  QAPAQ · AWS (cuenta 061098277310) vía EventBridge → SNS → wazuh/aws-events/receiver. IDs reservados: 101600-101699.
+  QAPAQ · AWS (cuenta 061098277310) vía EventBridge → SQS → wazuh/aws-events/receiver (sqs-poller). IDs reservados: 101600-101699.
   Campos normalizados por el receptor (aws.event_name, aws.event_source, aws.user_type, aws.region, …).
-  Región habitual: us-east-1 (los eventos de servicios globales — IAM, Organizations, sign-in — también llegan allí).
+  Regiones habituales: us-east-2 (región principal del nodo) y us-east-1 (allí llegan los eventos de servicios
+  globales — IAM, Organizations, sign-in — que el centinela reenvía a la principal).
   Orden de las reglas hijas: Wazuh elige la PRIMERA hija que coincide; por eso root y región no habitual van primero.
 -->
 <group name="qapaq_provider,aws,">
@@ -98,7 +99,7 @@
 
   <rule id="101611" level="10">
     <if_sid>101602</if_sid>
-    <field name="aws.region" negate="yes">^us-east-1$</field>
+    <field name="aws.region" negate="yes">^us-east-(1|2)$</field>
     <description>QAPAQ AWS: actividad en región no habitual $(aws.region): $(aws.event_name) por $(aws.principal).</description>
     <options>no_full_log</options>
     <mitre><id>T1535</id></mitre>
@@ -124,8 +125,8 @@
   <!-- ===================================================== pipeline de monitoreo QAPAQ (antimanipulación) -->
   <rule id="101615" level="12">
     <if_sid>101602</if_sid>
-    <field name="aws.event_source" type="pcre2">^(events|sns)\.amazonaws\.com$</field>
-    <field name="aws.event_name" type="pcre2">^(DeleteRule|DisableRule|RemoveTargets|DeleteTopic|Unsubscribe|RemovePermission)$</field>
+    <field name="aws.event_source" type="pcre2">^(events|sns|sqs)\.amazonaws\.com$</field>
+    <field name="aws.event_name" type="pcre2">^(DeleteRule|DisableRule|RemoveTargets|DeleteTopic|Unsubscribe|RemovePermission|DeleteQueue|PurgeQueue)$</field>
     <field name="aws.request_parameters" type="pcre2">qapaq-soc-dev-aws</field>
     <description>QAPAQ AWS: manipulación del pipeline de monitoreo QAPAQ: $(aws.event_name) por $(aws.principal).</description>
     <options>no_full_log</options>
@@ -135,7 +136,7 @@
 
   <rule id="101616" level="6">
     <if_sid>101602</if_sid>
-    <field name="aws.event_source" type="pcre2">^(events|sns)\.amazonaws\.com$</field>
+    <field name="aws.event_source" type="pcre2">^(events|sns|sqs)\.amazonaws\.com$</field>
     <field name="aws.request_parameters" type="pcre2">qapaq-soc-dev-aws</field>
     <description>QAPAQ AWS: cambio en el pipeline de monitoreo QAPAQ: $(aws.event_name) por $(aws.principal).</description>
     <options>no_full_log</options>

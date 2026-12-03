@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # QAPAQ SecOps — instala en el manager Wazuh (nodo AWS PowerUser) la parte Wazuh del monitoreo de la
-# cuenta AWS (EventBridge → SNS → receptor aws-events → JSONL):
+# cuenta AWS (EventBridge → SQS → poller aws-events → JSONL):
 #
 #   sudo bash wazuh/aws-events/install-aws-events.sh
 #
-#   1. Crea <volumen de logs del manager>/qapaq-collectors/aws (uid 1000 = usuario del receptor) y el
+#   1. Crea <volumen de logs del manager>/qapaq-collectors/aws (uid 1000 = usuario del poller) y el
 #      JSONL vacío ANTES de reiniciar (si no existe al arrancar, logcollector lo abre desde el final).
 #   2. Instala reglas 101600-101699 y un bloque <localfile> entre marcadores QAPAQ:aws-events en el
 #      ossec.conf del contenedor; valida con wazuh-analysisd -t (revierte si falla); persiste el

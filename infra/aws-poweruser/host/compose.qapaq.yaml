@@ -253,42 +253,49 @@ services:
       options: { max-size: 10m, max-file: '3' }
     restart: unless-stopped
 
-  # Receptor del webhook SNS (monitoreo de la cuenta AWS sin IAM; wazuh/aws-events/README.md).
-  # Sin puerto publicado: solo el edge le llega por /hooks/aws-sns. Escribe el JSONL dentro del
-  # volumen de logs del manager (qapaq-collectors/aws), que Wazuh lee como <localfile log_format="json">.
+  # Poller SQS del monitoreo de la cuenta AWS (wazuh/aws-events/README.md): long polling SALIENTE a la
+  # cola aws-events con el rol de instancia del nodo (IMDSv2, hop limit 2). Sin puerto publicado ni ruta
+  # en el edge. Escribe el JSONL dentro del volumen de logs del manager (qapaq-collectors/aws), que
+  # Wazuh lee como <localfile log_format="json">.
   aws-events:
     image: node:24.21.0-trixie-slim
     user: '1000:1000'
     working_dir: /app
-    command: ['node', '/app/sns-receiver.mjs']
+    command: ['node', '/app/sqs-poller.mjs']
     env_file:
       - /opt/qapaq/src/infra/aws-poweruser/host/aws-events.env
     environment:
       QAPAQ_AWS_EVENTS_FILE: /out/aws-events.jsonl
+      QAPAQ_HEARTBEAT_FILE: /tmp/aws-events.heartbeat
       NODE_ENV: production
     volumes:
-      - /opt/qapaq/src/wazuh/aws-events/receiver/sns-receiver.mjs:/app/sns-receiver.mjs:ro
+      - /opt/qapaq/src/wazuh/aws-events/receiver/aws-events-core.mjs:/app/aws-events-core.mjs:ro
+      - /opt/qapaq/src/wazuh/aws-events/receiver/sqs-poller.mjs:/app/sqs-poller.mjs:ro
       - type: volume
         source: wazuh_logs
         target: /out
         volume:
           subpath: qapaq-collectors/aws
+    tmpfs:
+      - /tmp:size=1m,mode=1777
     read_only: true
     cap_drop: [ALL]
     security_opt: ['no-new-privileges:true']
     mem_limit: 128m
     pids_limit: 64
+    # Sano si completó un ciclo de long polling (≤ 20 s) en los últimos 2 minutos.
     healthcheck:
       test:
         [
           'CMD',
           'node',
           '-e',
-          "fetch('http://127.0.0.1:8080/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
+          "const s=require('fs').statSync('/tmp/aws-events.heartbeat');process.exit(Date.now()-s.mtimeMs<120000?0:1)",
         ]
       interval: 30s
       timeout: 5s
       retries: 3
+      start_period: 60s
     logging:
       driver: json-file
       options: { max-size: 10m, max-file: '3' }

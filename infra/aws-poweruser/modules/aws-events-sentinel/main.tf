@@ -1,9 +1,8 @@
-# Centinela regional (regiones SIN uso de QAPAQ): cualquier llamada de escritura a la API o inicio de
-# sesión de consola registrado por CloudTrail en esta región → SNS regional → webhook QAPAQ.
-# Las reglas de EventBridge son regionales y reenviar a un bus central exige un rol IAM (no
-# disponible con SOC-PowerUser), por eso cada región tiene su propio tema.
-# Sin SSE: EventBridge no puede publicar en temas cifrados con la clave administrada alias/aws/sns
-# y una CMK por región costaría 1 USD/mes cada una; el tráfico va por TLS y el tema no persiste mensajes.
+# Centinela regional (regiones SIN uso de QAPAQ; en us-east-1 además los servicios globales: IAM,
+# Organizations, sign-in): cualquier llamada de escritura a la API o inicio de sesión de consola registrado
+# por CloudTrail en esta región → bus default de la región principal (destino entre regiones, con el rol
+# que permite events:PutEvents solo en ese bus). Allí la regla «forwarded» lo deja en la cola SQS que
+# consume el nodo. Sin tema ni cola por región: una sola cola y un solo consumidor.
 
 terraform {
   required_providers {
@@ -15,14 +14,9 @@ terraform {
 
 data "aws_region" "this" {}
 
-resource "aws_sns_topic" "this" {
-  name              = var.topic_name
-  signature_version = 2
-}
-
 resource "aws_cloudwatch_event_rule" "activity" {
-  name        = "${var.topic_name}-region-activity"
-  description = "QAPAQ SecOps: actividad (API de escritura o login de consola) en region no habitual"
+  name        = var.rule_name
+  description = "QAPAQ SecOps: actividad (API de escritura o login de consola) en region no habitual -> bus principal"
   event_pattern = jsonencode({
     "detail-type" = [
       "AWS API Call via CloudTrail",
@@ -33,61 +27,8 @@ resource "aws_cloudwatch_event_rule" "activity" {
 }
 
 resource "aws_cloudwatch_event_target" "activity" {
-  rule = aws_cloudwatch_event_rule.activity.name
-  arn  = aws_sns_topic.this.arn
-}
-
-data "aws_iam_policy_document" "topic" {
-  statement {
-    sid       = "EventBridgePublish"
-    actions   = ["sns:Publish"]
-    resources = [aws_sns_topic.this.arn]
-    principals {
-      type        = "Service"
-      identifiers = ["events.amazonaws.com"]
-    }
-    condition {
-      test     = "ArnEquals"
-      variable = "aws:SourceArn"
-      values   = [aws_cloudwatch_event_rule.activity.arn]
-    }
-  }
-  statement {
-    sid       = "OwnerManage"
-    actions   = ["sns:GetTopicAttributes", "sns:SetTopicAttributes", "sns:Subscribe", "sns:ListSubscriptionsByTopic", "sns:DeleteTopic", "sns:TagResource", "sns:UntagResource"]
-    resources = [aws_sns_topic.this.arn]
-    principals {
-      type        = "AWS"
-      identifiers = ["arn:aws:iam::${var.account_id}:root"]
-    }
-  }
-  statement {
-    sid       = "DenyInsecureTransport"
-    effect    = "Deny"
-    actions   = ["sns:Publish", "sns:Subscribe"]
-    resources = [aws_sns_topic.this.arn]
-    principals {
-      type        = "*"
-      identifiers = ["*"]
-    }
-    condition {
-      test     = "Bool"
-      variable = "aws:SecureTransport"
-      values   = ["false"]
-    }
-  }
-}
-
-resource "aws_sns_topic_policy" "this" {
-  arn    = aws_sns_topic.this.arn
-  policy = data.aws_iam_policy_document.topic.json
-}
-
-resource "aws_sns_topic_subscription" "webhook" {
-  topic_arn                       = aws_sns_topic.this.arn
-  protocol                        = "https"
-  endpoint                        = var.webhook_url
-  endpoint_auto_confirms          = true
-  confirmation_timeout_in_minutes = 5
-  delivery_policy                 = var.delivery_policy
+  rule      = aws_cloudwatch_event_rule.activity.name
+  target_id = "home-bus"
+  arn       = var.event_bus_arn
+  role_arn  = var.role_arn
 }
