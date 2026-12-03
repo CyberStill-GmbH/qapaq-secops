@@ -155,6 +155,9 @@ resource "aws_vpc_security_group_ingress_rule" "agents" {
   cidr_ipv4         = each.value
 }
 
+# Los servicios necesitan descargar actualizaciones y llamar APIs externas de proveedores.
+# Puertos limitados a HTTP/HTTPS; revalidar destinos de salida antes de esta fecha.
+#trivy:ignore:AVD-AWS-0104:exp:2027-01-03
 resource "aws_vpc_security_group_egress_rule" "web" {
   for_each          = toset(["80", "443"])
   security_group_id = aws_security_group.soc.id
