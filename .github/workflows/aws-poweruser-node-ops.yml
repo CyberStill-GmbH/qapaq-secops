@@ -51,8 +51,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  AWS_REGION: us-east-1
-  SOC_HOSTNAME: app.jappi.net.pe
+  AWS_REGION: us-east-2
+  SOC_HOSTNAME: soc.qapaq.pe
 
 jobs:
   node:
@@ -187,8 +187,12 @@ jobs:
         shell: bash
         run: |
           set +e
+          # Until the SOC zone is delegated (and while the ALB uses a self-signed certificate), reach
+          # the ALB directly with the right Host/SNI instead of relying on public DNS.
+          alb="$(aws elbv2 describe-load-balancers --query "LoadBalancers[?starts_with(LoadBalancerName,'qapaq-soc-dev')].DNSName | [0]" --output text 2>/dev/null)"
+          connect=(); [[ -n "$alb" && "$alb" != None ]] && connect=(--connect-to "${SOC_HOSTNAME}:443:${alb}:443" -k)
           for i in $(seq 1 20); do
-            code="$(curl -s -m 10 -o /dev/null -w '%{http_code}' "https://${SOC_HOSTNAME}/health/live")"
+            code="$(curl -s -m 10 "${connect[@]}" -o /dev/null -w '%{http_code}' "https://${SOC_HOSTNAME}/health/live")"
             echo "$(date -u +%T) https://${SOC_HOSTNAME}/health/live -> $code"
             [[ "$code" == 200 ]] && break
             sleep 15

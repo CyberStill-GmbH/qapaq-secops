@@ -77,3 +77,15 @@ variable "monthly_budget_usd" {
   type    = number
   default = 150
 }
+
+variable "enable_aws_events" {
+  description = "Monitoreo de la cuenta (EventBridge -> SNS -> webhook del nodo). Requiere el dominio delegado y un certificado público válido: SNS confirma la suscripción HTTPS contra https://<domain_name>/hooks/aws-sns."
+  type        = bool
+  default     = true
+}
+
+variable "tls_self_signed" {
+  description = "true = certificado autofirmado importado en ACM (mientras la zona no esté delegada); false = certificado ACM público validado por DNS en route53_zone_id."
+  type        = bool
+  default     = false
+}
