@@ -133,7 +133,8 @@ PY
 # Dashboards QAPAQ de los proveedores sin mÃ³dulo nativo en la app de Wazuh (Bitdefender GravityZone,
 # Snyk, Cloudflare, AWS) y de Microsoft 365 (wazuh/dashboard/saved-objects). Tenant global, misma
 # identidad de servicio. Idempotente: IDs estables `qapaq-*` + overwrite.
-NDJSON="${QAPAQ_PROVIDER_DASHBOARDS:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)/wazuh/dashboard/saved-objects/qapaq-provider-dashboards.ndjson}"
+SO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)/wazuh/dashboard/saved-objects"
+for NDJSON in "${QAPAQ_PROVIDER_DASHBOARDS:-$SO_DIR/qapaq-provider-dashboards.ndjson}" "$SO_DIR/qapaq-aws.ndjson"; do
 if [[ -f $NDJSON ]]; then
   result="$(docker exec -i "$C" curl -s -H 'osd-xsrf: true' \
     -H 'securitytenant: global' \
@@ -147,3 +148,4 @@ if [[ -f $NDJSON ]]; then
     exit 1
   fi
 fi
+done

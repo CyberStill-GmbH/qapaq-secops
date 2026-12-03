@@ -8,14 +8,12 @@ import {
   ALERTS_PATH,
   Alert,
   CAPABILITIES,
-  dashboardHref,
   integrationSpec,
   LEVEL_BAND_LABEL,
   levelBand,
   Page,
   PRIORITIES,
   Priority,
-  PROVIDER_DASHBOARDS,
   TopEvent,
 } from '../../common';
 import { useChanges, useConsole } from './console_context';
@@ -236,9 +234,8 @@ export function OverviewView({ basePath }: { basePath: string }) {
 function TopEventItem({ event, basePath }: { event: TopEvent; basePath: string }) {
   const band = levelBand(event.level);
   const source = event.provider ? integrationSpec(event.provider).name : (event.agent ?? 'Wazuh');
-  const href = event.provider
-    ? `${basePath}${dashboardHref(PROVIDER_DASHBOARDS[event.provider])}`
-    : `${basePath}/app/threat-hunting`;
+  // Tocar un evento abre el analizador de alertas filtrado por esa regla.
+  const href = `${basePath}${ALERTS_PATH}?q=${encodeURIComponent(event.description.slice(0, 120))}`;
   return (
     <li>
       <a className="qapaqFeed__item" href={href}>
