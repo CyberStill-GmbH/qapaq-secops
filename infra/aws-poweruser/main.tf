@@ -155,6 +155,7 @@ resource "aws_eip" "soc" {
 }
 
 resource "aws_route53_record" "soc" {
+  count   = local.route53_dns ? 1 : 0
   zone_id = var.route53_zone_id
   name    = var.domain_name
   type    = "A"
@@ -168,6 +169,7 @@ resource "aws_route53_record" "soc" {
 # Agentes Wazuh (TCP 1514/1515): el ALB no transporta esos puertos, así que van directo a la EIP.
 # La apertura del SG la controla var.agent_cidrs.
 resource "aws_route53_record" "agents" {
+  count   = local.route53_dns ? 1 : 0
   zone_id = var.route53_zone_id
   name    = "agents.${var.domain_name}"
   type    = "A"
