@@ -7,9 +7,10 @@ name: AWS PowerUser Node Ops
 # - ship:    official deploy (infra/aws-poweruser/scripts/ship.sh) of this commit to the node.
 # - respond: Ankay (Shuffle + SSO bridge) on the node: builds the frontend source (ankay/build.sh)
 #            here and runs deploy-respond.sh there. Needs a prior ship; later ships keep Ankay up.
-# - integrations: Microsoft 365 (Entra app WAZUH_O365_CLIENT_ID + ENTRA_CLIENT_SECRET) into the node's
-#            services.env, provider collectors (each one only with its secrets) and the Wazuh office365
-#            module. Secrets travel over SSH stdin only.
+# - integrations: Microsoft 365 (Entra app WAZUH_O365_CLIENT_ID + ENTRA_CLIENT_SECRET) and the Sophos
+#            Central / Cato Networks secrets (QAPAQ_SOPHOS_*, QAPAQ_CATO_*) into the node's services.env,
+#            provider collectors from this commit (Sophos and Cato when their secrets exist; Bitdefender,
+#            Snyk and Cloudflare off) and the Wazuh office365 module. Secrets travel over SSH stdin only.
 
 on:
   workflow_dispatch:
@@ -234,7 +235,7 @@ jobs:
           remote "sudo SOC_HOSTNAME=$SOC_HOSTNAME bash /opt/qapaq/src/infra/aws-poweruser/scripts/deploy-respond.sh"
           rm -rf "$k"
 
-      - name: Configure integrations on the node (Microsoft 365, collectors)
+      - name: Configure integrations on the node (Microsoft 365, Sophos, Cato, collectors)
         if: inputs.operation == 'integrations'
         shell: bash
         env:
@@ -243,6 +244,17 @@ jobs:
           M365_TENANT: ${{ vars.M365_TENANT_ID }}
           M365_CLIENT: ${{ vars.WAZUH_O365_CLIENT_ID }}
           M365_SECRET: ${{ secrets.ENTRA_CLIENT_SECRET }}
+          # Sophos Central and Cato Networks (optional; empty secrets are skipped). CATO_ACCOUNT_ID is the
+          # numeric Cato account the eventsFeed API needs; without it Cato stays off unless one of the
+          # access/secret keys is that numeric ID.
+          SOPHOS_ID_CLIENT: ${{ secrets.QAPAQ_SOPHOS_ID_CLIENT }}
+          SOPHOS_SECRET: ${{ secrets.QAPAQ_SOPHOS_SECRET }}
+          SOPHOS_TENANT_ID: ${{ secrets.QAPAQ_SOPHOS_TENANT_ID }}
+          SOPHOS_DATA_REGION: ${{ secrets.QAPAQ_SOPHOS_DATA_REGION }}
+          CATO_REGION: ${{ secrets.QAPAQ_CATO_REGION }}
+          CATO_ACCESS_KEY: ${{ secrets.QAPAQ_CATO_ACCESS_KEY }}
+          CATO_SECRET_KEY: ${{ secrets.QAPAQ_CATO_SECRET_KEY }}
+          CATO_ACCOUNT_ID: ${{ secrets.QAPAQ_CATO_ACCOUNT_ID }}
         run: |
           set -euo pipefail
           k="$(mktemp -d)"; ssh-keygen -q -t ed25519 -N '' -f "$k/id" -C "qapaq-ops-$GITHUB_RUN_ID"
@@ -250,18 +262,30 @@ jobs:
             aws ec2-instance-connect send-ssh-public-key --instance-id "$IID" --availability-zone "$AZ"               --instance-os-user ubuntu --ssh-public-key "file://$k/id.pub" --query Success --output text >/dev/null
             ssh -i "$k/id" -o StrictHostKeyChecking=accept-new -o ConnectTimeout=60 -o ServerAliveInterval=30               -o "ProxyCommand=aws ec2-instance-connect open-tunnel --instance-id $IID --region $AWS_REGION"               "ubuntu@$IID" "$@"
           }
+          provider_keys=(SOPHOS_ID_CLIENT SOPHOS_SECRET SOPHOS_TENANT_ID SOPHOS_DATA_REGION CATO_REGION CATO_ACCESS_KEY CATO_SECRET_KEY CATO_ACCOUNT_ID)
+          for key in "${provider_keys[@]}"; do
+            # One KEY=value line per secret: a multi-line value could smuggle other keys.
+            [[ "${!key}" != *$'\n'* && "${!key}" != *$'\r'* ]] || { echo "::error::QAPAQ_$key contains a line break"; exit 1; }
+          done
           {
             [[ -n "$M365_TENANT" ]] && printf 'TENANT_ID=%s\n' "$M365_TENANT"
             [[ -n "$M365_CLIENT" ]] && printf 'CLIENT_ID=%s\n' "$M365_CLIENT"
             [[ -n "$M365_SECRET" ]] && printf 'CLIENT_SECRET=%s\n' "$M365_SECRET"
+            for key in "${provider_keys[@]}"; do
+              [[ -n "${!key}" ]] && printf '%s=%s\n' "$key" "${!key}"
+            done
             true
           } | remote 'sudo bash -c '"'"'set -euo pipefail; f=/opt/qapaq/secrets/services.env; umask 077; touch "$f"
               while IFS= read -r line; do
-                key="${line%%=*}"; [[ $key =~ ^(TENANT_ID|CLIENT_ID|CLIENT_SECRET)$ ]] || continue
+                key="${line%%=*}"; [[ $key =~ ^(TENANT_ID|CLIENT_ID|CLIENT_SECRET|SOPHOS_(ID_CLIENT|SECRET|TENANT_ID|DATA_REGION)|CATO_(REGION|ACCESS_KEY|SECRET_KEY|ACCOUNT_ID))$ ]] || continue
                 grep -v "^${key}=" "$f" > "$f.tmp" || true; printf "%s\n" "$line" >> "$f.tmp"; mv "$f.tmp" "$f"
                 echo "upserted $key"
               done; chmod 600 "$f"; chown root:root "$f"'"'"
-          remote 'sudo bash -c "set -euo pipefail; bash /opt/qapaq/src/wazuh/provider-ingestion/install-qapaq-collectors.sh; bash /opt/qapaq/src/wazuh/office365/apply-office365-docker.sh"'
+          # The collectors installer and its code come from this commit (main), so Sophos/Cato do not wait
+          # for a ship; the office365 module keeps using the release in /opt/qapaq/src.
+          tar -czf - -C "$GITHUB_WORKSPACE" wazuh/provider-ingestion wazuh/alert-mail \
+            | remote 'sudo bash -c "set -euo pipefail; rm -rf /opt/qapaq/integrations-src; install -d -m 0700 /opt/qapaq/integrations-src; tar -xzf - --no-same-owner -C /opt/qapaq/integrations-src"'
+          remote 'sudo bash -c "set -euo pipefail; bash /opt/qapaq/integrations-src/wazuh/provider-ingestion/install-qapaq-collectors.sh; bash /opt/qapaq/src/wazuh/office365/apply-office365-docker.sh"'
           rm -rf "$k"
 
       - name: Return the demo admin password encrypted to the requester
