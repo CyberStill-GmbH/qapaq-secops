@@ -11,6 +11,7 @@ Discover sobre `wazuh-alerts-*`).
 | [Escalada de privilegios](escalada-de-privilegios.md) | Roles de Entra y tier 0, IAM/Identity Center, grupos de AD, sudo/grupos y persistencia Linux | P1–P2 |
 | [Malware y EDR](malware-edr.md) | Sophos (malware, protección deshabilitada), Outlook → proceso | P1–P2 |
 | [Vulnerabilidad expuesta](vulnerabilidad-expuesta.md) | Wazuh VD priorizado con KEV/EPSS y exposición | P1–P3 |
+| [Inyecciones y escaneos en el WAF de AWS](oleada-waf-aws.md) | AWS WAF 102200–102226 (OWASP, rutas sensibles, escaneo nocturno, oleadas) y cambios WAF/Route 53 102240–102248 | P1–P3 |
 | [CloudTrail y auditoría](cloudtrail-y-auditoria.md) | CloudTrail/GuardDuty/Config apagados, auditoría de M365 desactivada | P1 |
 | [Exfiltración desde SharePoint](exfiltracion-sharepoint.md) | SharePoint/OneDrive: descarga masiva, borrado, uso compartido externo, política, etiquetas, postura | P1–P3 |
 | [DLP de endpoints](dlp-endpoint.md) | RabbitDLP/Ferrispector: coincidencias de contenido, cuarentena SHA-256 exacta, USB (101110–101116) | P1–P3 |

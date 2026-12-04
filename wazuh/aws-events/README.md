@@ -94,6 +94,14 @@ no reintenta, y la API aplica límites de entrada; ante picos, errores o duplica
 continúa siendo la reconciliación obligatoria. No declarar p95 ni completitud a partir de tests
 sintéticos o del hecho de arrancar los servicios.
 
+## Logs del WAF (S3 → SQS → poller aws-waf)
+
+Segundo consumidor con el mismo patrón: `receiver/waf-s3-poller.mjs` + `receiver/waf-logs-core.mjs` leen las
+notificaciones S3 de la cola `<name>-waf-logs`, descargan los `.log.gz` del WAF del ALB y escriben
+`qapaq-collectors/aws/aws-waf.jsonl` (el `<localfile>` lo instala `install-aws-events.sh`). Reglas 102200–102229 en
+`detections/aws-waf`; casos con `node wazuh/aws-events/tests/make-waf-cases.mjs`. Diseño, costos y aprobaciones:
+[docs/28](../../docs/28-aws-waf-y-dns.md).
+
 ## Límites
 
 - Sin eventos de lectura (Get/List/Describe) ni eventos de datos (S3 GetObject…): exigirían el estado

@@ -306,6 +306,55 @@ services:
       options: { max-size: 10m, max-file: '3' }
     restart: unless-stopped
 
+  # Poller de logs del WAF del ALB (docs/28-aws-waf-y-dns.md): notificaciones S3 por la cola <name>-waf-logs y
+  # GetObject de los .log.gz con el rol del nodo. Perfil aws-waf: deploy-host.sh solo lo arranca si
+  # host/aws-waf.env trae la cola (terraform output -raw aws_waf_receiver_env, con enable_waf_logs = true).
+  aws-waf:
+    profiles: [aws-waf]
+    image: node:24.21.0-trixie-slim
+    user: '1000:1000'
+    working_dir: /app
+    command: ['node', '/app/waf-s3-poller.mjs']
+    env_file:
+      - /opt/qapaq/src/infra/aws-poweruser/host/aws-waf.env
+    environment:
+      QAPAQ_AWS_WAF_FILE: /out/aws-waf.jsonl
+      QAPAQ_HEARTBEAT_FILE: /tmp/aws-waf.heartbeat
+      NODE_ENV: production
+    volumes:
+      - /opt/qapaq/src/wazuh/aws-events/receiver/aws-events-core.mjs:/app/aws-events-core.mjs:ro
+      - /opt/qapaq/src/wazuh/aws-events/receiver/sqs-poller.mjs:/app/sqs-poller.mjs:ro
+      - /opt/qapaq/src/wazuh/aws-events/receiver/waf-logs-core.mjs:/app/waf-logs-core.mjs:ro
+      - /opt/qapaq/src/wazuh/aws-events/receiver/waf-s3-poller.mjs:/app/waf-s3-poller.mjs:ro
+      - type: volume
+        source: wazuh_logs
+        target: /out
+        volume:
+          subpath: qapaq-collectors/aws
+    tmpfs:
+      - /tmp:size=1m,mode=1777
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    mem_limit: 512m # un .log.gz de 5 min se descomprime en memoria
+    pids_limit: 64
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "const s=require('fs').statSync('/tmp/aws-waf.heartbeat');process.exit(Date.now()-s.mtimeMs<120000?0:1)",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: '3' }
+    restart: unless-stopped
+
   edge:
     image: nginx:1.29.3
     # IP fija: único proxy de confianza del API (QAPAQ_ACCESS_TRUSTED_PROXY_CIDRS).

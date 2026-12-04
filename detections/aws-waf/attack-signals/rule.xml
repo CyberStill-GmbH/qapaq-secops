@@ -1,0 +1,153 @@
+<!--
+  QAPAQ SecOps · detección como código · detections/aws-waf/attack-signals (metadata.yaml, docs/28-aws-waf-y-dns.md).
+  Inyecciones (OWASP A01/A03/A10), sondeo de rutas sensibles y herramientas de escaneo vistos en los LOGS DEL WAF
+  del ALB (app.jappi.net.pe), no solo en sus bloqueos: el poller (wazuh/aws-events/receiver/waf-logs-core.mjs)
+  clasifica cada petición por etiqueta/regla del WAF (origin=waf) o por patrón sobre ruta + consulta decodificadas
+  (origin=pattern) y deja awswaf.attack_class, awswaf.outcome (blocked|challenged|counted|allowed) y awswaf.night.
+
+  Cada regla de clase tiene UN solo padre (102200) y son excluyentes entre sí (clase y resultado): así cada
+  petición cuenta una vez en las agregaciones por IP de detections/aws-waf/scan-waves. Las IPs de la lista
+  qapaq-authorized-scanners caen en 102212 (nivel 2, sin agregación).
+
+  Niveles: 2 señal por petición (no alerta; alimenta agregaciones) · 5 un ataque pasó el WAF (contado o permitido:
+  el Core rule set no trae SQLi) · las campañas y escaneos (8-12) viven en scan-waves.
+  Rango QAPAQ AWS WAF: 102200-102219. Se instala como qapaq_soc_aws_waf_attack_signals.xml.
+-->
+<group name="qapaq_provider,aws,aws_waf,">
+  <rule id="102200" level="0">
+    <decoded_as>json</decoded_as>
+    <field name="qapaq.vendor">^aws$</field>
+    <field name="qapaq.source">^waf$</field>
+    <description>QAPAQ AWS WAF: petición $(awswaf.method) $(awswaf.host)$(awswaf.uri) de $(awswaf.client_ip): $(awswaf.action).</description>
+    <options>no_full_log</options>
+  </rule>
+
+  <!-- ===== Inyecciones detenidas por el WAF (nivel 2, señal) ===== -->
+  <rule id="102201" level="2">
+    <if_sid>102200</if_sid>
+    <field name="awswaf.attack_class">^sqli$</field>
+    <field name="awswaf.outcome" type="pcre2">^(?:blocked|challenged)$</field>
+    <list field="awswaf.client_ip" lookup="not_address_match_key">etc/lists/qapaq-authorized-scanners</list>
+    <description>QAPAQ AWS WAF: inyección SQL (OWASP A03) bloqueada desde $(awswaf.client_ip) en $(awswaf.host)$(awswaf.uri) (regla $(awswaf.terminating_rule)).</description>
+    <options>no_full_log</options>
+    <mitre><id>T1190</id></mitre>
+    <group>qapaq_waf_attack,qapaq_waf_enforced,owasp_a03_injection,</group>
+  </rule>
+
+  <rule id="102202" level="2">
+    <if_sid>102200</if_sid>
+    <field name="awswaf.attack_class">^xss$</field>
+    <field name="awswaf.outcome" type="pcre2">^(?:blocked|challenged)$</field>
+    <list field="awswaf.client_ip" lookup="not_address_match_key">etc/lists/qapaq-authorized-scanners</list>
+    <description>QAPAQ AWS WAF: cross-site scripting (OWASP A03) bloqueado desde $(awswaf.client_ip) en $(awswaf.host)$(awswaf.uri) (regla $(awswaf.managed_rule)).</description>
+    <options>no_full_log</options>
+    <mitre><id>T1190</id></mitre>
+    <group>qapaq_waf_attack,qapaq_waf_enforced,owasp_a03_injection,</group>
+  </rule>
+
+  <rule id="102203" level="2">
+    <if_sid>102200</if_sid>
+    <field name="awswaf.attack_class">^lfi$</field>
+    <field name="awswaf.outcome" type="pcre2">^(?:blocked|challenged)$</field>
+    <list field="awswaf.client_ip" lookup="not_address_match_key">etc/lists/qapaq-authorized-scanners</list>
+    <description>QAPAQ AWS WAF: recorrido de rutas o inclusión de archivos (OWASP A01) bloqueado desde $(awswaf.client_ip) en $(awswaf.host)$(awswaf.uri) (regla $(awswaf.managed_rule)).</description>
+    <options>no_full_log</options>
+    <mitre><id>T1190</id></mitre>
+    <group>qapaq_waf_attack,qapaq_waf_enforced,owasp_a01_access_control,</group>
+  </rule>
+
+  <rule id="102204" level="2">
+    <if_sid>102200</if_sid>
+    <field name="awswaf.attack_class">^rce$</field>
+    <field name="awswaf.outcome" type="pcre2">^(?:blocked|challenged)$</field>
+    <list field="awswaf.client_ip" lookup="not_address_match_key">etc/lists/qapaq-authorized-scanners</list>
+    <description>QAPAQ AWS WAF: ejecución remota o inyección de comandos (Log4Shell, deserialización, shell) bloqueada desde $(awswaf.client_ip) en $(awswaf.host)$(awswaf.uri) (regla $(awswaf.managed_rule)).</description>
+    <options>no_full_log</options>
+    <mitre><id>T1190</id></mitre>
+    <group>qapaq_waf_attack,qapaq_waf_enforced,owasp_a03_injection,</group>
+  </rule>
+
+  <rule id="102205" level="2">
+    <if_sid>102200</if_sid>
+    <field name="awswaf.attack_class">^ssrf$</field>
+    <field name="awswaf.outcome" type="pcre2">^(?:blocked|challenged)$</field>
+    <list field="awswaf.client_ip" lookup="not_address_match_key">etc/lists/qapaq-authorized-scanners</list>
+    <description>QAPAQ AWS WAF: SSRF contra metadatos de nube (OWASP A10) bloqueado desde $(awswaf.client_ip) en $(awswaf.host)$(awswaf.uri) (regla $(awswaf.managed_rule)).</description>
+    <options>no_full_log</options>
+    <mitre><id>T1190</id><id>T1552.005</id></mitre>
+    <group>qapaq_waf_attack,qapaq_waf_enforced,owasp_a10_ssrf,</group>
+  </rule>
+
+  <!-- ===== Un ataque pasó el WAF (contado o permitido) ===== -->
+  <rule id="102206" level="5">
+    <if_sid>102200</if_sid>
+    <field name="awswaf.attack_class" type="pcre2">^(?:sqli|xss|lfi|rce|ssrf)$</field>
+    <field name="awswaf.outcome" type="pcre2">^(?:allowed|counted)$</field>
+    <list field="awswaf.client_ip" lookup="not_address_match_key">etc/lists/qapaq-authorized-scanners</list>
+    <description>QAPAQ AWS WAF: un ataque $(awswaf.attack_class) desde $(awswaf.client_ip) pasó el WAF ($(awswaf.outcome)) y llegó a la aplicación: $(awswaf.method) $(awswaf.host)$(awswaf.uri). Ninguna regla gestionada lo bloqueó; confirmar la respuesta del origen.</description>
+    <options>no_full_log</options>
+    <mitre><id>T1190</id></mitre>
+    <group>qapaq_waf_attack,qapaq_waf_passed,</group>
+  </rule>
+
+  <!-- ===== Reconocimiento ===== -->
+  <rule id="102207" level="2">
+    <if_sid>102200</if_sid>
+    <field name="awswaf.attack_class">^scanner$</field>
+    <list field="awswaf.client_ip" lookup="not_address_match_key">etc/lists/qapaq-authorized-scanners</list>
+    <description>QAPAQ AWS WAF: herramienta de escaneo o bot ($(awswaf.user_agent)) desde $(awswaf.client_ip) en $(awswaf.host)$(awswaf.uri) ($(awswaf.action)).</description>
+    <options>no_full_log</options>
+    <mitre><id>T1595.002</id></mitre>
+    <group>qapaq_waf_probe,owasp_a05_misconfiguration,</group>
+  </rule>
+
+  <rule id="102208" level="2">
+    <if_sid>102200</if_sid>
+    <field name="awswaf.attack_class">^sensitive_path$</field>
+    <list field="awswaf.client_ip" lookup="not_address_match_key">etc/lists/qapaq-authorized-scanners</list>
+    <description>QAPAQ AWS WAF: sondeo de ruta sensible $(awswaf.uri) desde $(awswaf.client_ip) en $(awswaf.host) ($(awswaf.action)).</description>
+    <options>no_full_log</options>
+    <mitre><id>T1595.003</id></mitre>
+    <group>qapaq_waf_probe,owasp_a05_misconfiguration,</group>
+  </rule>
+
+  <rule id="102209" level="2">
+    <if_sid>102200</if_sid>
+    <field name="awswaf.attack_class">^ip_reputation$</field>
+    <list field="awswaf.client_ip" lookup="not_address_match_key">etc/lists/qapaq-authorized-scanners</list>
+    <description>QAPAQ AWS WAF: IP de mala reputación $(awswaf.client_ip) ($(awswaf.managed_rule)) contra $(awswaf.host): $(awswaf.action).</description>
+    <options>no_full_log</options>
+    <mitre><id>T1595</id></mitre>
+    <group>qapaq_waf_enforced,</group>
+  </rule>
+
+  <rule id="102210" level="2">
+    <if_sid>102200</if_sid>
+    <field name="awswaf.attack_class">^rate_limit$</field>
+    <list field="awswaf.client_ip" lookup="not_address_match_key">etc/lists/qapaq-authorized-scanners</list>
+    <description>QAPAQ AWS WAF: límite de tasa por IP ($(awswaf.terminating_rule), máx. $(awswaf.rate_limit_max)/5 min) bloqueó a $(awswaf.client_ip) en $(awswaf.host).</description>
+    <options>no_full_log</options>
+    <mitre><id>T1498</id></mitre>
+    <group>qapaq_waf_enforced,qapaq_waf_rate,</group>
+  </rule>
+
+  <rule id="102211" level="2">
+    <if_sid>102200</if_sid>
+    <field name="awswaf.attack_class" type="pcre2">^(?:bad_input|size|other)$</field>
+    <field name="awswaf.outcome" type="pcre2">^(?:blocked|challenged)$</field>
+    <list field="awswaf.client_ip" lookup="not_address_match_key">etc/lists/qapaq-authorized-scanners</list>
+    <description>QAPAQ AWS WAF: petición bloqueada desde $(awswaf.client_ip) por $(awswaf.terminating_rule) $(awswaf.managed_rule) en $(awswaf.host)$(awswaf.uri).</description>
+    <options>no_full_log</options>
+    <group>qapaq_waf_enforced,</group>
+  </rule>
+
+  <!-- Pentest o escáner autorizado: visible (nivel 2) pero fuera de toda agregación. -->
+  <rule id="102212" level="2">
+    <if_sid>102200</if_sid>
+    <field name="awswaf.attack_class" type="pcre2">\S</field>
+    <list field="awswaf.client_ip" lookup="address_match_key">etc/lists/qapaq-authorized-scanners</list>
+    <description>QAPAQ AWS WAF: actividad $(awswaf.attack_class) del escáner autorizado $(awswaf.client_ip) en $(awswaf.host)$(awswaf.uri).</description>
+    <options>no_full_log</options>
+    <group>qapaq_trusted_principal,</group>
+  </rule>
+</group>

@@ -1,0 +1,63 @@
+# QAPAQ SecOps · metadatos de detección (estándar: docs/detection-engineering/01-ciclo-de-vida.md#metadatos)
+# Reglas nuevas del programa en rule.xml de esta carpeta.
+id: QAPAQ-DET-AWSWAF-001
+title: Inyecciones (OWASP), sondeo de rutas sensibles y escáneres en los logs del WAF del ALB
+source: aws-waf
+use_case: attack-signals
+status: pending-provider-evidence
+version: 1.0.0
+owner: soc-detection-engineering
+reviewers:
+- qapaq.soc.lead
+created: '2026-12-04'
+updated: '2026-12-04'
+hypothesis: Las reglas gestionadas del WAF solo bloquean lo que clasifican; el Core rule set no trae SQLi y las reglas
+  en COUNT no bloquean. Clasificando cada petición del log del WAF (etiqueta de AWS o patrón sobre ruta y consulta)
+  se ve también lo que llegó a la aplicación, y se alimentan las agregaciones por IP de scan-waves.
+data_sources:
+- Logs de AWS WAF (Web ACL qapaq-soc-dev-alb) → S3 aws-waf-logs-* → SQS → poller aws-waf (wazuh/aws-events/receiver/waf-s3-poller.mjs)
+rules:
+  file: detections/aws-waf/attack-signals/rule.xml
+  ids: [102200, 102201, 102202, 102203, 102204, 102205, 102206, 102207, 102208, 102209, 102210, 102211, 102212]
+  installed_as: etc/rules/qapaq_soc_aws_waf_attack_signals.xml
+owasp:
+  A01 control de acceso: 102203 (recorrido de rutas, LFI/RFI)
+  A03 inyección: 102201 (SQL), 102202 (XSS), 102204 (comandos, Log4Shell, deserialización), 102206 (pasó el WAF)
+  A05 configuración: 102207 (herramientas de escaneo), 102208 (rutas sensibles)
+  A10 SSRF: 102205 (metadatos de nube)
+  fuera de alcance del log: cuerpos de petición (el WAF no los registra) y la respuesta del origen
+mitre:
+- technique: T1190
+  tactic: initial-access
+- technique: T1552.005
+  tactic: credential-access
+- technique: T1595.002
+  tactic: reconnaissance
+- technique: T1595.003
+  tactic: reconnaissance
+- technique: T1595
+  tactic: reconnaissance
+- technique: T1498
+  tactic: impact
+severity:
+  levels: 2 señal por petición (no alerta; alimenta las agregaciones) · 5 un ataque pasó el WAF (permitido o contado)
+  priority_hint: P3/P4; las campañas, escaneos nocturnos y oleadas (scan-waves) suben la prioridad
+  rationale: Internet escanea todo el tiempo. Un bloqueo aislado no abre caso; lo accionable es que el ataque pase el
+    WAF o que una IP insista (scan-waves).
+false_positives:
+- 'SizeRestrictions_BODY en COUNT (importación de saved objects del dashboard): clase size, solo la regla base (nivel 0).'
+- 'Texto legítimo con «select … from»: el patrón SQL exige un catálogo de sistema (information_schema, pg_catalog…).'
+- 'Pentest autorizado: IPs en qapaq-authorized-scanners caen en 102212 (nivel 2) y no cuentan para agregaciones.'
+tuning:
+- El poller descarta lo permitido sin etiqueta, regla contada ni patrón (QAPAQ_AWS_WAF_FORWARD=all lo reenvía todo).
+- Las clases son excluyentes y tienen un solo padre (102200) para que cada petición cuente una vez en scan-waves.
+tests:
+  runner: logtest
+  fixtures: detections/aws-waf/attack-signals/fixtures.jsonl
+  expected: detections/aws-waf/attack-signals/expected.txt
+  generator: wazuh/aws-events/tests/make-waf-cases.mjs
+runbook: docs/detection-engineering/runbooks/oleada-waf-aws.md
+depends_on:
+- wazuh/aws-events/receiver/waf-logs-core.mjs (campos awswaf.*)
+- infra/aws-poweruser/waf-logging.tf (enable_waf_logs)
+respond_playbook: ankay/playbooks/qapaq-triage-enriquecimiento.json

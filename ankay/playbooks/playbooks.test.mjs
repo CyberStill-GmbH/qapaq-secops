@@ -12,8 +12,8 @@ const playbooks = readdirSync(here)
   .map((name) => ({ name, raw: readFileSync(join(here, name), 'utf8') }))
   .map(({ name, raw }) => ({ name, raw, wf: JSON.parse(raw) }));
 
-test('hay tres playbooks QAPAQ con nombre, etiquetas y metadatos de catálogo', () => {
-  assert.equal(playbooks.length, 3);
+test('hay cuatro playbooks QAPAQ con nombre, etiquetas y metadatos de catálogo', () => {
+  assert.equal(playbooks.length, 4);
   for (const { name, wf } of playbooks) {
     assert.match(wf.name, /^QAPAQ · /u, name);
     assert.ok(wf.tags.includes('qapaq') && wf.tags.includes('ankay'), name);
@@ -63,7 +63,14 @@ test('la contención exige aprobación humana y la compuerta apagada por defecto
       wf.branches.some((b) => b.source_id === approval.id && b.destination_id === gate.id),
       `${name}: la aprobación debe llevar a la compuerta`,
     );
-    const effectful = wf.actions.filter((a) => a.app_name === 'http' && a.label !== 'resultado_en_incidente_qapaq');
+    // leer_*: lecturas previas a la aprobación (p. ej. GetIPSet del WAF), sin efectos externos.
+    for (const read of wf.actions.filter((a) => a.label.startsWith('leer_'))) {
+      const headers = read.parameters.find((p) => p.name === 'headers')?.value ?? '';
+      assert.match(headers, /X-Amz-Target: \S+\.(?:Get|List|Describe)/u, `${name}/${read.label}: solo lectura`);
+    }
+    const effectful = wf.actions.filter(
+      (a) => a.app_name === 'http' && a.label !== 'resultado_en_incidente_qapaq' && !a.label.startsWith('leer_'),
+    );
     assert.ok(effectful.length > 0, name);
     for (const action of effectful) {
       const incoming = wf.branches.filter((b) => b.destination_id === action.id);

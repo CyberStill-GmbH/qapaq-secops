@@ -1,0 +1,49 @@
+# QAPAQ SecOps · metadatos de detección (estándar: docs/detection-engineering/01-ciclo-de-vida.md#metadatos)
+# Reglas nuevas del programa en rule.xml de esta carpeta.
+id: QAPAQ-DET-AWS-004
+title: Cambios en el WAF (Web ACL, IP sets, logging) y en Route 53 (zona, registros, DNSSEC, dominios)
+source: aws
+use_case: waf-dns-changes
+status: testing
+version: 1.0.0
+owner: soc-detection-engineering
+reviewers:
+- qapaq.soc.lead
+created: '2026-12-04'
+updated: '2026-12-04'
+hypothesis: Antes de atacar la consola, un intruso con acceso a la cuenta desactiva el WAF o su logging, o redirige el
+  DNS del SOC (zona jappi.net.pe). Esos cambios salen por CloudTrail y deben alertar aunque no haya tráfico.
+data_sources:
+- CloudTrail vía EventBridge → SQS → poller aws-events (categoría «waf» de la región principal; Route 53 por el centinela de us-east-1)
+rules:
+  file: detections/aws/waf-dns-changes/rule.xml
+  ids: [102240, 102241, 102242, 102243, 102244, 102245, 102246, 102247, 102248]
+  installed_as: etc/rules/qapaq_soc_aws_waf_dns_changes.xml
+mitre:
+- technique: T1562.007
+  tactic: defense-evasion
+- technique: T1562.008
+  tactic: defense-evasion
+- technique: T1584.002
+  tactic: resource-development
+severity:
+  levels: 3 cambio de un principal de confianza · 6 otras escrituras de Route 53 · 7 registros DNS · 8 configuración
+    del WAF · 9 quitar el WAF siendo de confianza · 10 registros NS/DS · 12 quitar WAF/logging, borrar la zona,
+    apagar DNSSEC o mover el dominio
+  priority_hint: P1 para 102240/102244 fuera de un cambio aprobado
+  rationale: El WAF y el DNS son el perímetro de la consola del SOC; quitarlos es preparar el ataque o el secuestro.
+false_positives:
+- 'Terraform del SOC (aws-poweruser, rol SSO SOC-PowerUser): degradado a 3 o 9 por qapaq-aws-trusted-principals.'
+- 'Renovación de certificados (registros CNAME de validación ACM o _acme-challenge): 102246/102247.'
+tuning:
+- Se enlaza por el grupo qapaq_aws_api (101602) y no por ID.
+tests:
+  runner: logtest
+  fixtures: detections/aws/waf-dns-changes/fixtures.jsonl
+  expected: detections/aws/waf-dns-changes/expected.txt
+  generator: wazuh/aws-events/tests/make-waf-cases.mjs
+runbook: docs/detection-engineering/runbooks/oleada-waf-aws.md
+depends_on:
+- 'wazuh/aws-events/rules/qapaq_aws_rules.xml (grupo qapaq_aws_api; owner: monitoreo AWS)'
+- infra/aws-poweruser/aws-monitoring.tf (categoría «waf»)
+respond_playbook: ankay/playbooks/qapaq-triage-enriquecimiento.json

@@ -14,6 +14,7 @@ corre hoy en AWS con la marca Ankay). Contrato verificado por `node --test ankay
 | `qapaq-triage-enriquecimiento.json` | `qapaq.triage-enrichment` | Bajo | No (solo lectura) | Nota en el incidente QAPAQ y aviso por correo |
 | `qapaq-contencion-identidad-aprobada.json` | `qapaq.identity-containment` | Alto | Líder SOC + step-up, SoD | Revocar sesiones y deshabilitar la cuenta de Entra |
 | `qapaq-contencion-endpoint-aprobada.json` | `qapaq.endpoint-containment` | Medio | Líder SOC, SoD | `firewall-drop` 600 s en el agente (Wazuh Active Response) |
+| `qapaq-contencion-waf-ip-aprobada.json` | `qapaq.waf-ip-containment` | Medio | Líder SOC, SoD | IP /32 al IP set de bloqueo del WAF del ALB (102222 y scan-waves; [docs/28](../28-aws-waf-y-dns.md)) |
 
 ## Triage y enriquecimiento
 
@@ -40,6 +41,7 @@ contraseñas ni tokens). Flujo: `validar_solicitud` → `contexto_para_aprobar` 
 | Playbook | Prerrequisitos antes de habilitar |
 | --- | --- |
 | Identidad (Entra) | Permisos Graph `User.RevokeSessions.All` y `User.EnableDisableAccount.All` en una app dedicada; step-up para aprobar (docs/07, gate 2); prueba sobre una cuenta sintética |
+| WAF (AWS) | Decisión del dueño en docs/10; `enable_waf_ip_blocklist = true`; identidad AWS para Shuffle limitada a `wafv2:GetIPSet`/`UpdateIPSet` sobre `qapaq-*-waf-blocklist` (hoy no existe); listas de exclusión completas; retiro manual al vencer (1–4 h) |
 | Endpoint (Wazuh AR) | Usuario de la API de Wazuh con solo `active-response:command` (docs/07, gate 3); `firewall-drop` solo existe en agentes Linux; allowlist de IPs administrativas (`QAPAQ_AR_WHITELIST`) |
 
 Las autenticaciones se referencian por nombre (`qapaq-api-lectura`, `qapaq-graph-contencion`,
