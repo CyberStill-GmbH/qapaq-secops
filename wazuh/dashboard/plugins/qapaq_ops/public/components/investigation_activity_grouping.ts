@@ -110,7 +110,11 @@ const CLOCK = new Intl.DateTimeFormat('es-PE', {
   hour12: false,
 });
 const DAY = new Intl.DateTimeFormat('es-PE', { weekday: 'short', day: 'numeric', month: 'short' });
-const DAY_KEY = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit' });
+const DAY_KEY = new Intl.DateTimeFormat('en-CA', {
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
 const SHORT = new Intl.DateTimeFormat('es-PE', {
   day: 'numeric',
   month: 'short',

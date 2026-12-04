@@ -27,12 +27,7 @@ export function InvestigationPagination({
 }) {
   if (error) {
     return (
-      <EuiCallOut
-        size="s"
-        color="danger"
-        iconType="alert"
-        title="No se pudieron traer más eventos"
-      >
+      <EuiCallOut size="s" color="danger" iconType="alert" title="No se pudieron traer más eventos">
         <p>Los eventos que ya ves siguen aquí. Reintenta para continuar donde se quedó.</p>
         <EuiButton size="s" onClick={() => void onLoadMore()}>
           Reintentar

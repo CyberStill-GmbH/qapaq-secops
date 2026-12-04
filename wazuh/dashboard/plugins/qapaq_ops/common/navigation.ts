@@ -21,8 +21,18 @@ export interface NavCategory {
 }
 
 export const NAV_CATEGORIES = {
-  summary: { id: 'qapaq-nav-summary', label: 'Resumen', order: -1000, icon: 'qapaq-observability.svg' },
-  monitoring: { id: 'qapaq-nav-monitoring', label: 'Monitoreo', order: -990, icon: 'qapaq-alerts.svg' },
+  summary: {
+    id: 'qapaq-nav-summary',
+    label: 'Resumen',
+    order: -1000,
+    icon: 'qapaq-observability.svg',
+  },
+  monitoring: {
+    id: 'qapaq-nav-monitoring',
+    label: 'Monitoreo',
+    order: -990,
+    icon: 'qapaq-alerts.svg',
+  },
   investigation: {
     id: 'qapaq-nav-investigation',
     label: 'Investigación y respuesta',
@@ -111,7 +121,7 @@ export const NAV_PLACEMENT: Readonly<Record<string, NavPlacement>> = {
   'data-explorer': { category: 'investigation', order: 30, title: 'Explorar eventos' },
   discover: { category: 'investigation', order: 30, title: 'Explorar eventos' },
   'mitre-attack': { category: 'investigation', order: 40, title: 'MITRE ATT&CK' },
-  'ankay': {
+  ankay: {
     category: 'investigation',
     order: 50,
     title: 'Respuesta automática (SOAR)',

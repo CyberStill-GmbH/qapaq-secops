@@ -68,7 +68,14 @@ export function managedBlock(group, ruleId, labelNs, extra = {}) {
     action: 'BLOCK',
     terminatingRuleId: group,
     terminatingRuleType: 'MANAGED_RULE_GROUP',
-    ruleGroupList: [{ ruleGroupId: `AWS#${group}`, terminatingRule: { ruleId, action: 'BLOCK', ruleMatchDetails: null }, nonTerminatingMatchingRules: [], excludedRules: null }],
+    ruleGroupList: [
+      {
+        ruleGroupId: `AWS#${group}`,
+        terminatingRule: { ruleId, action: 'BLOCK', ruleMatchDetails: null },
+        nonTerminatingMatchingRules: [],
+        excludedRules: null,
+      },
+    ],
     labels: [`awswaf:managed:aws:${labelNs}:${ruleId}`],
     ...extra,
   });
@@ -79,7 +86,15 @@ export function rateBlock(extra = {}) {
     action: 'BLOCK',
     terminatingRuleId: 'rate-limit-per-ip',
     terminatingRuleType: 'RATE_BASED',
-    rateBasedRuleList: [{ rateBasedRuleId: 'abc', rateBasedRuleName: 'rate-limit-per-ip', limitKey: 'IP', maxRateAllowed: 2000, evaluationWindowSec: 300 }],
+    rateBasedRuleList: [
+      {
+        rateBasedRuleId: 'abc',
+        rateBasedRuleName: 'rate-limit-per-ip',
+        limitKey: 'IP',
+        maxRateAllowed: 2000,
+        evaluationWindowSec: 300,
+      },
+    ],
     ...extra,
   });
 }

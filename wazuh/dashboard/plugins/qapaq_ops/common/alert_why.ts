@@ -145,7 +145,9 @@ function readReason(code: string, detail: string): ReadReason {
     case 'PRIVILEGED_IDENTITY': {
       const id = afterColon(detail);
       return {
-        aggravator: id ? `con una cuenta con privilegios (${id})` : 'con una cuenta con privilegios',
+        aggravator: id
+          ? `con una cuenta con privilegios (${id})`
+          : 'con una cuenta con privilegios',
         because: 'la cuenta tiene privilegios',
       };
     }
@@ -157,7 +159,10 @@ function readReason(code: string, detail: string): ReadReason {
       };
     }
     case 'EXTERNAL_EXPOSURE':
-      return { aggravator: 'en un sistema expuesto a Internet', because: 'el sistema está expuesto a Internet' };
+      return {
+        aggravator: 'en un sistema expuesto a Internet',
+        because: 'el sistema está expuesto a Internet',
+      };
     case 'SUCCESSFUL_INTRUSION':
       return { aggravator: 'y tuvo éxito', because: 'la acción tuvo éxito' };
     case 'REPEATED_ACTIVITY': {
@@ -177,7 +182,10 @@ function readReason(code: string, detail: string): ReadReason {
       };
     }
     case 'ATTACK_CHAIN':
-      return { aggravator: 'forma parte de una posible cadena de ataque', because: 'encaja en una cadena de ataque' };
+      return {
+        aggravator: 'forma parte de una posible cadena de ataque',
+        because: 'encaja en una cadena de ataque',
+      };
     case 'MAINTENANCE_WINDOW':
       return { lowered: 'ocurrió en una ventana de mantenimiento' };
     case 'KNOWN_BENIGN':
@@ -228,12 +236,20 @@ export function explainAlert(alert: ExplainableAlert): AlertWhy {
   const knowledge = alert.explanation ?? null;
   const title = cleanAlertTitle(alert.title);
   const source = sourceOf(alert.title);
-  const what = correlatorExplanation(alert.reasons) ?? (guide ? stripPeriod(guide.headline) : stripPeriod(title));
+  const what =
+    correlatorExplanation(alert.reasons) ??
+    (guide ? stripPeriod(guide.headline) : stripPeriod(title));
 
   const read = alert.reasons.map((reason) => readReason(reason.code, reason.detail));
-  const aggravators = [...new Set(read.map((item) => item.aggravator).filter((v): v is string => Boolean(v)))];
-  const because = [...new Set(read.map((item) => item.because).filter((v): v is string => Boolean(v)))];
-  const lowered = [...new Set(read.map((item) => item.lowered).filter((v): v is string => Boolean(v)))];
+  const aggravators = [
+    ...new Set(read.map((item) => item.aggravator).filter((v): v is string => Boolean(v))),
+  ];
+  const because = [
+    ...new Set(read.map((item) => item.because).filter((v): v is string => Boolean(v))),
+  ];
+  const lowered = [
+    ...new Set(read.map((item) => item.lowered).filter((v): v is string => Boolean(v))),
+  ];
 
   const people = alert.entities.map(entityPhrase);
   const main = alert.entities[0] ? entityWithArticle(alert.entities[0]) : null;
@@ -251,7 +267,9 @@ export function explainAlert(alert: ExplainableAlert): AlertWhy {
 
   const priority: Priority = alert.priority;
   const priorityLine = because.length ? `Es ${priority} porque ${joinSpanish(because)}.` : null;
-  const loweredLine = lowered.length ? `Tiene menos prioridad porque ${joinSpanish(lowered)}.` : null;
+  const loweredLine = lowered.length
+    ? `Tiene menos prioridad porque ${joinSpanish(lowered)}.`
+    : null;
 
   const correlatorSteps = correlatorNextSteps(alert.reasons);
   const runbookStep = knowledge?.runbook?.firstStep;

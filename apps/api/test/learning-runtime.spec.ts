@@ -79,7 +79,10 @@ describe('fase 2 · motor en el API', () => {
   });
 
   it('encendido en sombra: la ingesta encola, el worker decide sin efectos y deja latido', async () => {
-    const built = await buildApi({ QAPAQ_PROFILE: 'test', QAPAQ_LEARNING_ENABLED: 'true' }, () => {});
+    const built = await buildApi(
+      { QAPAQ_PROFILE: 'test', QAPAQ_LEARNING_ENABLED: 'true' },
+      () => {},
+    );
     stop = built.stop;
     const { runtime } = built;
     const created = await ingestCandidate(

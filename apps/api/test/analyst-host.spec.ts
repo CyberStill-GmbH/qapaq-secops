@@ -632,7 +632,11 @@ describe('host: encolado, barrido, resumen y apagado', () => {
 
   it('un grupo fuera del alcance configurado no impide investigar al miembro', async () => {
     const member = putAlert({ priority: 'P3' });
-    putAlert({ priority: 'P2', ruleId: 'qapaq-correlator:mail-burst', relatedAlertIds: [member.id] });
+    putAlert({
+      priority: 'P2',
+      ruleId: 'qapaq-correlator:mail-burst',
+      relatedAlertIds: [member.id],
+    });
     const { host, store } = await harness({
       scope: { ...DEFAULT_ANALYST_SETTINGS.scope, priorities: ['P3'] },
     });
@@ -642,7 +646,11 @@ describe('host: encolado, barrido, resumen y apagado', () => {
 
   it('un cambio posterior del miembro vuelve a requerir expediente propio', async () => {
     const member = putAlert({ priority: 'P3' });
-    putAlert({ priority: 'P2', ruleId: 'qapaq-correlator:mail-burst', relatedAlertIds: [member.id] });
+    putAlert({
+      priority: 'P2',
+      ruleId: 'qapaq-correlator:mail-burst',
+      relatedAlertIds: [member.id],
+    });
     const { host, store } = await harness({});
     expect(await host.sweepBacklog()).toBe(1);
     putAlert({ ...member, updatedAt: new Date(Date.now() + 60_000), revision: 1 });

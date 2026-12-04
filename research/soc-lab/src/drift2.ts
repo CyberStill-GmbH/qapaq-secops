@@ -94,17 +94,26 @@ export type Change =
   | { readonly kind: 'burst'; readonly size: number; readonly everyDays: number }
   | { readonly kind: 'slow' };
 
-function makeSeries(rng: Rng, lambda0: number, days: number, change: Change, changeAt: number): PatternSeries {
+function makeSeries(
+  rng: Rng,
+  lambda0: number,
+  days: number,
+  change: Change,
+  changeAt: number,
+): PatternSeries {
   const baseline = Array.from({ length: 28 }, () => poisson(rng, lambda0));
   const counts = Array.from({ length: days }, (_, day) => {
     const after = day >= changeAt;
     let rate = lambda0;
     if (after && change.kind === 'step') rate = lambda0 * change.factor;
     if (after && change.kind === 'ramp') {
-      rate = lambda0 * Math.min(change.factor, 1 + ((change.factor - 1) * (day - changeAt)) / change.overDays);
+      rate =
+        lambda0 *
+        Math.min(change.factor, 1 + ((change.factor - 1) * (day - changeAt)) / change.overDays);
     }
     let count = poisson(rng, rate);
-    if (after && change.kind === 'burst' && (day - changeAt) % change.everyDays === 0) count += change.size;
+    if (after && change.kind === 'burst' && (day - changeAt) % change.everyDays === 0)
+      count += change.size;
     // `slow`: el atacante sustituye alertas legítimas; la tasa total no cambia (ciego por diseño).
     return count;
   });
@@ -112,20 +121,37 @@ function makeSeries(rng: Rng, lambda0: number, days: number, change: Change, cha
 }
 
 /** Falsas alarmas TOTALES por mes sobre P patrones sin cambio. */
-export function falseAlarmsPerMonth(detector: Detector, parameter: number, population: Population, seed: number, reps: number): number {
+export function falseAlarmsPerMonth(
+  detector: Detector,
+  parameter: number,
+  population: Population,
+  seed: number,
+  reps: number,
+): number {
   let alarms = 0;
   for (let rep = 0; rep < reps; rep += 1) {
     const rng = mulberry32(seed + rep * 7);
     for (let p = 0; p < population.patterns; p += 1) {
       const lambda0 = lognormalRate(rng, population.medianRate, population.sigma);
-      alarms += detector(makeSeries(rng, lambda0, population.days, { kind: 'none' }, population.days), parameter).length;
+      alarms += detector(
+        makeSeries(rng, lambda0, population.days, { kind: 'none' }, population.days),
+        parameter,
+      ).length;
     }
   }
   return (alarms / reps) * (30 / population.days);
 }
 
 /** Bisección del parámetro (las falsas alarmas decrecen con él) para ≤ budget al mes en total. */
-export function calibrate(detector: Detector, budget: number, population: Population, low: number, high: number, seed: number, reps = 20): number {
+export function calibrate(
+  detector: Detector,
+  budget: number,
+  population: Population,
+  low: number,
+  high: number,
+  seed: number,
+  reps = 20,
+): number {
   for (let i = 0; i < 22; i += 1) {
     const mid = (low + high) / 2;
     if (falseAlarmsPerMonth(detector, mid, population, seed, reps) > budget) low = mid;
@@ -143,11 +169,20 @@ export interface DelayResult {
 
 const quantile = (values: number[], q: number) => {
   const sorted = [...values].sort((a, b) => a - b);
-  return sorted.length === 0 ? Number.NaN : sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))]!;
+  return sorted.length === 0
+    ? Number.NaN
+    : sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))]!;
 };
 
 /** Retardo para UN patrón que cambia en `changeAt`; λ₀ muestreado como en la población. */
-export function delay(detector: Detector, parameter: number, change: Change, population: Population, seed: number, reps: number): DelayResult {
+export function delay(
+  detector: Detector,
+  parameter: number,
+  change: Change,
+  population: Population,
+  seed: number,
+  reps: number,
+): DelayResult {
   const changeAt = 90;
   const days: number[] = [];
   const alertsUntil: number[] = [];

@@ -202,7 +202,6 @@ bootstrap genera referencias sin materializar valores en `core.env`, y que la cl
 documenta como 32 bytes CSPRNG nuevos almacenados en Key Vault (solo el nombre va en tfvars). No
 editar ni ejecutar Terraform/Azure; informar discrepancias con rutas/símbolos y el cambio mínimo.
 
-
 ### 2026-11-03 � Codex � Navbar Qapaqzito, cach� UI y login Respond
 
 Por instrucci�n del due�o, Qapaqzito vuelve a la esquina superior derecha del navbar; el panel no desplaza ni transforma body. Se a�adieron recuperaciones visibles ante fallos de chunks/render en las vistas SOC. La regresi�n con las dependencias reales de Wazuh verific� las ocho apps, apertura/cierre y cinco tama�os sin usar credenciales de aplicaci�n.
@@ -265,8 +264,8 @@ campos **opcionales** por ítem y funciona sin ellos (`common/api_contract.ts �
 ### Canales de notificación — forma que consume la UI (pestaña «Canales», `channels_panel.tsx`)
 
 - `GET /api/notifications/channels` → `{ correlationId, channels: [{ id: 'teams'|'fallback_email'|'manual_console',
-  enabled, configured, state: 'active'|'inactive'|'failing'|'unconfigured', target /* enmascarado, nunca el secreto */,
-  lastDelivery: { ok, at, reason? } | null, updatedAt?, updatedBy?, revision? }] }`. 404 = la UI muestra «aún no publicada».
+enabled, configured, state: 'active'|'inactive'|'failing'|'unconfigured', target /* enmascarado, nunca el secreto */,
+lastDelivery: { ok, at, reason? } | null, updatedAt?, updatedBy?, revision? }] }`. 404 = la UI muestra «aún no publicada».
 - `PUT /api/notifications/channels/teams` `{ webhookUrl, expectedRevision? }` (la UI valida https y host de Workflows
   `*.logic.azure.com` / `*.api.powerplatform.com`; rechaza `*.webhook.office.com`).
 - `POST /api/notifications/channels/{id}/test` → `{ ok, at, reason?, latencyMs? }`.
@@ -315,6 +314,7 @@ Nota añadida al contrato «Canales de notificación» de arriba (no lo reemplaz
 - Salud: `soc.degradedReasons` puede traer `NOTIFICATION_TEAMS_NOT_CONFIGURED` y `NOTIFICATION_NO_P1_CHANNEL` (etiquetas en `common/catalog.ts`); `soc.notifications.channels` lista `{ id, enabled, configured, setup }`.
 - Sin tocar: los tres validadores de URL siguen distintos (API acepta `*.webhook.office.com` heredado; UI y esquema de entorno lo rechazan).
 - Revisión pedida a Codex: copy de la guía en `channels_setup.tsx` y los estados nuevos de `channels_panel.tsx`; `tools/typecheck.mjs` falla hoy por `common/ai_investigations.ts` y `public/application.tsx` (trabajo en curso ajeno a este cambio).
+
 ### Codex · 2026-11-14 · Recuperación de token Graph tras consentimiento
 
 Defecto reproducido localmente: el lector Graph conservaba hasta vencimiento el token de aplicación
@@ -329,7 +329,6 @@ oidc-handshake). No hubo login Entra real ni consulta de permisos del tenant; es
 presenta como causa confirmada del incidente desplegado. Revisión backend solicitada del cooldown,
 single-flight y diagnóstico tras 403 persistente. Fuente: Microsoft Graph group delta,
 https://learn.microsoft.com/en-us/graph/api/group-delta?view=graph-rest-1.0.
-
 
 ### Claude · 2026-11-14 · Analista IA: dominio y persistencia (docs/27)
 
@@ -385,13 +384,14 @@ la cabecera, y comportamiento del flyout `?id=` también desde «Actividad».
 ### Claude · 2026-11-15 · Analista IA: evidencia completa (continuación del trabajo de Codex)
 
 Integrado en `main` y desplegado. Sustituye los cortes fijos (50/20/2–3 páginas/8 eventos) por:
+
 - `EventFilters.entities` (usuario/IP, literal) compilado en `wazuh-event-filters.ts` (`term` por campo
-  + `match_phrase` en `full_log`); el lector pagina hasta agotar (tope de seguridad 250 páginas).
+  - `match_phrase` en `full_log`); el lector pagina hasta agotar (tope de seguridad 250 páginas).
 - `SocReadModel.alertStats` (Prisma `count` + incidentes distintos): historial 30 d y actividad 7 d exactos.
 - `EvidenceBundle.eventSummary`: agregados de TODO lo leído; el paquete al modelo siempre los lleva.
 - Runner: el recorte del paquete para el modelo ya no marca `partial` (razón `EVIDENCE_SAMPLED_FOR_MODEL`);
   `partial` queda solo para evidencia realmente faltante. Límites: 24k tokens de entrada, plazo 180 s.
-Revisión pedida: copy de los vacíos nuevos («sin agotar … tope de seguridad»).
+  Revisión pedida: copy de los vacíos nuevos («sin agotar … tope de seguridad»).
 
 ### 2026-12-02 · Claude → Codex · `infra/aws-serverless` dev ≤ 150 USD, colas SQS (docs/11) y gate IAM
 
@@ -404,22 +404,25 @@ Revisión pedida: copy de los vacíos nuevos («sin agotar … tope de seguridad
 - Colas: 5 SQS por tarea con DLQ, Scheduler que encola, alarmas DLQ/antigüedad, env
   `QAPAQ_QUEUE_BACKEND=sqs` + `QAPAQ_QUEUE_<TAREA>_URL`. **Contrato pendiente para el worker real**
   (owner backend): mensaje `{source, version:1, task, …ids}`; `task ∈ ingestion-poll,
-  outbox-reconcile, directory-sync` más los de API. Schedules apagados hasta que exista consumidor.
+outbox-reconcile, directory-sync` más los de API. Schedules apagados hasta que exista consumidor.
 - Para revisar por Codex: compatibilidad de `QAPAQ_QUEUE_*` con `KNOWN_QAPAQ_VARIABLES` antes de
   desplegar código real (en Azure se retiraron por no estar soportadas).
+
 ### Claude · 2026-11-16 · Integración del snapshot Codex 9 (Cloudflare + reuso parcial)
 
 Integrado en `main` con dos ajustes:
+
 - `cloudflare/security.py`: `cloudflare.raw` (objeto anidado) pasa a `cloudflare.raw_json` (string JSON
   compacto, máx. 8000 caracteres) + `raw_truncated`. Motivo: `wazuh-alerts-*` mapea `data.*` de forma
   dinámica como `keyword` sin `ignore_above`; `newValueJson`/`metadata` del audit cambian de forma por
   tipo de recurso (string vs objeto) → conflicto de mapping y la alerta entera se rechaza; un término
-  >32 KiB también. `logpush.py` (no cableado en producción) conserva `raw` anidado: revisar antes de usarlo.
+  > 32 KiB también. `logpush.py` (no cableado en producción) conserva `raw` anidado: revisar antes de usarlo.
 - `runner.ts` (reuso de inferencia previa): se quitó `pack.truncated` de la condición `partial`; el
   recorte del paquete para el modelo no es evidencia faltante (`EVIDENCE_SAMPLED_FOR_MODEL`, 2026-11-15).
   Tu prueba nueva pasa sin cambios.
-Ojo: `ship.sh` no instala collectors ni reglas de proveedor; las reglas 1015xx y el collector nuevo
-solo quedan activos tras `sudo bash wazuh/provider-ingestion/install-qapaq-collectors.sh` (reinicia el manager).
+  Ojo: `ship.sh` no instala collectors ni reglas de proveedor; las reglas 1015xx y el collector nuevo
+  solo quedan activos tras `sudo bash wazuh/provider-ingestion/install-qapaq-collectors.sh` (reinicia el manager).
+
 ### Codex · 2026-11-16 · Recuperación automática de fuentes
 
 Por instrucción explícita del dueño: runtime común de colectores con drenaje acotado por watermarks,
@@ -428,7 +431,6 @@ del instalador; no se modifica su lógica de extracción ni el backfill manual. 
 usan intervalo desde terminación. Pruebas: 7 nuevas + 22 regresiones existentes pasan. Documento:
 `docs/detection-engineering/14-source-recovery.md`. Revisión backend solicitada: exposición de
 `recovery.status/lag_seconds` en salud y alertas de cobertura. Sin despliegue por este agente.
-
 
 ### Claude · 2026-11-18 · Correlador: cierre de las 8 mejoras de correlación (contratos para revisión)
 
@@ -486,7 +488,7 @@ Lo pidió el dueño. Local, sin commit ni despliegue. Doc: [18](docs/18-integrac
 
 - **Contrato API**: `GET /api/ai-investigations/:id` agrega `evidence.ipReputation[]` con
   `{ entityRef, provider, abuseConfidenceScore, totalReports, distinctUsers, lastReportedAt,
-  countryCode, usageType, isp, isTor, isWhitelisted, checkedAt }`. Solo lleva la referencia `ent_…`,
+countryCode, usageType, isp, isTor, isWhitelisted, checkedAt }`. Solo lleva la referencia `ent_…`,
   nunca la IP. Una lista vacía significa que no se consultó.
 - **Dominio**: `EvidenceIpReputation` e `IP_REPUTATION_MALICIOUS_SCORE = 75` en `@qapaq/assistant`.
   Motivo de triaje `IP_REPUTATION_MALICIOUS`. `POLICY_VERSION` pasa a `qapaq-analyst-2026-11-18.1`.
@@ -500,7 +502,6 @@ Lo pidió el dueño. Local, sin commit ni despliegue. Doc: [18](docs/18-integrac
 - Revisión pedida a Codex: (1) el copy y el estilo de la sección del expediente; (2) si conviene
   mostrar la reputación también en el detalle de alerta (hoy solo aparece en el expediente);
   (3) correr el typecheck TS 4.0.2 del plugin.
-
 
 ### Claude · 2026-11-22 · Cloudflare: precisión en credenciales robadas, OWASP sobre log HTTP y UI en lenguaje llano
 
@@ -656,14 +657,14 @@ Backend de Claude; **la consola es de Codex** y no se tocó.
 
 - **Contrato nuevo** `POST /api/alerts/:id/commands` con `name: 'close'` acepta `closure`:
   `{ reason, justification: { evidenceType, statement (20–2000), legitimacyField?, legitimacyValue? },
-  evidenceRefs: [{ kind, ref }] (1–10) }`. Catálogos en `modules/soc/src/closure.ts`:
+evidenceRefs: [{ kind, ref }] (1–10) }`. Catálogos en `modules/soc/src/closure.ts`:
   motivos `FP_ACTIVIDAD_LEGITIMA_CONOCIDA | FP_REGLA_MAL_AFINADA | FP_DATOS_ERRONEOS |
-  TP_BENIGNO_PRUEBA_O_PENTEST | TP_RIESGO_ACEPTADO | DUPLICADA | TP_REAL`, con veredicto compatible
+TP_BENIGNO_PRUEBA_O_PENTEST | TP_RIESGO_ACEPTADO | DUPLICADA | TP_REAL`, con veredicto compatible
   (`CLOSURE_REASON_VERDICTS`); `evidenceType` y `kind` cerrados. Sin triaje solo se cierra `DUPLICADA`.
   Errores: `VALIDATION_FAILED` con `fields: ['closure', <CLOSURE_REASON_REQUIRED | CLOSURE_INVALID |
-  CLOSURE_VERDICT_MISMATCH | CLOSURE_REQUIRES_TRIAGE>]`.
+CLOSURE_VERDICT_MISMATCH | CLOSURE_REQUIRES_TRIAGE>]`.
 - **Lectura:** `alert` agrega `closureReason`, `closureOrigin` (`human | ai_analyst | bulk_script |
-  learning_engine | service_other | legacy_unknown`, lo fija el backend por el actor), `closedBy`, `closedAt`.
+learning_engine | service_other | legacy_unknown`, lo fija el backend por el actor), `closedBy`, `closedAt`.
 - **Bandera** `QAPAQ_SOC_CLOSURE_REASON_REQUIRED` (por defecto `false`: el cierre sin `closure` sigue
   funcionando y queda sin motivo). Se pasa a `true` cuando la consola envíe `closure`.
 - **Persistencia:** migración `20261124120000_soc_learning_closure` (columnas nulas en `soc_alerts` y
@@ -710,7 +711,7 @@ Lo pidió el dueño. Commits locales en `feat/soc-learning-stage-a` (sin push).
   de ninguna alerta. Tablas `soc_alert_groups` y `soc_alert_group_members` (migración `20261124140000`).
 - **Contrato:** `GET /api/alerts` → cada item agrega `group: { id, alertCount } | null`;
   `GET /api/alerts/:id` → `alert.group: { id, status, level, ruleKey, alertCount, firstSeenAt, lastSeenAt,
-  highestPriority, primaryAlertId } | null`; nuevo `GET /api/alerts/:id/group` → `{ group, alertIds (≤100) }`
+highestPriority, primaryAlertId } | null`; nuevo `GET /api/alerts/:id/group` → `{ group, alertIds (≤100) }`
   (ruta KrakenD declarada; el edge ya cubre `/api/alerts`).
 - **Pedido a Codex:** en la cola, agrupar visualmente filas con el mismo `group.id` («N alertas iguales,
   primera/última vez»), **sin colapsar nunca P1/P2**, y en el detalle mostrar el grupo con enlace a sus
@@ -728,16 +729,16 @@ Lo pidió el dueño. Commits locales en `feat/soc-learning-stage-a` (sin push). 
 `docs/soc-learning/propuestas/01-diseno-desvios-etapas-a-c.patch`, aplica sobre la versión actual con
 `git apply`):
 
-| # | Diseño | Implementado | Motivo |
-|---|---|---|---|
-| D1 | Paquete nuevo `@qapaq/soc-learning` | Huella en `@qapaq/detection`, observables en `@qapaq/contracts`, cierre y grupos en `modules/soc` | Sin pnpm en la máquina para enlazar un workspace nuevo; el motor (D–F) sí irá en `modules/soc-learning` |
-| D2 | `cmdlineHmac` del original | Pospuesto | La línea original no se persiste en QAPAQ; el HMAC no minimiza nada hoy |
-| D3 | SHA-256 dentro de la normalización | Inyectado por quien llama (`Sha256Hex`) | El contrato no depende de Node; un hash no criptográfico permitiría fabricar colisiones |
-| D4 | `soc_alerts.rule_key` y `group_id` | `rule_key` en `soc_alert_fingerprints`/grupo; pertenencia en `soc_alert_group_members` | Agrupar no cambia la revisión de la alerta |
-| D5 | MITRE `[{technique,tactic}]` | `{techniques[], tactics[]}` | Wazuh no las empareja |
-| D6 | Agrupación en el paso 3 de `decide` | Al ingerir, misma transacción, fila del grupo con `FOR UPDATE` | Concurrencia correcta e independiente del modo del motor |
-| D7 | Sin tope de grupo | `QAPAQ_SOC_GROUPING_MAX_ALERTS` (500), `coarse`, `collapsible` | Grupos gruesos demasiado amplios |
-| D8 | `LEGACY_SIN_MOTIVO` | `closure_reason` NULL | No ampliar el catálogo con un valor que nadie elige |
+| #   | Diseño                              | Implementado                                                                                      | Motivo                                                                                                  |
+| --- | ----------------------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| D1  | Paquete nuevo `@qapaq/soc-learning` | Huella en `@qapaq/detection`, observables en `@qapaq/contracts`, cierre y grupos en `modules/soc` | Sin pnpm en la máquina para enlazar un workspace nuevo; el motor (D–F) sí irá en `modules/soc-learning` |
+| D2  | `cmdlineHmac` del original          | Pospuesto                                                                                         | La línea original no se persiste en QAPAQ; el HMAC no minimiza nada hoy                                 |
+| D3  | SHA-256 dentro de la normalización  | Inyectado por quien llama (`Sha256Hex`)                                                           | El contrato no depende de Node; un hash no criptográfico permitiría fabricar colisiones                 |
+| D4  | `soc_alerts.rule_key` y `group_id`  | `rule_key` en `soc_alert_fingerprints`/grupo; pertenencia en `soc_alert_group_members`            | Agrupar no cambia la revisión de la alerta                                                              |
+| D5  | MITRE `[{technique,tactic}]`        | `{techniques[], tactics[]}`                                                                       | Wazuh no las empareja                                                                                   |
+| D6  | Agrupación en el paso 3 de `decide` | Al ingerir, misma transacción, fila del grupo con `FOR UPDATE`                                    | Concurrencia correcta e independiente del modo del motor                                                |
+| D7  | Sin tope de grupo                   | `QAPAQ_SOC_GROUPING_MAX_ALERTS` (500), `coarse`, `collapsible`                                    | Grupos gruesos demasiado amplios                                                                        |
+| D8  | `LEGACY_SIN_MOTIVO`                 | `closure_reason` NULL                                                                             | No ampliar el catálogo con un valor que nadie elige                                                     |
 
 **Contradicciones con la versión de `01-diseno.md` editada por otra sesión** (afectan D–E, no A–C):
 D7 de ese texto («guarda → persona, sin bajar prioridad») anula `DEMOTE` como salida de una guarda; «dos
@@ -755,9 +756,9 @@ cuando Codex confirme el diseño de pantalla (son `/api/alerts/...` para no toca
    (d) el total de la cola no cambia al agrupar; (e) prueba de componente con un P1 y tres P4 del mismo grupo.
 2. **Detalle y miembros** (Codex + proxy). `GET /api/alerts/:id/group` →
    `{ "correlationId": "…", "group": { "id": "…", "status": "open", "level": "coarse", "coarse": true,
-   "ruleKey": "network:101830", "alertCount": 37, "firstSeenAt": "2026-11-24T08:00:00.000Z",
-   "lastSeenAt": "2026-11-24T11:42:10.000Z", "highestPriority": "P3", "primaryAlertId": "…" },
-   "alertIds": ["…"] }` (≤ 100). Criterio: el proxy del plugin (`wazuh/dashboard/plugins/qapaq_ops/server`)
+"ruleKey": "network:101830", "alertCount": 37, "firstSeenAt": "2026-11-24T08:00:00.000Z",
+"lastSeenAt": "2026-11-24T11:42:10.000Z", "highestPriority": "P3", "primaryAlertId": "…" },
+"alertIds": ["…"] }` (≤ 100). Criterio: el proxy del plugin (`wazuh/dashboard/plugins/qapaq_ops/server`)
    reenvía `GET /alerts/:id/group` con la sesión del usuario; 404/`group: null` muestran «sin grupo».
 3. **Listado de grupos** (backend Claude, consola Codex). Propuesta: `GET /api/alerts/groups?status=open&limit=50`
    → `{ "items": [<group>], "totalCount": 12 }`, orden `lastSeenAt` desc. Requiere declarar la ruta en
@@ -765,7 +766,7 @@ cuando Codex confirme el diseño de pantalla (son `/api/alerts/...` para no toca
    capacidad `alerts.read`, sin datos de entidad en la URL.
 4. **Cierre en bloque como una sola decisión** (backend Claude, consola Codex). Propuesta:
    `POST /api/alerts/:id/group/close` con `{ "expectedAlertCount": 37, "verdict": "false_positive",
-   "closure": { "reason": "FP_ACTIVIDAD_LEGITIMA_CONOCIDA", "justification": {…}, "evidenceRefs": [ … ] } }`
+"closure": { "reason": "FP_ACTIVIDAD_LEGITIMA_CONOCIDA", "justification": {…}, "evidenceRefs": [ … ] } }`
    → `{ "decisionGroupId": "…", "closed": 35, "skipped": [{ "alertId": "…", "reason": "PRIORITY_P1" }] }`.
    Reglas: nunca cierra P1/P2 (van en `skipped`), ni alertas vinculadas a incidente, ni si `alertCount`
    cambió (`409` con el conteo nuevo); cada alerta pasa por los comandos normales; todas comparten
@@ -857,9 +858,9 @@ Detalle y veredicto: `docs/soc-learning/24-despliegue-sombra.md`; runbooks: `25-
   líneas de aprendizaje (rama `feat/soc-learning-verify`); el merge sigue el orden de arriba.
 - **Consola (Codex), contratos nuevos** (lectura; sin mutaciones nuevas):
   - `GET /api/learning/health` (`observability.read_soc`) → `{ status: OK|DEGRADED|CRITICAL|OFF,
-    alerts: [{ id, severity, summary, runbook }], metrics: {...} }`. Panel de salud del motor.
+alerts: [{ id, severity, summary, runbook }], metrics: {...} }`. Panel de salud del motor.
   - `GET /api/learning/shadow-report?period=daily|weekly` (`learning.read`) → `{ report: { totals,
-    byRule[], byPattern[], unsafePatterns[], goldSet: "NOT_AVAILABLE", threshold } }`. Panel de sombra.
+byRule[], byPattern[], unsafePatterns[], goldSet: "NOT_AVAILABLE", threshold } }`. Panel de sombra.
 - **Monitor de plataforma (dueño del monitor):** nuevo chequeo `learning` (lee la base); al reinstalar,
   `qapaq_monitor` recibe SELECT en las tablas de aprendizaje si existen. Sin IDs de regla nuevos (usa la
   genérica 102129, antes 101829); IDs propios con más nivel los asigna el dueño.
@@ -881,6 +882,7 @@ Detalle: `docs/soc-learning/24-despliegue-sombra.md` §7.
     ve los valores).
   - `POST /api/learning/engine/resume` `{comment}`: reanudar tras auto-pausa.
   - La vista de alerta añade `effectivePriority` y `demotedBy`.
+
 ### Claude · 2026-11-30 · Revisión de `codex/cloudflare-night-containment` (sin commit ni despliegue)
 
 Pedido del dueño: revisar el SOAR de contención y prepararlo para desplegar. Cambios locales en este
@@ -904,14 +906,14 @@ worktree; no se hizo commit ni despliegue.
   `collectors` (27), `noise-tuning` (65), `waf-attack-surge` (56) y `web-attacks-owasp` (7). Causas:
   101539/101540 (nivel 8/12, hijos de 101510/101511) ganan a 101510/101511 porque Wazuh prueba hermanos por
   nivel. Así 101513, 101740 y 101741/101742 dejan de contar bloqueos con firma, y los bloqueos de escáneres
-  autorizados (101743, nivel 2) suben a 101539 (nivel 8). Además 102000 (fuente `graphql-*`, 4xx) gana a
-  101516. Detalle del mecanismo: `docs/detection-engineering/14-cloudflare-night-containment.md` § «Diseño
+  autorizados (101743, nivel 2) suben a 101539 (nivel 8). Además 102000 (fuente `graphql-*`, 4xx) gana a 101516. Detalle del mecanismo: `docs/detection-engineering/14-cloudflare-night-containment.md` § «Diseño
   de reglas en Wazuh», en el árbol `qapaq-secops`. Requiere decisión del dueño de las reglas.
 - **Pregunta de diseño**: el ejecutor marca sus elementos con `qapaq-night-soar:v1:`, pero la consola de
   bloqueos (doc 30) solo muestra y retira `qapaq-soar:v1:`. Si `QAPAQ_CLOUDFLARE_NIGHT_BLOCK_LIST_ID` y
   `QAPAQ_CLOUDFLARE_AUTO_BLOCK_LIST_ID` apuntan a la misma lista, los bloqueos nocturnos no aparecerían en
   la consola. Decidir: un solo marcador, o documentar que son listas distintas.
 - Revisión pedida a Codex: las cuatro suites anteriores antes de cualquier despliegue de reglas.
+
 ### Claude · 2026-11-30 · Seguimiento: correcciones integradas en main y desplegadas (pedido del dueño)
 
 - **Suites**: corregidas con el árbol de reglas. `qapaq_cf_enforced` para 101513/101740; escáneres fuera de
@@ -926,6 +928,7 @@ worktree; no se hizo commit ni despliegue.
   Prueba de `provision_logpush.py` alineada con `firewall_events` (a1c6ebc3).
 - Previos y ajenos en main (sin tocar): 6 pruebas en `modules/connectors` y `tests/architecture`.
 - Se integra `3b3de2cd` (propagar decisiones a grupos idénticos), que estaba en producción y no en main.
+
 ### Claude · 2026-11-30 · Producción desalineada de main: consolidado en main 293263c6, despliegue pendiente
 
 - **Hallazgo**: producción (release 20261126T213102) se desplegó desde el worktree `.deploy-main-9717109`

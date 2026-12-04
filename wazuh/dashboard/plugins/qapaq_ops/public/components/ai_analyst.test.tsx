@@ -92,7 +92,12 @@ const SETTINGS: AnalystSettings = {
   escalation: { minConfidence: 'high', priorities: ['P1'] },
   closeBenign: { maxPriority: 'P4', minHistory: 5 },
   review: { notifyPriorities: ['P1'], notifyOnStatuses: ['failed'] },
-  budget: { dailyCeilingMicroUsd: null, overBudgetEnabled: false, maxOutputTokens: 2000, advancedTierEnabled: false },
+  budget: {
+    dailyCeilingMicroUsd: null,
+    overBudgetEnabled: false,
+    maxOutputTokens: 2000,
+    advancedTierEnabled: false,
+  },
   reports: { perRun: true, digest: 'off', digestHourLima: 8 },
   instructions: 'Prioriza cuentas privilegiadas.',
 };
@@ -130,7 +135,9 @@ describe('avisos por estado del expediente', () => {
   }
   {
     it('«requiere revisión» no repite un tercer aviso: lo cubren «Tu revisión» y la conclusión', () => {
-      expect(renderToStaticMarkup(<AiRunStatusCallout run={run({ status: 'requires_review' })} />)).toBe('');
+      expect(
+        renderToStaticMarkup(<AiRunStatusCallout run={run({ status: 'requires_review' })} />),
+      ).toBe('');
     });
   }
 
@@ -150,7 +157,9 @@ describe('avisos por estado del expediente', () => {
   it('una corrida completa o en curso no lleva aviso de estado', () => {
     expect(renderToStaticMarkup(<AiRunStatusCallout run={run()} />)).toBe('');
     expect(
-      renderToStaticMarkup(<AiRunStatusCallout run={run({ status: 'running', finishedAt: null })} />),
+      renderToStaticMarkup(
+        <AiRunStatusCallout run={run({ status: 'running', finishedAt: null })} />,
+      ),
     ).toBe('');
   });
 });
@@ -167,7 +176,13 @@ describe('expediente', () => {
 
   it('separa hechos, inferencias, vacíos y pasos; motivos deterministas con código crudo si es nuevo', () => {
     const markup = renderToStaticMarkup(<AiCaseFile run={run()} basePath="/b" now={NOW} />);
-    for (const title of ['Hechos observados', 'Hipótesis', 'Vacíos de evidencia', 'Qué recomienda', 'Detalles técnicos']) {
+    for (const title of [
+      'Hechos observados',
+      'Hipótesis',
+      'Vacíos de evidencia',
+      'Qué recomienda',
+      'Detalles técnicos',
+    ]) {
       expect(markup).toContain(title);
     }
     expect(markup).toContain('Coincide con un patrón benigno conocido');
@@ -269,9 +284,20 @@ describe('expediente', () => {
         run={run({
           inference: 'economy',
           estimatedCostMicroUsd: 12300,
-          usage: { inputTokens: 12000, outputTokens: 800, cacheReadTokens: 0, cacheWriteTokens: null },
+          usage: {
+            inputTokens: 12000,
+            outputTokens: 800,
+            cacheReadTokens: 0,
+            cacheWriteTokens: null,
+          },
           invocations: [
-            { phase: 'analysis', tier: 'economy', model: 'modelo-x', state: 'usage_unknown', estimatedMicroUsd: null },
+            {
+              phase: 'analysis',
+              tier: 'economy',
+              model: 'modelo-x',
+              state: 'usage_unknown',
+              estimatedMicroUsd: null,
+            },
           ],
         })}
         basePath=""
@@ -374,8 +400,22 @@ describe('acciones del analista', () => {
                 ref: { kind: 'incident', id: 'inc-9' },
                 errorCode: null,
               },
-              { id: '2', kind: 'close_benign', state: 'skipped', reason: 'GUARD_NOT_MET', at: null, ref: null },
-              { id: '3', kind: 'request_review', state: 'failed', reason: 'NEW_REASON', errorCode: 'TEAMS_DOWN', ref: null },
+              {
+                id: '2',
+                kind: 'close_benign',
+                state: 'skipped',
+                reason: 'GUARD_NOT_MET',
+                at: null,
+                ref: null,
+              },
+              {
+                id: '3',
+                kind: 'request_review',
+                state: 'failed',
+                reason: 'NEW_REASON',
+                errorCode: 'TEAMS_DOWN',
+                ref: null,
+              },
               { id: '4', kind: '<b>x</b>', state: 'planned', reason: null, ref: null },
             ],
           }).actions
@@ -400,7 +440,9 @@ describe('acciones del analista', () => {
     const shadow = renderToStaticMarkup(<AiRunActions basePath="" mode="shadow" actions={[]} />);
     expect(shadow).toContain('no cambió alertas ni envió avisos');
     expect(shadow).toContain('modo sombra');
-    const assisted = renderToStaticMarkup(<AiRunActions basePath="" mode="assisted" actions={[]} />);
+    const assisted = renderToStaticMarkup(
+      <AiRunActions basePath="" mode="assisted" actions={[]} />,
+    );
     expect(assisted).toContain('modo asistido');
   });
 });
@@ -456,7 +498,11 @@ describe('lista de investigaciones', () => {
     const markup = renderToStaticMarkup(
       <AiRunList
         items={[
-          { ...base, subject: { ...base.subject, title: '<i>t</i>' }, actionKinds: ['escalate', 'odd'] },
+          {
+            ...base,
+            subject: { ...base.subject, title: '<i>t</i>' },
+            actionKinds: ['escalate', 'odd'],
+          },
         ]}
         loading={false}
         basePath="/b"
@@ -493,7 +539,13 @@ describe('lista de investigaciones', () => {
 
   it('vacía muestra el mensaje que explica qué hacer', () => {
     const markup = renderToStaticMarkup(
-      <AiRunList items={[]} loading={false} basePath="" onSelect={() => undefined} empty="Quita los filtros" />,
+      <AiRunList
+        items={[]}
+        loading={false}
+        basePath=""
+        onSelect={() => undefined}
+        empty="Quita los filtros"
+      />,
     );
     expect(markup).toContain('Quita los filtros');
     expect(markup).toContain('role="status"');
@@ -557,17 +609,15 @@ describe('resumen del periodo', () => {
   it('muestra totales, conteos ausentes como «Sin dato» y el costo estimado', () => {
     const markup = renderToStaticMarkup(
       <AiDigestView
-        digest={
-          normalizeDigest({
-            from: '2026-11-07',
-            to: '2026-11-13',
-            totals: { runs: 12, escalated: 0 },
-            byPriority: { P1: 2 },
-            topRules: [{ ruleId: '101503', count: 4 }],
-            estimatedMicroUsd: 45000,
-            markdown: '# Resumen',
-          })!
-        }
+        digest={normalizeDigest({
+          from: '2026-11-07',
+          to: '2026-11-13',
+          totals: { runs: 12, escalated: 0 },
+          byPriority: { P1: 2 },
+          topRules: [{ ruleId: '101503', count: 4 }],
+          estimatedMicroUsd: 45000,
+          markdown: '# Resumen',
+        })!}
         onDownload={() => undefined}
       />,
     );

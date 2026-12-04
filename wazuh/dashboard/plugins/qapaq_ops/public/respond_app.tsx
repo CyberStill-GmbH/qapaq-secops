@@ -68,9 +68,8 @@ function RespondView({ api, basePath }: { api: QapaqApiClient; basePath: string 
       <div className="ankayNotice" role="status" lang="es-PE">
         <h2>Respuesta automática (SOAR)</h2>
         <p>
-          Ankay requiere un rol con gestión de incidentes, y el tuyo no la incluye. Revisa tu
-          rol en <a href={`${basePath}/app/qapaq-session`}>Mi sesión</a> y pide el cambio a tu Líder
-          SOC.
+          Ankay requiere un rol con gestión de incidentes, y el tuyo no la incluye. Revisa tu rol en{' '}
+          <a href={`${basePath}/app/qapaq-session`}>Mi sesión</a> y pide el cambio a tu Líder SOC.
         </p>
       </div>
     );
@@ -93,8 +92,8 @@ function RespondView({ api, basePath }: { api: QapaqApiClient; basePath: string 
         <div className="ankayNotice" role="alert">
           <h2>Ankay no está disponible</h2>
           <p>
-            El servicio no respondió. Reintenta o ábrelo en una pestaña aparte; si sigue sin
-            cargar, avisa a plataforma.
+            El servicio no respondió. Reintenta o ábrelo en una pestaña aparte; si sigue sin cargar,
+            avisa a plataforma.
           </p>
           <p>
             <button type="button" className="ankayRetry" onClick={() => setAttempt((n) => n + 1)}>

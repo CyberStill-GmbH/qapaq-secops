@@ -11,7 +11,8 @@ describe('reglas estándar de Wazuh en el conocimiento SOC', () => {
   it('MailItemsAccessed (91578) trae caso de uso, falsos positivos, criterios de escalado y runbook', () => {
     const rule = ruleForAlert(SOC_KNOWLEDGE, {
       ruleId: '91578',
-      title: 'Office 365: Events related to the MailItemsAccessed mailbox auditing action. (wazuh 91578)',
+      title:
+        'Office 365: Events related to the MailItemsAccessed mailbox auditing action. (wazuh 91578)',
     });
     expect(rule?.id).toBe('91578');
     const view = ruleView(SOC_KNOWLEDGE, rule!);

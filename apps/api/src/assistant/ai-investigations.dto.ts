@@ -37,8 +37,10 @@ import type { AnalystBacklog, AnalystHostStatus } from '../runtime/analyst-host.
  */
 const EMAIL_IN_TEXT = /([A-Za-z0-9._%+-]+)@([A-Za-z0-9.-]+\.[A-Za-z]{2,})/gu;
 export function consoleText(text: string): string {
-  return text.replace(EMAIL_IN_TEXT, (_all, local: string, domain: string) =>
-    `${local.length <= 2 ? `${local[0] ?? ''}***` : `${local.slice(0, 2)}***`}@${domain}`,
+  return text.replace(
+    EMAIL_IN_TEXT,
+    (_all, local: string, domain: string) =>
+      `${local.length <= 2 ? `${local[0] ?? ''}***` : `${local.slice(0, 2)}***`}@${domain}`,
   );
 }
 
@@ -97,7 +99,9 @@ export interface RunAlertView {
 }
 
 /** Alerta única de la investigación (la que se revisa); `null` si no hay una sola. */
-export function primaryAlertIdOf(job: Pick<InvestigationJob, 'subject' | 'alertIds'>): string | null {
+export function primaryAlertIdOf(
+  job: Pick<InvestigationJob, 'subject' | 'alertIds'>,
+): string | null {
   if (job.subject.kind === 'alert' && job.subject.id) return job.subject.id;
   return job.alertIds.length === 1 ? job.alertIds[0]! : null;
 }
@@ -125,7 +129,8 @@ export function runAlertView(
 
 function estimatedCost(invocations: readonly InvestigationInvocation[]): number {
   return invocations.reduce(
-    (sum, row) => sum + (row.state === 'settled' && row.estimatedMicroUsd !== null ? row.estimatedMicroUsd : 0),
+    (sum, row) =>
+      sum + (row.state === 'settled' && row.estimatedMicroUsd !== null ? row.estimatedMicroUsd : 0),
     0,
   );
 }
@@ -306,7 +311,8 @@ export function budgetView(input: {
 }) {
   const { snapshot, settings } = input;
   const runs = snapshot.runsToday;
-  const usedMicroUsd = snapshot.reservedMicroUsd + snapshot.unknownMicroUsd + snapshot.settledMicroUsd;
+  const usedMicroUsd =
+    snapshot.reservedMicroUsd + snapshot.unknownMicroUsd + snapshot.settledMicroUsd;
   const budgetOverrideRequired =
     input.limitMicroUsd !== null && usedMicroUsd + input.estimatedRunMicroUsd > input.limitMicroUsd;
   return {
@@ -350,7 +356,11 @@ export function digestView(digest: OperationsDigest) {
 }
 
 export function reportView(report: RunReport, generatedAt: Date) {
-  return { filename: report.filename, markdown: report.markdown, generatedAt: generatedAt.toISOString() };
+  return {
+    filename: report.filename,
+    markdown: report.markdown,
+    generatedAt: generatedAt.toISOString(),
+  };
 }
 
 // ── Panel de actividad (`GET /activity`) ───────────────────────────────────────────────────
@@ -409,12 +419,18 @@ export interface ActivityFeedItem {
   readonly ref?: { readonly kind: string; readonly id: string } | null;
 }
 
-const FEED_RANK: Readonly<Record<FeedKind, number>> = { run_finished: 0, action: 1, run_started: 2 };
+const FEED_RANK: Readonly<Record<FeedKind, number>> = {
+  run_finished: 0,
+  action: 1,
+  run_started: 2,
+};
 const actionOrder = (item: ActivityFeedItem): number =>
   item.actionKind ? (ACTION_KINDS as readonly string[]).indexOf(item.actionKind) : -1;
 
 /** Feed: inicios, cierres y acciones (no `planned`) desde `since`, más reciente primero. */
-export function activityFeed(input: Pick<ActivityInput, 'actions' | 'escalations' | 'jobs' | 'since'>) {
+export function activityFeed(
+  input: Pick<ActivityInput, 'actions' | 'escalations' | 'jobs' | 'since'>,
+) {
   const since = input.since.getTime();
   const entries: { readonly time: number; readonly item: ActivityFeedItem }[] = [];
   const base = (job: InvestigationJob) => ({
@@ -429,7 +445,12 @@ export function activityFeed(input: Pick<ActivityInput, 'actions' | 'escalations
         item: { at: job.startedAt.toISOString(), ...base(job), kind: 'run_started' },
       });
     }
-    if (job.finishedAt && job.finishedAt.getTime() >= since && job.status !== 'queued' && job.status !== 'running') {
+    if (
+      job.finishedAt &&
+      job.finishedAt.getTime() >= since &&
+      job.status !== 'queued' &&
+      job.status !== 'running'
+    ) {
       entries.push({
         time: job.finishedAt.getTime(),
         item: {
@@ -480,8 +501,11 @@ export function activityFeed(input: Pick<ActivityInput, 'actions' | 'escalations
 export function activityView(input: ActivityInput) {
   const { counts, status, today } = input;
   const inToday = (at: Date) => at >= today.from && at < today.to;
-  const executed = input.actions.filter((action) => action.state === 'executed' && inToday(action.at));
-  const ofKind = (kind: InvestigationAction['kind']) => executed.filter((action) => action.kind === kind);
+  const executed = input.actions.filter(
+    (action) => action.state === 'executed' && inToday(action.at),
+  );
+  const ofKind = (kind: InvestigationAction['kind']) =>
+    executed.filter((action) => action.kind === kind);
   const reviews = ofKind('request_review');
   const escalations = input.escalations.filter((row) => inToday(row.at));
   const settled = counts.settledMicroUsd;

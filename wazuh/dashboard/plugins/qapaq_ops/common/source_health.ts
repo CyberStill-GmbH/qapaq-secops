@@ -175,8 +175,7 @@ const DISPLAY_ORDER: Record<SourceVerdict, number> = {
 export function sortVerdicts(verdicts: readonly SourceVerdictView[]): SourceVerdictView[] {
   return [...verdicts].sort(
     (a, b) =>
-      DISPLAY_ORDER[a.verdict] - DISPLAY_ORDER[b.verdict] ||
-      a.label.localeCompare(b.label, 'es'),
+      DISPLAY_ORDER[a.verdict] - DISPLAY_ORDER[b.verdict] || a.label.localeCompare(b.label, 'es'),
   );
 }
 
@@ -205,7 +204,9 @@ function lowerFirst(text: string): string {
 /** Respuesta principal de «Salud de fuentes»: cuántas funcionan, cuáles fallan y por qué. */
 export function summarizeVerdicts(verdicts: readonly SourceVerdictView[]): VerdictSummary {
   const sorted = sortVerdicts(verdicts);
-  const problems = sorted.filter((item) => item.verdict === 'failing' || item.verdict === 'degraded');
+  const problems = sorted.filter(
+    (item) => item.verdict === 'failing' || item.verdict === 'degraded',
+  );
   const unchecked = sorted.filter((item) => item.verdict === 'unknown');
   const total = sorted.length;
   const working = total - problems.length - unchecked.length;
@@ -218,19 +219,26 @@ export function summarizeVerdicts(verdicts: readonly SourceVerdictView[]): Verdi
         : 'ok';
   const parts: string[] = [];
   if (total === 0) parts.push('No hay fuentes medidas todavía.');
-  else if (working === total) parts.push(total === 1 ? 'La fuente funciona.' : `Las ${total} fuentes funcionan.`);
+  else if (working === total)
+    parts.push(total === 1 ? 'La fuente funciona.' : `Las ${total} fuentes funcionan.`);
   else parts.push(`${working} de ${total} fuentes funcionan.`);
   if (problems.length > 0) {
-    parts.push(problems.length === 1 ? '1 tiene problemas.' : `${problems.length} tienen problemas.`);
+    parts.push(
+      problems.length === 1 ? '1 tiene problemas.' : `${problems.length} tienen problemas.`,
+    );
   }
   if (unchecked.length > 0) {
     parts.push(
-      unchecked.length === 1 ? '1 no se pudo comprobar.' : `${unchecked.length} no se pudieron comprobar.`,
+      unchecked.length === 1
+        ? '1 no se pudo comprobar.'
+        : `${unchecked.length} no se pudieron comprobar.`,
     );
   }
   const details = [...problems, ...unchecked].map((item) => {
     const first = item.reasons[0];
-    const why = first ? lowerFirst(verdictReasonLabel(first)) : lowerFirst(SOURCE_VERDICT_LABEL[item.verdict]);
+    const why = first
+      ? lowerFirst(verdictReasonLabel(first))
+      : lowerFirst(SOURCE_VERDICT_LABEL[item.verdict]);
     return `${item.label}: ${why}`;
   });
   return { total, working, problems, unchecked, tone, headline: parts.join(' '), details };

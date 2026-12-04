@@ -24,17 +24,17 @@ Empieza por [`docs/README.md`](docs/README.md). Accesos directos:
 
 ## Estructura
 
-| Ruta                                 | Contenido                                                                                                                                                                   |
-| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ruta                                 | Contenido                                                                                                                                                                         |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `wazuh/`                             | Overlay QAPAQ de Wazuh: dashboard (marca, `qapaq_ops`, `qapaq_i18n`), seguridad e ISM del indexer, políticas del manager, Office 365, collectors, correo de alertas, receptor AWS |
-| `detections/`                        | Reglas, casos de prueba, catálogo de IDs y herramientas de despliegue                                                                                                       |
+| `detections/`                        | Reglas, casos de prueba, catálogo de IDs y herramientas de despliegue                                                                                                             |
 | `apps/api`                           | Motor QAPAQ: sesión, alertas, incidentes, auditoría, avisos y Qapaqzito                                                                                                           |
-| `modules/`, `platform/`, `packages/` | Dominio hexagonal, configuración, base de datos, auditoría y contrato `SecurityEvent`                                                                                       |
-| `ankay/`                       | Ankay: frontend rebrandeado, puente SSO y playbooks                                                                                                                   |
-| `infra/aws-poweruser`                | Terraform y scripts del nodo vigente                                                                                                                                        |
-| `infra/local`                        | Stack Docker local                                                                                                                                                          |
-| `infra/aws-serverless`               | Diseño objetivo serverless (requiere IAM; no desplegado)                                                                                                                    |
-| `infra/aws`, `infra/azure`           | Perfiles heredados de la base de código original; no se usan                                                                                                                |
+| `modules/`, `platform/`, `packages/` | Dominio hexagonal, configuración, base de datos, auditoría y contrato `SecurityEvent`                                                                                             |
+| `ankay/`                             | Ankay: frontend rebrandeado, puente SSO y playbooks                                                                                                                               |
+| `infra/aws-poweruser`                | Terraform y scripts del nodo vigente                                                                                                                                              |
+| `infra/local`                        | Stack Docker local                                                                                                                                                                |
+| `infra/aws-serverless`               | Diseño objetivo serverless (requiere IAM; no desplegado)                                                                                                                          |
+| `infra/aws`, `infra/azure`           | Perfiles heredados de la base de código original; no se usan                                                                                                                      |
 
 ## Desarrollo
 

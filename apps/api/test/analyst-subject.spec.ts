@@ -7,33 +7,64 @@ describe('detalles del evento de la alerta (lista blanca por dominio)', () => {
     const subject = subjectFromRaw({
       rule: { level: 13, id: '102162' },
       full_log: 'NO DEBE SALIR',
-      data: { qapaq: { vuln: { cve: 'CVE-2026-125350', kev: 'true', epss: '', asset: 'repo:Dockerfile' } } },
+      data: {
+        qapaq: {
+          vuln: { cve: 'CVE-2026-125350', kev: 'true', epss: '', asset: 'repo:Dockerfile' },
+        },
+      },
     });
     expect(subject.domain).toBe('vulnerability');
-    expect(subject.details).toMatchObject({ cve: 'CVE-2026-125350', kev: 'true', asset: 'repo:Dockerfile', rule_level: 13 });
+    expect(subject.details).toMatchObject({
+      cve: 'CVE-2026-125350',
+      kev: 'true',
+      asset: 'repo:Dockerfile',
+      rule_level: 13,
+    });
     expect(JSON.stringify(subject)).not.toContain('NO DEBE SALIR');
   });
 
   it('salud de plataforma: chequeo, estado, componente y resumen', () => {
     const subject = subjectFromRaw({
-      data: { qapaq: { health: { check: 'host_disk', status: 'problem', component: '/', summary: 'Disco / al 92%', secret: 'x' } } },
+      data: {
+        qapaq: {
+          health: {
+            check: 'host_disk',
+            status: 'problem',
+            component: '/',
+            summary: 'Disco / al 92%',
+            secret: 'x',
+          },
+        },
+      },
     });
     expect(subject.domain).toBe('platform');
-    expect(subject.details).toEqual({ check: 'host_disk', status: 'problem', component: '/', summary: 'Disco / al 92%' });
+    expect(subject.details).toEqual({
+      check: 'host_disk',
+      status: 'problem',
+      component: '/',
+      summary: 'Disco / al 92%',
+    });
   });
 
   it('FIM y rootcheck por grupos de la regla; sin registro, dominio por grupos y sin detalles', () => {
-    expect(subjectFromRaw({ syscheck: { path: '/etc/sudoers', event: 'modified', sha256_after: 'abc' } }).details).toEqual({
+    expect(
+      subjectFromRaw({ syscheck: { path: '/etc/sudoers', event: 'modified', sha256_after: 'abc' } })
+        .details,
+    ).toEqual({
       path: '/etc/sudoers',
       event: 'modified',
     });
     expect(subjectFromRaw(null, ['ossec', 'rootcheck']).domain).toBe('rootcheck');
-    expect(subjectFromRaw(null, ['vulnerability-detector', 'qapaq_vulnerability']).domain).toBe('vulnerability');
+    expect(subjectFromRaw(null, ['vulnerability-detector', 'qapaq_vulnerability']).domain).toBe(
+      'vulnerability',
+    );
     expect(subjectFromRaw(null, []).domain).toBe('generic');
   });
 
   it('enmascara datos personales en los textos', () => {
-    const subject = subjectFromRaw({ data: { qapaq: { health: { check: 'x', summary: 'falló para jperez@qapaq.pe' } } } });
+    const subject = subjectFromRaw({
+      data: { qapaq: { health: { check: 'x', summary: 'falló para jperez@qapaq.pe' } } },
+    });
     expect(String(subject.details['summary'])).not.toContain('jperez@qapaq.pe');
   });
 });

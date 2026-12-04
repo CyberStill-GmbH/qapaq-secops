@@ -66,7 +66,9 @@ describe('catálogo de reglas', () => {
 
 describe('huellas y versión', () => {
   it('normaliza, quita duplicados y señala líneas inválidas', () => {
-    const parsed = parseFingerprints(`# catálogo\n${HASH_A.toUpperCase()}\n${HASH_A}\nno-es-hash\n\n${HASH_B}`);
+    const parsed = parseFingerprints(
+      `# catálogo\n${HASH_A.toUpperCase()}\n${HASH_A}\nno-es-hash\n\n${HASH_B}`,
+    );
     expect(parsed.values).toEqual([HASH_A, HASH_B]);
     expect(parsed.invalid).toEqual([4]);
   });
@@ -108,12 +110,20 @@ describe('cambios sin guardar', () => {
 
 describe('estado de los equipos', () => {
   it('sin equipos lo dice en una línea', () => {
-    expect(summarizeFleet([])).toMatchObject({ total: 0, headline: 'Ningún equipo conectado', tone: 'subdued' });
+    expect(summarizeFleet([])).toMatchObject({
+      total: 0,
+      headline: 'Ningún equipo conectado',
+      tone: 'subdued',
+    });
   });
 
   it('todo al día', () => {
-    expect(summarizeFleet([endpoint({ id: 'a' }), endpoint({ id: 'b' })]).headline).toBe('Los 2 equipos están protegidos y al día');
-    expect(summarizeFleet([endpoint({ id: 'a' })]).headline).toBe('El equipo está protegido y al día');
+    expect(summarizeFleet([endpoint({ id: 'a' }), endpoint({ id: 'b' })]).headline).toBe(
+      'Los 2 equipos están protegidos y al día',
+    );
+    expect(summarizeFleet([endpoint({ id: 'a' })]).headline).toBe(
+      'El equipo está protegido y al día',
+    );
   });
 
   it('lo que necesita atención va primero y concuerda en número', () => {
@@ -126,15 +136,19 @@ describe('estado de los equipos', () => {
     const summary = summarizeFleet(fleet);
     expect(summary.total).toBe(3);
     expect(summary.headline).toBe('2 de 3 equipos necesitan atención');
-    expect(summarizeFleet([endpoint({ id: 'a' }), endpoint({ id: 'b', status: 'offline' })]).headline).toBe(
-      '1 de 2 equipos necesita atención',
-    );
+    expect(
+      summarizeFleet([endpoint({ id: 'a' }), endpoint({ id: 'b', status: 'offline' })]).headline,
+    ).toBe('1 de 2 equipos necesita atención');
     expect(sortEndpoints(fleet).map((item) => item.id)).toEqual(['old', 'off', 'ok', 'gone']);
   });
 
   it('distingue «nunca se conectó» y no da por bueno un estado desconocido', () => {
-    expect(endpointHealth(endpoint({ id: 'n', status: 'offline', lastSeenAt: null }))).toBe('never');
-    expect(endpointHealth(endpoint({ id: 'x', status: 'nuevo' as unknown as DlpEndpoint['status'] }))).toBe('offline');
+    expect(endpointHealth(endpoint({ id: 'n', status: 'offline', lastSeenAt: null }))).toBe(
+      'never',
+    );
+    expect(
+      endpointHealth(endpoint({ id: 'x', status: 'nuevo' as unknown as DlpEndpoint['status'] })),
+    ).toBe('offline');
   });
 
   it('cuenta quién ya aplicó la revisión, sin los revocados', () => {
@@ -149,10 +163,20 @@ describe('estado de los equipos', () => {
 });
 
 describe('comando de instalación', () => {
-  const base = { controlPlaneUrl: 'https://dev.security.qapaq.pe/', wazuhManager: '', packageSha256: '' };
+  const base = {
+    controlPlaneUrl: 'https://dev.security.qapaq.pe/',
+    wazuhManager: '',
+    packageSha256: '',
+  };
 
   it('Windows: listo para pegar con los valores citados y sin la clave', () => {
-    const input = { ...base, os: 'windows' as const, watchRoot: "C:\\Datos\\O'Brien", wazuhManager: 'wazuh.qapaq.pe', packageSha256: HASH_A.toUpperCase() };
+    const input = {
+      ...base,
+      os: 'windows' as const,
+      watchRoot: "C:\\Datos\\O'Brien",
+      wazuhManager: 'wazuh.qapaq.pe',
+      packageSha256: HASH_A.toUpperCase(),
+    };
     const command = installCommand(input);
     expect(command).toBe(
       `.\\install-windows-endpoint.ps1 -RabbitDlpPackage .\\RabbitDLP-windows-x64.zip -ExpectedPackageSha256 ${HASH_A} -WazuhManager 'wazuh.qapaq.pe' -WatchRoot 'C:\\Datos\\O''Brien' -DlpControlPlaneUrl 'https://dev.security.qapaq.pe'`,
@@ -178,7 +202,11 @@ describe('comando de instalación', () => {
 });
 
 describe('asistente de conexión', () => {
-  const token = { id: '11111111-1111-4111-8111-111111111111', token: 't'.repeat(43), expiresAt: '2026-11-22T15:30:00.000Z' };
+  const token = {
+    id: '11111111-1111-4111-8111-111111111111',
+    token: 't'.repeat(43),
+    expiresAt: '2026-11-22T15:30:00.000Z',
+  };
 
   it('recorre crear → esperar → conectado', () => {
     let state: WizardState = { step: 'closed' };
@@ -191,38 +219,77 @@ describe('asistente de conexión', () => {
     state = wizardReducer(state, { type: 'status', status: { state: 'waiting' } });
     state = wizardReducer(state, { type: 'status', status: { state: 'unknown' } });
     expect(state.step).toBe('waiting');
-    state = wizardReducer(state, { type: 'status', status: { state: 'connected', hostname: 'PC-01', endpointId: token.id } });
+    state = wizardReducer(state, {
+      type: 'status',
+      status: { state: 'connected', hostname: 'PC-01', endpointId: token.id },
+    });
     expect(state).toEqual({ step: 'connected', hostname: 'PC-01', endpointId: token.id });
   });
 
   it('vence sola al pasar la hora y no se reabre encima de una espera', () => {
     const waiting: WizardState = { step: 'waiting', token };
     expect(wizardReducer(waiting, { type: 'open' })).toBe(waiting);
-    expect(wizardReducer(waiting, { type: 'tick', now: Date.parse(token.expiresAt) - 1 })).toBe(waiting);
-    expect(wizardReducer(waiting, { type: 'tick', now: Date.parse(token.expiresAt) })).toEqual({ step: 'expired' });
+    expect(wizardReducer(waiting, { type: 'tick', now: Date.parse(token.expiresAt) - 1 })).toBe(
+      waiting,
+    );
+    expect(wizardReducer(waiting, { type: 'tick', now: Date.parse(token.expiresAt) })).toEqual({
+      step: 'expired',
+    });
     expect(minutesLeft(token.expiresAt, Date.parse('2026-11-22T15:01:30.000Z'))).toBe(29);
   });
 
   it('pedir reautenticación no es un error genérico', () => {
-    const state = wizardReducer({ step: 'create', busy: true, error: null, stepUp: false }, {
-      type: 'createFailed',
-      error: new QapaqApiError('STEP_UP_REQUIRED', 403, null),
-    });
+    const state = wizardReducer(
+      { step: 'create', busy: true, error: null, stepUp: false },
+      {
+        type: 'createFailed',
+        error: new QapaqApiError('STEP_UP_REQUIRED', 403, null),
+      },
+    );
     expect(state).toEqual({ step: 'create', busy: false, error: null, stepUp: true });
   });
 
   it('consulta el estado de la clave y traduce las respuestas', async () => {
     const reply = (value: unknown) => ({ get: async () => value }) as unknown as QapaqApiClient;
-    const fail = (error: unknown) => ({ get: async () => { throw error; } }) as unknown as QapaqApiClient;
-    expect(await checkEnrollment(reply({ id: token.id, state: 'waiting', expiresAt: token.expiresAt, endpoint: null }), token.id)).toEqual({ state: 'waiting' });
+    const fail = (error: unknown) =>
+      ({
+        get: async () => {
+          throw error;
+        },
+      }) as unknown as QapaqApiClient;
     expect(
       await checkEnrollment(
-        reply({ id: token.id, state: 'connected', expiresAt: token.expiresAt, endpoint: { id: token.id, hostname: 'PC-01', enrolledAt: token.expiresAt, lastSeenAt: null } }),
+        reply({ id: token.id, state: 'waiting', expiresAt: token.expiresAt, endpoint: null }),
+        token.id,
+      ),
+    ).toEqual({ state: 'waiting' });
+    expect(
+      await checkEnrollment(
+        reply({
+          id: token.id,
+          state: 'connected',
+          expiresAt: token.expiresAt,
+          endpoint: {
+            id: token.id,
+            hostname: 'PC-01',
+            enrolledAt: token.expiresAt,
+            lastSeenAt: null,
+          },
+        }),
         token.id,
       ),
     ).toEqual({ state: 'connected', hostname: 'PC-01', endpointId: token.id });
-    expect(await checkEnrollment(reply({ id: token.id, state: 'expired', expiresAt: token.expiresAt, endpoint: null }), token.id)).toEqual({ state: 'expired' });
-    expect(await checkEnrollment(fail(new QapaqApiError('RESOURCE_UNAVAILABLE', 404, null)), token.id)).toEqual({ state: 'expired' });
-    expect(await checkEnrollment(fail(new TypeError('red caída')), token.id)).toEqual({ state: 'unknown' });
+    expect(
+      await checkEnrollment(
+        reply({ id: token.id, state: 'expired', expiresAt: token.expiresAt, endpoint: null }),
+        token.id,
+      ),
+    ).toEqual({ state: 'expired' });
+    expect(
+      await checkEnrollment(fail(new QapaqApiError('RESOURCE_UNAVAILABLE', 404, null)), token.id),
+    ).toEqual({ state: 'expired' });
+    expect(await checkEnrollment(fail(new TypeError('red caída')), token.id)).toEqual({
+      state: 'unknown',
+    });
   });
 });

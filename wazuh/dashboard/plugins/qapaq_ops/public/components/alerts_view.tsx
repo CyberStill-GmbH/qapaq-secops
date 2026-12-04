@@ -462,10 +462,11 @@ export function AlertFlyout({
           failed: number;
           truncated: boolean;
         };
-      }>(
-        `/alerts/${encodeURIComponent(alert.id)}/commands`,
-        { name, expectedRevision: alert.revision, ...extra },
-      );
+      }>(`/alerts/${encodeURIComponent(alert.id)}/commands`, {
+        name,
+        expectedRevision: alert.revision,
+        ...extra,
+      });
       setAlert(result.alert);
       onChanged(result.alert);
       setMode('idle');
@@ -497,7 +498,11 @@ export function AlertFlyout({
     if (action === 'open_incident') return setMode('incident');
     const name = COMMAND_OF[action];
     if (!name) return undefined;
-    return void command(action, name, action === 'assign_me' ? { assigneeId: session.subjectId } : {});
+    return void command(
+      action,
+      name,
+      action === 'assign_me' ? { assigneeId: session.subjectId } : {},
+    );
   };
 
   const plan = alert

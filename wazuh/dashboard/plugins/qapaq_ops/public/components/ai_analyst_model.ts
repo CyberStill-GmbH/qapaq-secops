@@ -41,7 +41,8 @@ const EXTRA_REASON_TEXT: Readonly<Record<string, string>> = {
   P2_ROUTINE: 'P2 sin señales de ambigüedad: análisis con el modelo económico',
   P2_MULTI_SOURCE: 'P2 con señales de varias fuentes',
   P2_MULTI_TACTIC: 'P2 con varias tácticas de ataque',
-  P2_CONTRADICTORY_HISTORY: 'El patrón tiene historial contradictorio (positivos y falsos positivos)',
+  P2_CONTRADICTORY_HISTORY:
+    'El patrón tiene historial contradictorio (positivos y falsos positivos)',
   P3_CORRELATED: 'P3 correlacionada con otras alertas',
   BELOW_INFERENCE_PRIORITY: 'La prioridad está por debajo del umbral para usar IA',
   RULE_ASSESSMENT_BENIGN:
@@ -136,7 +137,8 @@ export function describeDetail(
       ? DETAIL_KEY_TEXT[key]
       : null;
     if (typeof value === 'boolean') return { key, label, text: value ? 'Sí' : 'No', codes: [] };
-    if (typeof value === 'number') return { key, label, text: value.toLocaleString('es-PE'), codes: [] };
+    if (typeof value === 'number')
+      return { key, label, text: value.toLocaleString('es-PE'), codes: [] };
     if (key === 'tier' && (value === 'none' || value === 'economy' || value === 'advanced')) {
       return { key, label, text: AI_INFERENCE_LABEL[value], codes: [] };
     }
@@ -144,7 +146,8 @@ export function describeDetail(
       .split(',')
       .map((part) => part.trim())
       .filter((part) => part.length > 0);
-    const looksLikeCodes = parts.length > 0 && parts.every((part) => /^[A-Z][A-Z0-9_]+$/u.test(part));
+    const looksLikeCodes =
+      parts.length > 0 && parts.every((part) => /^[A-Z][A-Z0-9_]+$/u.test(part));
     if (!looksLikeCodes) return { key, label, text: value, codes: [] };
     const texts: string[] = [];
     const codes: string[] = [];
@@ -277,7 +280,11 @@ export function attentionSummary(input: {
   }
   const escalatedJobs = new Set<string>();
   for (const item of input.feed ?? []) {
-    if (item.kind !== 'action' || item.actionKind !== 'escalate' || item.actionState !== 'executed') {
+    if (
+      item.kind !== 'action' ||
+      item.actionKind !== 'escalate' ||
+      item.actionState !== 'executed'
+    ) {
       continue;
     }
     if (timeOf(item.at) < since || escalatedJobs.has(item.jobId)) continue;
@@ -347,10 +354,15 @@ export function filterRuns(items: readonly AiRunSummary[], filters: RunFilters):
     if (filters.view === 'attention' && !isPendingReview(run)) return false;
     if (filters.view === 'failed' && !isFailedRun(run)) return false;
     if (filters.view === 'escalated' && !run.actionKinds.includes('escalate')) return false;
-    if (filters.view === 'active' && run.status !== 'queued' && run.status !== 'running') return false;
+    if (filters.view === 'active' && run.status !== 'queued' && run.status !== 'running')
+      return false;
     if (filters.verdict === 'none' && run.verdict !== null) return false;
-    if (filters.verdict && filters.verdict !== 'none' && run.verdict !== filters.verdict) return false;
-    if (filters.priorities.length > 0 && (!run.priority || !filters.priorities.includes(run.priority))) {
+    if (filters.verdict && filters.verdict !== 'none' && run.verdict !== filters.verdict)
+      return false;
+    if (
+      filters.priorities.length > 0 &&
+      (!run.priority || !filters.priorities.includes(run.priority))
+    ) {
       return false;
     }
     if (term) {
@@ -461,7 +473,11 @@ export interface FalsePositivePlan {
   readonly blocked: string | null;
 }
 
-const CLOSABLE_VERDICTS: ReadonlyArray<Alert['verdict']> = ['false_positive', 'benign', 'duplicate'];
+const CLOSABLE_VERDICTS: ReadonlyArray<Alert['verdict']> = [
+  'false_positive',
+  'benign',
+  'duplicate',
+];
 
 /**
  * Pasos por los endpoints de alertas existentes para «Confirmar: falso positivo y cerrar», con las
@@ -483,7 +499,7 @@ export function falsePositivePlan(alert: Alert, viewer: ReviewViewer): FalsePosi
   const steps: ReviewCommandStep[] = [];
   // `acknowledge` conserva la asignación existente o asigna a quien reconoce.
   if (alert.status === 'new') steps.push({ name: 'acknowledge' });
-  const owner = alert.status === 'new' ? alert.assigneeId ?? viewer.subjectId : alert.assigneeId;
+  const owner = alert.status === 'new' ? (alert.assigneeId ?? viewer.subjectId) : alert.assigneeId;
   if (owner !== viewer.subjectId) {
     if (!viewer.can(CAPABILITIES.alertsAssign)) {
       return none('La alerta está asignada a otra persona y tu cuenta no puede reasignarla.');
@@ -515,7 +531,11 @@ export function reviewActions(
   return {
     assign: state(
       viewer.can(CAPABILITIES.alertsAssign),
-      mine ? 'Ya la tienes asignada.' : assignable ? null : `La alerta está ${status}: ya no se reasigna.`,
+      mine
+        ? 'Ya la tienes asignada.'
+        : assignable
+          ? null
+          : `La alerta está ${status}: ya no se reasigna.`,
     ),
     close_false_positive: state(
       viewer.can(CAPABILITIES.alertsTriage),
@@ -624,7 +644,8 @@ export function budgetUsage(budget: AiBudget): BudgetUsage {
       : (settledMicroUsd ?? 0) + (reservedMicroUsd ?? 0);
   const share =
     used === null || limitMicroUsd === null || limitMicroUsd <= 0 ? null : used / limitMicroUsd;
-  const step = share === null ? 0 : Math.max(used! > 0 ? 1 : 0, Math.min(20, Math.round(share * 20)));
+  const step =
+    share === null ? 0 : Math.max(used! > 0 ? 1 : 0, Math.min(20, Math.round(share * 20)));
   const tone: HealthTone =
     share === null ? 'neutral' : share >= 1 ? 'fail' : share >= 0.8 ? 'warn' : 'ok';
   return { usedMicroUsd: used, limitMicroUsd, share, step, tone };

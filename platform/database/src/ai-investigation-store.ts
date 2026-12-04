@@ -984,7 +984,11 @@ export class PrismaAiInvestigationStore {
    * Panel de actividad: cola actual (índice de estado), terminados en `[from, to)` (índice
    * `tenant_finished`) y estimado de invocaciones `settled` creadas en la ventana.
    */
-  public async activityCounts(tenantId: string, from: Date, to: Date): Promise<AiActivityCountsRow> {
+  public async activityCounts(
+    tenantId: string,
+    from: Date,
+    to: Date,
+  ): Promise<AiActivityCountsRow> {
     const queue = await this.client.$queryRaw<
       { status: string; priority: string; total: bigint | number; oldest: Date | null }[]
     >`

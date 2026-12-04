@@ -93,15 +93,12 @@ export function sourceFromTitle(
   title: string,
   ruleId: string | null,
 ): { readonly id: string; readonly vendor: string } | null {
-  if (ruleId?.startsWith('qapaq-correlator:')) return { id: 'qapaq-correlator', vendor: vendorFor('qapaq-correlator') };
+  if (ruleId?.startsWith('qapaq-correlator:'))
+    return { id: 'qapaq-correlator', vendor: vendorFor('qapaq-correlator') };
   const match = /^QAPAQ\s+([A-Za-zÁÉÍÓÚáéíóú0-9 ._-]{2,40}?):/u.exec(title.trim());
   if (!match) return null;
   const raw = match[1]!.trim();
-  const key = raw
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/gu, '')
-    .split(/\s+/u)[0]!;
+  const key = raw.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/gu, '').split(/\s+/u)[0]!;
   return { id: key, vendor: VENDORS[key] ?? raw };
 }
 

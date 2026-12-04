@@ -252,8 +252,8 @@ export function AiAttentionPanel({
           </div>
           {total === 0 ? (
             <p className="qapaqAiAttention__clear" role="status">
-              <span aria-hidden="true">✓</span> Nada pendiente: ninguna revisión espera a una persona
-              y nada falló en las últimas 24 horas.
+              <span aria-hidden="true">✓</span> Nada pendiente: ninguna revisión espera a una
+              persona y nada falló en las últimas 24 horas.
             </p>
           ) : (
             <ol className="qapaqAiAttention__list" aria-label="Pendientes más urgentes">
@@ -276,7 +276,9 @@ export function AiAttentionPanel({
                       <span className="qapaqAiAttention__title" data-qapaq-no-translate="">
                         {item.title || item.jobId}
                       </span>
-                      <span className="qapaqAiAttention__kind">{ATTENTION_KIND_LABEL[item.kind]}</span>
+                      <span className="qapaqAiAttention__kind">
+                        {ATTENTION_KIND_LABEL[item.kind]}
+                      </span>
                     </span>
                     <span className="qapaqAiAttention__time">
                       <RunTime iso={item.at} now={now} />
@@ -388,7 +390,8 @@ export function AiActivityQueuePanel({
 
 function refHref(basePath: string, ref: AiActivityFeedItem['ref']): string | null {
   if (!ref) return null;
-  if (ref.kind === 'incident') return `${basePath}/app/qapaq-incidents?id=${encodeURIComponent(ref.id)}`;
+  if (ref.kind === 'incident')
+    return `${basePath}/app/qapaq-incidents?id=${encodeURIComponent(ref.id)}`;
   if (ref.kind === 'alert') return alertHref(basePath, ref.id);
   return null;
 }

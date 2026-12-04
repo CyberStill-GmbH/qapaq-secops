@@ -152,14 +152,19 @@ export function AiRunStatusCallout({ run }: { run: AiRunDetail }) {
       return (
         <EuiCallOut size="s" iconType="minusInCircle" title="Investigación detenida">
           <p>
-            Se detuvo antes de terminar. Una llamada que ya se había enviado al modelo puede
-            haberse cobrado igualmente.
+            Se detuvo antes de terminar. Una llamada que ya se había enviado al modelo puede haberse
+            cobrado igualmente.
           </p>
         </EuiCallOut>
       );
     case 'unknown':
       return (
-        <EuiCallOut size="s" color="warning" iconType="questionInCircle" title="Estado no reconocido">
+        <EuiCallOut
+          size="s"
+          color="warning"
+          iconType="questionInCircle"
+          title="Estado no reconocido"
+        >
           <p>
             Esta versión de la consola no conoce el estado que informó el servicio. No se ofrecen
             acciones ni se asume que la investigación terminó.
@@ -199,7 +204,8 @@ function Section({
 }
 
 function CitationChip({ citation, basePath }: { citation: AiCitation; basePath: string }) {
-  const path = citation.kind === 'unknown' ? null : citationPath({ ...citation, kind: citation.kind });
+  const path =
+    citation.kind === 'unknown' ? null : citationPath({ ...citation, kind: citation.kind });
   const body = (
     <>
       <span className="qapaqChip__kind">{AI_CITATION_KIND_LABEL[citation.kind]}</span>
@@ -300,7 +306,10 @@ export function clipText(text: string, max: number): { text: string; clipped: bo
   if (clean.length <= max) return { text: clean, clipped: false };
   const cut = clean.slice(0, max);
   const space = cut.lastIndexOf(' ');
-  return { text: `${(space > max * 0.6 ? cut.slice(0, space) : cut).replace(/[\s.,;:]+$/u, '')}…`, clipped: true };
+  return {
+    text: `${(space > max * 0.6 ? cut.slice(0, space) : cut).replace(/[\s.,;:]+$/u, '')}…`,
+    clipped: true,
+  };
 }
 
 const PRIORITY_RANK: Readonly<Record<string, number>> = { P1: 1, P2: 2, P3: 3, P4: 4 };
@@ -350,7 +359,11 @@ export function AiConclusion({ run }: { run: AiRunDetail }) {
   if (!result) {
     const stage = stageLabel(run.stage);
     return (
-      <section className="qapaqAiConclusion" data-tone="neutral" aria-labelledby="qapaqAiConclusion">
+      <section
+        className="qapaqAiConclusion"
+        data-tone="neutral"
+        aria-labelledby="qapaqAiConclusion"
+      >
         <h3 id="qapaqAiConclusion" className="qapaqAiConclusion__eyebrow" tabIndex={-1}>
           Conclusión del Analista IA
         </h3>
@@ -407,7 +420,9 @@ export function AiConclusion({ run }: { run: AiRunDetail }) {
             <dd>
               {advice ? (
                 <span className="qapaqAiConclusion__priority">
-                  {result.recommendedPriority && <PriorityMark priority={result.recommendedPriority} />}
+                  {result.recommendedPriority && (
+                    <PriorityMark priority={result.recommendedPriority} />
+                  )}
                   <span>{advice}</span>
                 </span>
               ) : (
@@ -427,7 +442,10 @@ export function AiConclusion({ run }: { run: AiRunDetail }) {
           </div>
         </dl>
       </div>
-      <p className="qapaqAiConclusion__verification" data-verified={result.verified ? 'true' : 'false'}>
+      <p
+        className="qapaqAiConclusion__verification"
+        data-verified={result.verified ? 'true' : 'false'}
+      >
         {result.verified ? (
           <HealthMark tone="ok" label="Citas verificadas contra la evidencia" />
         ) : (
@@ -575,7 +593,9 @@ export function AiResultView({
       {summary.clipped && (
         <Section
           id="qapaqAiSummary"
-          title={partial ? 'Explicación del analista (resultado parcial)' : 'Explicación del analista'}
+          title={
+            partial ? 'Explicación del analista (resultado parcial)' : 'Explicación del analista'
+          }
         >
           <DataZone className="qapaqProse qapaqAiSummary">{result.summary}</DataZone>
         </Section>
@@ -676,7 +696,11 @@ export function AiRunActions({
                 </span>
                 <span className="qapaqAiAction__line">
                   <span className="qapaqMuted">Motivo: </span>
-                  {action.reason ? <ReasonTag code={action.reason} /> : <span className="qapaqMuted">{NO_DATA}</span>}
+                  {action.reason ? (
+                    <ReasonTag code={action.reason} />
+                  ) : (
+                    <span className="qapaqMuted">{NO_DATA}</span>
+                  )}
                 </span>
                 {action.state === 'failed' && (
                   <span className="qapaqAiAction__line">
@@ -1170,7 +1194,10 @@ export function AiTechnicalDetails({ children }: { children: React.ReactNode }) 
     <details className="qapaqAiDetails qapaqAiTechnical">
       <summary id={TECHNICAL_ID}>
         Detalles técnicos
-        <span className="qapaqCellMeta"> · cronología, evidencia examinada, uso y costo, datos del expediente</span>
+        <span className="qapaqCellMeta">
+          {' '}
+          · cronología, evidencia examinada, uso y costo, datos del expediente
+        </span>
       </summary>
       <div className="qapaqAiTechnical__body">{children}</div>
     </details>
@@ -1213,7 +1240,12 @@ export function AiCaseFileActions({
           Abrir alerta
         </EuiButtonEmpty>
       )}
-      <EuiButtonEmpty size="s" iconType="discuss" onClick={onAskQapaqzito} data-test-subj="qapaqAiAskQapaqzito">
+      <EuiButtonEmpty
+        size="s"
+        iconType="discuss"
+        onClick={onAskQapaqzito}
+        data-test-subj="qapaqAiAskQapaqzito"
+      >
         Preguntar a Qapaqzito
       </EuiButtonEmpty>
       {onDownloadReport && isTerminal(run.status) && (

@@ -19,7 +19,10 @@ describe('configuración de Qapaqzito', () => {
   });
 
   it('en Bedrock antepone el prefijo anthropic. al modelo y exige región', () => {
-    const config = loadAssistantConfig({ QAPAQ_QAPAQZITO_ENABLED: 'true', AWS_REGION: 'us-east-1' });
+    const config = loadAssistantConfig({
+      QAPAQ_QAPAQZITO_ENABLED: 'true',
+      AWS_REGION: 'us-east-1',
+    });
     expect(config).toMatchObject({
       enabled: true,
       provider: 'bedrock',
@@ -27,12 +30,17 @@ describe('configuración de Qapaqzito', () => {
       effort: 'medium',
       redactPii: true,
     });
-    expect(() => loadAssistantConfig({ QAPAQ_QAPAQZITO_ENABLED: 'true' })).toThrow(AssistantConfigError);
+    expect(() => loadAssistantConfig({ QAPAQ_QAPAQZITO_ENABLED: 'true' })).toThrow(
+      AssistantConfigError,
+    );
   });
 
   it('el proveedor anthropic exige clave y respeta el modelo y el esfuerzo', () => {
     expect(() =>
-      loadAssistantConfig({ QAPAQ_QAPAQZITO_ENABLED: 'true', QAPAQ_QAPAQZITO_PROVIDER: 'anthropic' }),
+      loadAssistantConfig({
+        QAPAQ_QAPAQZITO_ENABLED: 'true',
+        QAPAQ_QAPAQZITO_PROVIDER: 'anthropic',
+      }),
     ).toThrow(AssistantConfigError);
     expect(
       loadAssistantConfig({
@@ -347,9 +355,22 @@ describe('herramientas del SOC', () => {
         status: 200,
         body: {
           items: [
-            alert('a-3', 'QAPAQ Sophos: detectó una amenaza alta/crítica activa en endpoint EP-7', '2026-11-05T14:12:00Z'),
-            alert('a-2', 'QAPAQ Cato: bloqueó un evento de amenaza; correlacionar antes de elevar prioridad.', '2026-11-04T10:00:00Z'),
-            alert('a-1', 'QAPAQ Sophos: alerta Event::Endpoint::Threat::Detected en EP-1', '2026-10-01T10:00:00Z', '10.0.0.7'),
+            alert(
+              'a-3',
+              'QAPAQ Sophos: detectó una amenaza alta/crítica activa en endpoint EP-7',
+              '2026-11-05T14:12:00Z',
+            ),
+            alert(
+              'a-2',
+              'QAPAQ Cato: bloqueó un evento de amenaza; correlacionar antes de elevar prioridad.',
+              '2026-11-04T10:00:00Z',
+            ),
+            alert(
+              'a-1',
+              'QAPAQ Sophos: alerta Event::Endpoint::Threat::Detected en EP-1',
+              '2026-10-01T10:00:00Z',
+              '10.0.0.7',
+            ),
           ],
           nextCursor: null,
         },

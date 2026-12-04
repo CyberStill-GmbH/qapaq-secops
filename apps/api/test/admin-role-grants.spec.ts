@@ -72,7 +72,9 @@ async function sessionFor(
       tenantId: runtime.tenantIdForDirectory,
       roles,
       scopes: ['soc.read', 'soc.write'],
-      capabilities: (withoutCapabilities ? [] : [...capabilitiesForRoles(roles), ...extraCapabilities]) as never,
+      capabilities: (withoutCapabilities
+        ? []
+        : [...capabilitiesForRoles(roles), ...extraCapabilities]) as never,
       amr,
       clientIp: officeIp,
     },
@@ -136,7 +138,13 @@ beforeAll(async () => {
     const resolved = await resolveActor(...args);
     if (!resolved.ok || !resolved.actor.roles.includes(DELEGATED_REQUESTER_ROLE)) return resolved;
     const capabilities = new Set([...resolved.actor.capabilities, 'roles.request', 'users.read']);
-    return { ...resolved, actor: { ...resolved.actor, capabilities: capabilities as typeof resolved.actor.capabilities } };
+    return {
+      ...resolved,
+      actor: {
+        ...resolved.actor,
+        capabilities: capabilities as typeof resolved.actor.capabilities,
+      },
+    };
   };
 
   // Padrón: Ana, Beto, admin y aprobadores vigentes; Carla deshabilitada; Dani salió.
@@ -409,7 +417,12 @@ describe('administración de roles · solicitudes y aprobación', () => {
 
 describe('capabilities recalculadas desde los roles en cada petición', () => {
   it('una capability guardada en la sesión que ningún rol concede no sirve', async () => {
-    const forged = await sessionFor(['qapaq.soc.lead'], BETO, ['pwd'], ['roles.request', 'roles.approve']);
+    const forged = await sessionFor(
+      ['qapaq.soc.lead'],
+      BETO,
+      ['pwd'],
+      ['roles.request', 'roles.approve'],
+    );
     expect((await get(forged, '/api/admin/role-requests')).statusCode).toBe(404);
   });
 

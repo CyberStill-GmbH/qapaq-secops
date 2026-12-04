@@ -16,7 +16,10 @@ export type AttentionAlert = Alert & { readonly attention?: AttentionInfo };
 const PRIORITY_RANK: Record<Priority, number> = { P1: 0, P2: 1, P3: 2, P4: 3 };
 
 /** Orden histórico (prioridad y luego más reciente): el de respaldo sin correlador. */
-export function sortByPriorityThenRecency(items: readonly Alert[], limit: number): AttentionAlert[] {
+export function sortByPriorityThenRecency(
+  items: readonly Alert[],
+  limit: number,
+): AttentionAlert[] {
   return [...items]
     .sort(
       (a, b) =>
@@ -106,6 +109,9 @@ export function countUnassigned(
 export function whyBelowTitle(title: string, line: string): string | null {
   const plain = title.trim().replace(/[.;:\s]+$/u, '');
   if (!line.startsWith(plain)) return line || null;
-  const rest = line.slice(plain.length).replace(/^\s*·\s*/u, '').trim();
+  const rest = line
+    .slice(plain.length)
+    .replace(/^\s*·\s*/u, '')
+    .trim();
   return rest || null;
 }

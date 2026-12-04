@@ -8,7 +8,11 @@
       "filter": [
         {
           "terms": {
-            "rule.groups": ["authentication_success", "authentication_failed", "authentication_failures"]
+            "rule.groups": [
+              "authentication_success",
+              "authentication_failed",
+              "authentication_failures"
+            ]
           }
         },
         {

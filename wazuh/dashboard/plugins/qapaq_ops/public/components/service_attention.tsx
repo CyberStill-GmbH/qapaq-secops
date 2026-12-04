@@ -144,9 +144,7 @@ export function ServiceAttentionList({
             data-active={filtered}
           >
             <span>
-              {criticalOnly
-                ? 'Mostrando solo nivel 12 o más'
-                : 'Mostrando nivel 8 o más'}
+              {criticalOnly ? 'Mostrando solo nivel 12 o más' : 'Mostrando nivel 8 o más'}
               {query.trim() ? ` que contienen «${query.trim()}»` : ''}
             </span>
             {filtered && (

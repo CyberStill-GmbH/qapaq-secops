@@ -579,7 +579,7 @@ function StartControl({
       setError(failure);
     } finally {
       setBusy(false);
-          setConfirming(null);
+      setConfirming(null);
     }
   };
 
@@ -600,7 +600,8 @@ function StartControl({
         className="qapaqAiStart__form"
         onSubmit={(event) => {
           event.preventDefault();
-          if (valid && !busy && budget?.day.budgetOverrideRequired !== true) setConfirming('normal');
+          if (valid && !busy && budget?.day.budgetOverrideRequired !== true)
+            setConfirming('normal');
         }}
       >
         <EuiFormRow
@@ -621,11 +622,23 @@ function StartControl({
             onChange={(event) => setAlertId(event.target.value)}
           />
         </EuiFormRow>
-        <EuiButton size="s" fill type="submit" isDisabled={!valid || budget?.day.budgetOverrideRequired === true} isLoading={busy}>
+        <EuiButton
+          size="s"
+          fill
+          type="submit"
+          isDisabled={!valid || budget?.day.budgetOverrideRequired === true}
+          isLoading={busy}
+        >
           Investigar
         </EuiButton>
         {budget?.day.budgetOverrideRequired === true && canOverrideBudget && (
-          <EuiButton size="s" color="warning" isDisabled={!valid} isLoading={busy} onClick={() => setConfirming('override')}>
+          <EuiButton
+            size="s"
+            color="warning"
+            isDisabled={!valid}
+            isLoading={busy}
+            onClick={() => setConfirming('override')}
+          >
             Realizar investigación con IA
           </EuiButton>
         )}
@@ -638,7 +651,10 @@ function StartControl({
       {budget?.day.budgetOverrideRequired === true && !canOverrideBudget && (
         <div className="qapaqAiStart__feedback">
           <EuiCallOut size="s" color="warning" iconType="help">
-            <p>El costo máximo estimado supera el techo diario. Solicita a un administrador que autorice esta investigación.</p>
+            <p>
+              El costo máximo estimado supera el techo diario. Solicita a un administrador que
+              autorice esta investigación.
+            </p>
           </EuiCallOut>
         </div>
       )}
@@ -667,7 +683,11 @@ function StartControl({
       )}
       {confirming && (
         <EuiConfirmModal
-          title={confirming === 'override' ? 'Autorizar investigación con IA fuera del techo diario' : 'Investigar esta alerta'}
+          title={
+            confirming === 'override'
+              ? 'Autorizar investigación con IA fuera del techo diario'
+              : 'Investigar esta alerta'
+          }
           aria-label="Confirmar la investigación de la alerta"
           onCancel={() => setConfirming(null)}
           onConfirm={() => start(confirming === 'override')}
@@ -680,10 +700,14 @@ function StartControl({
             <EuiCallOut size="s" color="warning" title="Esta investigación supera el techo diario">
               <p>
                 Uso actual: <strong>{formatMicroUsd(budget?.day.usedMicroUsd ?? null)}</strong> de{' '}
-                <strong>{formatMicroUsd(budget?.day.limitMicroUsd ?? null)}</strong>; costo máximo estimado:{' '}
+                <strong>{formatMicroUsd(budget?.day.limitMicroUsd ?? null)}</strong>; costo máximo
+                estimado:{' '}
                 <strong>{formatMicroUsd(budget?.day.estimatedRunMicroUsd ?? null)}</strong>.
               </p>
-              <p>La excepción aplica a esta ejecución, conserva los límites por ejecución y queda registrada en auditoría.</p>
+              <p>
+                La excepción aplica a esta ejecución, conserva los límites por ejecución y queda
+                registrada en auditoría.
+              </p>
             </EuiCallOut>
           )}
           <p>
@@ -732,7 +756,8 @@ function CaseNav({ run }: { run: AiRunDetail }) {
             event.preventDefault();
             // «Detalles técnicos» es el resumen de un pliegue: se abre antes de saltar.
             const fold = target.parentElement;
-            if (target.tagName === 'SUMMARY' && fold instanceof HTMLDetailsElement) fold.open = true;
+            if (target.tagName === 'SUMMARY' && fold instanceof HTMLDetailsElement)
+              fold.open = true;
             target.scrollIntoView({ block: 'start' });
             if (target.hasAttribute('tabindex') || target.tagName === 'SUMMARY') {
               target.focus({ preventScroll: true });
@@ -916,7 +941,12 @@ function RunDocument({
         </div>
       </div>
       <header className="qapaqAiDocument__header">
-        <h2 id="qapaqAiRunTitle" className="qapaqAiDocument__title" tabIndex={-1} data-qapaq-no-translate="">
+        <h2
+          id="qapaqAiRunTitle"
+          className="qapaqAiDocument__title"
+          tabIndex={-1}
+          data-qapaq-no-translate=""
+        >
           {run ? run.subject.title || run.id : 'Investigación'}
         </h2>
         {run && (

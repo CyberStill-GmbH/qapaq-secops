@@ -13,29 +13,51 @@ go run ./cmd/evaluate-corpus -input corpus.json -output informe.json -require-fp
 `observaciones.json` contiene un array JSON de `model.Observation` en orden de llegada (`IngestedAt` ascendente, orden del archivo para empates). Cada fila necesita `ID`, `Source`, `RuleID`, `Time` e `IngestedAt`. Cada entidad requiere la entrada de `Provenance` que produce el normalizador, con su clave y confianza. Conservar las relaciones de igualdad y las diferencias entre valores al seudonimizar entidades, ubicaciones, tenants y sesiones. Un ejemplo sintético de fila es
 
 ```json
-{"ID":"event-01","Source":"linux","RuleID":"rule-01","Level":7,"Time":"2026-01-01T23:58:00Z","IngestedAt":"2026-01-02T00:01:00Z","TimeSource":"provider","Entities":[{"type":"ip","value":"ip-01"}],"Provenance":{"ip:ip-01":{"key":"ip:ip-01","field":"srcip","method":"exact","confidence":"high"}},"Stages":["ssh.success"]}
+{
+  "ID": "event-01",
+  "Source": "linux",
+  "RuleID": "rule-01",
+  "Level": 7,
+  "Time": "2026-01-01T23:58:00Z",
+  "IngestedAt": "2026-01-02T00:01:00Z",
+  "TimeSource": "provider",
+  "Entities": [{ "type": "ip", "value": "ip-01" }],
+  "Provenance": {
+    "ip:ip-01": { "key": "ip:ip-01", "field": "srcip", "method": "exact", "confidence": "high" }
+  },
+  "Stages": ["ssh.success"]
+}
 ```
 
 Ejemplo de `marco.json`. Sustituir el marcador del digest por el SHA-256 hexadecimal de los bytes exactos de la instantánea. Los dos arrays de patrones aceptan el formato de overrides del servicio. `[]` selecciona sus valores por defecto.
 
 ```json
 {
-  "CorpusID":"holdout-01",
-  "SourceSnapshotSHA256":"<sha256>",
-  "AnnotationProtocol":"double-review-v1",
-  "EvaluationStart":"2026-01-02T00:00:00Z",
-  "EvaluationEnd":"2026-01-03T00:00:00Z",
-  "BaselinePatterns":[],
-  "CandidatePatterns":[{"ID":"ssh-bruteforce-then-access","Window":"1h"}],
-  "Families":[{
-    "PatternID":"ssh-bruteforce-then-access",
-    "EligibleSourceEvents":1,
-    "Windows":[{
-      "ID":"w-01","EntityKey":"ip:ip-01","Source":"linux",
-      "Start":"2026-01-02T00:00:00Z","End":"2026-01-03T00:00:00Z",
-      "Label":"negative","BaselinePriority":"P3","DuplicateGroup":"episode-01"
-    }]
-  }]
+  "CorpusID": "holdout-01",
+  "SourceSnapshotSHA256": "<sha256>",
+  "AnnotationProtocol": "double-review-v1",
+  "EvaluationStart": "2026-01-02T00:00:00Z",
+  "EvaluationEnd": "2026-01-03T00:00:00Z",
+  "BaselinePatterns": [],
+  "CandidatePatterns": [{ "ID": "ssh-bruteforce-then-access", "Window": "1h" }],
+  "Families": [
+    {
+      "PatternID": "ssh-bruteforce-then-access",
+      "EligibleSourceEvents": 1,
+      "Windows": [
+        {
+          "ID": "w-01",
+          "EntityKey": "ip:ip-01",
+          "Source": "linux",
+          "Start": "2026-01-02T00:00:00Z",
+          "End": "2026-01-03T00:00:00Z",
+          "Label": "negative",
+          "BaselinePriority": "P3",
+          "DuplicateGroup": "episode-01"
+        }
+      ]
+    }
+  ]
 }
 ```
 

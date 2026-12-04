@@ -187,7 +187,9 @@ export class QapaqOpsServerPlugin implements Plugin<void, void> {
     router.get(
       {
         path: DLP_FINDINGS_ROUTE,
-        validate: { query: schema.object({ window: schema.maybe(schema.string({ maxLength: 8 })) }) },
+        validate: {
+          query: schema.object({ window: schema.maybe(schema.string({ maxLength: 8 })) }),
+        },
       },
       async (context, request, response) => {
         const window = dlpWindow((request.query as { window?: string }).window);

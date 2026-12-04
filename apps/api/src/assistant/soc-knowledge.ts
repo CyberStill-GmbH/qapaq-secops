@@ -61,10 +61,7 @@ export interface SocKnowledge {
 
 /** Normaliza para buscar sin tildes ni mayúsculas. */
 export function fold(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/gu, '')
-    .toLocaleLowerCase('es');
+  return text.normalize('NFD').replace(/[̀-ͯ]/gu, '').toLocaleLowerCase('es');
 }
 
 export function techniqueView(knowledge: SocKnowledge, id: string) {
@@ -138,7 +135,12 @@ export function ruleForTitle(knowledge: SocKnowledge, title: string): KnowledgeR
 export function findTechniques(knowledge: SocKnowledge, query: string) {
   const q = fold(query.trim());
   return Object.keys(knowledge.techniques)
-    .filter((id) => fold(id) === q || fold(id).startsWith(`${q}.`) || fold(knowledge.techniques[id]?.name ?? '').includes(q))
+    .filter(
+      (id) =>
+        fold(id) === q ||
+        fold(id).startsWith(`${q}.`) ||
+        fold(knowledge.techniques[id]?.name ?? '').includes(q),
+    )
     .slice(0, 10);
 }
 
@@ -171,4 +173,3 @@ export function searchRunbooks(knowledge: SocKnowledge, query: string): Knowledg
     .sort((a, b) => b.score - a.score)
     .map((entry) => entry.runbook);
 }
-

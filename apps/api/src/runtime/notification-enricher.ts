@@ -90,7 +90,11 @@ function correlationOf(alert: Alert): CorrelationSummary | null {
   return {
     patternId: alert.ruleId.slice('qapaq-correlator:'.length),
     candidateId: alert.candidateId,
-    narrative: narrative ? maskText(narrative.slice('Explicación: '.length)) : (details[0] ? maskText(details[0]) : null),
+    narrative: narrative
+      ? maskText(narrative.slice('Explicación: '.length))
+      : details[0]
+        ? maskText(details[0])
+        : null,
     stages: details.filter((detail) => /^Etapa \d+:/u.test(detail)).map(maskText),
     entities: alert.entityKeys.map((key) => {
       const entity = entityFromKeys([key]);
@@ -138,7 +142,9 @@ export function notificationEnricher(input: {
         .map((detail) => maskText(detail.slice('Siguiente paso: '.length)));
 
       const why = [
-        correlation ? 'Varias señales de la misma entidad forman una cadena de ataque reconocida por el correlador QAPAQ.' : null,
+        correlation
+          ? 'Varias señales de la misma entidad forman una cadena de ataque reconocida por el correlador QAPAQ.'
+          : null,
         useCase
           ? `Caso de uso «${useCase.title}»${useCase.priorityHint ? `; prioridad esperada ${useCase.priorityHint}` : ''}.`
           : null,
@@ -153,7 +159,9 @@ export function notificationEnricher(input: {
       const uniqueReasons = [...new Set(reasons)];
       const title = maskText(alert.title).slice(0, 300);
       // «Qué pasó»: el título QAPAQ sin el sufijo técnico «(wazuh 102107)».
-      const summary = title.replace(/\s*\(wazuh \d+\)\s*$/u, '').replace(/^QAPAQ [^:]{2,40}:\s*/u, '');
+      const summary = title
+        .replace(/\s*\(wazuh \d+\)\s*$/u, '')
+        .replace(/^QAPAQ [^:]{2,40}:\s*/u, '');
       const context: NotificationContext = {
         ...base,
         alertId: alert.id,
@@ -164,7 +172,8 @@ export function notificationEnricher(input: {
         entity: entityFromKeys(alert.entityKeys),
         ruleId: alert.ruleId,
         summary: `${summary.charAt(0).toUpperCase()}${summary.slice(1)}`.slice(0, 400),
-        whyItMatters: why || (uniqueReasons.length > 0 ? `Prioridad por: ${uniqueReasons.join(', ')}.` : null),
+        whyItMatters:
+          why || (uniqueReasons.length > 0 ? `Prioridad por: ${uniqueReasons.join(', ')}.` : null),
         mitre: (rule?.mitre ?? []).slice(0, 4).map((id) => ({
           id,
           name: knowledge.techniques[id]?.name ?? null,

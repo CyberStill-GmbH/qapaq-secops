@@ -58,7 +58,9 @@ import { useChanges, useConsole } from './console_context';
 import { DataZone, ErrorCallout, HealthMark, Mono, Person, PriorityMark } from './primitives';
 
 /** Alerta que se revisa: la del sujeto o la única vinculada. */
-export function reviewAlertId(run: Pick<AiRunSummary, 'subject'> & { alertIds?: readonly string[] }): string | null {
+export function reviewAlertId(
+  run: Pick<AiRunSummary, 'subject'> & { alertIds?: readonly string[] },
+): string | null {
   if (run.subject.kind === 'alert' && run.subject.id) return run.subject.id;
   return run.alertIds && run.alertIds.length === 1 ? run.alertIds[0] : null;
 }
@@ -139,7 +141,11 @@ export function ReviewBriefing({
           {gaps > 0 ? (
             <HealthMark
               tone="warn"
-              label={gaps === 1 ? 'Vacíos: 1 punto sin verificar' : `Vacíos: ${formatCount(gaps)} puntos sin verificar`}
+              label={
+                gaps === 1
+                  ? 'Vacíos: 1 punto sin verificar'
+                  : `Vacíos: ${formatCount(gaps)} puntos sin verificar`
+              }
             />
           ) : (
             <HealthMark tone="ok" label="Sin vacíos declarados" />
@@ -228,7 +234,9 @@ export function AiReviewPanelView({
         verdict: alert.verdict,
         incidentId: alert.incidentId,
         incidentByAnalyst:
-          run.alert !== null && run.alert.incidentByAnalyst && run.alert.incidentId === alert.incidentId,
+          run.alert !== null &&
+          run.alert.incidentByAnalyst &&
+          run.alert.incidentId === alert.incidentId,
       }
     : run.alert;
   const pending = isPendingReview({ status: run.status, alert: current });
@@ -287,8 +295,8 @@ export function AiReviewPanelView({
           {error instanceof AlertStepError && alert && (
             <p className="qapaqAi__note" role="status">
               {error.completed === 1 ? 'Se aplicó 1 paso' : `Se aplicaron ${error.completed} pasos`}{' '}
-              antes del fallo: la alerta quedó «
-              {ALERT_STATUS_LABEL[alert.status]}». Revisa su estado y vuelve a intentarlo.
+              antes del fallo: la alerta quedó «{ALERT_STATUS_LABEL[alert.status]}». Revisa su
+              estado y vuelve a intentarlo.
             </p>
           )}
         </div>
@@ -300,8 +308,8 @@ export function AiReviewPanelView({
         </p>
       ) : !canReadAlert ? (
         <p className="qapaqMuted">
-          Tu cuenta no puede ver alertas (falta <Mono>{CAPABILITIES.alertsRead}</Mono>), así que
-          no puede actuar sobre esta.
+          Tu cuenta no puede ver alertas (falta <Mono>{CAPABILITIES.alertsRead}</Mono>), así que no
+          puede actuar sobre esta.
         </p>
       ) : !alert ? (
         alertError != null ? (
@@ -329,7 +337,9 @@ export function AiReviewPanelView({
             <dt>Incidente</dt>
             <dd>
               {alert.incidentId ? (
-                <a href={`${basePath}/app/qapaq-incidents?id=${encodeURIComponent(alert.incidentId)}`}>
+                <a
+                  href={`${basePath}/app/qapaq-incidents?id=${encodeURIComponent(alert.incidentId)}`}
+                >
                   <Mono>{alert.incidentId}</Mono>
                 </a>
               ) : (
@@ -343,7 +353,11 @@ export function AiReviewPanelView({
                 label="Nota de cierre"
                 helpText={`${noteLength} de ${REVIEW_NOTE_MAX} caracteres · mínimo ${REVIEW_NOTE_MIN}. Precargada con la conclusión del analista: edítala con lo que verificaste.`}
                 isInvalid={noteInvalid}
-                error={noteInvalid ? `La nota debe tener entre ${REVIEW_NOTE_MIN} y ${REVIEW_NOTE_MAX} caracteres.` : undefined}
+                error={
+                  noteInvalid
+                    ? `La nota debe tener entre ${REVIEW_NOTE_MIN} y ${REVIEW_NOTE_MAX} caracteres.`
+                    : undefined
+                }
                 fullWidth
               >
                 <EuiTextArea
@@ -411,7 +425,9 @@ export function AiReviewPanelView({
                       {action.reason ? (
                         <span className="qapaqAiReview__reason">{action.reason}</span>
                       ) : waiting && action.enabled ? (
-                        <span className="qapaqAiReview__reason">Disponible al terminar de leer el expediente.</span>
+                        <span className="qapaqAiReview__reason">
+                          Disponible al terminar de leer el expediente.
+                        </span>
                       ) : null}
                     </li>
                   );
@@ -789,7 +805,11 @@ export function AiReviewInboxRow({
     <li className="qapaqAiInbox__item" data-expanded={expanded ? 'true' : 'false'}>
       <div className="qapaqAiInbox__row">
         <span className="qapaqAiInbox__priority">
-          {run.priority ? <PriorityMark priority={run.priority} /> : <span className="qapaqMuted">{NO_DATA}</span>}
+          {run.priority ? (
+            <PriorityMark priority={run.priority} />
+          ) : (
+            <span className="qapaqMuted">{NO_DATA}</span>
+          )}
         </span>
         <span className="qapaqAiInbox__main">
           <span className="qapaqAiInbox__title" data-qapaq-no-translate="">
@@ -798,7 +818,8 @@ export function AiReviewInboxRow({
           <span className="qapaqAiInbox__meta">
             <span>{alertStateText(run.alert)}</span>
             <span>
-              En espera desde <RunTime iso={run.finishedAt ?? run.updatedAt ?? run.createdAt} now={now} />
+              En espera desde{' '}
+              <RunTime iso={run.finishedAt ?? run.updatedAt ?? run.createdAt} now={now} />
             </span>
           </span>
         </span>

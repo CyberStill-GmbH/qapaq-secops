@@ -450,7 +450,8 @@ export function wizardReducer(state: WizardState, event: WizardEvent): WizardSta
     case 'created':
       return { step: 'waiting', token: event.token };
     case 'createFailed': {
-      const stepUp = event.error instanceof QapaqApiError && event.error.code === 'STEP_UP_REQUIRED';
+      const stepUp =
+        event.error instanceof QapaqApiError && event.error.code === 'STEP_UP_REQUIRED';
       return { step: 'create', busy: false, error: stepUp ? null : event.error, stepUp };
     }
     case 'status':
@@ -496,5 +497,5 @@ export async function checkEnrollment(api: QapaqApiClient, id: string): Promise<
 }
 
 export function minutesLeft(expiresAt: string, now: number): number {
-  return Math.max(0, Math.ceil((Date.parse(expiresAt) - now) / 60_000));
+  return Math.max(0, Math.ceil((Date.parse(expiresAt) - now) / 60000));
 }

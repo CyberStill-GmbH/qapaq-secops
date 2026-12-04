@@ -8,20 +8,20 @@ Los seis detectores de credenciales de alta confianza quedan activos por defecto
 
 ## Catálogo de reglas
 
-| ID | Regla YARA-X | Severidad | Detección | Inicio |
-| --- | --- | --- | --- | --- |
-| QAPAQ-DLP-CRED-001 | `QAPAQ_CRED_PRIVATE_KEY_PEM` | Alta | Clave privada PEM | Activa |
-| QAPAQ-DLP-CRED-002 | `QAPAQ_CRED_GITHUB_TOKEN` | Alta | Token GitHub reconocible | Activa |
-| QAPAQ-DLP-CRED-003 | `QAPAQ_CRED_SLACK_TOKEN` | Alta | Token Slack reconocible | Activa |
-| QAPAQ-DLP-CRED-004 | `QAPAQ_CRED_GOOGLE_API_KEY` | Alta | Clave Google API | Activa |
-| QAPAQ-DLP-CRED-005 | `QAPAQ_CRED_AZURE_STORAGE_KEY` | Alta | `AccountKey` de Azure Storage | Activa |
-| QAPAQ-DLP-CRED-006 | `QAPAQ_CRED_OPENAI_API_KEY` | Alta | Clave API de OpenAI | Activa |
-| QAPAQ-DLP-CRED-007 | `QAPAQ_CRED_AWS_ACCESS_KEY_PAIR` | Alta | ID y secreto de AWS en el mismo archivo | Apagada |
-| QAPAQ-DLP-CRED-008 | `QAPAQ_SECRET_DATABASE_CONNECTION` | Alta | URI PostgreSQL, MySQL o MongoDB con usuario y clave | Apagada |
-| QAPAQ-DLP-CRED-009 | `QAPAQ_SECRET_CREDENTIAL_ASSIGNMENT` | Media | Valor largo junto a un nombre de campo de secreto | Apagada |
-| QAPAQ-DLP-PII-001 | `QAPAQ_PII_PERU_DNI_CONTEXTUAL` | Media | Ocho dígitos cerca de una etiqueta DNI | Apagada |
-| QAPAQ-DLP-PII-002 | `QAPAQ_PII_PERU_RUC_CONTEXTUAL` | Media | Once dígitos cerca de una etiqueta RUC | Apagada |
-| QAPAQ-DLP-FP-001 | `QAPAQ_DLP_EXACT_FILE_FINGERPRINT` | Alta | SHA-256 exacto presente en el catálogo corporativo | Siempre disponible |
+| ID                 | Regla YARA-X                         | Severidad | Detección                                           | Inicio             |
+| ------------------ | ------------------------------------ | --------- | --------------------------------------------------- | ------------------ |
+| QAPAQ-DLP-CRED-001 | `QAPAQ_CRED_PRIVATE_KEY_PEM`         | Alta      | Clave privada PEM                                   | Activa             |
+| QAPAQ-DLP-CRED-002 | `QAPAQ_CRED_GITHUB_TOKEN`            | Alta      | Token GitHub reconocible                            | Activa             |
+| QAPAQ-DLP-CRED-003 | `QAPAQ_CRED_SLACK_TOKEN`             | Alta      | Token Slack reconocible                             | Activa             |
+| QAPAQ-DLP-CRED-004 | `QAPAQ_CRED_GOOGLE_API_KEY`          | Alta      | Clave Google API                                    | Activa             |
+| QAPAQ-DLP-CRED-005 | `QAPAQ_CRED_AZURE_STORAGE_KEY`       | Alta      | `AccountKey` de Azure Storage                       | Activa             |
+| QAPAQ-DLP-CRED-006 | `QAPAQ_CRED_OPENAI_API_KEY`          | Alta      | Clave API de OpenAI                                 | Activa             |
+| QAPAQ-DLP-CRED-007 | `QAPAQ_CRED_AWS_ACCESS_KEY_PAIR`     | Alta      | ID y secreto de AWS en el mismo archivo             | Apagada            |
+| QAPAQ-DLP-CRED-008 | `QAPAQ_SECRET_DATABASE_CONNECTION`   | Alta      | URI PostgreSQL, MySQL o MongoDB con usuario y clave | Apagada            |
+| QAPAQ-DLP-CRED-009 | `QAPAQ_SECRET_CREDENTIAL_ASSIGNMENT` | Media     | Valor largo junto a un nombre de campo de secreto   | Apagada            |
+| QAPAQ-DLP-PII-001  | `QAPAQ_PII_PERU_DNI_CONTEXTUAL`      | Media     | Ocho dígitos cerca de una etiqueta DNI              | Apagada            |
+| QAPAQ-DLP-PII-002  | `QAPAQ_PII_PERU_RUC_CONTEXTUAL`      | Media     | Once dígitos cerca de una etiqueta RUC              | Apagada            |
+| QAPAQ-DLP-FP-001   | `QAPAQ_DLP_EXACT_FILE_FINGERPRINT`   | Alta      | SHA-256 exacto presente en el catálogo corporativo  | Siempre disponible |
 
 Una severidad alta significa que se encontró un formato parecido a una credencial; no confirma que siga activa, pertenezca a QAPAQ o se haya filtrado. El analista valida contexto y rota/revoca por el procedimiento del proveedor. Reglas de DNI/RUC solo coinciden cuando también aparece una etiqueta cercana; aun así pueden existir falsos positivos.
 

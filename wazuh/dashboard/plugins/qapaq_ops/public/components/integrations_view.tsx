@@ -53,38 +53,38 @@ export function IntegrationsView({ basePath }: { basePath: string }) {
       }
     >
       <div className="qapaqOverview" lang="es-PE" translate="no">
-      {data.overview.error != null && !data.overview.data && (
-        <ErrorCallout error={data.overview.error} onRetry={data.overview.reload} />
-      )}
-      {blocked.length > 0 && (
-        <EuiCallOut
-          size="s"
-          color="warning"
-          iconType="alert"
-          title={`${blocked.length} integración${blocked.length === 1 ? '' : 'es'} bloqueada${
-            blocked.length === 1 ? '' : 's'
-          } por permisos: ${blocked.map((model) => model.spec.name).join(', ')}.`}
-        />
-      )}
-      <div className="qapaqIntegrationList">
-        {models.map((model) =>
-          model.loading ? (
-            <SkeletonCard key={model.spec.id} />
-          ) : (
-            <IntegrationRow
-              key={model.spec.id}
-              model={model}
-              basePath={basePath}
-              severity={<ProviderSeverity model={model} data={data} basePath={basePath} />}
-              missing={
-                model.status.label === STATUS_LABEL.permission
-                  ? (data.overview.data?.integrations[model.spec.id]?.missingPermissions ?? [])
-                  : []
-              }
-            />
-          ),
+        {data.overview.error != null && !data.overview.data && (
+          <ErrorCallout error={data.overview.error} onRetry={data.overview.reload} />
         )}
-      </div>
+        {blocked.length > 0 && (
+          <EuiCallOut
+            size="s"
+            color="warning"
+            iconType="alert"
+            title={`${blocked.length} integración${blocked.length === 1 ? '' : 'es'} bloqueada${
+              blocked.length === 1 ? '' : 's'
+            } por permisos: ${blocked.map((model) => model.spec.name).join(', ')}.`}
+          />
+        )}
+        <div className="qapaqIntegrationList">
+          {models.map((model) =>
+            model.loading ? (
+              <SkeletonCard key={model.spec.id} />
+            ) : (
+              <IntegrationRow
+                key={model.spec.id}
+                model={model}
+                basePath={basePath}
+                severity={<ProviderSeverity model={model} data={data} basePath={basePath} />}
+                missing={
+                  model.status.label === STATUS_LABEL.permission
+                    ? (data.overview.data?.integrations[model.spec.id]?.missingPermissions ?? [])
+                    : []
+                }
+              />
+            ),
+          )}
+        </div>
       </div>
     </QapaqPage>
   );

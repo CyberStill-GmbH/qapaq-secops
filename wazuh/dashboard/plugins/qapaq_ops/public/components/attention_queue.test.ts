@@ -38,7 +38,14 @@ const open = [
 describe('cola de atención de la vista general', () => {
   it('usa el orden y el porqué que entrega la API', async () => {
     const ranked = [
-      { ...alert('p3-old', 'P3', '2026-11-13T08:00:00Z'), attention: { score: 150, why: 'Riesgo de entidad 82/100 · cadena 3 etapas · 4 fuentes', entityRisk: 82 } },
+      {
+        ...alert('p3-old', 'P3', '2026-11-13T08:00:00Z'),
+        attention: {
+          score: 150,
+          why: 'Riesgo de entidad 82/100 · cadena 3 etapas · 4 fuentes',
+          entityRisk: 82,
+        },
+      },
     ];
     const top = await loadAttentionTop({ get: async () => ({ items: ranked }) }, open, 6);
     expect(top.map((a) => a.id)).toEqual(['p3-old']);
@@ -69,7 +76,11 @@ describe('cola de atención de la vista general', () => {
 
 describe('textos de la lista de atención del inicio', () => {
   it('traduce el porqué del correlador a palabras llanas', () => {
-    expect(plainAttentionWhy('Riesgo de entidad 72/100 · en cadena correlada · 3 fuentes · 1 relacionadas')).toBe(
+    expect(
+      plainAttentionWhy(
+        'Riesgo de entidad 72/100 · en cadena correlada · 3 fuentes · 1 relacionadas',
+      ),
+    ).toBe(
       'Arriba porque: el usuario o la IP acumula un riesgo de 72 sobre 100, forma parte de una posible cadena de ataque, lo vieron 3 fuentes distintas y tiene 1 alerta relacionada.',
     );
     expect(plainAttentionWhy('cadena 3 etapas')).toBe(
@@ -86,9 +97,12 @@ describe('textos de la lista de atención del inicio', () => {
   });
 
   it('no repite el título en la línea del porqué', () => {
-    expect(whyBelowTitle('Inicio de sesión fallido', 'Inicio de sesión fallido · usuario ana · se repitió 5 veces')).toBe(
-      'usuario ana · se repitió 5 veces',
-    );
+    expect(
+      whyBelowTitle(
+        'Inicio de sesión fallido',
+        'Inicio de sesión fallido · usuario ana · se repitió 5 veces',
+      ),
+    ).toBe('usuario ana · se repitió 5 veces');
     expect(whyBelowTitle('Inicio de sesión fallido', 'Inicio de sesión fallido')).toBeNull();
     expect(whyBelowTitle('Regla X', 'Alguien probó contraseñas · IP 1.2.3.4')).toBe(
       'Alguien probó contraseñas · IP 1.2.3.4',

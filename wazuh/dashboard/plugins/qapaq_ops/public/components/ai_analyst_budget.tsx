@@ -103,7 +103,9 @@ export function BudgetMeter({ budget }: { budget: AiBudget }) {
 /** Cifra compacta para la fila de indicadores de «Resumen». */
 export function AiBudgetTile({ budget }: { budget: AiBudget | null }) {
   if (!budget) {
-    return <AiTile label="Presupuesto de IA hoy" value={NO_DATA} hint="Sin lectura del presupuesto" />;
+    return (
+      <AiTile label="Presupuesto de IA hoy" value={NO_DATA} hint="Sin lectura del presupuesto" />
+    );
   }
   const usage = budgetUsage(budget);
   const off = inferenceOff(budget);
@@ -113,7 +115,7 @@ export function AiBudgetTile({ budget }: { budget: AiBudget | null }) {
     <AiTile
       label="Presupuesto de IA hoy"
       tone={off ? 'neutral' : usage.tone}
-      value={off ? 'IA apagada' : percentText(usage.share) ?? NO_DATA}
+      value={off ? 'IA apagada' : (percentText(usage.share) ?? NO_DATA)}
       hint={
         off
           ? 'Solo reglas automáticas, sin usar IA (sin costo)'
@@ -144,7 +146,13 @@ export function AiBudgetPanel({ budget }: { budget: AiBudget }) {
       <div className="qapaqPanel__header">
         <h2 id="qapaqAiBudgetTitle">Presupuesto de IA</h2>
         <span className="qapaqPanel__meta">
-          Hoy{budget.day.date ? <> · <Mono>{budget.day.date}</Mono></> : null}
+          Hoy
+          {budget.day.date ? (
+            <>
+              {' '}
+              · <Mono>{budget.day.date}</Mono>
+            </>
+          ) : null}
         </span>
       </div>
       <AiModeLine mode={budget.mode} />
@@ -154,8 +162,16 @@ export function AiBudgetPanel({ budget }: { budget: AiBudget }) {
         </p>
       )}
       {budget.overBudgetEnabled === true && (
-        <EuiCallOut size="s" color="warning" iconType="warning" title="Excepción de presupuesto activa">
-          <p>El administrador autorizó hasta US$100 adicionales al techo diario normal. El gasto se estima y sigue limitado; se detiene al alcanzar ese monto extra.</p>
+        <EuiCallOut
+          size="s"
+          color="warning"
+          iconType="warning"
+          title="Excepción de presupuesto activa"
+        >
+          <p>
+            El administrador autorizó hasta US$100 adicionales al techo diario normal. El gasto se
+            estima y sigue limitado; se detiene al alcanzar ese monto extra.
+          </p>
         </EuiCallOut>
       )}
       {off && (

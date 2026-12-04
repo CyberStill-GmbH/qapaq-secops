@@ -2346,7 +2346,9 @@ describe('Sprint 5 · fase 2 · GET /api/sources/health', () => {
   it('aditivo: veredicto multiseñal por fuente; sin ingesta todo es «desconocido», nunca sano', async () => {
     const lead = await health((await signIn('lider@qapaq.pe')).cookie);
     expect(lead.body.sources[0].verdict).toBe('unknown');
-    expect(lead.body.healthModel).toMatchObject({ version: expect.stringMatching(/^qapaq-source-health-/) });
+    expect(lead.body.healthModel).toMatchObject({
+      version: expect.stringMatching(/^qapaq-source-health-/),
+    });
     expect(lead.body.verdicts[0]).toMatchObject({
       id: 'wazuh-indexer',
       verdict: 'unknown',

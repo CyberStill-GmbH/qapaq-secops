@@ -36,7 +36,12 @@ export interface DlpFindings {
   readonly byHost: ReadonlyArray<{ readonly host: string; readonly count: number }>;
   readonly latest: readonly DlpFinding[];
   /** Equipos con fallas sostenidas del agente (101114 sin política, 101116 sin poder revisar). */
-  readonly agentIssues: ReadonlyArray<{ readonly host: string; readonly ruleId: string; readonly count: number; readonly last: string | null }>;
+  readonly agentIssues: ReadonlyArray<{
+    readonly host: string;
+    readonly ruleId: string;
+    readonly count: number;
+    readonly last: string | null;
+  }>;
 }
 
 export function dlpWindow(value: unknown): DlpWindow {
@@ -51,7 +56,16 @@ export function dlpFindingsQuery(window: DlpWindow): Json {
     size: LATEST,
     track_total_hits: true,
     sort: [{ timestamp: { order: 'desc' } }],
-    _source: ['timestamp', 'agent.name', 'rule.id', 'data.endpoint', 'data.yara_rule_id', 'data.file_extension', 'data.file_size_bytes', 'data.file_sha256'],
+    _source: [
+      'timestamp',
+      'agent.name',
+      'rule.id',
+      'data.endpoint',
+      'data.yara_rule_id',
+      'data.file_extension',
+      'data.file_size_bytes',
+      'data.file_sha256',
+    ],
     query: { bool: { filter: [range, { terms: { 'rule.id': [...DLP_FINDING_RULES] } }] } },
     aggs: {
       detectors: { terms: { field: 'data.yara_rule_id', size: 20 } },
@@ -77,14 +91,21 @@ export function dlpFindingsQuery(window: DlpWindow): Json {
   };
 }
 
-const obj = (value: unknown): Json => (value && typeof value === 'object' && !Array.isArray(value) ? (value as Json) : {});
+const obj = (value: unknown): Json =>
+  value && typeof value === 'object' && !Array.isArray(value) ? (value as Json) : {};
 const arr = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
-const str = (value: unknown): string | null => (typeof value === 'string' && value.trim() ? value.slice(0, 256) : null);
-const num = (value: unknown): number | null => (typeof value === 'number' && Number.isFinite(value) ? value : null);
+const str = (value: unknown): string | null =>
+  typeof value === 'string' && value.trim() ? value.slice(0, 256) : null;
+const num = (value: unknown): number | null =>
+  typeof value === 'number' && Number.isFinite(value) ? value : null;
 
 function buckets(value: unknown): Array<{ key: string; count: number; raw: Json }> {
   return arr(obj(value).buckets)
-    .map((bucket) => ({ key: String(obj(bucket).key ?? ''), count: num(obj(bucket).doc_count) ?? 0, raw: obj(bucket) }))
+    .map((bucket) => ({
+      key: String(obj(bucket).key ?? ''),
+      count: num(obj(bucket).doc_count) ?? 0,
+      raw: obj(bucket),
+    }))
     .filter((bucket) => bucket.key);
 }
 
@@ -92,7 +113,7 @@ export function parseDlpFindings(window: DlpWindow, response: unknown): DlpFindi
   const body = obj(response);
   const hits = obj(body.hits);
   const totalRaw = hits.total;
-  const total = typeof totalRaw === 'number' ? totalRaw : num(obj(totalRaw).value) ?? 0;
+  const total = typeof totalRaw === 'number' ? totalRaw : (num(obj(totalRaw).value) ?? 0);
   const aggs = obj(body.aggregations);
   const latest = arr(hits.hits).map((hit): DlpFinding => {
     const source = obj(obj(hit)._source);
@@ -104,7 +125,9 @@ export function parseDlpFindings(window: DlpWindow, response: unknown): DlpFindi
       ruleId: str(obj(source.rule).id) ?? '',
       detector: str(data.yara_rule_id),
       extension: str(data.file_extension),
-      sizeBytes: num(data.file_size_bytes) ?? (typeof data.file_size_bytes === 'string' ? Number(data.file_size_bytes) || null : null),
+      sizeBytes:
+        num(data.file_size_bytes) ??
+        (typeof data.file_size_bytes === 'string' ? Number(data.file_size_bytes) || null : null),
       sha256: str(data.file_sha256),
     };
   });
@@ -114,20 +137,28 @@ export function parseDlpFindings(window: DlpWindow, response: unknown): DlpFindi
       host: bucket.key,
       ruleId: buckets(bucket.raw.rules)[0]?.key ?? DLP_HEALTH_RULES[0],
       count: bucket.count,
-      last: str(lastValue.value_as_string) ?? (num(lastValue.value) ? new Date(num(lastValue.value)!).toISOString() : null),
+      last:
+        str(lastValue.value_as_string) ??
+        (num(lastValue.value) ? new Date(num(lastValue.value)!).toISOString() : null),
     };
   });
   return {
     window,
     readable: 'ok',
     total,
-    byDetector: buckets(aggs.detectors).map((bucket) => ({ detector: bucket.key, count: bucket.count })),
+    byDetector: buckets(aggs.detectors).map((bucket) => ({
+      detector: bucket.key,
+      count: bucket.count,
+    })),
     byHost: buckets(aggs.hosts).map((bucket) => ({ host: bucket.key, count: bucket.count })),
     latest,
     agentIssues: issues,
   };
 }
 
-export function emptyDlpFindings(window: DlpWindow, readable: DlpFindings['readable']): DlpFindings {
+export function emptyDlpFindings(
+  window: DlpWindow,
+  readable: DlpFindings['readable'],
+): DlpFindings {
   return { window, readable, total: 0, byDetector: [], byHost: [], latest: [], agentIssues: [] };
 }

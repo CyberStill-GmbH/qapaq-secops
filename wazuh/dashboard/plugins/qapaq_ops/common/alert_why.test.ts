@@ -12,9 +12,9 @@ const base = {
 
 describe('título visible de una alerta', () => {
   it('quita el prefijo de fuente y el ID de regla', () => {
-    expect(cleanAlertTitle('QAPAQ Microsoft 365: inicio de sesión desde un país inusual (wazuh 100231)')).toBe(
-      'Inicio de sesión desde un país inusual',
-    );
+    expect(
+      cleanAlertTitle('QAPAQ Microsoft 365: inicio de sesión desde un país inusual (wazuh 100231)'),
+    ).toBe('Inicio de sesión desde un país inusual');
     expect(cleanAlertTitle('  (wazuh 5)')).toBe('Alerta del SIEM sin descripción');
   });
 });
@@ -31,15 +31,22 @@ describe('por qué saltó', () => {
       reasons: [
         { code: 'BASE_SEVERITY', detail: 'Severidad normalizada high (origen 10).' },
         { code: 'REPEATED_ACTIVITY', detail: '5 eventos equivalentes en la ventana reciente.' },
-        { code: 'PRIVILEGED_IDENTITY', detail: 'Identidad privilegiada involucrada: ana.perez@qapaq.pe.' },
+        {
+          code: 'PRIVILEGED_IDENTITY',
+          detail: 'Identidad privilegiada involucrada: ana.perez@qapaq.pe.',
+        },
       ],
     });
     expect(why.title).toBe('Inicio de sesión desde un país inusual');
-    expect(why.line).toBe('Inicio de sesión desde un país inusual · usuario ana.perez@qapaq.pe, IP 203.0.113.7 · se repitió 5 veces');
+    expect(why.line).toBe(
+      'Inicio de sesión desde un país inusual · usuario ana.perez@qapaq.pe, IP 203.0.113.7 · se repitió 5 veces',
+    );
     expect(why.sentence).toBe(
       'Inicio de sesión desde un país inusual (usuario ana.perez@qapaq.pe y IP 203.0.113.7); se repitió 5 veces y con una cuenta con privilegios (ana.perez@qapaq.pe). Lo detectó Microsoft 365.',
     );
-    expect(why.priorityLine).toBe('Es P2 porque la regla la marca como grave, se repitió y la cuenta tiene privilegios.');
+    expect(why.priorityLine).toBe(
+      'Es P2 porque la regla la marca como grave, se repitió y la cuenta tiene privilegios.',
+    );
     expect(why.ruleId).toBe('100231');
     const visible = [why.title, why.line, why.sentence, why.priorityLine ?? ''].join(' ');
     expect(visible).not.toMatch(/BASE_SEVERITY|REPEATED_ACTIVITY|origen 10|\bhigh\b|wazuh 100231/u);
@@ -49,7 +56,10 @@ describe('por qué saltó', () => {
   });
 
   it('usa la guía de la regla cuando existe', () => {
-    const why = explainAlert({ ...base, title: 'QAPAQ DLP: credencial en un archivo (wazuh 101111)' });
+    const why = explainAlert({
+      ...base,
+      title: 'QAPAQ DLP: credencial en un archivo (wazuh 101111)',
+    });
     expect(why.guide).not.toBeNull();
     expect(why.nextSteps).toEqual(why.guide!.whatToDo);
     expect(why.line.startsWith(why.guide!.headline.replace(/[.\s]+$/u, ''))).toBe(true);
@@ -61,7 +71,11 @@ describe('por qué saltó', () => {
       ...base,
       title: 'QAPAQ Correlador: cadena de acceso sospechoso',
       reasons: [
-        { code: 'CORRELATOR', detail: 'Explicación: Un inicio de sesión riesgoso fue seguido por una regla de reenvío. Dos fuentes.' },
+        {
+          code: 'CORRELATOR',
+          detail:
+            'Explicación: Un inicio de sesión riesgoso fue seguido por una regla de reenvío. Dos fuentes.',
+        },
         { code: 'CORRELATOR', detail: 'Siguiente paso: Revoca las sesiones del usuario.' },
       ],
     });
@@ -77,7 +91,9 @@ describe('por qué saltó', () => {
       reasons: [{ code: 'MAINTENANCE_WINDOW', detail: 'Ventana de mantenimiento CHG-1.' }],
     });
     expect(why.priorityLine).toBeNull();
-    expect(why.loweredLine).toBe('Tiene menos prioridad porque ocurrió en una ventana de mantenimiento.');
+    expect(why.loweredLine).toBe(
+      'Tiene menos prioridad porque ocurrió en una ventana de mantenimiento.',
+    );
     expect(why.sentence).toBe('Cambio de configuración.');
     expect(why.source).toBeNull();
   });

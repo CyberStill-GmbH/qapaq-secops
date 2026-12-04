@@ -16,7 +16,15 @@ import {
   PlatformSourceState,
 } from '../../common';
 import { fetchOverview } from '../api/overview';
-import { DataZone, EmptyLine, ErrorCallout, HealthMark, Mono, Timestamp, useAsync } from './primitives';
+import {
+  DataZone,
+  EmptyLine,
+  ErrorCallout,
+  HealthMark,
+  Mono,
+  Timestamp,
+  useAsync,
+} from './primitives';
 
 const SEVERITY_TONE: Record<PlatformProblem['severity'], HealthTone> = {
   critical: 'fail',
@@ -39,7 +47,9 @@ const STATE_ORDER: Record<PlatformSourceState, number> = {
   ok: 4,
 };
 
-export function sortPlatformSources(items: readonly PlatformSourceHealth[]): PlatformSourceHealth[] {
+export function sortPlatformSources(
+  items: readonly PlatformSourceHealth[],
+): PlatformSourceHealth[] {
   return [...items].sort(
     (a, b) =>
       STATE_ORDER[a.state] - STATE_ORDER[b.state] ||
@@ -78,8 +88,8 @@ export function PlatformHealthSection({
         <h3 id="qapaq-platform-monitor-title">Monitor de plataforma</h3>
       </EuiTitle>
       <p className="qapaqMuted">
-        Estado que publica el monitor de QAPAQ por cada fuente y colector, y los problemas que siguen
-        abiertos. Un estado de más de 2 h se muestra como «Sin comprobar».{' '}
+        Estado que publica el monitor de QAPAQ por cada fuente y colector, y los problemas que
+        siguen abiertos. Un estado de más de 2 h se muestra como «Sin comprobar».{' '}
         <a href={PLATFORM_HEALTH_DOC} target="_blank" rel="noopener noreferrer">
           Cómo funciona el monitor
         </a>

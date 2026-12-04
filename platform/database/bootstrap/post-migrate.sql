@@ -82,3 +82,20 @@ BEGIN
   END IF;
 END
 $hardening$;
+
+-- Limpieza de enrolamientos DLP (migración 20261124100000): el runtime solo ejecuta las dos
+-- funciones SECURITY DEFINER; se reaplica por si la migración corrió antes de crear los roles.
+DO $dlp_cleanup$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'qapaq_soc_runtime') THEN
+    IF to_regprocedure('public.dlp_cleanup_expired_enrollment_tokens(text)') IS NOT NULL THEN
+      REVOKE ALL ON FUNCTION public.dlp_cleanup_expired_enrollment_tokens(TEXT) FROM PUBLIC;
+      GRANT EXECUTE ON FUNCTION public.dlp_cleanup_expired_enrollment_tokens(TEXT) TO qapaq_soc_runtime;
+    END IF;
+    IF to_regprocedure('public.dlp_cancel_enrollment_token(text,text)') IS NOT NULL THEN
+      REVOKE ALL ON FUNCTION public.dlp_cancel_enrollment_token(TEXT, TEXT) FROM PUBLIC;
+      GRANT EXECUTE ON FUNCTION public.dlp_cancel_enrollment_token(TEXT, TEXT) TO qapaq_soc_runtime;
+    END IF;
+  END IF;
+END
+$dlp_cleanup$;

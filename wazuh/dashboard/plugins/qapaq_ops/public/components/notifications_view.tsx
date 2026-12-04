@@ -583,8 +583,8 @@ function NotificationFlyout({
             </ul>
           ) : (
             <EmptyLine>
-              Nadie lo marcó como visto todavía. Que el canal lo reciba no significa que alguien
-              del SOC lo vio.
+              Nadie lo marcó como visto todavía. Que el canal lo reciba no significa que alguien del
+              SOC lo vio.
             </EmptyLine>
           )}
         </DataZone>

@@ -48,7 +48,12 @@ export class SourcesHealthController {
         correlationId,
         checkedAt: this.runtime.now().toISOString(),
         sources: [],
-        healthModel: { version: SOURCE_HEALTH_MODEL.version, status: 'not_configured', measuredAt: null, stale: false },
+        healthModel: {
+          version: SOURCE_HEALTH_MODEL.version,
+          status: 'not_configured',
+          measuredAt: null,
+          stale: false,
+        },
         verdicts: [],
       };
     }

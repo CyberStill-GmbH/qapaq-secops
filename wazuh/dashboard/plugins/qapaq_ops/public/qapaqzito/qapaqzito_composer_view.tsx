@@ -88,7 +88,10 @@ export function QapaqzitoComposer({
           <span className="qapaqQapaqzito__composerHint">
             Enter envía · Shift+Enter nueva línea
             {draft.length >= COUNTER_FROM && (
-              <span className="qapaqQapaqzito__counter" data-full={draft.length >= maxChars ? 'true' : 'false'}>
+              <span
+                className="qapaqQapaqzito__counter"
+                data-full={draft.length >= maxChars ? 'true' : 'false'}
+              >
                 {' · '}
                 {draft.length.toLocaleString('es-PE')} / {maxChars.toLocaleString('es-PE')}
                 {draft.length >= maxChars && ' (límite alcanzado: lo que pegues de más se corta)'}

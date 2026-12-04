@@ -10,7 +10,10 @@ import { explainAlertFromKnowledge } from '../src/soc/alert-explanation.js';
 
 describe('explicación de una alerta desde el catálogo', () => {
   it('una regla estándar de Wazuh con caso de uso trae cómo saber si es real', () => {
-    const explanation = explainAlertFromKnowledge({ ruleId: '521', title: 'Posible rootkit' }, SOC_KNOWLEDGE);
+    const explanation = explainAlertFromKnowledge(
+      { ruleId: '521', title: 'Posible rootkit' },
+      SOC_KNOWLEDGE,
+    );
     expect(explanation).not.toBeNull();
     expect(explanation!.useCase).toMatch(/Rootcheck/u);
     expect(explanation!.falsePositives.length).toBeGreaterThan(0);
@@ -22,13 +25,18 @@ describe('explicación de una alerta desde el catálogo', () => {
     const rules = Object.values(SOC_KNOWLEDGE.rules);
     const withAdvice = rules.filter((rule) => {
       const explanation = explainAlertFromKnowledge({ ruleId: rule.id, title: '' }, SOC_KNOWLEDGE);
-      return explanation && (explanation.falsePositives.length > 0 || explanation.escalateWhen.length > 0);
+      return (
+        explanation &&
+        (explanation.falsePositives.length > 0 || explanation.escalateWhen.length > 0)
+      );
     });
     expect(withAdvice.length / rules.length).toBeGreaterThan(0.5);
   });
 
   it('sin regla conocida no inventa nada', () => {
-    expect(explainAlertFromKnowledge({ ruleId: '9999999', title: 'zzz' }, SOC_KNOWLEDGE)).toBeNull();
+    expect(
+      explainAlertFromKnowledge({ ruleId: '9999999', title: 'zzz' }, SOC_KNOWLEDGE),
+    ).toBeNull();
     expect(explainAlertFromKnowledge({ ruleId: null, title: 'zzz' }, SOC_KNOWLEDGE)).toBeNull();
   });
 });

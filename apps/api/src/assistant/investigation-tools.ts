@@ -492,7 +492,8 @@ export function buildInvestigationTools(
             ...(rule
               ? {}
               : {
-                  ruleNote: 'No identifiqué la regla QAPAQ de esta alerta: sin mapeo MITRE conocido.',
+                  ruleNote:
+                    'No identifiqué la regla QAPAQ de esta alerta: sin mapeo MITRE conocido.',
                 }),
             sourceEvent,
             ...(sourceNote ? { sourceNote } : {}),

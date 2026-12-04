@@ -622,13 +622,7 @@
     }
   ],
   "execution_variables": [],
-  "tags": [
-    "qapaq",
-    "ankay",
-    "contencion",
-    "requiere-aprobacion",
-    "aws-waf"
-  ],
+  "tags": ["qapaq", "ankay", "contencion", "requiere-aprobacion", "aws-waf"],
   "configuration": {
     "exit_on_error": false,
     "start_from_top": false,
@@ -645,16 +639,8 @@
     "version": "1.0.0",
     "risk": "medium",
     "approval": "lead",
-    "trigger_rules": [
-      102222,
-      102221,
-      102220,
-      102223,
-      102224
-    ],
-    "external_effects": [
-      "añadir una IP /32 al IP set de bloqueo del WAF del ALB (reversible)"
-    ],
+    "trigger_rules": [102222, 102221, 102220, 102223, 102224],
+    "external_effects": ["añadir una IP /32 al IP set de bloqueo del WAF del ALB (reversible)"],
     "containment": true,
     "enabled_by_default": false,
     "status": "exportable-no-importado",

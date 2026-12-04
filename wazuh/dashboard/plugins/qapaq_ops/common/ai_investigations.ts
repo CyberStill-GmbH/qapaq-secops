@@ -48,7 +48,11 @@ export type AiRunStage = (typeof AI_RUN_STAGES)[number];
 export const AI_INFERENCE_TIERS = ['none', 'economy', 'advanced'] as const;
 export type AiInference = (typeof AI_INFERENCE_TIERS)[number];
 
-export const AI_VERDICTS = ['likely_true_positive', 'likely_false_positive', 'inconclusive'] as const;
+export const AI_VERDICTS = [
+  'likely_true_positive',
+  'likely_false_positive',
+  'inconclusive',
+] as const;
 export type AiVerdict = (typeof AI_VERDICTS)[number];
 
 export const AI_CONFIDENCES = ['low', 'medium', 'high'] as const;
@@ -314,7 +318,10 @@ function oneOf<T extends string>(allowed: readonly T[], value: unknown): T | nul
 }
 
 /** `null` se conserva; un valor presente pero desconocido queda como `unknown`. */
-function enumOrUnknown<T extends string>(allowed: readonly T[], value: unknown): T | 'unknown' | null {
+function enumOrUnknown<T extends string>(
+  allowed: readonly T[],
+  value: unknown,
+): T | 'unknown' | null {
   if (value === null || value === undefined) return null;
   return oneOf(allowed, value) ?? 'unknown';
 }
@@ -750,7 +757,12 @@ export function evidenceSourceStateLabel(state: string): string | null {
 // ------------------------------------------------------------------ Reglas puras
 
 const ACTIVE: readonly AiRunStatusView[] = ['queued', 'running'];
-const RETRIABLE: readonly AiRunStatusView[] = ['failed', 'partial', 'budget_exhausted', 'cancelled'];
+const RETRIABLE: readonly AiRunStatusView[] = [
+  'failed',
+  'partial',
+  'budget_exhausted',
+  'cancelled',
+];
 
 /** En cola o en curso: lo único que justifica refrescar en vivo. */
 export function isActive(status: AiRunStatusView): boolean {
@@ -762,7 +774,9 @@ export function isTerminal(status: AiRunStatusView): boolean {
   return status !== 'unknown' && !isActive(status);
 }
 
-type Actionable = Pick<AiRunSummary, 'status' | 'revision'> & { readonly cancelRequested?: boolean };
+type Actionable = Pick<AiRunSummary, 'status' | 'revision'> & {
+  readonly cancelRequested?: boolean;
+};
 
 export function canCancel(run: Actionable): boolean {
   return isActive(run.status) && run.revision !== null && run.cancelRequested !== true;
@@ -860,7 +874,8 @@ export function inferenceOff(budget: AiBudget): boolean {
 
 // ------------------------------------------------------------------ Línea de progreso
 
-export type AiStepStatus = 'running' | 'completed' | 'skipped' | 'failed' | 'interrupted' | 'unknown';
+export type AiStepStatus =
+  'running' | 'completed' | 'skipped' | 'failed' | 'interrupted' | 'unknown';
 
 export interface AiProgressStep {
   readonly key: string;
@@ -962,7 +977,8 @@ export const AI_MODE_NAME: Record<AiMode, string> = {
 export const AI_MODE_SUMMARY: Record<AiMode, string> = {
   shadow: 'solo recomienda; no cambia alertas ni notifica',
   assisted: 'recomienda y pide revisión humana por notificación; no cambia alertas',
-  autonomous: 'ejecuta las acciones permitidas, cierra lo benigno con una nota y solo avisa a una persona ante peligro',
+  autonomous:
+    'ejecuta las acciones permitidas, cierra lo benigno con una nota y solo avisa a una persona ante peligro',
 };
 
 export function parseMode(value: unknown): AiMode | null {
@@ -1015,7 +1031,9 @@ function normalizeActions(raw: unknown): AiRunAction[] {
       at: isoOrNull(value.at),
       executedAt: isoOrNull(value.executedAt),
       ref:
-        ref && refId ? { kind: oneOf(AI_ACTION_REF_KINDS, ref.kind) ?? 'unknown', id: refId } : null,
+        ref && refId
+          ? { kind: oneOf(AI_ACTION_REF_KINDS, ref.kind) ?? 'unknown', id: refId }
+          : null,
       errorCode: text(value.errorCode, 128),
     });
   });
@@ -1149,7 +1167,7 @@ export const AI_SETTINGS_LIMITS = {
   minHistoryMin: 3,
   minHistoryMax: 50,
   /** Mismo tope que `ANALYST_SETTINGS_LIMITS.maxDailyCeilingMicroUsd` del backend (US$1.000). */
-  dailyCeilingMicroUsdMax: 1_000_000_000,
+  dailyCeilingMicroUsdMax: 1000000000,
   hourMin: 0,
   hourMax: 23,
   instructionsMax: 1000,
@@ -1311,7 +1329,12 @@ export function normalizeSettings(raw: unknown): AnalystSettings | null {
     escalation: { minConfidence, priorities: escalationPriorities },
     closeBenign: { maxPriority, minHistory },
     review: { notifyPriorities, notifyOnStatuses },
-    budget: { dailyCeilingMicroUsd: ceiling, overBudgetEnabled, maxOutputTokens, advancedTierEnabled },
+    budget: {
+      dailyCeilingMicroUsd: ceiling,
+      overBudgetEnabled,
+      maxOutputTokens,
+      advancedTierEnabled,
+    },
     reports: { perRun, digest, digestHourLima },
     instructions: value.instructions,
   };
@@ -1413,7 +1436,8 @@ export function draftFromSettings(
     notifyOnStatuses: settings.review.notifyOnStatuses,
     inferenceOn: !inferenceDisabledByDeployment && ceiling !== null,
     overBudgetEnabled: settings.budget.overBudgetEnabled,
-    dailyCeilingUsd: ceiling === null || inferenceDisabledByDeployment ? '' : microUsdToUsdText(ceiling),
+    dailyCeilingUsd:
+      ceiling === null || inferenceDisabledByDeployment ? '' : microUsdToUsdText(ceiling),
     maxOutputTokens: String(settings.budget.maxOutputTokens),
     advancedTierEnabled: settings.budget.advancedTierEnabled,
     reportsPerRun: settings.reports.perRun,
@@ -1466,16 +1490,17 @@ export function settingsFromDraft(
   }
   // Con API antigua (undefined) sigue aplicándose el tope fijo. Si el despliegue declara `null`,
   // la inferencia no está disponible: se persiste sin techo para permitir guardar otros campos.
-  const inferenceUnavailable = deploymentCeilingMicroUsd === null || deploymentCeilingMicroUsd === 0;
-  const ceiling = draft.inferenceOn && !inferenceUnavailable
-    ? usdTextToMicroUsd(draft.dailyCeilingUsd)
-    : null;
+  const inferenceUnavailable =
+    deploymentCeilingMicroUsd === null || deploymentCeilingMicroUsd === 0;
+  const ceiling =
+    draft.inferenceOn && !inferenceUnavailable ? usdTextToMicroUsd(draft.dailyCeilingUsd) : null;
   if (draft.inferenceOn && !inferenceUnavailable && ceiling === null) {
     errors['budget.dailyCeilingMicroUsd'] =
       'Escribe un monto en US$ mayor que cero, por ejemplo 2,50. Para no usar IA, desactívala.';
   }
   if (ceiling !== null && ceiling > limits.dailyCeilingMicroUsdMax) {
-    errors['budget.dailyCeilingMicroUsd'] = 'El máximo permitido por el sistema es US$1.000 al día.';
+    errors['budget.dailyCeilingMicroUsd'] =
+      'El máximo permitido por el sistema es US$1.000 al día.';
   } else if (
     ceiling !== null &&
     deploymentCeilingMicroUsd !== undefined &&

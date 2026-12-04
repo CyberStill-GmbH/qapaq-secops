@@ -26,14 +26,27 @@ function tmpSink() {
   return new JsonlSink(path.join(dir, 'aws-events.jsonl'));
 }
 const lines = (sink) =>
-  fs.existsSync(sink.file) ? fs.readFileSync(sink.file, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [];
+  fs.existsSync(sink.file)
+    ? fs
+        .readFileSync(sink.file, 'utf8')
+        .trim()
+        .split('\n')
+        .filter(Boolean)
+        .map((l) => JSON.parse(l))
+    : [];
 
 const md5 = (s) => crypto.createHash('md5').update(s, 'utf8').digest('hex');
 let seq = 0;
 function sqsMessage(event, overrides = {}) {
   seq += 1;
   const Body = typeof event === 'string' ? event : JSON.stringify(event);
-  return { MessageId: `m-${seq}`, ReceiptHandle: `rh-${seq}`, MD5OfBody: md5(Body), Body, ...overrides };
+  return {
+    MessageId: `m-${seq}`,
+    ReceiptHandle: `rh-${seq}`,
+    MD5OfBody: md5(Body),
+    Body,
+    ...overrides,
+  };
 }
 
 const sgEvent = (id = 'evt-1', region = 'us-east-2') => ({
@@ -58,14 +71,22 @@ const sgEvent = (id = 'evt-1', region = 'us-east-2') => ({
       accountId: '170817959217',
       sessionContext: { sessionIssuer: { userName: 'AWSReservedSSO_SOC-PowerUser_x' } },
     },
-    requestParameters: { groupId: 'sg-1', ipPermissions: { items: [{ ipRanges: { items: [{ cidrIp: '0.0.0.0/0' }] } }] } },
+    requestParameters: {
+      groupId: 'sg-1',
+      ipPermissions: { items: [{ ipRanges: { items: [{ cidrIp: '0.0.0.0/0' }] } }] },
+    },
   },
 });
 
 test('URL de la cola: solo https://sqs.<región>.amazonaws.com/<cuenta>/<cola>', () => {
   assert.deepEqual(
     { region: queue.region, account: queue.account, name: queue.name, endpoint: queue.endpoint },
-    { region: 'us-east-2', account: '170817959217', name: 'qapaq-soc-dev-aws-events', endpoint: 'https://sqs.us-east-2.amazonaws.com/' },
+    {
+      region: 'us-east-2',
+      account: '170817959217',
+      name: 'qapaq-soc-dev-aws-events',
+      endpoint: 'https://sqs.us-east-2.amazonaws.com/',
+    },
   );
   for (const bad of [
     '',
@@ -85,7 +106,10 @@ test('SigV4: vector de ejemplo de la documentación de AWS (IAM ListUsers)', () 
     url: 'https://iam.amazonaws.com/?Action=ListUsers&Version=2010-05-08',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=utf-8' },
     body: '',
-    credentials: { accessKeyId: 'AKIDEXAMPLE', secretAccessKey: 'wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY' },
+    credentials: {
+      accessKeyId: 'AKIDEXAMPLE',
+      secretAccessKey: 'wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY',
+    },
     region: 'us-east-1',
     service: 'iam',
     date: new Date('2015-08-30T12:36:00Z'),
@@ -101,20 +125,40 @@ test('credenciales: IMDSv2 (token PUT, rol, caché hasta 5 min antes de expirar)
   const calls = [];
   let t = Date.parse('2026-12-02T10:00:00Z');
   const fetchImpl = async (url, opts = {}) => {
-    calls.push({ url, method: opts.method ?? 'GET', token: opts.headers?.['x-aws-ec2-metadata-token'], ttl: opts.headers?.['x-aws-ec2-metadata-token-ttl-seconds'] });
-    if (url.endsWith('/latest/api/token')) return { ok: true, status: 200, text: async () => 'TOKEN' };
-    if (url.endsWith('/security-credentials/')) return { ok: true, status: 200, text: async () => 'qapaq-soc-dev-node\n' };
+    calls.push({
+      url,
+      method: opts.method ?? 'GET',
+      token: opts.headers?.['x-aws-ec2-metadata-token'],
+      ttl: opts.headers?.['x-aws-ec2-metadata-token-ttl-seconds'],
+    });
+    if (url.endsWith('/latest/api/token'))
+      return { ok: true, status: 200, text: async () => 'TOKEN' };
+    if (url.endsWith('/security-credentials/'))
+      return { ok: true, status: 200, text: async () => 'qapaq-soc-dev-node\n' };
     return {
       ok: true,
       status: 200,
-      json: async () => ({ Code: 'Success', AccessKeyId: 'ASIA1', SecretAccessKey: 's', Token: 'tok', Expiration: '2026-12-02T11:00:00Z' }),
+      json: async () => ({
+        Code: 'Success',
+        AccessKeyId: 'ASIA1',
+        SecretAccessKey: 's',
+        Token: 'tok',
+        Expiration: '2026-12-02T11:00:00Z',
+      }),
     };
   };
   const creds = makeCredentialProvider({ env: {}, fetchImpl, now: () => t });
-  assert.deepEqual(await creds(), { accessKeyId: 'ASIA1', secretAccessKey: 's', sessionToken: 'tok' });
+  assert.deepEqual(await creds(), {
+    accessKeyId: 'ASIA1',
+    secretAccessKey: 's',
+    sessionToken: 'tok',
+  });
   assert.equal(calls[0].method, 'PUT');
   assert.equal(calls[0].ttl, '21600');
-  assert.equal(calls[2].url, 'http://169.254.169.254/latest/meta-data/iam/security-credentials/qapaq-soc-dev-node');
+  assert.equal(
+    calls[2].url,
+    'http://169.254.169.254/latest/meta-data/iam/security-credentials/qapaq-soc-dev-node',
+  );
   assert.ok(calls.slice(1).every((c) => c.token === 'TOKEN'));
   await creds();
   assert.equal(calls.length, 3, 'en caché');
@@ -124,11 +168,17 @@ test('credenciales: IMDSv2 (token PUT, rol, caché hasta 5 min antes de expirar)
 
   const noRole = makeCredentialProvider({
     env: {},
-    fetchImpl: async (url) => (url.endsWith('/api/token') ? { ok: true, status: 200, text: async () => 'T' } : { ok: false, status: 404 }),
+    fetchImpl: async (url) =>
+      url.endsWith('/api/token')
+        ? { ok: true, status: 200, text: async () => 'T' }
+        : { ok: false, status: 404 },
   });
   await assert.rejects(noRole(), /sin rol/);
 
-  const envCreds = makeCredentialProvider({ env: { AWS_ACCESS_KEY_ID: 'AKIA', AWS_SECRET_ACCESS_KEY: 'x' }, fetchImpl: () => assert.fail('no IMDS') });
+  const envCreds = makeCredentialProvider({
+    env: { AWS_ACCESS_KEY_ID: 'AKIA', AWS_SECRET_ACCESS_KEY: 'x' },
+    fetchImpl: () => assert.fail('no IMDS'),
+  });
   assert.equal((await envCreds()).accessKeyId, 'AKIA');
 });
 
@@ -138,29 +188,49 @@ test('cliente SQS: protocolo JSON firmado y errores tipados', async () => {
     seen = { url, opts };
     return { ok: true, status: 200, text: async () => '{"Messages":[]}' };
   };
-  const sqs = makeSqsClient({ queue, credentials: async () => ({ accessKeyId: 'ASIA1', secretAccessKey: 's', sessionToken: 'tok' }), fetchImpl });
+  const sqs = makeSqsClient({
+    queue,
+    credentials: async () => ({ accessKeyId: 'ASIA1', secretAccessKey: 's', sessionToken: 'tok' }),
+    fetchImpl,
+  });
   assert.deepEqual(await sqs('ReceiveMessage', { MaxNumberOfMessages: 10 }), { Messages: [] });
   assert.equal(seen.url, 'https://sqs.us-east-2.amazonaws.com/');
   assert.equal(seen.opts.headers['x-amz-target'], 'AmazonSQS.ReceiveMessage');
   assert.equal(seen.opts.headers['content-type'], 'application/x-amz-json-1.0');
   assert.equal(seen.opts.headers['x-amz-security-token'], 'tok');
   assert.equal(seen.opts.headers.host, undefined);
-  assert.match(seen.opts.headers.authorization, /^AWS4-HMAC-SHA256 Credential=ASIA1\/\d{8}\/us-east-2\/sqs\/aws4_request, SignedHeaders=content-type;host;x-amz-date;x-amz-security-token;x-amz-target, Signature=[0-9a-f]{64}$/);
+  assert.match(
+    seen.opts.headers.authorization,
+    /^AWS4-HMAC-SHA256 Credential=ASIA1\/\d{8}\/us-east-2\/sqs\/aws4_request, SignedHeaders=content-type;host;x-amz-date;x-amz-security-token;x-amz-target, Signature=[0-9a-f]{64}$/,
+  );
   assert.deepEqual(JSON.parse(seen.opts.body), { QueueUrl: QUEUE_URL, MaxNumberOfMessages: 10 });
 
   const denied = makeSqsClient({
     queue,
     credentials: async () => ({ accessKeyId: 'a', secretAccessKey: 'b' }),
-    fetchImpl: async () => ({ ok: false, status: 400, text: async () => '{"__type":"com.amazon.coral.service#AccessDeniedException","message":"no"}' }),
+    fetchImpl: async () => ({
+      ok: false,
+      status: 400,
+      text: async () =>
+        '{"__type":"com.amazon.coral.service#AccessDeniedException","message":"no"}',
+    }),
   });
-  await assert.rejects(denied('ReceiveMessage'), (err) => err instanceof SqsError && err.status === 400 && /AccessDenied/.test(err.message));
+  await assert.rejects(
+    denied('ReceiveMessage'),
+    (err) => err instanceof SqsError && err.status === 400 && /AccessDenied/.test(err.message),
+  );
 });
 
 test('mensaje SQS → una línea JSONL con el formato del receptor (qapaq.*, aws.*)', () => {
   const sink = tmpSink();
   const dedupe = new Dedupe();
   const msg = sqsMessage(sgEvent());
-  const { done, stats } = processMessages([msg], { sink, dedupe, queue, now: () => Date.parse('2026-12-02T10:00:05Z') });
+  const { done, stats } = processMessages([msg], {
+    sink,
+    dedupe,
+    queue,
+    now: () => Date.parse('2026-12-02T10:00:05Z'),
+  });
   assert.deepEqual(done, [{ Id: '0', ReceiptHandle: msg.ReceiptHandle }]);
   assert.deepEqual(stats, { written: 1, records: 1, duplicates: 0, corrupt: 0 });
   const [line] = lines(sink);
@@ -198,8 +268,15 @@ test('cuerpo no JSON → evento other; MD5 incorrecto o mensaje incompleto no se
   const bad = sqsMessage(sgEvent('evt-x'), { MD5OfBody: '0'.repeat(32) });
   const noBody = { MessageId: 'm-nobody', ReceiptHandle: 'rh-nobody' };
   const text = sqsMessage('texto plano');
-  const { done, stats } = processMessages([bad, noBody, text], { sink, dedupe: new Dedupe(), queue });
-  assert.deepEqual(done.map((d) => d.ReceiptHandle), [text.ReceiptHandle]);
+  const { done, stats } = processMessages([bad, noBody, text], {
+    sink,
+    dedupe: new Dedupe(),
+    queue,
+  });
+  assert.deepEqual(
+    done.map((d) => d.ReceiptHandle),
+    [text.ReceiptHandle],
+  );
   assert.equal(stats.corrupt, 2);
   const [line] = lines(sink);
   assert.equal(line.qapaq.event_type, 'other');
@@ -214,7 +291,8 @@ test('pollOnce: long polling 20 s / 10 mensajes, borra solo después de escribir
   const sqs = async (action, params) => {
     calls.push({ action, params, linesAtCall: lines(sink).length });
     if (action === 'ReceiveMessage') return { Messages: [m1, m2] };
-    if (action === 'DeleteMessageBatch') return { Successful: params.Entries.map((e) => ({ Id: e.Id })) };
+    if (action === 'DeleteMessageBatch')
+      return { Successful: params.Entries.map((e) => ({ Id: e.Id })) };
     throw new Error(action);
   };
   const r = await pollOnce({ sqs, sink, dedupe: new Dedupe(), queue });
@@ -223,7 +301,10 @@ test('pollOnce: long polling 20 s / 10 mensajes, borra solo después de escribir
   assert.equal(calls[0].params.MaxNumberOfMessages, 10);
   assert.equal(calls[1].action, 'DeleteMessageBatch');
   assert.equal(calls[1].linesAtCall, 2, 'JSONL escrito antes de borrar');
-  assert.deepEqual(calls[1].params.Entries.map((e) => e.ReceiptHandle), [m1.ReceiptHandle, m2.ReceiptHandle]);
+  assert.deepEqual(
+    calls[1].params.Entries.map((e) => e.ReceiptHandle),
+    [m1.ReceiptHandle, m2.ReceiptHandle],
+  );
 
   const empty = await pollOnce({ sqs: async () => ({}), sink, dedupe: new Dedupe(), queue });
   assert.equal(empty.received, 0);
@@ -233,13 +314,20 @@ test('pollOnce: si la escritura falla no borra, devuelve los mensajes a la cola 
   const calls = [];
   const m = sqsMessage(sgEvent('evt-fail'));
   const dedupe = new Dedupe();
-  const sink = { write: () => { throw new Error('disco lleno'); } };
+  const sink = {
+    write: () => {
+      throw new Error('disco lleno');
+    },
+  };
   const sqs = async (action, params) => {
     calls.push({ action, params });
     return action === 'ReceiveMessage' ? { Messages: [m] } : {};
   };
   await assert.rejects(pollOnce({ sqs, sink, dedupe, queue }), /disco lleno/);
-  assert.deepEqual(calls.map((c) => c.action), ['ReceiveMessage', 'ChangeMessageVisibilityBatch']);
+  assert.deepEqual(
+    calls.map((c) => c.action),
+    ['ReceiveMessage', 'ChangeMessageVisibilityBatch'],
+  );
   assert.equal(calls[1].params.Entries[0].ReceiptHandle, m.ReceiptHandle);
   assert.ok(!dedupe.has(m.MessageId) && !dedupe.has('evt:evt-fail'));
 });
@@ -274,7 +362,15 @@ test('latido de salud: registros y sondeos del tramo, sin URL de la cola ni cuer
     ctrl.abort();
     return {};
   };
-  await run({ sqs, sink, dedupe: new Dedupe(), queue, signal: ctrl.signal, heartbeatMs: 300000, now: () => clock });
+  await run({
+    sqs,
+    sink,
+    dedupe: new Dedupe(),
+    queue,
+    signal: ctrl.signal,
+    heartbeatMs: 300000,
+    now: () => clock,
+  });
   const out = lines(sink);
   const beats = out.filter((line) => line.qapaq?.event_type === 'source_heartbeat');
   assert.equal(beats.length, 1);

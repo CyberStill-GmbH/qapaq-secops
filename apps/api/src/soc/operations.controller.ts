@@ -120,7 +120,9 @@ export function notificationView(attempt: NotificationAttempt, consoleBaseUrl: s
     coveredBy: attempt.supersededBy ?? null,
     digestId: attempt.digestId ?? null,
     deepLink: investigation ?? incident,
-    links: links ? { investigation, incident, playbook: links.playbook, qapaqzito: links.qapaqzito } : null,
+    links: links
+      ? { investigation, incident, playbook: links.playbook, qapaqzito: links.qapaqzito }
+      : null,
     delivery: attempt.delivery ?? [],
   };
 }
@@ -296,17 +298,24 @@ export class OperationsController {
     );
     const sections: Record<string, { readonly status: HealthStatus }> = { summary };
 
-    if (actor.capabilities.has('sources.health.read') && monitor?.key.tenantId === actor.tenantId && this.runtime.sourceSignals) {
+    if (
+      actor.capabilities.has('sources.health.read') &&
+      monitor?.key.tenantId === actor.tenantId &&
+      this.runtime.sourceSignals
+    ) {
       const signals = await this.runtime.sourceSignals.snapshot(at);
       if (signals.status !== 'not_configured') {
-        sections['sources'] = sourcesSection({
-          modelVersion: signals.modelVersion,
-          measuredAt: signals.measuredAt,
-          stale: signals.stale,
-          status: signals.status,
-          verdicts: signals.verdicts,
-          issues: sourceIssues(signals.verdicts).items,
-        }, at);
+        sections['sources'] = sourcesSection(
+          {
+            modelVersion: signals.modelVersion,
+            measuredAt: signals.measuredAt,
+            stale: signals.stale,
+            status: signals.status,
+            verdicts: signals.verdicts,
+            issues: sourceIssues(signals.verdicts).items,
+          },
+          at,
+        );
       }
     }
 

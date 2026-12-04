@@ -90,7 +90,9 @@ export const PLATFORM_STATE_LABEL: Readonly<Record<PlatformSourceState, string>>
 };
 
 /** Tono de cada estado del monitor: «Sin eventos» es informativo, igual que en la salud por fuente. */
-export const PLATFORM_STATE_TONE: Readonly<Record<PlatformSourceState, 'ok' | 'info' | 'fail' | 'neutral'>> = {
+export const PLATFORM_STATE_TONE: Readonly<
+  Record<PlatformSourceState, 'ok' | 'info' | 'fail' | 'neutral'>
+> = {
   ok: 'ok',
   silent: 'info',
   failing: 'fail',
@@ -162,7 +164,8 @@ function healthOf(source: Json): Json {
 
 /** Conteo de alcance: entero 0–10000 (llega como número o texto desde el Indexer). */
 function scopeCountOf(value: unknown): number | null {
-  const parsed = typeof value === 'number' ? value : typeof value === 'string' ? Number(value) : NaN;
+  const parsed =
+    typeof value === 'number' ? value : typeof value === 'string' ? Number(value) : NaN;
   return Number.isInteger(parsed) && parsed >= 0 && parsed <= 10000 ? parsed : null;
 }
 

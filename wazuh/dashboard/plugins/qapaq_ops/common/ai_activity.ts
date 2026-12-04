@@ -139,7 +139,10 @@ function oneOf<T extends string>(allowed: readonly T[], value: unknown): T | nul
     : null;
 }
 
-function enumOrUnknown<T extends string>(allowed: readonly T[], value: unknown): T | 'unknown' | null {
+function enumOrUnknown<T extends string>(
+  allowed: readonly T[],
+  value: unknown,
+): T | 'unknown' | null {
   if (value === null || value === undefined) return null;
   return oneOf(allowed, value) ?? 'unknown';
 }
@@ -275,7 +278,8 @@ export function hostState(host: AiActivityHost): AiHostState {
     return {
       state: 'off',
       label: 'Apagado',
-      detail: 'El Analista IA no está activado en este entorno. Pídele a quien administra la plataforma que lo active.',
+      detail:
+        'El Analista IA no está activado en este entorno. Pídele a quien administra la plataforma que lo active.',
       tone: 'neutral',
       pulsing: false,
     };
@@ -320,7 +324,8 @@ export function hostState(host: AiActivityHost): AiHostState {
 /** Porción de las investigaciones de hoy resueltas sin modelo; `null` si no se puede calcular. */
 export function todayShareWithoutInference(today: AiActivityToday): number | null {
   const { runs, withoutInference } = today;
-  if (runs === null || withoutInference === null || runs <= 0 || withoutInference > runs) return null;
+  if (runs === null || withoutInference === null || runs <= 0 || withoutInference > runs)
+    return null;
   return withoutInference / runs;
 }
 

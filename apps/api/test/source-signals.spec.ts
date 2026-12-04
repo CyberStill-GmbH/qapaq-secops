@@ -113,12 +113,16 @@ describe('source verdicts', () => {
 
   it('failing: auth denied and expired are distinct reasons', () => {
     expect(
-      verdictOf('sharepoint-posture', reading({ heartbeats: [beat(1, { outcome: 'failed', auth: 'denied' })] }))
-        .reasons,
+      verdictOf(
+        'sharepoint-posture',
+        reading({ heartbeats: [beat(1, { outcome: 'failed', auth: 'denied' })] }),
+      ).reasons,
     ).toEqual(['AUTH_DENIED']);
     expect(
-      verdictOf('sharepoint-posture', reading({ heartbeats: [beat(1, { outcome: 'failed', auth: 'expired' })] }))
-        .reasons,
+      verdictOf(
+        'sharepoint-posture',
+        reading({ heartbeats: [beat(1, { outcome: 'failed', auth: 'expired' })] }),
+      ).reasons,
     ).toEqual(['AUTH_EXPIRED']);
   });
 
@@ -140,14 +144,18 @@ describe('source verdicts', () => {
 
   it('degraded: partial run, provider lag, ingest lag and volume drop', () => {
     expect(
-      verdictOf('sharepoint-audit', reading({ heartbeats: [beat(1, { outcome: 'partial' })] })).reasons,
+      verdictOf('sharepoint-audit', reading({ heartbeats: [beat(1, { outcome: 'partial' })] }))
+        .reasons,
     ).toEqual(['RUN_PARTIAL']);
     expect(
-      verdictOf('sharepoint-audit', reading({ heartbeats: [beat(1, { providerLagSeconds: 3 * 3_600 })] }))
-        .reasons,
+      verdictOf(
+        'sharepoint-audit',
+        reading({ heartbeats: [beat(1, { providerLagSeconds: 3 * 3_600 })] }),
+      ).reasons,
     ).toEqual(['PROVIDER_LAG']);
     expect(
-      verdictOf('sharepoint-audit', reading({ heartbeats: [beat(1, { finishedAt: at(30) })] })).reasons,
+      verdictOf('sharepoint-audit', reading({ heartbeats: [beat(1, { finishedAt: at(30) })] }))
+        .reasons,
     ).toEqual(['INGEST_LAG']);
     const drop = verdictOf(
       'sharepoint-audit',
@@ -159,10 +167,15 @@ describe('source verdicts', () => {
 
   it('unknown: never reported, even when events arrive (no guess presented as measured)', () => {
     expect(
-      verdictOf('sharepoint-posture', reading({ id: 'sharepoint-posture', heartbeats: [], lastEventAt: null }))
-        .reasons,
+      verdictOf(
+        'sharepoint-posture',
+        reading({ id: 'sharepoint-posture', heartbeats: [], lastEventAt: null }),
+      ).reasons,
     ).toEqual(['HEARTBEAT_NEVER_SEEN']);
-    const events = verdictOf('sharepoint-posture', reading({ id: 'sharepoint-posture', heartbeats: [] }));
+    const events = verdictOf(
+      'sharepoint-posture',
+      reading({ id: 'sharepoint-posture', heartbeats: [] }),
+    );
     expect(events.verdict).toBe('unknown');
     expect(events.reasons).toEqual(['HEARTBEAT_NEVER_SEEN', 'EVENTS_WITHOUT_HEARTBEAT']);
   });
@@ -220,7 +233,10 @@ describe('source verdicts', () => {
 describe('issues and operations section', () => {
   it('derives SOURCE_* issues only from measured reasons', () => {
     const verdicts = [
-      verdictOf('sharepoint-posture', reading({ heartbeats: [beat(1, { outcome: 'failed', auth: 'expired' })] })),
+      verdictOf(
+        'sharepoint-posture',
+        reading({ heartbeats: [beat(1, { outcome: 'failed', auth: 'expired' })] }),
+      ),
       verdictOf('sharepoint-audit', reading({ heartbeats: [beat(30)] })),
       verdictOf(
         'aws',

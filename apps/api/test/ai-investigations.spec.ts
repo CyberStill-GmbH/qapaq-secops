@@ -23,7 +23,11 @@ import {
   AiInvestigationsController,
   changedSettingKeys,
 } from '../src/assistant/ai-investigations.controller.js';
-import { decodeCursor, encodeCursor, maskActorRef } from '../src/assistant/ai-investigations.dto.js';
+import {
+  decodeCursor,
+  encodeCursor,
+  maskActorRef,
+} from '../src/assistant/ai-investigations.dto.js';
 import { ApiError } from '../src/http/api-error.js';
 import { AnalystHost } from '../src/runtime/analyst-host.js';
 import type { SecOpsRuntime } from '../src/runtime/secops-runtime.js';
@@ -62,7 +66,11 @@ function harness(options: {
     evidence: new RuntimeEvidenceReader({ tenantId: T, soc, now: () => new Date() }),
     actions: new RuntimeSocActions({
       tenantId: T,
-      soc: () => ({ unitOfWork: soc, clock: { now: () => new Date() }, ids: { next: () => randomUUID() } }),
+      soc: () => ({
+        unitOfWork: soc,
+        clock: { now: () => new Date() },
+        ids: { next: () => randomUUID() },
+      }),
       read: soc,
     }),
     models: {},
@@ -88,7 +96,10 @@ function harness(options: {
           capabilities: new Set(options.capabilities),
           roles: [],
         },
-        session: { id: 's1', createdAt: new Date(NOW.getTime() - (options.sessionAgeMs ?? 60_000)) },
+        session: {
+          id: 's1',
+          createdAt: new Date(NOW.getTime() - (options.sessionAgeMs ?? 60_000)),
+        },
       }),
   } as unknown as SecOpsRuntime;
   const request = {
@@ -98,7 +109,15 @@ function harness(options: {
       ...(options.csrf === false ? {} : { 'x-csrf-token': 'csrf-ok' }),
     },
   } as never;
-  return { controller: new AiInvestigationsController(runtime), request, audit, soc, store, settings, host };
+  return {
+    controller: new AiInvestigationsController(runtime),
+    request,
+    audit,
+    soc,
+    store,
+    settings,
+    host,
+  };
 }
 
 const code = async (promise: Promise<unknown>) => {
@@ -120,27 +139,59 @@ function settingsBody(patch: Record<string, unknown> = {}, expectedRevision = 0)
 }
 
 describe('anexo de referencias del correlador', () => {
-  it.each([[true, true], [true, false], [false, false]])('pagina 101 miembros con permisos alertas=%s eventos=%s', async (allowed, eventsAllowed) => {
+  it.each([
+    [true, true],
+    [true, false],
+    [false, false],
+  ])('pagina 101 miembros con permisos alertas=%s eventos=%s', async (allowed, eventsAllowed) => {
     const h = harness({
-      capabilities: eventsAllowed ? ['investigations.read', 'alerts.read', 'events.read'] : allowed ? ['investigations.read', 'alerts.read'] : ['investigations.read'],
+      capabilities: eventsAllowed
+        ? ['investigations.read', 'alerts.read', 'events.read']
+        : allowed
+          ? ['investigations.read', 'alerts.read']
+          : ['investigations.read'],
       correlatorRead: { baseUrl: 'http://correlator', token: 'synthetic' },
     });
     const { job } = await h.store.enqueue({
-      id: randomUUID(), tenantId: T, subject: { kind: 'candidate', id: 'cand', title: 'caso' },
-      alertIds: ['alert-1'], priority: 'P2', trigger: 'system', source: 'backlog', initiatedBy: null,
-      idempotencyKey: 'candidate:cand', fingerprint: 'fp', policyVersion: '1', createdAt: NOW,
+      id: randomUUID(),
+      tenantId: T,
+      subject: { kind: 'candidate', id: 'cand', title: 'caso' },
+      alertIds: ['alert-1'],
+      priority: 'P2',
+      trigger: 'system',
+      source: 'backlog',
+      initiatedBy: null,
+      idempotencyKey: 'candidate:cand',
+      fingerprint: 'fp',
+      policyVersion: '1',
+      createdAt: NOW,
     });
     vi.spyOn(h.store, 'byId').mockResolvedValue({
-      ...job, evidence: {
-        candidateId: 'cand', alertCount: 1, relatedAlertCount: 0, eventCount: 1, sourceCount: 1,
-        unhealthySourceCount: 0, complete: true, truncated: false, gaps: [], watermark: '',
-        fingerprint: 'fp', estimatedInputTokens: null, packTruncated: false,
+      ...job,
+      evidence: {
+        candidateId: 'cand',
+        alertCount: 1,
+        relatedAlertCount: 0,
+        eventCount: 1,
+        sourceCount: 1,
+        unhealthySourceCount: 0,
+        complete: true,
+        truncated: false,
+        gaps: [],
+        watermark: '',
+        fingerprint: 'fp',
+        estimatedInputTokens: null,
+        packTruncated: false,
       },
     });
     const get = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
       const offset = Number(new URL(String(url)).searchParams.get('offset'));
-      const prefix = new URL(String(url)).searchParams.get('kind') === 'observations' ? 'wazuh' : 'member';
-      const items = Array.from({ length: offset === 0 ? 100 : 1 }, (_, i) => `${prefix}-${offset + i}`);
+      const prefix =
+        new URL(String(url)).searchParams.get('kind') === 'observations' ? 'wazuh' : 'member';
+      const items = Array.from(
+        { length: offset === 0 ? 100 : 1 },
+        (_, i) => `${prefix}-${offset + i}`,
+      );
       return Response.json({ items, total: 101, nextOffset: offset === 0 ? 100 : null });
     });
     try {
@@ -178,32 +229,58 @@ describe('autorización', () => {
     expect(await code(none.controller.list(none.request, {}))).toBe('RESOURCE_UNAVAILABLE');
     expect(await code(none.controller.budget(none.request))).toBe('RESOURCE_UNAVAILABLE');
     const unpublished = harness({ capabilities: ['investigations.read'], withAnalyst: false });
-    expect(await code(unpublished.controller.getSettings(unpublished.request))).toBe('RESOURCE_UNAVAILABLE');
+    expect(await code(unpublished.controller.getSettings(unpublished.request))).toBe(
+      'RESOURCE_UNAVAILABLE',
+    );
     const reader = harness({ capabilities: ['investigations.read'] });
-    expect(await code(reader.controller.start(reader.request, { alertId: 'x' }))).toBe('RESOURCE_UNAVAILABLE');
+    expect(await code(reader.controller.start(reader.request, { alertId: 'x' }))).toBe(
+      'RESOURCE_UNAVAILABLE',
+    );
   });
 
   it('PUT settings exige configure, CSRF y sesión reciente', async () => {
     const analyst = harness({ capabilities: ['investigations.read', 'investigations.run'] });
-    expect(await code(analyst.controller.putSettings(analyst.request, settingsBody()))).toBe('RESOURCE_UNAVAILABLE');
+    expect(await code(analyst.controller.putSettings(analyst.request, settingsBody()))).toBe(
+      'RESOURCE_UNAVAILABLE',
+    );
     const noCsrf = harness({ capabilities: ['investigations.configure'], csrf: false });
-    expect(await code(noCsrf.controller.putSettings(noCsrf.request, settingsBody()))).toBe('REQUEST_NOT_VERIFIED');
-    const stale = harness({ capabilities: ['investigations.configure'], sessionAgeMs: 2 * 3_600_000 });
-    expect(await code(stale.controller.putSettings(stale.request, settingsBody()))).toBe('STEP_UP_REQUIRED');
+    expect(await code(noCsrf.controller.putSettings(noCsrf.request, settingsBody()))).toBe(
+      'REQUEST_NOT_VERIFIED',
+    );
+    const stale = harness({
+      capabilities: ['investigations.configure'],
+      sessionAgeMs: 2 * 3_600_000,
+    });
+    expect(await code(stale.controller.putSettings(stale.request, settingsBody()))).toBe(
+      'STEP_UP_REQUIRED',
+    );
     for (const h of [analyst, noCsrf, stale]) expect(await h.settings.get(T)).toBeUndefined();
   });
 });
 
 describe('ajustes', () => {
   it('valida con la ruta del campo, respeta el techo del despliegue y la revisión', async () => {
-    const admin = harness({ capabilities: ['investigations.read', 'investigations.configure'], deploymentCeiling: 2_000_000 });
-    expect(await code(admin.controller.putSettings(admin.request, { settings: {} }))).toBe('VALIDATION_FAILED:expectedRevision');
-    expect(await code(admin.controller.putSettings(admin.request, settingsBody({ mode: 'yolo' })))).toBe('VALIDATION_FAILED:mode');
+    const admin = harness({
+      capabilities: ['investigations.read', 'investigations.configure'],
+      deploymentCeiling: 2_000_000,
+    });
+    expect(await code(admin.controller.putSettings(admin.request, { settings: {} }))).toBe(
+      'VALIDATION_FAILED:expectedRevision',
+    );
+    expect(
+      await code(admin.controller.putSettings(admin.request, settingsBody({ mode: 'yolo' }))),
+    ).toBe('VALIDATION_FAILED:mode');
     expect(
       await code(
         admin.controller.putSettings(
           admin.request,
-          settingsBody({ budget: { dailyCeilingMicroUsd: 3_000_000, maxOutputTokens: 1200, advancedTierEnabled: true } }),
+          settingsBody({
+            budget: {
+              dailyCeilingMicroUsd: 3_000_000,
+              maxOutputTokens: 1200,
+              advancedTierEnabled: true,
+            },
+          }),
         ),
       ),
     ).toBe('VALIDATION_FAILED:budget.dailyCeilingMicroUsd');
@@ -211,15 +288,23 @@ describe('ajustes', () => {
       await code(
         admin.controller.putSettings(
           admin.request,
-          settingsBody({ budget: { dailyCeilingMicroUsd: null, maxOutputTokens: 100, advancedTierEnabled: true } }),
+          settingsBody({
+            budget: { dailyCeilingMicroUsd: null, maxOutputTokens: 100, advancedTierEnabled: true },
+          }),
         ),
       ),
     ).toBe('VALIDATION_FAILED:budget.maxOutputTokens');
-    expect(await code(admin.controller.putSettings(admin.request, settingsBody({}, 3)))).toBe('STATE_CONFLICT');
+    expect(await code(admin.controller.putSettings(admin.request, settingsBody({}, 3)))).toBe(
+      'STATE_CONFLICT',
+    );
 
     const saved = (await admin.controller.putSettings(
       admin.request,
-      settingsBody({ enabled: true, mode: 'assisted', instructions: 'Prioriza M365. SECRETO-INSTRUCCION' }),
+      settingsBody({
+        enabled: true,
+        mode: 'assisted',
+        instructions: 'Prioriza M365. SECRETO-INSTRUCCION',
+      }),
     )) as { settings: Record<string, unknown>; canConfigure: boolean };
     expect(saved.canConfigure).toBe(true);
     expect(saved.settings).toMatchObject({ enabled: true, mode: 'assisted', revision: 1 });
@@ -228,8 +313,12 @@ describe('ajustes', () => {
     const events = await admin.audit.range(T, 1n, 20);
     const updated = events.find((event) => event.action === 'ai.analyst.settings.updated');
     expect(updated?.metadata?.['changed']).toBe('enabled,instructions,mode');
-    expect(JSON.stringify(events, (_k, v) => (typeof v === 'bigint' ? String(v) : v))).not.toContain('SECRETO-INSTRUCCION');
-    expect(events.filter((event) => event.action === 'ai.analyst.settings.update_rejected')).toHaveLength(4);
+    expect(
+      JSON.stringify(events, (_k, v) => (typeof v === 'bigint' ? String(v) : v)),
+    ).not.toContain('SECRETO-INSTRUCCION');
+    expect(
+      events.filter((event) => event.action === 'ai.analyst.settings.update_rejected'),
+    ).toHaveLength(4);
   });
 
   it('GET settings informa canConfigure según la capacidad', async () => {
@@ -254,9 +343,13 @@ describe('ajustes', () => {
 describe('investigaciones', () => {
   it('POST valida la alerta y el tenant, es idempotente y se audita', async () => {
     const h = harness({ capabilities: ['investigations.read', 'investigations.run'] });
-    expect(await code(h.controller.start(h.request, { alertId: '../x' }))).toBe('VALIDATION_FAILED:alertId');
+    expect(await code(h.controller.start(h.request, { alertId: '../x' }))).toBe(
+      'VALIDATION_FAILED:alertId',
+    );
     const foreign = putAlert(h.soc, 't2');
-    expect(await code(h.controller.start(h.request, { alertId: foreign.id }))).toBe('RESOURCE_UNAVAILABLE');
+    expect(await code(h.controller.start(h.request, { alertId: foreign.id }))).toBe(
+      'RESOURCE_UNAVAILABLE',
+    );
     const alert = putAlert(h.soc);
     const first = (await h.controller.start(h.request, { alertId: alert.id })) as {
       run: Record<string, unknown>;
@@ -279,15 +372,26 @@ describe('investigaciones', () => {
     // El título se enmascara; ningún identificador de persona sin máscara.
     expect(JSON.stringify(first)).not.toContain('jperez@');
     const actions = (await h.audit.range(T, 1n, 20)).map((event) => event.action);
-    expect(actions.filter((action) => action === 'ai.analyst.investigation.requested')).toHaveLength(2);
+    expect(
+      actions.filter((action) => action === 'ai.analyst.investigation.requested'),
+    ).toHaveLength(2);
   });
 
   it('con el analista apagado no se encola (STATE_CONFLICT) pero se listan y leen ajustes', async () => {
-    const h = harness({ capabilities: ['investigations.read', 'investigations.run'], analystEnabled: false });
+    const h = harness({
+      capabilities: ['investigations.read', 'investigations.run'],
+      analystEnabled: false,
+    });
     const alert = putAlert(h.soc);
-    expect(await code(h.controller.start(h.request, { alertId: alert.id }))).toBe('STATE_CONFLICT:analyst');
+    expect(await code(h.controller.start(h.request, { alertId: alert.id }))).toBe(
+      'STATE_CONFLICT:analyst',
+    );
     expect(await h.controller.list(h.request, {})).toMatchObject({ items: [], nextCursor: null });
-    expect(await h.controller.budget(h.request)).toMatchObject({ enabled: false, inferenceEnabled: false, billing: 'not_connected' });
+    expect(await h.controller.budget(h.request)).toMatchObject({
+      enabled: false,
+      inferenceEnabled: false,
+      billing: 'not_connected',
+    });
   });
 
   it('cancel/retry exigen revisión esperada y responden STATE_CONFLICT ante otra revisión', async () => {
@@ -297,10 +401,20 @@ describe('investigaciones', () => {
       run: { id: string; revision: number };
     };
     const id = started.run.id;
-    expect(await code(h.controller.cancel(h.request, id, {}))).toBe('VALIDATION_FAILED:expectedRevision');
-    expect(await code(h.controller.cancel(h.request, id, { expectedRevision: started.run.revision + 5 }))).toBe('STATE_CONFLICT');
-    expect(await code(h.controller.retry(h.request, id, { expectedRevision: started.run.revision }))).toBe('STATE_CONFLICT');
-    const cancelled = (await h.controller.cancel(h.request, id, { expectedRevision: started.run.revision })) as {
+    expect(await code(h.controller.cancel(h.request, id, {}))).toBe(
+      'VALIDATION_FAILED:expectedRevision',
+    );
+    expect(
+      await code(
+        h.controller.cancel(h.request, id, { expectedRevision: started.run.revision + 5 }),
+      ),
+    ).toBe('STATE_CONFLICT');
+    expect(
+      await code(h.controller.retry(h.request, id, { expectedRevision: started.run.revision })),
+    ).toBe('STATE_CONFLICT');
+    const cancelled = (await h.controller.cancel(h.request, id, {
+      expectedRevision: started.run.revision,
+    })) as {
       run: { status: string };
     };
     expect(cancelled.run.status).toBe('cancelled');
@@ -319,12 +433,22 @@ describe('investigaciones', () => {
     };
     expect(page.items).toHaveLength(2);
     expect(page.nextCursor).not.toBeNull();
-    const rest = (await h.controller.list(h.request, { cursor: page.nextCursor! })) as { items: unknown[] };
+    const rest = (await h.controller.list(h.request, { cursor: page.nextCursor! })) as {
+      items: unknown[];
+    };
     expect(rest.items).toHaveLength(1);
-    expect(await code(h.controller.list(h.request, { status: 'nope' }))).toBe('VALIDATION_FAILED:status');
-    expect(await code(h.controller.list(h.request, { pageSize: '500' }))).toBe('VALIDATION_FAILED:pageSize');
-    expect(await code(h.controller.list(h.request, { cursor: '%%%' }))).toBe('VALIDATION_FAILED:cursor');
-    expect(await code(h.controller.digest(h.request, { from: '2026-11-01', to: '2026-12-31' }))).toBe('VALIDATION_FAILED:to');
+    expect(await code(h.controller.list(h.request, { status: 'nope' }))).toBe(
+      'VALIDATION_FAILED:status',
+    );
+    expect(await code(h.controller.list(h.request, { pageSize: '500' }))).toBe(
+      'VALIDATION_FAILED:pageSize',
+    );
+    expect(await code(h.controller.list(h.request, { cursor: '%%%' }))).toBe(
+      'VALIDATION_FAILED:cursor',
+    );
+    expect(
+      await code(h.controller.digest(h.request, { from: '2026-11-01', to: '2026-12-31' })),
+    ).toBe('VALIDATION_FAILED:to');
   });
 
   it('cursor y máscara', () => {
@@ -338,7 +462,9 @@ describe('investigaciones', () => {
 
 describe('estado actual de la alerta revisada', () => {
   it('lista y expediente traen `alert` del modelo de lectura del SOC, enmascarado y al día', async () => {
-    const h = harness({ capabilities: ['investigations.read', 'investigations.run', 'alerts.read'] });
+    const h = harness({
+      capabilities: ['investigations.read', 'investigations.run', 'alerts.read'],
+    });
     const alert = putAlert(h.soc);
     const started = (await h.controller.start(h.request, { alertId: alert.id })) as {
       run: { id: string; alert: unknown };
@@ -368,7 +494,9 @@ describe('estado actual de la alerta revisada', () => {
       incidentId: null,
       incidentByAnalyst: false,
     });
-    const detail = (await h.controller.get(h.request, started.run.id)) as { run: { alert: { status: string } } };
+    const detail = (await h.controller.get(h.request, started.run.id)) as {
+      run: { alert: { status: string } };
+    };
     expect(detail.run.alert.status).toBe('closed');
     expect(JSON.stringify(page)).not.toContain(SUBJECT);
   });
@@ -376,7 +504,9 @@ describe('estado actual de la alerta revisada', () => {
   it('sin alerts.read no se lee la alerta: `alert` es null (sin dato)', async () => {
     const h = harness({ capabilities: ['investigations.read', 'investigations.run'] });
     const alert = putAlert(h.soc);
-    const started = (await h.controller.start(h.request, { alertId: alert.id })) as { run: { id: string; alert: unknown } };
+    const started = (await h.controller.start(h.request, { alertId: alert.id })) as {
+      run: { id: string; alert: unknown };
+    };
     expect(started.run.alert).toBeNull();
     const page = (await h.controller.list(h.request, {})) as { items: Array<{ alert: unknown }> };
     expect(page.items[0]!.alert).toBeNull();
@@ -388,10 +518,14 @@ describe('GET /activity', () => {
     const none = harness({ capabilities: ['alerts.read'] });
     expect(await code(none.controller.activity(none.request))).toBe('RESOURCE_UNAVAILABLE');
     const unpublished = harness({ capabilities: ['investigations.read'], withAnalyst: false });
-    expect(await code(unpublished.controller.activity(unpublished.request))).toBe('RESOURCE_UNAVAILABLE');
+    expect(await code(unpublished.controller.activity(unpublished.request))).toBe(
+      'RESOURCE_UNAVAILABLE',
+    );
     // La ruta literal no se confunde con un expediente.
     const reader = harness({ capabilities: ['investigations.read'] });
-    expect(await code(reader.controller.get(reader.request, 'activity'))).toBe('RESOURCE_UNAVAILABLE');
+    expect(await code(reader.controller.get(reader.request, 'activity'))).toBe(
+      'RESOURCE_UNAVAILABLE',
+    );
   });
 
   it('vacío: ceros contados, sin dato donde no hay medida y feed vacío', async () => {
@@ -410,11 +544,24 @@ describe('GET /activity', () => {
       lastErrorCode: null,
       scope: 'process',
     });
-    expect(view['queue']).toEqual({ queued: 0, running: 0, oldestQueuedAt: null, byPriority: { P1: 0, P2: 0, P3: 0, P4: 0 } });
-    expect(view['today']).toMatchObject({ boundary: 'America/Lima', runs: 0, failed: 0, estimatedMicroUsd: null });
+    expect(view['queue']).toEqual({
+      queued: 0,
+      running: 0,
+      oldestQueuedAt: null,
+      byPriority: { P1: 0, P2: 0, P3: 0, P4: 0 },
+    });
+    expect(view['today']).toMatchObject({
+      boundary: 'America/Lima',
+      runs: 0,
+      failed: 0,
+      estimatedMicroUsd: null,
+    });
     // Día de Lima: empieza a las 05:00 UTC.
     expect(view['today'].from).toMatch(/T05:00:00\.000Z$/u);
-    expect(view['backlog']).toEqual({ openAlertsWithoutCaseFile: 0, openIncidentsWithoutCaseFile: 0 });
+    expect(view['backlog']).toEqual({
+      openAlertsWithoutCaseFile: 0,
+      openIncidentsWithoutCaseFile: 0,
+    });
     expect(view['feed']).toEqual([]);
   });
 
@@ -448,12 +595,30 @@ describe('GET /activity', () => {
       inference: 'none',
       actions: [
         { kind: 'escalate', reason: 'ESCALATE_CORRELATED_P1' },
-        { kind: 'request_review', reason: 'REVIEW_STATE_CHANGE_NOTICE', urgency: 'immediate', groupKey: 'g' },
+        {
+          kind: 'request_review',
+          reason: 'REVIEW_STATE_CHANGE_NOTICE',
+          urgency: 'immediate',
+          groupKey: 'g',
+        },
       ],
     });
-    await h.store.markAction(lease, 'escalate', { at: NOW, state: 'executed', ref: { kind: 'incident', id: 'inc-1' } });
-    await h.store.appendEvent(lease, { at: NOW, stage: 'acting', kind: 'completed', detail: { action: 'escalate', incident: 'created' } });
-    await h.store.markAction(lease, 'request_review', { at: NOW, state: 'executed', ref: { kind: 'notification', id: 'n-1' } });
+    await h.store.markAction(lease, 'escalate', {
+      at: NOW,
+      state: 'executed',
+      ref: { kind: 'incident', id: 'inc-1' },
+    });
+    await h.store.appendEvent(lease, {
+      at: NOW,
+      stage: 'acting',
+      kind: 'completed',
+      detail: { action: 'escalate', incident: 'created' },
+    });
+    await h.store.markAction(lease, 'request_review', {
+      at: NOW,
+      state: 'executed',
+      ref: { kind: 'notification', id: 'n-1' },
+    });
     await h.store.finish(lease, { at: NOW, status: 'completed', result: null, inference: 'none' });
 
     const view = (await h.controller.activity(h.request)) as Record<string, any>;
@@ -474,8 +639,15 @@ describe('GET /activity', () => {
     });
     // La alerta cubierta por `alert:<id>` no cuenta; la del pedido manual sí (sin trabajo del sistema).
     expect(view['backlog'].openAlertsWithoutCaseFile).toBe(1);
-    const kinds = (view['feed'] as Array<Record<string, unknown>>).map((item) => `${item['kind']}:${item['actionKind'] ?? item['status'] ?? ''}`);
-    expect(kinds).toEqual(['run_finished:completed', 'action:request_review', 'action:escalate', 'run_started:']);
+    const kinds = (view['feed'] as Array<Record<string, unknown>>).map(
+      (item) => `${item['kind']}:${item['actionKind'] ?? item['status'] ?? ''}`,
+    );
+    expect(kinds).toEqual([
+      'run_finished:completed',
+      'action:request_review',
+      'action:escalate',
+      'run_started:',
+    ]);
     const escalation = (view['feed'] as Array<Record<string, unknown>>)[2]!;
     expect(escalation).toMatchObject({
       jobId: job.id,

@@ -2,11 +2,11 @@
 
 El manager usa grupos separados por sistema operativo. Cada grupo etiqueta los eventos del endpoint para que las alertas se puedan filtrar e investigar por plataforma. La lectura del archivo de eventos JSONL sigue configurada localmente por el instalador de Ferrispector; estos grupos no agregan una segunda fuente de logs.
 
-| Grupo | Sistema | Etiquetas |
-| --- | --- | --- |
+| Grupo         | Sistema | Etiquetas                                              |
+| ------------- | ------- | ------------------------------------------------------ |
 | `dlp-windows` | Windows | `qapaq_dlp=ferrispector`, `qapaq_dlp_platform=windows` |
-| `dlp-linux` | Linux | `qapaq_dlp=ferrispector`, `qapaq_dlp_platform=linux` |
-| `dlp-macos` | macOS | `qapaq_dlp=ferrispector`, `qapaq_dlp_platform=macos` |
+| `dlp-linux`   | Linux   | `qapaq_dlp=ferrispector`, `qapaq_dlp_platform=linux`   |
+| `dlp-macos`   | macOS   | `qapaq_dlp=ferrispector`, `qapaq_dlp_platform=macos`   |
 
 ## Inscripción y asignación
 

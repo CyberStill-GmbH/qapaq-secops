@@ -123,7 +123,11 @@ function serviceModel(spec: IntegrationSpec, data: PlatformData): ServiceModel {
         emphasis: agents.disconnected > 0 ? 'warning' : undefined,
       });
     } else if (overview && overview.monitoringAccess !== 'ok') {
-      metrics.push({ label: 'Agentes', value: 'Sin permiso', hint: 'Tu rol no puede ver los agentes' });
+      metrics.push({
+        label: 'Agentes',
+        value: 'Sin permiso',
+        hint: 'Tu rol no puede ver los agentes',
+      });
     }
     if (overview?.siem) {
       metrics.push({ label: 'Alertas 24 h', value: formatNumber(overview.siem.total24h) });
@@ -287,18 +291,20 @@ export function ServiceCard({
           </EuiText>
         )}
       </div>
-      {compact && model.critical24h !== undefined && (spec.id === 'wazuh' || isProvider(spec.id)) && (
-        <a
-          className="qapaqService__critical"
-          data-zero={model.critical24h === 0}
-          href={levelBandHref(basePath, 'critical', spec.id === 'wazuh' ? undefined : spec.id)}
-          aria-label={`${spec.name}: ${model.critical24h} eventos críticos (nivel 12 o más) en 24 horas. Ver los eventos`}
-        >
-          {model.critical24h === 0
-            ? 'Sin eventos críticos en 24 h'
-            : `${formatNumber(model.critical24h)} ${model.critical24h === 1 ? 'evento crítico' : 'eventos críticos'} en 24 h →`}
-        </a>
-      )}
+      {compact &&
+        model.critical24h !== undefined &&
+        (spec.id === 'wazuh' || isProvider(spec.id)) && (
+          <a
+            className="qapaqService__critical"
+            data-zero={model.critical24h === 0}
+            href={levelBandHref(basePath, 'critical', spec.id === 'wazuh' ? undefined : spec.id)}
+            aria-label={`${spec.name}: ${model.critical24h} eventos críticos (nivel 12 o más) en 24 horas. Ver los eventos`}
+          >
+            {model.critical24h === 0
+              ? 'Sin eventos críticos en 24 h'
+              : `${formatNumber(model.critical24h)} ${model.critical24h === 1 ? 'evento crítico' : 'eventos críticos'} en 24 h →`}
+          </a>
+        )}
       <MetricList metrics={metrics} />
       {hasAttention && (
         <div ref={attentionRef}>

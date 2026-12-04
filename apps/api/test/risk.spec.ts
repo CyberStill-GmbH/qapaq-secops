@@ -112,8 +112,35 @@ function fakeCorrelator(request: { url?: string; headers: Record<string, unknown
       activeSuppressions: 0,
       cdbListName: 'qapaq-correlator-fp-allowlist',
       proposals: [
-        { id: 'rsup_1', kind: 'allowlist', ruleId: '101501', entityKey: 'ip:203.0.113.9', falsePositives: 3, truePositives: 0, ratio: 1, suppression: 'proposed', protected: false, reason: 'x', highestPriority: 'P3', thresholdAt: 'now' },
-        { id: 'rsup_2', kind: 'demote', ruleId: '5712', entityKey: '', falsePositives: 4, truePositives: 0, ratio: 1, entities: 3, suppression: 'none', protected: false, reason: 'y', highestPriority: 'P4', thresholdAt: 'now' },
+        {
+          id: 'rsup_1',
+          kind: 'allowlist',
+          ruleId: '101501',
+          entityKey: 'ip:203.0.113.9',
+          falsePositives: 3,
+          truePositives: 0,
+          ratio: 1,
+          suppression: 'proposed',
+          protected: false,
+          reason: 'x',
+          highestPriority: 'P3',
+          thresholdAt: 'now',
+        },
+        {
+          id: 'rsup_2',
+          kind: 'demote',
+          ruleId: '5712',
+          entityKey: '',
+          falsePositives: 4,
+          truePositives: 0,
+          ratio: 1,
+          entities: 3,
+          suppression: 'none',
+          protected: false,
+          reason: 'y',
+          highestPriority: 'P4',
+          thresholdAt: 'now',
+        },
       ],
     };
   if (url.pathname === '/v1/candidates')
@@ -344,7 +371,11 @@ describe('cola de atención y propuestas de feedback', () => {
     expect(response.statusCode).toBe(200);
     const body = JSON.parse(response.body);
     expect(body.proposals).toHaveLength(2);
-    expect(body.proposals[0]).toMatchObject({ kind: 'allowlist', ruleId: '101501', falsePositives: 3 });
+    expect(body.proposals[0]).toMatchObject({
+      kind: 'allowlist',
+      ruleId: '101501',
+      falsePositives: 3,
+    });
     expect(body.proposals[0].entity.ref).toMatch(/^ent_/u);
     expect(body.proposals[0].entityKey).toBeUndefined();
     expect(body.proposals[1].entity).toBeNull();

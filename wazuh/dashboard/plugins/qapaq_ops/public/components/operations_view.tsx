@@ -185,7 +185,13 @@ const SOURCE_ID_LABEL: Readonly<Record<string, string>> = {
   'wazuh-agents': 'Agentes Wazuh',
 };
 
-const VERDICT_ORDER: readonly SourceVerdict[] = ['failing', 'degraded', 'unknown', 'quiet', 'healthy'];
+const VERDICT_ORDER: readonly SourceVerdict[] = [
+  'failing',
+  'degraded',
+  'unknown',
+  'quiet',
+  'healthy',
+];
 
 /** Sección `sources` (docs/20): conteo por veredicto y los problemas abiertos por fuente. */
 export function SourcesHealthPanel({
@@ -197,7 +203,11 @@ export function SourcesHealthPanel({
     (item) => item.verdict === 'failing' || item.verdict === 'degraded',
   );
   return (
-    <SectionPanel title="Salud por fuente" status={section.status} reasons={section.degradedReasons}>
+    <SectionPanel
+      title="Salud por fuente"
+      status={section.status}
+      reasons={section.degradedReasons}
+    >
       <p className="qapaqHealth__counts">
         {VERDICT_ORDER.map((verdict) => (
           <span key={verdict} className="qapaqHealth__count">
@@ -212,8 +222,11 @@ export function SourcesHealthPanel({
         <ul className="qapaqList" aria-label="Fuentes con problemas">
           {problems.map((item) => (
             <li key={item.id}>
-              <strong>{SOURCE_ID_LABEL[item.id] ?? item.id}</strong> · {SOURCE_VERDICT_LABEL[item.verdict as SourceVerdict] ?? item.verdict}
-              {item.reasons.length > 0 ? ` · ${item.reasons.map(verdictReasonLabel).join('; ')}` : ''}
+              <strong>{SOURCE_ID_LABEL[item.id] ?? item.id}</strong> ·{' '}
+              {SOURCE_VERDICT_LABEL[item.verdict as SourceVerdict] ?? item.verdict}
+              {item.reasons.length > 0
+                ? ` · ${item.reasons.map(verdictReasonLabel).join('; ')}`
+                : ''}
             </li>
           ))}
         </ul>
@@ -268,7 +281,11 @@ export function operationsSummaryRows(data: OperationsHealth): OperationsSummary
       key: 'dispatch',
       title: 'Envío de avisos',
       tone: !soc.dispatcherRunning ? 'fail' : reasons.length > 0 ? 'warn' : 'ok',
-      label: !soc.dispatcherRunning ? 'Detenido' : reasons.length > 0 ? 'Con problemas' : 'Funciona',
+      label: !soc.dispatcherRunning
+        ? 'Detenido'
+        : reasons.length > 0
+          ? 'Con problemas'
+          : 'Funciona',
       detail:
         reasons.length > 0
           ? reasons.map((reason) => DEGRADED_REASON_LABEL[reason] ?? reason).join('. ')
@@ -371,246 +388,258 @@ function OperationsContent({ embedded, refreshKey }: { embedded: boolean; refres
               </p>
             </EuiText>
             <EuiSpacer size="s" />
-          <EuiFlexGrid columns={3} gutterSize="m" responsive>
-            <EuiFlexItem>
-              <SectionPanel title="Detección" status={data.sections.summary.status}>
-                <EuiDescriptionList
-                  type="responsiveColumn"
-                  compressed
-                  className="qapaqFacts"
-                  listItems={[
-                    {
-                      title: 'Última alerta',
-                      description: <Timestamp iso={data.sections.summary.lastAlertAt} />,
-                    },
-                    {
-                      title: 'Antigüedad',
-                      description: duration(data.sections.summary.alertFreshnessSeconds),
-                    },
-                    {
-                      title: 'Cobertura por fuente',
-                      description:
-                        data.sections.summary.sourceCoverage === 'NO_DATA'
-                          ? 'Sin medición disponible'
-                          : (OPERATIONS_STATUS_LABEL[
-                              data.sections.summary.sourceCoverage as OperationsStatus
-                            ] ?? data.sections.summary.sourceCoverage),
-                    },
-                  ]}
-                />
-              </SectionPanel>
-            </EuiFlexItem>
-            {data.sections.soc && (
+            <EuiFlexGrid columns={3} gutterSize="m" responsive>
               <EuiFlexItem>
-                <SectionPanel
-                  title="Operación SOC"
-                  status={data.sections.soc.status}
-                  reasons={data.sections.soc.degradedReasons}
-                >
+                <SectionPanel title="Detección" status={data.sections.summary.status}>
                   <EuiDescriptionList
                     type="responsiveColumn"
                     compressed
                     className="qapaqFacts"
                     listItems={[
                       {
-                        title: 'Despachador',
-                        description: data.sections.soc.dispatcherRunning ? 'En marcha' : 'Detenido',
+                        title: 'Última alerta',
+                        description: <Timestamp iso={data.sections.summary.lastAlertAt} />,
                       },
                       {
-                        title: 'Correlador',
-                        description: (() => {
-                          const correlator = data.sections.soc?.correlator;
-                          const state = describeCorrelatorHealth(correlator);
-                          return (
-                            <span>
-                              <HealthMark tone={state.tone} label={state.label} />
-                              {correlator?.lastFeedbackSuccess && (
-                                <>
-                                  <br />
-                                  Último éxito <Timestamp iso={correlator.lastFeedbackSuccess} />
-                                </>
-                              )}
-                            </span>
-                          );
-                        })(),
+                        title: 'Antigüedad',
+                        description: duration(data.sections.summary.alertFreshnessSeconds),
                       },
                       {
-                        title: 'Cobertura de fuentes',
-                        description: (() => {
-                          const state = describeSourceCoverage(
-                            data.sections.soc?.correlator?.coverage,
-                          );
-                          return (
-                            <span>
-                              <HealthMark tone={state.tone} label={state.label} />
-                              {state.details.map((detail) => (
-                                <React.Fragment key={detail}>
-                                  <br />
-                                  {detail}
-                                </React.Fragment>
-                              ))}
-                            </span>
-                          );
-                        })(),
-                      },
-                      {
-                        title: 'Cola de envío de avisos',
-                        description: (
-                          <span className="qapaqTabular">
-                            {formatOutboxQueueSummary(data.sections.soc.outbox)}
-                          </span>
-                        ),
-                      },
-                      {
-                        title: 'Canal rápido de Wazuh',
-                        description: data.sections.soc.wazuhPushInbox
-                          ? `${data.sections.soc.wazuhPushInbox.counts.pending} pendientes · ${data.sections.soc.wazuhPushInbox.counts.processing} en curso · ${data.sections.soc.wazuhPushInbox.counts['failed-terminal']} terminales · más antigua ${duration(data.sections.soc.wazuhPushInbox.oldestUnresolvedAgeSeconds)}`
-                          : 'No configurada',
-                      },
-                      ...(data.sections.soc.wazuhPushInbox
-                        ? [
-                            {
-                              title: `Canal rápido: fallos definitivos (${data.sections.soc.wazuhPushInbox.terminalWindowHours} h)`,
-                              description: (
-                                <>
-                                  {data.sections.soc.wazuhPushInbox.terminalFailuresRecent} fallidas
-                                  · {data.sections.soc.wazuhPushInbox.expiredProcessing} atascados · último éxito{' '}
-                                  {data.sections.soc.wazuhPushInbox.lastProcessedAt ? (
-                                    <Timestamp
-                                      iso={data.sections.soc.wazuhPushInbox.lastProcessedAt}
-                                    />
-                                  ) : (
-                                    'Sin dato'
-                                  )}
-                                </>
-                              ),
-                            },
-                            {
-                              title: `Wazuh → recepción en QAPAQ (${data.sections.soc.wazuhPushInbox.sourceToReceiptMs.windowHours} h)`,
-                              description: (() => {
-                                const latency = data.sections.soc.wazuhPushInbox?.sourceToReceiptMs;
-                                if (!latency || latency.sampleCount === 0 || latency.p95 === null) {
-                                  return 'Sin muestras válidas en la ventana';
-                                }
-                                return `p50 ${Math.round(latency.p50 ?? 0)} ms · p95 ${Math.round(latency.p95)} ms · p99 ${Math.round(latency.p99 ?? latency.p95)} ms · ${latency.sampleCount} muestras${latency.clockSkewSamples > 0 ? ` · ${latency.clockSkewSamples} excluidas por reloj` : ''}${latency.sampleCapReached ? ' · limitada a 10 000 eventos' : ''}`;
-                              })(),
-                            },
-                            {
-                              title: `Recepción → procesado (${data.sections.soc.wazuhPushInbox.receiptToHandlerMs.windowHours} h)`,
-                              description: (() => {
-                                const latency =
-                                  data.sections.soc.wazuhPushInbox?.receiptToHandlerMs;
-                                if (!latency || latency.sampleCount === 0 || latency.p95 === null) {
-                                  return 'Sin muestras completadas';
-                                }
-                                return formatLatencySummary(
-                                  latency.p50,
-                                  latency.p95,
-                                  latency.p99,
-                                  latency.sampleCount,
-                                );
-                              })(),
-                            },
-                          ]
-                        : []),
-                      {
-                        title: `Notificaciones (${data.sections.soc.notifications.windowHours} h)`,
+                        title: 'Cobertura por fuente',
                         description:
-                          Object.keys(data.sections.soc.notifications.byStatus).length === 0
-                            ? 'Ninguna'
-                            : Object.entries(data.sections.soc.notifications.byStatus)
-                                .map(
-                                  ([status, count]) =>
-                                    `${NOTIFICATION_STATUS_LABEL[status as NotificationStatus] ?? status}: ${count}`,
-                                )
-                                .join(' · '),
+                          data.sections.summary.sourceCoverage === 'NO_DATA'
+                            ? 'Sin medición disponible'
+                            : (OPERATIONS_STATUS_LABEL[
+                                data.sections.summary.sourceCoverage as OperationsStatus
+                              ] ?? data.sections.summary.sourceCoverage),
                       },
-                      {
-                        title: `Cola de envío → aceptado por el canal (${data.sections.soc.outboxToProviderAcceptanceMs.windowHours} h)`,
-                        description: (() => {
-                          const latency = data.sections.soc.outboxToProviderAcceptanceMs;
-                          if (latency.status === 'NO_DATA' || latency.sampleCount === 0) {
+                    ]}
+                  />
+                </SectionPanel>
+              </EuiFlexItem>
+              {data.sections.soc && (
+                <EuiFlexItem>
+                  <SectionPanel
+                    title="Operación SOC"
+                    status={data.sections.soc.status}
+                    reasons={data.sections.soc.degradedReasons}
+                  >
+                    <EuiDescriptionList
+                      type="responsiveColumn"
+                      compressed
+                      className="qapaqFacts"
+                      listItems={[
+                        {
+                          title: 'Despachador',
+                          description: data.sections.soc.dispatcherRunning
+                            ? 'En marcha'
+                            : 'Detenido',
+                        },
+                        {
+                          title: 'Correlador',
+                          description: (() => {
+                            const correlator = data.sections.soc?.correlator;
+                            const state = describeCorrelatorHealth(correlator);
                             return (
                               <span>
-                                Sin avisos aceptados por el canal en la ventana. «Aceptado» significa
-                                que el canal recibió el aviso, no que alguien lo leyó.
+                                <HealthMark tone={state.tone} label={state.label} />
+                                {correlator?.lastFeedbackSuccess && (
+                                  <>
+                                    <br />
+                                    Último éxito <Timestamp iso={correlator.lastFeedbackSuccess} />
+                                  </>
+                                )}
                               </span>
                             );
-                          }
-                          return (
-                            <span>
-                              p50 {latency.p50 ?? '—'} ms · p95 {latency.p95 ?? '—'} ms · p99{' '}
-                              {latency.p99 ?? '—'} ms · {latency.sampleCount} muestras
-                              {latency.excludedClockSkewCount > 0
-                                ? ` · ${latency.excludedClockSkewCount} excluidas por reloj`
-                                : ''}
-                              {latency.sampleCapReached
-                                ? ' · ventana limitada a 10 000 mensajes'
-                                : ''}
-                              <br />
-                              «Aceptado» significa que el canal recibió el aviso, no que alguien lo
-                              leyó.
+                          })(),
+                        },
+                        {
+                          title: 'Cobertura de fuentes',
+                          description: (() => {
+                            const state = describeSourceCoverage(
+                              data.sections.soc?.correlator?.coverage,
+                            );
+                            return (
+                              <span>
+                                <HealthMark tone={state.tone} label={state.label} />
+                                {state.details.map((detail) => (
+                                  <React.Fragment key={detail}>
+                                    <br />
+                                    {detail}
+                                  </React.Fragment>
+                                ))}
+                              </span>
+                            );
+                          })(),
+                        },
+                        {
+                          title: 'Cola de envío de avisos',
+                          description: (
+                            <span className="qapaqTabular">
+                              {formatOutboxQueueSummary(data.sections.soc.outbox)}
                             </span>
-                          );
-                        })(),
-                      },
-                      {
-                        title: 'Persistencia',
-                        description:
-                          data.sections.soc.persistence === 'postgres'
-                            ? 'PostgreSQL'
-                            : 'En memoria',
-                      },
-                    ]}
-                  />
-                </SectionPanel>
-              </EuiFlexItem>
-            )}
-            {data.sections.sources && !embedded && (
-              <EuiFlexItem>
-                <SourcesHealthPanel section={data.sections.sources} />
-              </EuiFlexItem>
-            )}
-            {data.sections.platform && (
-              <EuiFlexItem>
-                <SectionPanel
-                  title="Plataforma"
-                  status={data.sections.platform.status}
-                  reasons={data.sections.platform.degradedReasons}
-                >
-                  <EuiDescriptionList
-                    type="responsiveColumn"
-                    compressed
-                    className="qapaqFacts"
-                    listItems={[
-                      {
-                        title: 'Base de datos',
-                        description:
-                          data.sections.platform.databaseLatencyMs === null
-                            ? 'Sin respuesta'
-                            : `${data.sections.platform.databaseLatencyMs} ms`,
-                      },
-                      {
-                        title: 'Activo desde hace',
-                        description: duration(data.sections.platform.uptimeSeconds),
-                      },
-                      {
-                        title: 'Memoria',
-                        description:
-                          data.sections.platform.memoryRssMb === null
-                            ? 'Sin dato'
-                            : `${data.sections.platform.memoryRssMb} MB`,
-                      },
-                      {
-                        title: 'Runtime',
-                        description: data.sections.platform.nodeVersion ?? 'Sin dato',
-                      },
-                    ]}
-                  />
-                </SectionPanel>
-              </EuiFlexItem>
-            )}
-          </EuiFlexGrid>
+                          ),
+                        },
+                        {
+                          title: 'Canal rápido de Wazuh',
+                          description: data.sections.soc.wazuhPushInbox
+                            ? `${data.sections.soc.wazuhPushInbox.counts.pending} pendientes · ${data.sections.soc.wazuhPushInbox.counts.processing} en curso · ${data.sections.soc.wazuhPushInbox.counts['failed-terminal']} terminales · más antigua ${duration(data.sections.soc.wazuhPushInbox.oldestUnresolvedAgeSeconds)}`
+                            : 'No configurada',
+                        },
+                        ...(data.sections.soc.wazuhPushInbox
+                          ? [
+                              {
+                                title: `Canal rápido: fallos definitivos (${data.sections.soc.wazuhPushInbox.terminalWindowHours} h)`,
+                                description: (
+                                  <>
+                                    {data.sections.soc.wazuhPushInbox.terminalFailuresRecent}{' '}
+                                    fallidas · {data.sections.soc.wazuhPushInbox.expiredProcessing}{' '}
+                                    atascados · último éxito{' '}
+                                    {data.sections.soc.wazuhPushInbox.lastProcessedAt ? (
+                                      <Timestamp
+                                        iso={data.sections.soc.wazuhPushInbox.lastProcessedAt}
+                                      />
+                                    ) : (
+                                      'Sin dato'
+                                    )}
+                                  </>
+                                ),
+                              },
+                              {
+                                title: `Wazuh → recepción en QAPAQ (${data.sections.soc.wazuhPushInbox.sourceToReceiptMs.windowHours} h)`,
+                                description: (() => {
+                                  const latency =
+                                    data.sections.soc.wazuhPushInbox?.sourceToReceiptMs;
+                                  if (
+                                    !latency ||
+                                    latency.sampleCount === 0 ||
+                                    latency.p95 === null
+                                  ) {
+                                    return 'Sin muestras válidas en la ventana';
+                                  }
+                                  return `p50 ${Math.round(latency.p50 ?? 0)} ms · p95 ${Math.round(latency.p95)} ms · p99 ${Math.round(latency.p99 ?? latency.p95)} ms · ${latency.sampleCount} muestras${latency.clockSkewSamples > 0 ? ` · ${latency.clockSkewSamples} excluidas por reloj` : ''}${latency.sampleCapReached ? ' · limitada a 10 000 eventos' : ''}`;
+                                })(),
+                              },
+                              {
+                                title: `Recepción → procesado (${data.sections.soc.wazuhPushInbox.receiptToHandlerMs.windowHours} h)`,
+                                description: (() => {
+                                  const latency =
+                                    data.sections.soc.wazuhPushInbox?.receiptToHandlerMs;
+                                  if (
+                                    !latency ||
+                                    latency.sampleCount === 0 ||
+                                    latency.p95 === null
+                                  ) {
+                                    return 'Sin muestras completadas';
+                                  }
+                                  return formatLatencySummary(
+                                    latency.p50,
+                                    latency.p95,
+                                    latency.p99,
+                                    latency.sampleCount,
+                                  );
+                                })(),
+                              },
+                            ]
+                          : []),
+                        {
+                          title: `Notificaciones (${data.sections.soc.notifications.windowHours} h)`,
+                          description:
+                            Object.keys(data.sections.soc.notifications.byStatus).length === 0
+                              ? 'Ninguna'
+                              : Object.entries(data.sections.soc.notifications.byStatus)
+                                  .map(
+                                    ([status, count]) =>
+                                      `${NOTIFICATION_STATUS_LABEL[status as NotificationStatus] ?? status}: ${count}`,
+                                  )
+                                  .join(' · '),
+                        },
+                        {
+                          title: `Cola de envío → aceptado por el canal (${data.sections.soc.outboxToProviderAcceptanceMs.windowHours} h)`,
+                          description: (() => {
+                            const latency = data.sections.soc.outboxToProviderAcceptanceMs;
+                            if (latency.status === 'NO_DATA' || latency.sampleCount === 0) {
+                              return (
+                                <span>
+                                  Sin avisos aceptados por el canal en la ventana. «Aceptado»
+                                  significa que el canal recibió el aviso, no que alguien lo leyó.
+                                </span>
+                              );
+                            }
+                            return (
+                              <span>
+                                p50 {latency.p50 ?? '—'} ms · p95 {latency.p95 ?? '—'} ms · p99{' '}
+                                {latency.p99 ?? '—'} ms · {latency.sampleCount} muestras
+                                {latency.excludedClockSkewCount > 0
+                                  ? ` · ${latency.excludedClockSkewCount} excluidas por reloj`
+                                  : ''}
+                                {latency.sampleCapReached
+                                  ? ' · ventana limitada a 10 000 mensajes'
+                                  : ''}
+                                <br />
+                                «Aceptado» significa que el canal recibió el aviso, no que alguien
+                                lo leyó.
+                              </span>
+                            );
+                          })(),
+                        },
+                        {
+                          title: 'Persistencia',
+                          description:
+                            data.sections.soc.persistence === 'postgres'
+                              ? 'PostgreSQL'
+                              : 'En memoria',
+                        },
+                      ]}
+                    />
+                  </SectionPanel>
+                </EuiFlexItem>
+              )}
+              {data.sections.sources && !embedded && (
+                <EuiFlexItem>
+                  <SourcesHealthPanel section={data.sections.sources} />
+                </EuiFlexItem>
+              )}
+              {data.sections.platform && (
+                <EuiFlexItem>
+                  <SectionPanel
+                    title="Plataforma"
+                    status={data.sections.platform.status}
+                    reasons={data.sections.platform.degradedReasons}
+                  >
+                    <EuiDescriptionList
+                      type="responsiveColumn"
+                      compressed
+                      className="qapaqFacts"
+                      listItems={[
+                        {
+                          title: 'Base de datos',
+                          description:
+                            data.sections.platform.databaseLatencyMs === null
+                              ? 'Sin respuesta'
+                              : `${data.sections.platform.databaseLatencyMs} ms`,
+                        },
+                        {
+                          title: 'Activo desde hace',
+                          description: duration(data.sections.platform.uptimeSeconds),
+                        },
+                        {
+                          title: 'Memoria',
+                          description:
+                            data.sections.platform.memoryRssMb === null
+                              ? 'Sin dato'
+                              : `${data.sections.platform.memoryRssMb} MB`,
+                        },
+                        {
+                          title: 'Runtime',
+                          description: data.sections.platform.nodeVersion ?? 'Sin dato',
+                        },
+                      ]}
+                    />
+                  </SectionPanel>
+                </EuiFlexItem>
+              )}
+            </EuiFlexGrid>
           </details>
         </>
       )}

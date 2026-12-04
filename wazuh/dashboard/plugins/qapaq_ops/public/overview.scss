@@ -1180,9 +1180,15 @@ a.qapaqKpi__chip {
   border-radius: $qapaqOvRadius;
   background: $ouiColorEmptyShade;
 
-  &--success { border-left-color: $ouiColorSuccess; }
-  &--primary { border-left-color: $ouiColorPrimary; }
-  &--warning { border-left-color: $ouiColorWarning; }
+  &--success {
+    border-left-color: $ouiColorSuccess;
+  }
+  &--primary {
+    border-left-color: $ouiColorPrimary;
+  }
+  &--warning {
+    border-left-color: $ouiColorWarning;
+  }
 
   h2 {
     margin: 0;
@@ -1216,10 +1222,18 @@ a.qapaqKpi__chip {
     background: $ouiColorMediumShade;
   }
 
-  &--success::before { background: $ouiColorSuccess; }
-  &--primary::before { background: $ouiColorPrimary; }
-  &--warning::before { background: $ouiColorWarning; }
-  &--danger::before { background: $ouiColorDanger; }
+  &--success::before {
+    background: $ouiColorSuccess;
+  }
+  &--primary::before {
+    background: $ouiColorPrimary;
+  }
+  &--warning::before {
+    background: $ouiColorWarning;
+  }
+  &--danger::before {
+    background: $ouiColorDanger;
+  }
 }
 
 .qapaqDlp__policyMeta,

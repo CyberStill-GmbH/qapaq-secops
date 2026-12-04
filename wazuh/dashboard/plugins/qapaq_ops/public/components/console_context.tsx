@@ -106,7 +106,10 @@ export function QapaqPage({
       >
         <EuiFlexItem grow>
           <EuiTitle size="m">
-            <h1 className={icon ? 'qapaqPage__titleWithIcon' : undefined}>{icon}{title}</h1>
+            <h1 className={icon ? 'qapaqPage__titleWithIcon' : undefined}>
+              {icon}
+              {title}
+            </h1>
           </EuiTitle>
           {description && (
             <EuiText size="s" color="subdued">

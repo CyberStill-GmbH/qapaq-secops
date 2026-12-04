@@ -47,9 +47,11 @@ describe('una sola escala de salud', () => {
       since: null,
     });
     expect(
-      sortPlatformSources([item('sophos', 'ok'), item('aws', 'failing'), item('canary', 'silent')]).map(
-        (entry) => entry.source,
-      ),
+      sortPlatformSources([
+        item('sophos', 'ok'),
+        item('aws', 'failing'),
+        item('canary', 'silent'),
+      ]).map((entry) => entry.source),
     ).toEqual(['aws', 'canary', 'sophos']);
   });
 

@@ -17,7 +17,10 @@ export class ViewErrorBoundary extends React.Component<
     return this.state.failed ? (
       <section className="qapaqRenderFailure" role="alert" lang="es-PE">
         <h2>No se pudo abrir esta vista</h2>
-        <p>La pantalla no terminó de cargar. Recarga la página; si vuelve a pasar, avisa a plataforma.</p>
+        <p>
+          La pantalla no terminó de cargar. Recarga la página; si vuelve a pasar, avisa a
+          plataforma.
+        </p>
         <button type="button" onClick={() => window.location.reload()}>
           Recargar página
         </button>

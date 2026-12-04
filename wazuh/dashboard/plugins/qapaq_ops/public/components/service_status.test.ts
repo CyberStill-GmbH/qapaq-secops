@@ -20,7 +20,11 @@ function overview(patch: Partial<OverviewResponse> = {}): OverviewResponse {
       missingPermissions: ['ActivityFeed.Read'],
       note: 'Pedir consentimiento',
     },
-    sharepoint: { state: 'disabled', missingPermissions: [], note: 'Permisos pendientes de validar.' },
+    sharepoint: {
+      state: 'disabled',
+      missingPermissions: [],
+      note: 'Permisos pendientes de validar.',
+    },
     activeDirectory: AUTO,
     cato: AUTO,
     sophos: AUTO,
@@ -115,25 +119,33 @@ describe('estado de servicios', () => {
         platformHealth: h,
       }) as OverviewResponse;
     expect(providerStatus('office365', o(health('ok')), NOW).label).toBe('Funciona');
-    expect(providerStatus('office365', o(health('failing', 'HTTP 503 del proveedor')), NOW)).toMatchObject({
+    expect(
+      providerStatus('office365', o(health('failing', 'HTTP 503 del proveedor')), NOW),
+    ).toMatchObject({
       tone: 'fail',
       label: 'Con problemas',
     });
     expect(
-      providerStatus('office365', o(health('failing', 'AF10001: permission set does not include')), NOW)
-        .label,
+      providerStatus(
+        'office365',
+        o(health('failing', 'AF10001: permission set does not include')),
+        NOW,
+      ).label,
     ).toBe('Requiere permiso');
     // Monitor atrasado («deshabilitado»/«silencioso») con eventos fluyendo: Operativo.
-    expect(providerStatus('office365', o(health('disabled', 'falta ActivityFeed.Read')), NOW).label).toBe(
-      'Funciona',
-    );
+    expect(
+      providerStatus('office365', o(health('disabled', 'falta ActivityFeed.Read')), NOW).label,
+    ).toBe('Funciona');
     expect(providerStatus('office365', o(health('silent')), NOW).label).toBe('Funciona');
     // Monitor con más de 2 h: deciden los datos.
     expect(
       providerStatus('office365', o(health('failing', 'x', '2026-11-04T10:00:00Z')), NOW).label,
     ).toBe('Funciona');
     // Sin eventos: el monitor manda.
-    const quiet = { ...o(health('disabled')), providers: { ...base.providers!, office365: stats(null) } };
+    const quiet = {
+      ...o(health('disabled')),
+      providers: { ...base.providers!, office365: stats(null) },
+    };
     expect(providerStatus('office365', quiet as OverviewResponse, NOW).label).toBe('Desactivada');
   });
 });

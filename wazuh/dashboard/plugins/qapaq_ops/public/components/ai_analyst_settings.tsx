@@ -138,14 +138,15 @@ function PriorityChecks({
 }
 
 /** Consecuencia de las opciones que actúan sobre alertas reales sin una persona. */
-export const AI_SETTINGS_RISK: Readonly<Partial<Record<AiSettingsAction | 'autonomous', string>>> = {
-  autonomous:
-    'Ejecuta por su cuenta las acciones permitidas sobre alertas reales, sin esperar a una persona.',
-  acknowledge:
-    'Cambia el estado de alertas reales: dejan de verse como nuevas aunque nadie las haya mirado.',
-  closeBenign:
-    'Cierra alertas reales sin revisión previa: una alerta mal clasificada sale de la cola abierta.',
-};
+export const AI_SETTINGS_RISK: Readonly<Partial<Record<AiSettingsAction | 'autonomous', string>>> =
+  {
+    autonomous:
+      'Ejecuta por su cuenta las acciones permitidas sobre alertas reales, sin esperar a una persona.',
+    acknowledge:
+      'Cambia el estado de alertas reales: dejan de verse como nuevas aunque nadie las haya mirado.',
+    closeBenign:
+      'Cierra alertas reales sin revisión previa: una alerta mal clasificada sale de la cola abierta.',
+  };
 
 /** Consecuencias de un cambio de riesgo, dichas sin rodeos antes de guardar. */
 export function AiSettingsConfirmBody({ risk }: { risk: AiSettingsRisk }) {
@@ -164,7 +165,9 @@ export function AiSettingsConfirmBody({ risk }: { risk: AiSettingsRisk }) {
       {risk.overBudget && (
         <>
           <p>
-            <strong>Vas a permitir que la IA continúe tras agotar el techo diario.</strong> Se autorizan hasta US$100 adicionales por día; el sistema detiene nuevas llamadas al alcanzar ese límite y registra el cambio en auditoría.
+            <strong>Vas a permitir que la IA continúe tras agotar el techo diario.</strong> Se
+            autorizan hasta US$100 adicionales por día; el sistema detiene nuevas llamadas al
+            alcanzar ese límite y registra el cambio en auditoría.
           </p>
           <p>Solo el administrador puede habilitarlo. Puedes apagarlo en esta misma pantalla.</p>
         </>
@@ -215,7 +218,10 @@ export function AiSettingsSummary({ saved }: { saved: AnalystSettings }) {
           : `IA con techo de ${microUsdAmount(ceiling) ?? 'sin dato'} al día`}
       </span>
       {saved.mode === 'autonomous' && (
-        <span className="qapaqAiSetSummary__chip" data-tone={autonomousActions.length > 0 ? 'risk' : 'neutral'}>
+        <span
+          className="qapaqAiSetSummary__chip"
+          data-tone={autonomousActions.length > 0 ? 'risk' : 'neutral'}
+        >
           {autonomousActions.length > 0
             ? `Actúa solo: ${autonomousActions.join(', ').toLowerCase()}`
             : 'Sin acciones autónomas activas'}
@@ -282,16 +288,15 @@ export function AiSettingsForm({
       ? AI_SETTINGS_LIMITS.dailyCeilingMicroUsdMax
       : Math.min(AI_SETTINGS_LIMITS.dailyCeilingMicroUsdMax, deploymentCeilingMicroUsd ?? 0);
   const storedCeiling = saved.budget.dailyCeilingMicroUsd;
-  const storedCeilingWillBeLowered =
-    storedCeiling !== null && storedCeiling > applicableCeiling;
+  const storedCeilingWillBeLowered = storedCeiling !== null && storedCeiling > applicableCeiling;
   const dailyCeilingHelp =
     deploymentCeilingMicroUsd === null
       ? 'La IA por inferencia está desactivada en este despliegue. No puedes activar un techo aquí; al guardar otros ajustes, el techo se guardará apagado.'
       : deploymentCeilingMicroUsd === 0
         ? 'Este despliegue no permite gasto en IA. No puedes activar un techo aquí; al guardar otros ajustes, el techo se guardará apagado.'
-      : deploymentCeilingMicroUsd === undefined
-        ? 'Máximo general: US$ 1.000 al día. Esta versión del servicio no informó el límite propio del despliegue.'
-        : `Máximo general: US$ 1.000 al día. Límite de este despliegue: ${microUsdAmount(deploymentCeilingMicroUsd)} al día.`;
+        : deploymentCeilingMicroUsd === undefined
+          ? 'Máximo general: US$ 1.000 al día. Esta versión del servicio no informó el límite propio del despliegue.'
+          : `Máximo general: US$ 1.000 al día. Límite de este despliegue: ${microUsdAmount(deploymentCeilingMicroUsd)} al día.`;
   const hasErrors = Object.keys(errors).length > 0;
   const remaining = AI_SETTINGS_LIMITS.instructionsMax - draft.instructions.length;
 
@@ -542,7 +547,10 @@ export function AiSettingsForm({
             size="s"
             title={`El techo guardado supera el máximo actual (${microUsdAmount(applicableCeiling)}).`}
           >
-            <p>El formulario lo ajustó al límite permitido. Si guardas cambios, se guardará el techo menor.</p>
+            <p>
+              El formulario lo ajustó al límite permitido. Si guardas cambios, se guardará el techo
+              menor.
+            </p>
           </EuiCallOut>
         )}
         <EuiSwitch
@@ -563,7 +571,11 @@ export function AiSettingsForm({
               inputMode="decimal"
               placeholder="2,50"
               value={draft.dailyCeilingUsd}
-              disabled={inferenceFieldsOff || inferenceDisabledByDeployment || deploymentCeilingMicroUsd === 0}
+              disabled={
+                inferenceFieldsOff ||
+                inferenceDisabledByDeployment ||
+                deploymentCeilingMicroUsd === 0
+              }
               isInvalid={Boolean(errors['budget.dailyCeilingMicroUsd'])}
               onChange={(event) => onChange({ dailyCeilingUsd: event.target.value })}
             />
@@ -600,7 +612,8 @@ export function AiSettingsForm({
           onChange={(event) => onChange({ overBudgetEnabled: event.target.checked })}
         />
         <p className="qapaqCellMeta">
-          Si lo activas, los análisis automáticos pueden continuar hasta gastar ese adicional. Se requiere confirmación y queda auditado.
+          Si lo activas, los análisis automáticos pueden continuar hasta gastar ese adicional. Se
+          requiere confirmación y queda auditado.
         </p>
       </Group>
 
@@ -749,7 +762,9 @@ export function AiSettingsTab({ onSaved }: { onSaved?: () => void }) {
   const [saved, setSaved] = useState<AnalystSettings | null>(null);
   const [canConfigure, setCanConfigure] = useState(false);
   const [deploymentEnabled, setDeploymentEnabled] = useState<boolean | null>(null);
-  const [deploymentCeilingMicroUsd, setDeploymentCeilingMicroUsd] = useState<number | null | undefined>();
+  const [deploymentCeilingMicroUsd, setDeploymentCeilingMicroUsd] = useState<
+    number | null | undefined
+  >();
   const [draft, setDraft] = useState<AiSettingsDraft | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);

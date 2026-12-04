@@ -25,7 +25,16 @@ import { parseWafLogFile } from './waf-logs-core.mjs';
 
 const BUCKET_RE = /^aws-waf-logs-[a-z0-9][a-z0-9.-]{0,48}$/;
 const EMPTY_SHA256 = crypto.createHash('sha256').update('').digest('hex');
-const s3Path = (key) => key.split('/').map((seg) => encodeURIComponent(seg).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)).join('/');
+const s3Path = (key) =>
+  key
+    .split('/')
+    .map((seg) =>
+      encodeURIComponent(seg).replace(
+        /[!'()*]/g,
+        (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`,
+      ),
+    )
+    .join('/');
 
 export class S3Error extends Error {
   constructor(status, key) {
@@ -35,7 +44,13 @@ export class S3Error extends Error {
 }
 
 // Cliente mínimo de GetObject (virtual-hosted style) con la misma firma SigV4 del poller SQS.
-export function makeS3Getter({ region, credentials, fetchImpl = fetch, now = () => Date.now(), maxBytes = 64 * 1024 * 1024 }) {
+export function makeS3Getter({
+  region,
+  credentials,
+  fetchImpl = fetch,
+  now = () => Date.now(),
+  maxBytes = 64 * 1024 * 1024,
+}) {
   return async function getObject(bucket, key, { timeoutMs = 60000 } = {}) {
     const url = `https://${bucket}.s3.${region}.amazonaws.com/${s3Path(key)}`;
     const headers = signV4({
@@ -49,7 +64,12 @@ export function makeS3Getter({ region, credentials, fetchImpl = fetch, now = () 
       date: new Date(now()),
     });
     delete headers.host;
-    const res = await fetchImpl(url, { method: 'GET', headers, redirect: 'error', signal: AbortSignal.timeout(timeoutMs) });
+    const res = await fetchImpl(url, {
+      method: 'GET',
+      headers,
+      redirect: 'error',
+      signal: AbortSignal.timeout(timeoutMs),
+    });
     if (!res.ok) throw new S3Error(res.status, key);
     const declared = Number(res.headers?.get?.('content-length') ?? 0);
     if (declared > maxBytes) throw new Error(`objeto demasiado grande (${declared} bytes)`);
@@ -75,7 +95,8 @@ export function s3ObjectsFromMessage(body, { expectedBucket } = {}) {
   if (event?.Event === 's3:TestEvent') return [];
   const out = [];
   for (const r of Array.isArray(event?.Records) ? event.Records : []) {
-    if (r?.eventSource !== 'aws:s3' || !String(r?.eventName ?? '').startsWith('ObjectCreated:')) continue;
+    if (r?.eventSource !== 'aws:s3' || !String(r?.eventName ?? '').startsWith('ObjectCreated:'))
+      continue;
     const bucket = r.s3?.bucket?.name;
     const rawKey = r.s3?.object?.key;
     if (typeof bucket !== 'string' || typeof rawKey !== 'string') continue;
@@ -83,17 +104,35 @@ export function s3ObjectsFromMessage(body, { expectedBucket } = {}) {
       throw new Error('bucket no autorizado en la notificación');
     }
     const key = decodeURIComponent(rawKey.replace(/\+/g, ' '));
-    if (!key.startsWith('AWSLogs/') || key.includes('..')) throw new Error('clave fuera del prefijo AWSLogs/');
-    out.push({ bucket, key, region: r.awsRegion, etag: r.s3.object.eTag ?? '', size: Number(r.s3.object.size ?? 0) });
+    if (!key.startsWith('AWSLogs/') || key.includes('..'))
+      throw new Error('clave fuera del prefijo AWSLogs/');
+    out.push({
+      bucket,
+      key,
+      region: r.awsRegion,
+      etag: r.s3.object.eTag ?? '',
+      size: Number(r.s3.object.size ?? 0),
+    });
   }
   return out;
 }
 
 // Procesa un lote de mensajes. Exportada para las pruebas (sin red: getObject y sink inyectados).
-export async function processWafMessages(messages, { getObject, sink, dedupe, queue, expectedBucket, forward = 'flagged', now = () => Date.now() }) {
+export async function processWafMessages(
+  messages,
+  { getObject, sink, dedupe, queue, expectedBucket, forward = 'flagged', now = () => Date.now() },
+) {
   const done = [];
   const failed = [];
-  const stats = { objects: 0, lines: 0, forwarded: 0, dropped: 0, invalid: 0, duplicates: 0, errors: 0 };
+  const stats = {
+    objects: 0,
+    lines: 0,
+    forwarded: 0,
+    dropped: 0,
+    invalid: 0,
+    duplicates: 0,
+    errors: 0,
+  };
   const receivedAt = new Date(now()).toISOString();
   for (const [i, m] of messages.entries()) {
     const entry = { Id: String(i), ReceiptHandle: m.ReceiptHandle };
@@ -102,7 +141,10 @@ export async function processWafMessages(messages, { getObject, sink, dedupe, qu
       failed.push(entry);
       continue;
     }
-    if (m.MD5OfBody && crypto.createHash('md5').update(m.Body, 'utf8').digest('hex') !== m.MD5OfBody) {
+    if (
+      m.MD5OfBody &&
+      crypto.createHash('md5').update(m.Body, 'utf8').digest('hex') !== m.MD5OfBody
+    ) {
       stats.errors += 1;
       failed.push(entry);
       continue;
@@ -123,7 +165,11 @@ export async function processWafMessages(messages, { getObject, sink, dedupe, qu
           continue;
         }
         const text = gunzipLimited(await getObject(o.bucket, o.key));
-        const parsed = parseWafLogFile(text, { messageId: m.MessageId, queue: queue.name, receivedAt, bucket: o.bucket, key: o.key }, { forward });
+        const parsed = parseWafLogFile(
+          text,
+          { messageId: m.MessageId, queue: queue.name, receivedAt, bucket: o.bucket, key: o.key },
+          { forward },
+        );
         records.push(...parsed.records);
         keys.push(objKey);
         stats.objects += 1;
@@ -141,15 +187,37 @@ export async function processWafMessages(messages, { getObject, sink, dedupe, qu
   return { done, failed, stats };
 }
 
-export async function pollWafOnce({ sqs, getObject, sink, dedupe, queue, expectedBucket, forward, signal, now = () => Date.now() }) {
+export async function pollWafOnce({
+  sqs,
+  getObject,
+  sink,
+  dedupe,
+  queue,
+  expectedBucket,
+  forward,
+  signal,
+  now = () => Date.now(),
+}) {
   const res = await sqs(
     'ReceiveMessage',
-    { MaxNumberOfMessages: 10, WaitTimeSeconds: 20, MessageSystemAttributeNames: ['ApproximateReceiveCount'] },
+    {
+      MaxNumberOfMessages: 10,
+      WaitTimeSeconds: 20,
+      MessageSystemAttributeNames: ['ApproximateReceiveCount'],
+    },
     { timeoutMs: 30000, signal },
   );
   const messages = Array.isArray(res.Messages) ? res.Messages : [];
   if (!messages.length) return { received: 0 };
-  const result = await processWafMessages(messages, { getObject, sink, dedupe, queue, expectedBucket, forward, now });
+  const result = await processWafMessages(messages, {
+    getObject,
+    sink,
+    dedupe,
+    queue,
+    expectedBucket,
+    forward,
+    now,
+  });
   if (result.failed.length) {
     await sqs('ChangeMessageVisibilityBatch', {
       Entries: result.failed.map((e) => ({ ...e, VisibilityTimeout: 30 })),
@@ -157,7 +225,8 @@ export async function pollWafOnce({ sqs, getObject, sink, dedupe, queue, expecte
   }
   if (result.done.length) {
     const del = await sqs('DeleteMessageBatch', { Entries: result.done });
-    if (Array.isArray(del.Failed) && del.Failed.length) log('warn', 'mensajes no borrados', { failed: del.Failed.length, code: del.Failed[0]?.Code });
+    if (Array.isArray(del.Failed) && del.Failed.length)
+      log('warn', 'mensajes no borrados', { failed: del.Failed.length, code: del.Failed[0]?.Code });
   }
   log('info', 'lote waf', { received: messages.length, ...result.stats });
   return { received: messages.length, ...result.stats };
@@ -193,13 +262,19 @@ function main() {
   try {
     queue = parseQueueUrl(process.env.QAPAQ_AWS_WAF_SQS_QUEUE_URL);
   } catch {
-    throw new Error('QAPAQ_AWS_WAF_SQS_QUEUE_URL inválida (https://sqs.<región>.amazonaws.com/<cuenta>/<cola>)');
+    throw new Error(
+      'QAPAQ_AWS_WAF_SQS_QUEUE_URL inválida (https://sqs.<región>.amazonaws.com/<cuenta>/<cola>)',
+    );
   }
   const expectedBucket = process.env.QAPAQ_AWS_WAF_BUCKET || undefined;
-  if (expectedBucket && !BUCKET_RE.test(expectedBucket)) throw new Error('QAPAQ_AWS_WAF_BUCKET debe empezar por aws-waf-logs-');
+  if (expectedBucket && !BUCKET_RE.test(expectedBucket))
+    throw new Error('QAPAQ_AWS_WAF_BUCKET debe empezar por aws-waf-logs-');
   const forward = process.env.QAPAQ_AWS_WAF_FORWARD === 'all' ? 'all' : 'flagged';
   const credentials = makeCredentialProvider();
-  const sink = new JsonlSink(process.env.QAPAQ_AWS_WAF_FILE ?? '/out/aws-waf.jsonl', Number(process.env.QAPAQ_AWS_WAF_MAX_BYTES ?? 200 * 1024 * 1024));
+  const sink = new JsonlSink(
+    process.env.QAPAQ_AWS_WAF_FILE ?? '/out/aws-waf.jsonl',
+    Number(process.env.QAPAQ_AWS_WAF_MAX_BYTES ?? 200 * 1024 * 1024),
+  );
   const sqs = makeSqsClient({ queue, credentials });
   const getObject = makeS3Getter({ region: queue.region, credentials });
   const ctrl = new AbortController();

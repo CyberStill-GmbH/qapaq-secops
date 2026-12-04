@@ -30,9 +30,17 @@ export interface DlpUsbControlPolicy {
 }
 
 export type DlpUsbControlStatus =
-  | 'unknown' | 'disabled' | 'active' | 'pending' | 'unsupported' | 'conflict' | 'error' | 'not-applicable';
+  | 'unknown'
+  | 'disabled'
+  | 'active'
+  | 'pending'
+  | 'unsupported'
+  | 'conflict'
+  | 'error'
+  | 'not-applicable';
 
-export type DlpEndpointStatus = 'current' | 'offline' | 'updating' | 're-enrollment-required' | 'revoked';
+export type DlpEndpointStatus =
+  'current' | 'offline' | 'updating' | 're-enrollment-required' | 'revoked';
 
 export interface DlpEndpoint {
   readonly id: string;
@@ -100,7 +108,10 @@ export async function createDlpEnrollmentToken(api: QapaqApiClient): Promise<Dlp
   return api.post<DlpEnrollmentToken>('/dlp/enrollment-tokens', {});
 }
 
-export async function getDlpEnrollmentStatus(api: QapaqApiClient, id: string): Promise<DlpEnrollmentStatus> {
+export async function getDlpEnrollmentStatus(
+  api: QapaqApiClient,
+  id: string,
+): Promise<DlpEnrollmentStatus> {
   return api.get<DlpEnrollmentStatus>(`/dlp/enrollment-tokens/${encodeURIComponent(id)}`);
 }
 
@@ -122,11 +133,14 @@ export async function getDlpFindings(
   fetchImpl: typeof fetch = (...args) => window_fetch(...args),
 ): Promise<DlpFindings> {
   try {
-    const response = await fetchImpl(`${basePath}${DLP_FINDINGS_ROUTE}?window=${encodeURIComponent(window)}`, {
-      credentials: 'same-origin',
-      headers: { accept: 'application/json' },
-      cache: 'no-store',
-    });
+    const response = await fetchImpl(
+      `${basePath}${DLP_FINDINGS_ROUTE}?window=${encodeURIComponent(window)}`,
+      {
+        credentials: 'same-origin',
+        headers: { accept: 'application/json' },
+        cache: 'no-store',
+      },
+    );
     if (!response.ok || !(response.headers.get('content-type') ?? '').includes('json')) {
       return emptyDlpFindings(window, 'error');
     }

@@ -497,7 +497,9 @@ describe('reportes de investigación', () => {
         querySelectorAll(selector: string) {
           // Only the three streamed tables are addressed, by name.
           expect(selector).toBe('tbody[data-qapaq-rows]');
-          expect(shell.match(/<tbody data-qapaq-rows="(activity|email|events)">/gu)).toHaveLength(3);
+          expect(shell.match(/<tbody data-qapaq-rows="(activity|email|events)">/gu)).toHaveLength(
+            3,
+          );
           return sections;
         },
       },

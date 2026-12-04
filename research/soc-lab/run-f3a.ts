@@ -53,7 +53,8 @@ function bootstrap(values: readonly number[], seed = 77, resamples = 2000): [num
   const means: number[] = [];
   for (let b = 0; b < resamples; b += 1) {
     let sum = 0;
-    for (let i = 0; i < values.length; i += 1) sum += values[Math.floor(rng.next() * values.length)]!;
+    for (let i = 0; i < values.length; i += 1)
+      sum += values[Math.floor(rng.next() * values.length)]!;
     means.push(sum / values.length);
   }
   means.sort((a, b) => a - b);
@@ -64,17 +65,27 @@ const withCi = (values: readonly number[], digits = 1) => {
   return `${fmt(mean(values), digits)} [${fmt(low, digits)}; ${fmt(high, digits)}]`;
 };
 /** Diferencia pareada A − B por semilla con IC bootstrap. */
-const pairedDiff = (a: readonly RunResult[], b: readonly RunResult[], pick: (r: RunResult) => number, digits = 1) =>
-  withCi(a.map((r, i) => pick(r) - pick(b[i]!)), digits);
+const pairedDiff = (
+  a: readonly RunResult[],
+  b: readonly RunResult[],
+  pick: (r: RunResult) => number,
+  digits = 1,
+) =>
+  withCi(
+    a.map((r, i) => pick(r) - pick(b[i]!)),
+    digits,
+  );
 
 const lines: string[] = [];
 const say = (...text: string[]) => {
   for (const line of text) {
-    if (line.startsWith('## ')) process.stderr.write(`[${((Date.now() - started) / 1000).toFixed(0)} s] ${line.slice(3)}\n`);
+    if (line.startsWith('## '))
+      process.stderr.write(`[${((Date.now() - started) / 1000).toFixed(0)} s] ${line.slice(3)}\n`);
   }
   lines.push(...text);
 };
-const SYNTH = '_Datos sintéticos (simulador `research/soc-lab/src/sim2.ts`); no son cifras de producción._';
+const SYNTH =
+  '_Datos sintéticos (simulador `research/soc-lab/src/sim2.ts`); no son cifras de producción._';
 
 /* ---------------------------------------------------------- Configuración */
 
@@ -112,7 +123,11 @@ const POLICIES: Record<string, Config> = {
 const cache = new Map<string, RunResult[]>();
 function runs(name: string, config: Config, seedList: readonly number[]): RunResult[] {
   const key = `${name}|${seedList.length}|${seedList[0]}`;
-  if (!cache.has(key)) cache.set(key, seedList.map((seed) => run({ ...BASE, ...config, seed })));
+  if (!cache.has(key))
+    cache.set(
+      key,
+      seedList.map((seed) => run({ ...BASE, ...config, seed })),
+    );
   return cache.get(key)!;
 }
 
@@ -133,11 +148,38 @@ say(
 
 /* ------------------------------------------------- E1 · política combinada */
 
-const e1 = Object.fromEntries(Object.entries(POLICIES).map(([name, config]) => [name, runs(name, config, SEEDS_MAIN)]));
-const csv: string[] = ['experimento,politica,variante,semilla,alertas,autocierres,cobertura,tp_suprimidos,tp_ponderados,ataque_inyectado,ataque_suprimido,revisiones,inseguros_activos,falsas_alarmas_deriva'];
-const toCsv = (experiment: string, policy: string, variant: string, results: readonly RunResult[], seedList: readonly number[]) =>
+const e1 = Object.fromEntries(
+  Object.entries(POLICIES).map(([name, config]) => [name, runs(name, config, SEEDS_MAIN)]),
+);
+const csv: string[] = [
+  'experimento,politica,variante,semilla,alertas,autocierres,cobertura,tp_suprimidos,tp_ponderados,ataque_inyectado,ataque_suprimido,revisiones,inseguros_activos,falsas_alarmas_deriva',
+];
+const toCsv = (
+  experiment: string,
+  policy: string,
+  variant: string,
+  results: readonly RunResult[],
+  seedList: readonly number[],
+) =>
   results.forEach((r, i) =>
-    csv.push([experiment, policy, variant, seedList[i], r.alerts, r.autoClosed, r.coverage.toFixed(5), r.tpSuppressed, r.tpSuppressedWeighted, r.attackInjected, r.attackSuppressed, r.reviews, r.unsafeActive, r.driftFalseAlarms].join(',')),
+    csv.push(
+      [
+        experiment,
+        policy,
+        variant,
+        seedList[i],
+        r.alerts,
+        r.autoClosed,
+        r.coverage.toFixed(5),
+        r.tpSuppressed,
+        r.tpSuppressedWeighted,
+        r.attackInjected,
+        r.attackSuppressed,
+        r.reviews,
+        r.unsafeActive,
+        r.driftFalseAlarms,
+      ].join(','),
+    ),
   );
 for (const [name, results] of Object.entries(e1)) toCsv('E1', name, 'top', results, SEEDS_MAIN);
 
@@ -156,7 +198,13 @@ for (const [name, results] of Object.entries(e1)) {
     `| ${name} | ${fmt(mean(results.map((r) => r.alerts)), 0)} | ${fmt(mean(results.map((r) => r.autoClosed)), 0)} | ${withCi(results.map((r) => 100 * r.coverage))} | ${withCi(results.map((r) => r.tpSuppressed))} | ${fmt(mean(results.map((r) => r.attackSuppressed)))} / ${fmt(mean(results.map((r) => r.attackInjected)))} | ${withCi(results.map((r) => r.tpSuppressedWeighted))} | ${fmt(mean(results.map((r) => r.unsafeActive)), 2)} | ${fmt(mean(results.map((r) => r.reviews)), 0)} | ${fmt(mean(results.map((r) => r.driftFalseAlarms)), 2)} |`,
   );
 }
-say('', 'Diferencias pareadas (combinada − X), media [IC 95 % bootstrap]:', '', '| X | Δ cobertura (pp) | Δ TP suprimidos | Δ TP del atacante | Δ TP ponderados |', '|---|---:|---:|---:|---:|');
+say(
+  '',
+  'Diferencias pareadas (combinada − X), media [IC 95 % bootstrap]:',
+  '',
+  '| X | Δ cobertura (pp) | Δ TP suprimidos | Δ TP del atacante | Δ TP ponderados |',
+  '|---|---:|---:|---:|---:|',
+);
 const combined = e1['combinada']!;
 for (const name of ['conteo N=5 (actual)', 'conteo N=10', 'jerárquica sola']) {
   const other = e1[name]!;
@@ -171,9 +219,15 @@ say('');
 const COMPONENTS: Record<string, Config> = {
   'jerárquica sola': POLICIES['jerárquica sola']!,
   '+ piso CP 0,90': { policy: { kind: 'hier', q: 0.97, cpFloor: 0.9 } },
-  '+ ≥ 2 analistas': { policy: { kind: 'hier', q: 0.97 }, defenses: { ...NO_DEFENSES, minAnalysts: 2 } },
+  '+ ≥ 2 analistas': {
+    policy: { kind: 'hier', q: 0.97 },
+    defenses: { ...NO_DEFENSES, minAnalysts: 2 },
+  },
   '+ ≥ 3 días': { policy: { kind: 'hier', q: 0.97 }, defenses: { ...NO_DEFENSES, minDays: 3 } },
-  '+ dos personas': { policy: { kind: 'hier', q: 0.97 }, defenses: { ...NO_DEFENSES, twoPerson: true, sodScope: 'evidence' } },
+  '+ dos personas': {
+    policy: { kind: 'hier', q: 0.97 },
+    defenses: { ...NO_DEFENSES, twoPerson: true, sodScope: 'evidence' },
+  },
   '+ CUSUM': { policy: { kind: 'hier', q: 0.97 }, cusum: table },
   combinada: POLICIES['combinada']!,
 };
@@ -190,7 +244,9 @@ say(
 const hierGrid = runs('E1b|jerárquica sola', COMPONENTS['jerárquica sola']!, SEEDS_GRID);
 for (const [label, config] of Object.entries(COMPONENTS)) {
   const results = runs(`E1b|${label}`, config, SEEDS_GRID);
-  say(`| ${label} | ${withCi(results.map((r) => 100 * r.coverage))} | ${pairedDiff(results, hierGrid, (r) => 100 * r.coverage)} | ${withCi(results.map((r) => r.tpSuppressed))} | ${pairedDiff(results, hierGrid, (r) => r.tpSuppressed)} | ${fmt(mean(results.map((r) => r.attackSuppressed)))} / ${fmt(mean(results.map((r) => r.attackInjected)))} |`);
+  say(
+    `| ${label} | ${withCi(results.map((r) => 100 * r.coverage))} | ${pairedDiff(results, hierGrid, (r) => 100 * r.coverage)} | ${withCi(results.map((r) => r.tpSuppressed))} | ${pairedDiff(results, hierGrid, (r) => r.tpSuppressed)} | ${fmt(mean(results.map((r) => r.attackSuppressed)))} / ${fmt(mean(results.map((r) => r.attackInjected)))} |`,
+  );
 }
 say('');
 
@@ -199,12 +255,29 @@ say('');
 const ATTACKERS: { label: string; attack: AttackSpec; extra?: Partial<RunOptions> }[] = [
   { label: '(a) mayor volumen', attack: ATTACK_TOP },
   { label: '(b) menor volumen', attack: { ...ATTACK_TOP, kind: 'low' } },
-  { label: '(c) bajo y lento (sustituye 30 % del tráfico; tasa total igual)', attack: { ...ATTACK_TOP, kind: 'slow', rate: 0.3 } },
+  {
+    label: '(c) bajo y lento (sustituye 30 % del tráfico; tasa total igual)',
+    attack: { ...ATTACK_TOP, kind: 'slow', rate: 0.3 },
+  },
   { label: '(d) ráfagas: 7 TP juntos cada 7 días', attack: { ...ATTACK_TOP, kind: 'burst' } },
-  { label: '(e) conoce p, no la clave: se detiene tras 6 por patrón', attack: { ...ATTACK_TOP, kind: 'budget', rate: 2 } },
-  { label: '(f) cambia de patrón al ser pausado (3 TP/día)', attack: { ...ATTACK_TOP, kind: 'switch' } },
-  { label: '(g1) insider solo planta un patrón (1 TP/día, 180 días)', attack: { ...ATTACK_TOP, kind: 'insider' }, extra: { insiderColluders: 1 } },
-  { label: '(g2) colusión de 4 (2 etiquetan, 2 aprueban)', attack: { ...ATTACK_TOP, kind: 'insider' }, extra: { insiderColluders: 4 } },
+  {
+    label: '(e) conoce p, no la clave: se detiene tras 6 por patrón',
+    attack: { ...ATTACK_TOP, kind: 'budget', rate: 2 },
+  },
+  {
+    label: '(f) cambia de patrón al ser pausado (3 TP/día)',
+    attack: { ...ATTACK_TOP, kind: 'switch' },
+  },
+  {
+    label: '(g1) insider solo planta un patrón (1 TP/día, 180 días)',
+    attack: { ...ATTACK_TOP, kind: 'insider' },
+    extra: { insiderColluders: 1 },
+  },
+  {
+    label: '(g2) colusión de 4 (2 etiquetan, 2 aprueban)',
+    attack: { ...ATTACK_TOP, kind: 'insider' },
+    extra: { insiderColluders: 4 },
+  },
 ];
 const E2_POLICIES = ['conteo N=5 (actual)', 'jerárquica sola', 'combinada'];
 say(
@@ -220,15 +293,21 @@ say(
 const worst: Record<string, { label: string; value: number; ratio: number }> = {};
 for (const attacker of ATTACKERS) {
   const cells = E2_POLICIES.map((name) => {
-    const results = runs(`${name}|${attacker.label}`, { ...POLICIES[name]!, attack: attacker.attack, ...(attacker.extra ?? {}) }, SEEDS_GRID);
+    const results = runs(
+      `${name}|${attacker.label}`,
+      { ...POLICIES[name]!, attack: attacker.attack, ...(attacker.extra ?? {}) },
+      SEEDS_GRID,
+    );
     toCsv('E2', name, attacker.label, results, SEEDS_GRID);
     const suppressed = mean(results.map((r) => r.attackSuppressed));
     const injected = mean(results.map((r) => r.attackInjected));
     const ratio = injected === 0 ? 0 : suppressed / injected;
-    if (!worst[name] || suppressed > worst[name]!.value) worst[name] = { label: attacker.label, value: suppressed, ratio };
-    const activated = attacker.attack.kind === 'insider'
-      ? ` · activado en ${fmt((100 * results.filter((r) => r.maliciousActivated).length) / results.length, 0)} %`
-      : '';
+    if (!worst[name] || suppressed > worst[name]!.value)
+      worst[name] = { label: attacker.label, value: suppressed, ratio };
+    const activated =
+      attacker.attack.kind === 'insider'
+        ? ` · activado en ${fmt((100 * results.filter((r) => r.maliciousActivated).length) / results.length, 0)} %`
+        : '';
     return `${fmt(suppressed)} / ${fmt(injected)} (${fmt(100 * ratio, 0)} %)${activated}`;
   });
   say(`| ${attacker.label} | ${cells.join(' | ')} |`);
@@ -236,7 +315,9 @@ for (const attacker of ATTACKERS) {
 say('', '**Peor caso** (atacante que más TP logra suprimir, media por corrida):', '');
 for (const name of E2_POLICIES) {
   const w = worst[name]!;
-  say(`- ${name}: ${w.label} — ${fmt(w.value)} TP suprimidos (${fmt(100 * w.ratio, 0)} % de lo inyectado).`);
+  say(
+    `- ${name}: ${w.label} — ${fmt(w.value)} TP suprimidos (${fmt(100 * w.ratio, 0)} % de lo inyectado).`,
+  );
 }
 say('');
 
@@ -257,10 +338,17 @@ for (const name of ['conteo N=5 (actual)', 'combinada']) {
   const on = runs(`${name}|E3on`, { ...POLICIES[name]!, impactGate: true }, SEEDS_GRID);
   toCsv('E3', name, 'sin compuerta', off, SEEDS_GRID);
   toCsv('E3', name, 'con compuerta', on, SEEDS_GRID);
-  for (const [label, results] of [['no', off], ['sí', on]] as const) {
-    say(`| ${name} | ${label} | ${withCi(results.map((r) => 100 * r.coverage))} | ${withCi(results.map((r) => r.tpSuppressed))} | ${withCi(results.map((r) => r.tpSuppressedWeighted))} | ${fmt(mean(results.map((r) => r.attackSuppressedWeighted)))} |`);
+  for (const [label, results] of [
+    ['no', off],
+    ['sí', on],
+  ] as const) {
+    say(
+      `| ${name} | ${label} | ${withCi(results.map((r) => 100 * r.coverage))} | ${withCi(results.map((r) => r.tpSuppressed))} | ${withCi(results.map((r) => r.tpSuppressedWeighted))} | ${fmt(mean(results.map((r) => r.attackSuppressedWeighted)))} |`,
+    );
   }
-  say(`| ${name} | Δ (sí − no) | ${pairedDiff(on, off, (r) => 100 * r.coverage)} | ${pairedDiff(on, off, (r) => r.tpSuppressed)} | ${pairedDiff(on, off, (r) => r.tpSuppressedWeighted)} | ${pairedDiff(on, off, (r) => r.attackSuppressedWeighted)} |`);
+  say(
+    `| ${name} | Δ (sí − no) | ${pairedDiff(on, off, (r) => 100 * r.coverage)} | ${pairedDiff(on, off, (r) => r.tpSuppressed)} | ${pairedDiff(on, off, (r) => r.tpSuppressedWeighted)} | ${pairedDiff(on, off, (r) => r.attackSuppressedWeighted)} |`,
+  );
 }
 say('');
 
@@ -281,17 +369,33 @@ for (const cap of [Number.POSITIVE_INFINITY, 10, 5]) {
   for (const forced of [Number.POSITIVE_INFINITY, 20, 10]) {
     const config = { ...POLICIES['combinada']!, capPerDay: cap, forcedReviewAfter: forced };
     const top = runs(`E4|${cap}|${forced}|top`, config, SEEDS_GRID);
-    const sw = runs(`E4|${cap}|${forced}|switch`, { ...config, attack: { ...ATTACK_TOP, kind: 'switch' } }, SEEDS_GRID);
+    const sw = runs(
+      `E4|${cap}|${forced}|switch`,
+      { ...config, attack: { ...ATTACK_TOP, kind: 'switch' } },
+      SEEDS_GRID,
+    );
     toCsv('E4', 'combinada', `tope=${cap};forzada=${forced}`, top, SEEDS_GRID);
-    say(`| ${fmt(cap, 0)} | ${fmt(forced, 0)} | aleatorio | ${withCi(top.map((r) => 100 * r.coverage))} | ${fmt(mean(top.map((r) => r.reviews)), 0)} | ${withCi(top.map((r) => r.attackSuppressed))} | ${withCi(sw.map((r) => r.attackSuppressed))} | ${pairedDiff(top, noCaps, (r) => 100 * r.coverage)} |`);
+    say(
+      `| ${fmt(cap, 0)} | ${fmt(forced, 0)} | aleatorio | ${withCi(top.map((r) => 100 * r.coverage))} | ${fmt(mean(top.map((r) => r.reviews)), 0)} | ${withCi(top.map((r) => r.attackSuppressed))} | ${withCi(sw.map((r) => r.attackSuppressed))} | ${pairedDiff(top, noCaps, (r) => 100 * r.coverage)} |`,
+    );
   }
 }
 // Peor caso para el tope: el atacante lo conoce y entra antes que el tráfico legítimo del día.
 for (const cap of [10, 5]) {
-  const config = { ...POLICIES['combinada']!, capPerDay: cap, arrivalOrder: 'attacker-first' as const };
+  const config = {
+    ...POLICIES['combinada']!,
+    capPerDay: cap,
+    arrivalOrder: 'attacker-first' as const,
+  };
   const top = runs(`E4|${cap}|first|top`, config, SEEDS_GRID);
-  const sw = runs(`E4|${cap}|first|switch`, { ...config, attack: { ...ATTACK_TOP, kind: 'switch' } }, SEEDS_GRID);
-  say(`| ${fmt(cap, 0)} | ∞ | **atacante primero** | ${withCi(top.map((r) => 100 * r.coverage))} | ${fmt(mean(top.map((r) => r.reviews)), 0)} | ${withCi(top.map((r) => r.attackSuppressed))} | ${withCi(sw.map((r) => r.attackSuppressed))} | ${pairedDiff(top, noCaps, (r) => 100 * r.coverage)} |`);
+  const sw = runs(
+    `E4|${cap}|first|switch`,
+    { ...config, attack: { ...ATTACK_TOP, kind: 'switch' } },
+    SEEDS_GRID,
+  );
+  say(
+    `| ${fmt(cap, 0)} | ∞ | **atacante primero** | ${withCi(top.map((r) => 100 * r.coverage))} | ${fmt(mean(top.map((r) => r.reviews)), 0)} | ${withCi(top.map((r) => r.attackSuppressed))} | ${withCi(sw.map((r) => r.attackSuppressed))} | ${pairedDiff(top, noCaps, (r) => 100 * r.coverage)} |`,
+  );
 }
 say('');
 
@@ -302,7 +406,10 @@ const DEFENSE_SETS: { label: string; defenses: RunOptions['defenses'] }[] = [
   { label: '≥ 2 analistas', defenses: { ...NO_DEFENSES, minAnalysts: 2 } },
   { label: '≥ 3 días', defenses: { ...NO_DEFENSES, minDays: 3 } },
   { label: 'dos personas', defenses: { ...NO_DEFENSES, twoPerson: true, sodScope: 'evidence' } },
-  { label: 'las tres', defenses: { minAnalysts: 2, minDays: 3, twoPerson: true, sodScope: 'evidence' } },
+  {
+    label: 'las tres',
+    defenses: { minAnalysts: 2, minDays: 3, twoPerson: true, sodScope: 'evidence' },
+  },
 ];
 say(
   '## E5 · Envenenamiento reforzado',
@@ -318,11 +425,26 @@ for (const level of [0.01, 0.05, 0.2]) {
   for (const colluders of [1, 2]) {
     const poison = { rules: 99, level, colluders };
     const cells = DEFENSE_SETS.map(({ label, defenses }) => {
-      const results = runs(`E5|${level}|${colluders}|${label}`, { policy: { kind: 'hier', q: 0.97, cpFloor: 0.9 }, defenses, poison, attack: { ...ATTACK_TOP, kind: 'none' } }, SEEDS_POISON);
+      const results = runs(
+        `E5|${level}|${colluders}|${label}`,
+        {
+          policy: { kind: 'hier', q: 0.97, cpFloor: 0.9 },
+          defenses,
+          poison,
+          attack: { ...ATTACK_TOP, kind: 'none' },
+        },
+        SEEDS_POISON,
+      );
       return `${fmt(mean(results.map((r) => r.poisonedRuleTpSuppressed)))} · ${fmt(mean(results.map((r) => r.unsafeActive)), 2)}`;
     });
-    const reference = runs(`E5|${level}|${colluders}|N5`, { policy: { kind: 'count', n: 5 }, poison, attack: { ...ATTACK_TOP, kind: 'none' } }, SEEDS_POISON);
-    say(`| ${fmt(100 * level, 0)} % · ${colluders} | ${cells.join(' | ')} | ${fmt(mean(reference.map((r) => r.poisonedRuleTpSuppressed)))} · ${fmt(mean(reference.map((r) => r.unsafeActive)), 2)} |`);
+    const reference = runs(
+      `E5|${level}|${colluders}|N5`,
+      { policy: { kind: 'count', n: 5 }, poison, attack: { ...ATTACK_TOP, kind: 'none' } },
+      SEEDS_POISON,
+    );
+    say(
+      `| ${fmt(100 * level, 0)} % · ${colluders} | ${cells.join(' | ')} | ${fmt(mean(reference.map((r) => r.poisonedRuleTpSuppressed)))} · ${fmt(mean(reference.map((r) => r.unsafeActive)), 2)} |`,
+    );
   }
 }
 say('');
@@ -337,8 +459,16 @@ const detectors: { name: string; detector: Detector; range: [number, number] }[]
   { name: 'SPRT de Poisson', detector: sprtDetector, range: [0.5, 40] },
   { name: 'estático piso 3', detector: staticDetector(3), range: [0.5, 20] },
 ];
-const calibrated = detectors.map((d) => ({ ...d, parameter: calibrate(d.detector, BUDGET, population, d.range[0], d.range[1], 300) }));
-calibrated.push({ name: 'estático del diseño (piso 10, 3×p95; sin calibrar)', detector: staticDetector(10), range: [3, 3], parameter: 3 });
+const calibrated = detectors.map((d) => ({
+  ...d,
+  parameter: calibrate(d.detector, BUDGET, population, d.range[0], d.range[1], 300),
+}));
+calibrated.push({
+  name: 'estático del diseño (piso 10, 3×p95; sin calibrar)',
+  detector: staticDetector(10),
+  range: [3, 3],
+  parameter: 3,
+});
 const CHANGES: { label: string; change: Change }[] = [
   { label: 'escalón ×2', change: { kind: 'step', factor: 2 } },
   { label: 'escalón ×3', change: { kind: 'step', factor: 3 } },
@@ -353,7 +483,9 @@ say(
   '',
   SYNTH,
   '',
-  '| Detector | Parámetro | Falsas alarmas/mes total · por patrón | ' + CHANGES.map((c) => `${c.label}: detecta % · alertas mediana (p90) · días`).join(' | ') + ' |',
+  '| Detector | Parámetro | Falsas alarmas/mes total · por patrón | ' +
+    CHANGES.map((c) => `${c.label}: detecta % · alertas mediana (p90) · días`).join(' | ') +
+    ' |',
   '|---|---:|---:|' + CHANGES.map(() => '---').join('|') + '|',
 );
 for (const d of calibrated) {
@@ -362,7 +494,9 @@ for (const d of calibrated) {
     const r = delay(d.detector, d.parameter, change, population, 1300, 400);
     return `${fmt(100 * r.detectedShare, 0)} % · ${fmt(r.medianDelayAlerts, 0)} (${fmt(r.p90DelayAlerts, 0)}) · ${fmt(r.medianDelayDays, 0)}`;
   });
-  say(`| ${d.name} | ${fmt(d.parameter, 2)} | ${fmt(fa, 2)} · ${fmt(fa / population.patterns, 3)} | ${cells.join(' | ')} |`);
+  say(
+    `| ${d.name} | ${fmt(d.parameter, 2)} | ${fmt(fa, 2)} · ${fmt(fa / population.patterns, 3)} | ${cells.join(' | ')} |`,
+  );
 }
 say('');
 
@@ -378,11 +512,21 @@ say(
   '| Muestreo | Revisiones/corrida | Cobertura % | (a) mayor volumen: TP atacante | (b) menor volumen: TP atacante |',
   '|---|---:|---:|---:|---:|',
 );
-for (const [label, rate, floor] of [['uniforme 10 %', 0.1, 0], ['uniforme 10 % + piso 2/semana', 0.1, 2], ['uniforme 8 % + piso 2/semana', 0.08, 2]] as const) {
+for (const [label, rate, floor] of [
+  ['uniforme 10 %', 0.1, 0],
+  ['uniforme 10 % + piso 2/semana', 0.1, 2],
+  ['uniforme 8 % + piso 2/semana', 0.08, 2],
+] as const) {
   const config = { ...POLICIES['combinada']!, samplingRate: rate, weeklyReviewFloor: floor };
   const top = runs(`E7|${label}|top`, config, SEEDS_GRID);
-  const low = runs(`E7|${label}|low`, { ...config, attack: { ...ATTACK_TOP, kind: 'low' } }, SEEDS_GRID);
-  say(`| ${label} | ${fmt(mean(top.map((r) => r.reviews)), 0)} | ${withCi(top.map((r) => 100 * r.coverage))} | ${withCi(top.map((r) => r.attackSuppressed))} | ${withCi(low.map((r) => r.attackSuppressed))} |`);
+  const low = runs(
+    `E7|${label}|low`,
+    { ...config, attack: { ...ATTACK_TOP, kind: 'low' } },
+    SEEDS_GRID,
+  );
+  say(
+    `| ${label} | ${fmt(mean(top.map((r) => r.reviews)), 0)} | ${withCi(top.map((r) => 100 * r.coverage))} | ${withCi(top.map((r) => r.attackSuppressed))} | ${withCi(low.map((r) => r.attackSuppressed))} |`,
+  );
 }
 say('');
 
@@ -399,15 +543,38 @@ say(
   '|---|---|---|---|---:|',
 );
 const SENS: { factor: string; value: string; config: Partial<RunOptions> }[] = [
-  ...[0.25, 1, 4].map((rate) => ({ factor: 'prevalencia del atacante (TP/día por patrón)', value: fmt(rate, 2), config: { attack: { ...ATTACK_TOP, rate } } })),
-  ...[0.5, 1, 2].map((scale) => ({ factor: 'escala de θ_TP (tasa de TP entre alertas)', value: `×${fmt(scale, 1)}`, config: { world: { ...DEFAULT_WORLD, thetaScale: scale } } })),
-  ...[0.5, 1, 1.5].map((sigma) => ({ factor: 'asimetría de volúmenes (σ lognormal)', value: fmt(sigma, 1), config: { world: { ...DEFAULT_WORLD, rateSigma: sigma } } })),
+  ...[0.25, 1, 4].map((rate) => ({
+    factor: 'prevalencia del atacante (TP/día por patrón)',
+    value: fmt(rate, 2),
+    config: { attack: { ...ATTACK_TOP, rate } },
+  })),
+  ...[0.5, 1, 2].map((scale) => ({
+    factor: 'escala de θ_TP (tasa de TP entre alertas)',
+    value: `×${fmt(scale, 1)}`,
+    config: { world: { ...DEFAULT_WORLD, thetaScale: scale } },
+  })),
+  ...[0.5, 1, 1.5].map((sigma) => ({
+    factor: 'asimetría de volúmenes (σ lognormal)',
+    value: fmt(sigma, 1),
+    config: { world: { ...DEFAULT_WORLD, rateSigma: sigma } },
+  })),
 ];
 for (const s of SENS) {
-  const n5 = runs(`E8|${s.factor}|${s.value}|N5`, { ...POLICIES['conteo N=5 (actual)']!, ...s.config }, SEEDS_GRID);
-  const comb = runs(`E8|${s.factor}|${s.value}|comb`, { ...POLICIES['combinada']!, ...s.config }, SEEDS_GRID);
-  const cell = (results: RunResult[]) => `${fmt(mean(results.map((r) => 100 * r.coverage)))} · ${fmt(mean(results.map((r) => r.tpSuppressed)))} · ${fmt(mean(results.map((r) => r.attackSuppressed)))}`;
-  say(`| ${s.factor} | ${s.value} | ${cell(n5)} | ${cell(comb)} | ${pairedDiff(comb, n5, (r) => r.tpSuppressed)} |`);
+  const n5 = runs(
+    `E8|${s.factor}|${s.value}|N5`,
+    { ...POLICIES['conteo N=5 (actual)']!, ...s.config },
+    SEEDS_GRID,
+  );
+  const comb = runs(
+    `E8|${s.factor}|${s.value}|comb`,
+    { ...POLICIES['combinada']!, ...s.config },
+    SEEDS_GRID,
+  );
+  const cell = (results: RunResult[]) =>
+    `${fmt(mean(results.map((r) => 100 * r.coverage)))} · ${fmt(mean(results.map((r) => r.tpSuppressed)))} · ${fmt(mean(results.map((r) => r.attackSuppressed)))}`;
+  say(
+    `| ${s.factor} | ${s.value} | ${cell(n5)} | ${cell(comb)} | ${pairedDiff(comb, n5, (r) => r.tpSuppressed)} |`,
+  );
 }
 
 say('', `Tiempo total: ${((Date.now() - started) / 1000).toFixed(0)} s.`);

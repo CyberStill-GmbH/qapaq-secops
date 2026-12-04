@@ -51,7 +51,7 @@ import {
   whyBelowTitle,
 } from './attention_queue';
 
-const REFRESH_MS = 60_000;
+const REFRESH_MS = 60000;
 
 export interface QueueSummary {
   readonly open: number;
@@ -242,7 +242,13 @@ export function AttentionItem({
 
 const PROBLEM_TONES = new Set(['warn', 'fail']);
 /** Lo que necesita atención primero: caídos, con problemas, sin datos y, al final, los que funcionan. */
-const TONE_ORDER: Readonly<Record<string, number>> = { fail: 0, warn: 1, info: 2, neutral: 3, ok: 4 };
+const TONE_ORDER: Readonly<Record<string, number>> = {
+  fail: 0,
+  warn: 1,
+  info: 2,
+  neutral: 3,
+  ok: 4,
+};
 
 /** Orden de las tarjetas: estado más grave primero y, con igual estado, más eventos críticos. */
 export function orderServices(models: readonly ServiceModel[]): ServiceModel[] {
@@ -258,7 +264,13 @@ export function orderServices(models: readonly ServiceModel[]): ServiceModel[] {
  * Servicios: TODOS a la vista, de un vistazo (estado, eventos críticos de 24 h y enlace a su
  * panel), con los que necesitan atención primero y una línea de resumen arriba.
  */
-export function ServicesSection({ models, basePath }: { models: ServiceModel[]; basePath: string }) {
+export function ServicesSection({
+  models,
+  basePath,
+}: {
+  models: ServiceModel[];
+  basePath: string;
+}) {
   const settled = models.filter((model) => !model.loading);
   const problems = settled.filter((model) => PROBLEM_TONES.has(model.status.tone));
   const ok = settled.filter((model) => model.status.tone === 'ok').length;
@@ -565,7 +577,9 @@ export function KpiRow({
                 >
                   <PriorityMark priority={priority} />
                   <span className="qapaqKpi__chipName">{PRIORITY_NAME[priority]}</span>
-                  <strong className="qapaqTabular">{formatNumber(queue.byPriority[priority])}</strong>
+                  <strong className="qapaqTabular">
+                    {formatNumber(queue.byPriority[priority])}
+                  </strong>
                 </a>
               ))
             : !alertsAllowed
@@ -594,7 +608,8 @@ export function KpiRow({
               hrefFor={(band) => levelBandHref(basePath, band)}
             />
             <span className="qapaqKpi__sub">
-              Son registros recibidos, no ataques ni alertas únicas. La cola SOC muestra los casos que requieren atención.
+              Son registros recibidos, no ataques ni alertas únicas. La cola SOC muestra los casos
+              que requieren atención.
             </span>
           </>
         ) : (

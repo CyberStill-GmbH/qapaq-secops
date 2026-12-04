@@ -21,27 +21,50 @@ import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { Dedupe, JsonlSink, log, normalize } from './aws-events-core.mjs';
 
-const QUEUE_URL_RE = /^https:\/\/sqs\.([a-z]{2}(?:-[a-z]+)+-\d)\.amazonaws\.com\/(\d{12})\/([A-Za-z0-9_-]{1,80})$/;
+const QUEUE_URL_RE =
+  /^https:\/\/sqs\.([a-z]{2}(?:-[a-z]+)+-\d)\.amazonaws\.com\/(\d{12})\/([A-Za-z0-9_-]{1,80})$/;
 const IMDS = 'http://169.254.169.254';
 
 export function parseQueueUrl(raw) {
   const m = QUEUE_URL_RE.exec(String(raw ?? '').trim());
-  if (!m) throw new Error('QAPAQ_AWS_SQS_QUEUE_URL inválida (https://sqs.<región>.amazonaws.com/<cuenta>/<cola>)');
-  return { url: m[0], region: m[1], account: m[2], name: m[3], endpoint: `https://sqs.${m[1]}.amazonaws.com/` };
+  if (!m)
+    throw new Error(
+      'QAPAQ_AWS_SQS_QUEUE_URL inválida (https://sqs.<región>.amazonaws.com/<cuenta>/<cola>)',
+    );
+  return {
+    url: m[0],
+    region: m[1],
+    account: m[2],
+    name: m[3],
+    endpoint: `https://sqs.${m[1]}.amazonaws.com/`,
+  };
 }
 
 // ------------------------------------------------------------------ SigV4
 
 const sha256 = (data) => crypto.createHash('sha256').update(data, 'utf8').digest('hex');
 const hmac = (key, data) => crypto.createHmac('sha256', key).update(data, 'utf8').digest();
-const rfc3986 = (s) => encodeURIComponent(s).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+const rfc3986 = (s) =>
+  encodeURIComponent(s).replace(
+    /[!'()*]/g,
+    (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
 
 export function amzDate(date) {
   return date.toISOString().replace(/[:-]|\.\d{3}/g, '');
 }
 
 // Devuelve las cabeceras firmadas (incluye host, x-amz-date, x-amz-security-token y authorization).
-export function signV4({ method, url, headers = {}, body = '', credentials, region, service, date = new Date() }) {
+export function signV4({
+  method,
+  url,
+  headers = {},
+  body = '',
+  credentials,
+  region,
+  service,
+  date = new Date(),
+}) {
   const u = new URL(url);
   const stamp = amzDate(date);
   const day = stamp.slice(0, 8);
@@ -58,10 +81,20 @@ export function signV4({ method, url, headers = {}, body = '', credentials, regi
     .sort(([a, x], [b, y]) => (a === b ? (x < y ? -1 : x > y ? 1 : 0) : a < b ? -1 : 1))
     .map(([k, v]) => `${k}=${v}`)
     .join('&');
-  const canonicalRequest = [method, u.pathname || '/', query, canonicalHeaders, signedHeaders, sha256(body)].join('\n');
+  const canonicalRequest = [
+    method,
+    u.pathname || '/',
+    query,
+    canonicalHeaders,
+    signedHeaders,
+    sha256(body),
+  ].join('\n');
   const scope = `${day}/${region}/${service}/aws4_request`;
   const toSign = ['AWS4-HMAC-SHA256', stamp, scope, sha256(canonicalRequest)].join('\n');
-  const key = hmac(hmac(hmac(hmac(`AWS4${credentials.secretAccessKey}`, day), region), service), 'aws4_request');
+  const key = hmac(
+    hmac(hmac(hmac(`AWS4${credentials.secretAccessKey}`, day), region), service),
+    'aws4_request',
+  );
   const signature = crypto.createHmac('sha256', key).update(toSign, 'utf8').digest('hex');
   h.authorization = `AWS4-HMAC-SHA256 Credential=${credentials.accessKeyId}/${scope}, SignedHeaders=${signedHeaders}, Signature=${signature}`;
   return h;
@@ -69,29 +102,52 @@ export function signV4({ method, url, headers = {}, body = '', credentials, regi
 
 // ------------------------------------------------------------------ credenciales
 
-export function makeCredentialProvider({ env = process.env, fetchImpl = fetch, now = () => Date.now(), imds = IMDS } = {}) {
+export function makeCredentialProvider({
+  env = process.env,
+  fetchImpl = fetch,
+  now = () => Date.now(),
+  imds = IMDS,
+} = {}) {
   if (env.AWS_ACCESS_KEY_ID && env.AWS_SECRET_ACCESS_KEY) {
-    const creds = { accessKeyId: env.AWS_ACCESS_KEY_ID, secretAccessKey: env.AWS_SECRET_ACCESS_KEY, sessionToken: env.AWS_SESSION_TOKEN || undefined };
+    const creds = {
+      accessKeyId: env.AWS_ACCESS_KEY_ID,
+      secretAccessKey: env.AWS_SECRET_ACCESS_KEY,
+      sessionToken: env.AWS_SESSION_TOKEN || undefined,
+    };
     return async () => creds;
   }
   let cached = null;
   return async function imdsCredentials() {
     if (cached && cached.expiresAt - now() > 5 * 60 * 1000) return cached.creds;
     const opts = (extra) => ({ redirect: 'error', signal: AbortSignal.timeout(3000), ...extra });
-    const tokenRes = await fetchImpl(`${imds}/latest/api/token`, opts({ method: 'PUT', headers: { 'x-aws-ec2-metadata-token-ttl-seconds': '21600' } }));
+    const tokenRes = await fetchImpl(
+      `${imds}/latest/api/token`,
+      opts({ method: 'PUT', headers: { 'x-aws-ec2-metadata-token-ttl-seconds': '21600' } }),
+    );
     if (!tokenRes.ok) throw new Error(`IMDSv2 token HTTP ${tokenRes.status}`);
     const token = await tokenRes.text();
     const auth = { headers: { 'x-aws-ec2-metadata-token': token } };
-    const listRes = await fetchImpl(`${imds}/latest/meta-data/iam/security-credentials/`, opts(auth));
+    const listRes = await fetchImpl(
+      `${imds}/latest/meta-data/iam/security-credentials/`,
+      opts(auth),
+    );
     if (!listRes.ok) throw new Error(`IMDS sin rol de instancia (HTTP ${listRes.status})`);
     const role = (await listRes.text()).split('\n')[0].trim();
     if (!/^[\w+=,.@-]{1,128}$/.test(role)) throw new Error('IMDS: nombre de rol inválido');
-    const credRes = await fetchImpl(`${imds}/latest/meta-data/iam/security-credentials/${role}`, opts(auth));
+    const credRes = await fetchImpl(
+      `${imds}/latest/meta-data/iam/security-credentials/${role}`,
+      opts(auth),
+    );
     if (!credRes.ok) throw new Error(`IMDS credenciales HTTP ${credRes.status}`);
     const c = await credRes.json();
     if (c.Code && c.Code !== 'Success') throw new Error(`IMDS credenciales: ${c.Code}`);
-    const creds = { accessKeyId: c.AccessKeyId, secretAccessKey: c.SecretAccessKey, sessionToken: c.Token };
-    if (!creds.accessKeyId || !creds.secretAccessKey) throw new Error('IMDS credenciales incompletas');
+    const creds = {
+      accessKeyId: c.AccessKeyId,
+      secretAccessKey: c.SecretAccessKey,
+      sessionToken: c.Token,
+    };
+    if (!creds.accessKeyId || !creds.secretAccessKey)
+      throw new Error('IMDS credenciales incompletas');
     const expiresAt = Date.parse(c.Expiration);
     cached = { creds, expiresAt: Number.isFinite(expiresAt) ? expiresAt : now() + 10 * 60 * 1000 };
     return creds;
@@ -113,7 +169,10 @@ export function makeSqsClient({ queue, credentials, fetchImpl = fetch, now = () 
     const headers = signV4({
       method: 'POST',
       url: queue.endpoint,
-      headers: { 'content-type': 'application/x-amz-json-1.0', 'x-amz-target': `AmazonSQS.${action}` },
+      headers: {
+        'content-type': 'application/x-amz-json-1.0',
+        'x-amz-target': `AmazonSQS.${action}`,
+      },
       body,
       credentials: await credentials(),
       region: queue.region,
@@ -122,7 +181,13 @@ export function makeSqsClient({ queue, credentials, fetchImpl = fetch, now = () 
     });
     delete headers.host; // fetch la pone desde la URL (la misma que se firmó)
     const signals = [AbortSignal.timeout(timeoutMs), signal].filter(Boolean);
-    const res = await fetchImpl(queue.endpoint, { method: 'POST', headers, body, redirect: 'error', signal: AbortSignal.any(signals) });
+    const res = await fetchImpl(queue.endpoint, {
+      method: 'POST',
+      headers,
+      body,
+      redirect: 'error',
+      signal: AbortSignal.any(signals),
+    });
     const text = await res.text();
     let json = {};
     try {
@@ -152,7 +217,10 @@ export function processMessages(messages, { sink, dedupe, queue, now = () => Dat
       stats.corrupt += 1;
       return; // sin borrar: tras 5 recepciones va a la DLQ
     }
-    if (m.MD5OfBody && crypto.createHash('md5').update(m.Body, 'utf8').digest('hex') !== m.MD5OfBody) {
+    if (
+      m.MD5OfBody &&
+      crypto.createHash('md5').update(m.Body, 'utf8').digest('hex') !== m.MD5OfBody
+    ) {
       stats.corrupt += 1;
       return;
     }
@@ -162,8 +230,12 @@ export function processMessages(messages, { sink, dedupe, queue, now = () => Dat
     } catch {
       event = m.Body;
     }
-    const eventKey = typeof event === 'object' && typeof event?.id === 'string' ? `evt:${event.id}` : null;
-    if (dedupe.has(m.MessageId) || (eventKey && (dedupe.has(eventKey) || batchSeen.has(eventKey)))) {
+    const eventKey =
+      typeof event === 'object' && typeof event?.id === 'string' ? `evt:${event.id}` : null;
+    if (
+      dedupe.has(m.MessageId) ||
+      (eventKey && (dedupe.has(eventKey) || batchSeen.has(eventKey)))
+    ) {
       stats.duplicates += 1;
       keys.push(m.MessageId);
       done.push(entry);
@@ -186,7 +258,11 @@ export function processMessages(messages, { sink, dedupe, queue, now = () => Dat
 export async function pollOnce({ sqs, sink, dedupe, queue, signal, now = () => Date.now() }) {
   const res = await sqs(
     'ReceiveMessage',
-    { MaxNumberOfMessages: 10, WaitTimeSeconds: 20, MessageSystemAttributeNames: ['ApproximateReceiveCount', 'SentTimestamp'] },
+    {
+      MaxNumberOfMessages: 10,
+      WaitTimeSeconds: 20,
+      MessageSystemAttributeNames: ['ApproximateReceiveCount', 'SentTimestamp'],
+    },
     { timeoutMs: 30000, signal },
   );
   const messages = Array.isArray(res.Messages) ? res.Messages : [];
@@ -195,9 +271,16 @@ export async function pollOnce({ sqs, sink, dedupe, queue, signal, now = () => D
   try {
     result = processMessages(messages, { sink, dedupe, queue, now });
   } catch (err) {
-    log('error', 'no se pudo escribir el JSONL; los mensajes vuelven a la cola', { error: err.message, messages: messages.length });
+    log('error', 'no se pudo escribir el JSONL; los mensajes vuelven a la cola', {
+      error: err.message,
+      messages: messages.length,
+    });
     await sqs('ChangeMessageVisibilityBatch', {
-      Entries: messages.map((m, i) => ({ Id: String(i), ReceiptHandle: m.ReceiptHandle, VisibilityTimeout: 15 })),
+      Entries: messages.map((m, i) => ({
+        Id: String(i),
+        ReceiptHandle: m.ReceiptHandle,
+        VisibilityTimeout: 15,
+      })),
     }).catch((e) => log('warn', 'ChangeMessageVisibilityBatch falló', { error: e.message }));
     throw err;
   }
@@ -208,7 +291,8 @@ export async function pollOnce({ sqs, sink, dedupe, queue, signal, now = () => D
       log('warn', 'mensajes no borrados', { failed: del.Failed.length, code: del.Failed[0]?.Code });
     }
   }
-  if (result.stats.written || result.stats.corrupt) log('info', 'lote', { received: messages.length, ...result.stats });
+  if (result.stats.written || result.stats.corrupt)
+    log('info', 'lote', { received: messages.length, ...result.stats });
   return { received: messages.length, ...result.stats };
 }
 
@@ -254,7 +338,8 @@ export function heartbeatRecord(totals, previous, { startedAt, now, runId }) {
   };
 }
 
-const runIdOf = (now) => `aws-${now.replace(/[-:]/g, '').slice(0, 15)}Z-${crypto.randomBytes(3).toString('hex')}`;
+const runIdOf = (now) =>
+  `aws-${now.replace(/[-:]/g, '').slice(0, 15)}Z-${crypto.randomBytes(3).toString('hex')}`;
 
 // ------------------------------------------------------------------ arranque
 
@@ -267,9 +352,20 @@ const sleep = (ms, signal) =>
     });
   });
 
-export async function run({ sqs, sink, dedupe, queue, heartbeat, signal, heartbeatMs = 300000, now = () => Date.now() }) {
+export async function run({
+  sqs,
+  sink,
+  dedupe,
+  queue,
+  heartbeat,
+  signal,
+  heartbeatMs = 300000,
+  now = () => Date.now(),
+}) {
   try {
-    const attrs = await sqs('GetQueueAttributes', { AttributeNames: ['ApproximateNumberOfMessages', 'ApproximateNumberOfMessagesNotVisible'] });
+    const attrs = await sqs('GetQueueAttributes', {
+      AttributeNames: ['ApproximateNumberOfMessages', 'ApproximateNumberOfMessagesNotVisible'],
+    });
     log('info', 'cola accesible', { queue: queue.name, region: queue.region, ...attrs.Attributes });
   } catch (err) {
     log('warn', 'GetQueueAttributes falló (se reintenta en el bucle)', { error: err.message });

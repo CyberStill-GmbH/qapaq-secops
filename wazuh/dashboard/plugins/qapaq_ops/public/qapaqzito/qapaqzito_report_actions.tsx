@@ -328,7 +328,10 @@ export function QapaqzitoReportActions({
         {open ? 'Cerrar informe' : 'Crear informe'}
       </button>
       {open && (
-        <section className="qapaqQapaqzito__reportPanel" aria-label="Exportar análisis de Qapaqzito">
+        <section
+          className="qapaqQapaqzito__reportPanel"
+          aria-label="Exportar análisis de Qapaqzito"
+        >
           <h4>Informe para revisión SOC</h4>
           <p>
             El informe con evidencia consulta la alerta o el evento citado y reúne los eventos
@@ -394,8 +397,8 @@ export function QapaqzitoReportActions({
           )}
           {evidenceCitations.length === 0 && (
             <p className="qapaqQapaqzito__reportHint">
-              Qapaqzito no citó una alerta o evento en esta respuesta. Puedes exportar el texto; para un
-              informe con evidencia, abre Qapaqzito desde una alerta o un evento.
+              Qapaqzito no citó una alerta o evento en esta respuesta. Puedes exportar el texto;
+              para un informe con evidencia, abre Qapaqzito desde una alerta o un evento.
             </p>
           )}
           <fieldset disabled={busy}>

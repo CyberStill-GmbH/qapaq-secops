@@ -54,9 +54,7 @@ describe('lectura de la línea de tiempo', () => {
       event('b', '2026-11-21T14:30:00.000Z'),
     ];
     const entries = buildTimelineEntries(events, '2026-11-21T14:35:00.000Z', 'asc', true);
-    const shape = entries.map((entry) =>
-      entry.type === 'event' ? entry.event.id : entry.type,
-    );
+    const shape = entries.map((entry) => (entry.type === 'event' ? entry.event.id : entry.type));
     expect(shape).toEqual(['day', 'a', 'b', 'anchor', 'c']);
 
     const desc = buildTimelineEntries(events, '2026-11-21T14:35:00.000Z', 'desc', true).map(

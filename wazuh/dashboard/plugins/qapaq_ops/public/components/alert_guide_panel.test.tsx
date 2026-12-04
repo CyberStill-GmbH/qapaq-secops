@@ -13,9 +13,20 @@ function order(html: string, marks: readonly string[]): number[] {
 describe('Por qué saltó (detalle de la alerta)', () => {
   it('con guía: por qué saltó, qué significa, cómo confirmarlo y qué hacer; lo técnico plegado', () => {
     const html = renderToStaticMarkup(
-      <AlertGuidePanel title="QAPAQ DLP: … (wazuh 101111)" reasons={REASONS} priority="P2" score={71} />,
+      <AlertGuidePanel
+        title="QAPAQ DLP: … (wazuh 101111)"
+        reasons={REASONS}
+        priority="P2"
+        score={71}
+      />,
     );
-    const positions = order(html, ['Por qué saltó', 'Qué significa', '¿Es real?', 'Qué hacer', '<details']);
+    const positions = order(html, [
+      'Por qué saltó',
+      'Qué significa',
+      '¿Es real?',
+      'Qué hacer',
+      '<details',
+    ]);
     expect(positions.every((index) => index >= 0)).toBe(true);
     expect(positions).toEqual([...positions].sort((a, b) => a - b));
     expect(html).toContain('Es P2 porque la regla la marca como grave.');
@@ -56,11 +67,15 @@ describe('fila de la cola', () => {
           title: 'QAPAQ Microsoft 365: inicio de sesión desde un país inusual (wazuh 100231)',
           priority: 'P2',
           entities: [{ ref: null, kind: 'user', label: 'ana@qapaq.pe' }],
-          reasons: [{ code: 'REPEATED_ACTIVITY', detail: '5 eventos equivalentes en la ventana reciente.' }],
+          reasons: [
+            { code: 'REPEATED_ACTIVITY', detail: '5 eventos equivalentes en la ventana reciente.' },
+          ],
         }}
       />,
     );
-    expect(html).toMatch(/<button type="button" class="qapaqLinkButton"[^>]*>Inicio de sesión desde un país inusual<\/button>/u);
+    expect(html).toMatch(
+      /<button type="button" class="qapaqLinkButton"[^>]*>Inicio de sesión desde un país inusual<\/button>/u,
+    );
     expect(html).toContain('Por qué saltó: </span>usuario ana@qapaq.pe · se repitió 5 veces');
     expect(html).not.toContain('wazuh 100231');
     expect(html).not.toContain('QAPAQ Microsoft 365:');

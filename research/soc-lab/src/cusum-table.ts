@@ -22,7 +22,14 @@ export function cusumStep(s: number, count: number, lambda0: number, ratio: numb
   return Math.max(0, s + count * Math.log(ratio) - lambda0 * (ratio - 1));
 }
 
-function averageRunLength(lambda0: number, h: number, ratio: number, reps: number, cap: number, seed: number) {
+function averageRunLength(
+  lambda0: number,
+  h: number,
+  ratio: number,
+  reps: number,
+  cap: number,
+  seed: number,
+) {
   const rng = mulberry32(seed);
   let total = 0;
   for (let rep = 0; rep < reps; rep += 1) {
@@ -38,13 +45,25 @@ function averageRunLength(lambda0: number, h: number, ratio: number, reps: numbe
   return total / reps;
 }
 
-export function calibrateTable(targetArlDays: number, ratio = 2, reps = 60, seed = 4049): CusumTable {
+export function calibrateTable(
+  targetArlDays: number,
+  ratio = 2,
+  reps = 60,
+  seed = 4049,
+): CusumTable {
   const points = CUSUM_GRID.map((lambda, index) => {
     let low = 0.5;
     let high = 40;
     for (let i = 0; i < 14; i += 1) {
       const mid = (low + high) / 2;
-      const arl = averageRunLength(lambda, mid, ratio, reps, 4 * targetArlDays, seed + index * 101 + i);
+      const arl = averageRunLength(
+        lambda,
+        mid,
+        ratio,
+        reps,
+        4 * targetArlDays,
+        seed + index * 101 + i,
+      );
       if (arl < targetArlDays) low = mid;
       else high = mid;
     }
@@ -61,7 +80,9 @@ export function thresholdFor(table: CusumTable, lambda0: number): number {
     const right = points[i]!;
     if (lambda0 <= right.lambda) {
       const left = points[i - 1]!;
-      const t = (Math.log(lambda0) - Math.log(left.lambda)) / (Math.log(right.lambda) - Math.log(left.lambda));
+      const t =
+        (Math.log(lambda0) - Math.log(left.lambda)) /
+        (Math.log(right.lambda) - Math.log(left.lambda));
       return left.h + t * (right.h - left.h);
     }
   }

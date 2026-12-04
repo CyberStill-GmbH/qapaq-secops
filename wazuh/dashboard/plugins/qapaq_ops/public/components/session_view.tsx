@@ -3,7 +3,14 @@
  */
 
 import React from 'react';
-import { EuiButton, EuiDescriptionList, EuiPanel, EuiSpacer, EuiText, EuiTitle } from '@elastic/eui';
+import {
+  EuiButton,
+  EuiDescriptionList,
+  EuiPanel,
+  EuiSpacer,
+  EuiText,
+  EuiTitle,
+} from '@elastic/eui';
 import { amrText, ATTRIBUTION, CAPABILITY_LABEL, LOGOUT_PATH, ROLE_LABEL } from '../../common';
 import { QapaqPage, useConsole } from './console_context';
 import { EmptyLine, Mono } from './primitives';
@@ -14,7 +21,9 @@ export function capabilitySentence(capabilities: readonly string[]): string | nu
   const unknown = capabilities.filter((code) => !CAPABILITY_LABEL[code]);
   const words = known.map((code) => CAPABILITY_LABEL[code]);
   if (unknown.length > 0) {
-    words.push(`${unknown.length} permiso${unknown.length === 1 ? '' : 's'} más (ver datos técnicos)`);
+    words.push(
+      `${unknown.length} permiso${unknown.length === 1 ? '' : 's'} más (ver datos técnicos)`,
+    );
   }
   if (words.length === 0) return null;
   return `Puedes: ${words.join(', ')}.`;
@@ -83,7 +92,11 @@ export function SessionView({ basePath }: { basePath: string }) {
               { title: 'Organización (tenant)', description: <Mono>{session.tenantId}</Mono> },
               {
                 title: 'Métodos (amr)',
-                description: session.amr.length ? <Mono>{session.amr.join(' + ')}</Mono> : 'Sin dato',
+                description: session.amr.length ? (
+                  <Mono>{session.amr.join(' + ')}</Mono>
+                ) : (
+                  'Sin dato'
+                ),
               },
             ]}
           />

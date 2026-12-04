@@ -55,7 +55,11 @@ export interface AlertExplanation {
   readonly falsePositives: readonly string[];
   readonly escalateWhen: readonly string[];
   readonly mitre: ReadonlyArray<{ readonly id: string; readonly name: string | null }>;
-  readonly runbook: { readonly title: string; readonly path: string; readonly firstStep: string | null } | null;
+  readonly runbook: {
+    readonly title: string;
+    readonly path: string;
+    readonly firstStep: string | null;
+  } | null;
 }
 
 export const INCIDENT_STATUSES = ['open', 'contained', 'eradicated', 'resolved', 'closed'] as const;
@@ -673,7 +677,11 @@ export interface OperationsHealth {
       readonly measuredAt: string | null;
       readonly counts: Readonly<Record<string, number>>;
       readonly issues: readonly { readonly code: string; readonly sourceId: string }[];
-      readonly sources: readonly { readonly id: string; readonly verdict: string; readonly reasons: readonly string[] }[];
+      readonly sources: readonly {
+        readonly id: string;
+        readonly verdict: string;
+        readonly reasons: readonly string[];
+      }[];
     };
   };
 }

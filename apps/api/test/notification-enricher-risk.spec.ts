@@ -13,7 +13,12 @@ import { notificationEnricher } from '../src/runtime/notification-enricher.js';
 import { parseEntityRisk, NO_ENTITY_RISK } from '../src/runtime/entity-risk.js';
 import type { SocKnowledge } from '../src/assistant/soc-knowledge.js';
 
-const knowledge = { rules: {}, useCases: [], runbooks: [], techniques: {} } as unknown as SocKnowledge;
+const knowledge = {
+  rules: {},
+  useCases: [],
+  runbooks: [],
+  techniques: {},
+} as unknown as SocKnowledge;
 
 const alert = {
   id: 'al_1',
@@ -122,9 +127,12 @@ describe('explicación de salud de plataforma solo para el rango del monitor', (
     ['102099', 'QAPAQ Red: fuera de rango.'],
     ['102150', 'QAPAQ Vulnerabilidad: CRÍTICA priorizada P1.'],
     ['102162', 'QAPAQ Vulnerabilidad: P1 en activo.'],
-  ])('%s no se explica como salud de plataforma ni se sugiere cerrar como benigna', async (ruleId, title) => {
-    const context = await contextForRule(ruleId, title);
-    expect(context.whyItMatters ?? '').not.toContain('Salud de la plataforma');
-    expect(context.nextStep ?? '').not.toContain('benigna');
-  });
+  ])(
+    '%s no se explica como salud de plataforma ni se sugiere cerrar como benigna',
+    async (ruleId, title) => {
+      const context = await contextForRule(ruleId, title);
+      expect(context.whyItMatters ?? '').not.toContain('Salud de la plataforma');
+      expect(context.nextStep ?? '').not.toContain('benigna');
+    },
+  );
 });

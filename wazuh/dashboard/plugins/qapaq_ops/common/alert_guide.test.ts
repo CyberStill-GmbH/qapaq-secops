@@ -3,7 +3,9 @@ import { GUIDED_RULE_IDS, guideForAlertTitle, guideForRule } from './alert_guide
 
 describe('alert guide', () => {
   it('explains a DLP credential alert from its title, with steps to confirm and act', () => {
-    const guide = guideForAlertTitle('QAPAQ DLP: credencial en un archivo del equipo (wazuh 101111)');
+    const guide = guideForAlertTitle(
+      'QAPAQ DLP: credencial en un archivo del equipo (wazuh 101111)',
+    );
     expect(guide?.urgency).toBe('act');
     expect(guide?.headline).toMatch(/credencial/u);
     expect(guide?.isItReal.length).toBeGreaterThan(0);

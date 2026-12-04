@@ -41,7 +41,10 @@ export function AiDigestView({
   onDownload?: () => void;
 }) {
   const hasText = digest.markdown.trim().length > 0;
-  const priorityMax = Math.max(0, ...PRIORITIES.map((priority) => digest.byPriority[priority] ?? 0));
+  const priorityMax = Math.max(
+    0,
+    ...PRIORITIES.map((priority) => digest.byPriority[priority] ?? 0),
+  );
   return (
     <section className="qapaqAiDigest" aria-label="Resumen del periodo">
       <div className="qapaqAiDigest__head">
@@ -154,7 +157,9 @@ export function AiReportsTab() {
       <section className="qapaqPanel" aria-labelledby="qapaqAiReportsTitle">
         <div className="qapaqPanel__header">
           <h2 id="qapaqAiReportsTitle">Resumen de un periodo</h2>
-          <span className="qapaqPanel__meta">Totales del analista para compartir con el equipo</span>
+          <span className="qapaqPanel__meta">
+            Totales del analista para compartir con el equipo
+          </span>
         </div>
         <div className="qapaqAiReports__presets" role="group" aria-label="Periodos rápidos">
           {PRESETS.map((item) => (
@@ -163,7 +168,9 @@ export function AiReportsTab() {
               type="button"
               className="qapaqAiChip"
               disabled={busy}
-              aria-pressed={from === localDay(new Date(), -item.days) && to === localDay(new Date())}
+              aria-pressed={
+                from === localDay(new Date(), -item.days) && to === localDay(new Date())
+              }
               onClick={() => preset(item.days)}
             >
               {item.label}
@@ -214,8 +221,8 @@ export function AiReportsTab() {
         (isAnalystUnavailable(error) ? (
           <EuiCallOut size="s" color="warning" iconType="offline" title={ANALYST_UNAVAILABLE_TITLE}>
             <p>
-              Sin el Analista IA no hay informes que generar. Pídele a quien administra la plataforma
-              que lo active.
+              Sin el Analista IA no hay informes que generar. Pídele a quien administra la
+              plataforma que lo active.
             </p>
           </EuiCallOut>
         ) : (

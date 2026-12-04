@@ -138,7 +138,9 @@ export function InvestigationReportActions({
     // the authorized pages are collected. It is closed on cancel/failure.
     const opened = action === 'print' ? windowOpen() : null;
     if (action === 'print' && !opened) {
-      setMessage('El navegador bloqueó la pestaña nueva. Permite ventanas emergentes para este sitio y vuelve a intentarlo.');
+      setMessage(
+        'El navegador bloqueó la pestaña nueva. Permite ventanas emergentes para este sitio y vuelve a intentarlo.',
+      );
       startingExport.current = false;
       setBusy(null);
       return;
@@ -393,7 +395,9 @@ export function InvestigationReportActions({
         }
       >
         <EuiContextMenu initialPanelId={0} panels={panels} />
-        <p className="qapaqExportMenu__hint">Qapaqzito redacta el resumen; QAPAQ añade los eventos.</p>
+        <p className="qapaqExportMenu__hint">
+          Qapaqzito redacta el resumen; QAPAQ añade los eventos.
+        </p>
       </EuiPopover>
       {/* Siempre montado para que el lector de pantalla anuncie también el primer mensaje. */}
       <div className="qapaqExportStatus" role="status" aria-live="polite" aria-atomic="true">

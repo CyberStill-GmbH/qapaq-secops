@@ -22,15 +22,19 @@ describe('investigation evidence provenance', () => {
     expect(get).toHaveBeenCalledWith('/v1/candidates-by-alert/alert-1');
   });
 
-  it.each([linked, legacy])('rejects membership in a different case', async alert => {
+  it.each([linked, legacy])('rejects membership in a different case', async (alert) => {
     const get = vi.fn().mockResolvedValue({
-      status: 200, body: { id, alertId: 'other', qapaqAlertIds: [alert.id] },
+      status: 200,
+      body: { id, alertId: 'other', qapaqAlertIds: [alert.id] },
     });
     await expect(findEmittingCandidate(get, alert)).rejects.toThrow('CANDIDATE_REFERENCE_MISMATCH');
   });
 
   it('distinguishes absent evidence from an unavailable archive', async () => {
-    const get = vi.fn().mockResolvedValueOnce({ status: 404 }).mockResolvedValueOnce({ status: 503 });
+    const get = vi
+      .fn()
+      .mockResolvedValueOnce({ status: 404 })
+      .mockResolvedValueOnce({ status: 503 });
     expect(await findEmittingCandidate(get, legacy)).toBeUndefined();
     await expect(findEmittingCandidate(get, legacy)).rejects.toThrow('CORRELATOR_UNAVAILABLE');
   });

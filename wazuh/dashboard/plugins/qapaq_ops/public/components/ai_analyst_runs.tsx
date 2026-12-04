@@ -3,7 +3,13 @@
  */
 
 import React from 'react';
-import { EuiButtonEmpty, EuiFieldText, EuiFormRow, EuiLoadingContent, EuiSelect } from '@elastic/eui';
+import {
+  EuiButtonEmpty,
+  EuiFieldText,
+  EuiFormRow,
+  EuiLoadingContent,
+  EuiSelect,
+} from '@elastic/eui';
 import {
   actionKindShort,
   AI_RUN_STATUS_LABEL,
@@ -67,7 +73,8 @@ export function runHref(basePath: string, jobId: string): string {
 
 /** Clic normal abre el expediente en la misma vista; con modificadores, el navegador decide. */
 export function openInPlace(event: React.MouseEvent<HTMLAnchorElement>, open: () => void): void {
-  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0)
+    return;
   event.preventDefault();
   open();
 }
@@ -145,7 +152,8 @@ export function runRowLabel(run: AiRunSummary, now?: number): string {
     parts.push(isPendingReview(run) ? 'revisión pendiente' : 'alerta ya atendida');
   }
   const when = run.updatedAt ?? run.createdAt;
-  if (when && !Number.isNaN(new Date(when).getTime())) parts.push(`actualizada ${relativeTime(when, now)}`);
+  if (when && !Number.isNaN(new Date(when).getTime()))
+    parts.push(`actualizada ${relativeTime(when, now)}`);
   return parts.join(', ');
 }
 
@@ -261,7 +269,11 @@ export function AiRunList({
         <span>Estado</span>
         <span>Actualizada</span>
       </div>
-      <ul className="qapaqAiRuns__list" aria-label="Investigaciones" aria-busy={loading || undefined}>
+      <ul
+        className="qapaqAiRuns__list"
+        aria-label="Investigaciones"
+        aria-busy={loading || undefined}
+      >
         {items.map((run) => (
           <AiRunRow
             key={run.id}

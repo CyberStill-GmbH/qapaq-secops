@@ -40,7 +40,12 @@ export function TeamsSetupGuide({
   };
   const action = actions[step];
   return (
-    <section className="qapaqChannel" aria-labelledby="qapaqTeamsSetupTitle" lang="es-PE" translate="no">
+    <section
+      className="qapaqChannel"
+      aria-labelledby="qapaqTeamsSetupTitle"
+      lang="es-PE"
+      translate="no"
+    >
       <div className="qapaqChannel__head">
         <h3 id="qapaqTeamsSetupTitle">Puesta en marcha de Microsoft Teams</h3>
       </div>
@@ -79,8 +84,14 @@ export function TeamsSetupGuide({
       </EuiText>
       <EuiSpacer size="m" />
       <div className="qapaqChannel__actions">
-        {canManage && <EuiButton fill size="s" isDisabled={busy} onClick={action.run}>{action.label}</EuiButton>}
-        <EuiButtonEmpty size="s" isDisabled={busy} onClick={onRefresh}>Actualizar estado</EuiButtonEmpty>
+        {canManage && (
+          <EuiButton fill size="s" isDisabled={busy} onClick={action.run}>
+            {action.label}
+          </EuiButton>
+        )}
+        <EuiButtonEmpty size="s" isDisabled={busy} onClick={onRefresh}>
+          Actualizar estado
+        </EuiButtonEmpty>
       </div>
     </section>
   );

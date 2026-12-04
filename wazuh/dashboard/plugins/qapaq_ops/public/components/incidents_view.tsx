@@ -359,10 +359,16 @@ function IncidentFlyout({
   const base = `/incidents/${encodeURIComponent(incidentId)}`;
   const loaded = useAsync(() => api.get<{ incident: Incident }>(base), [api, base]);
   const tasks = useAsync(
-    () => api.get<Page<IncidentTask> & { openRequiredCount: number }>(`${base}/tasks`, { pageSize: 200 }),
+    () =>
+      api.get<Page<IncidentTask> & { openRequiredCount: number }>(`${base}/tasks`, {
+        pageSize: 200,
+      }),
     [api, base],
   );
-  const linked = useAsync(() => api.get<LinkedAlerts>(`${base}/alerts`, { pageSize: 200 }), [api, base]);
+  const linked = useAsync(
+    () => api.get<LinkedAlerts>(`${base}/alerts`, { pageSize: 200 }),
+    [api, base],
+  );
   const [incident, setIncident] = useState<Incident | null>(null);
   const [tab, setTab] = useState<DetailTab>('summary');
   const [closing, setClosing] = useState(false);
@@ -402,7 +408,9 @@ function IncidentFlyout({
       setClosing(false);
       setClosureReason('');
       setConclusion('');
-      notifications.toasts.addSuccess({ title: INCIDENT_COMMAND_DONE[name] ?? 'Incidente actualizado.' });
+      notifications.toasts.addSuccess({
+        title: INCIDENT_COMMAND_DONE[name] ?? 'Incidente actualizado.',
+      });
     } catch (failure) {
       setError(failure);
       if (failure instanceof QapaqApiError && failure.code === 'STATE_CONFLICT') loaded.reload();
@@ -416,7 +424,8 @@ function IncidentFlyout({
   const step = incident ? nextStep(incident.status) : null;
   const openRequired = tasks.data ? tasks.data.openRequiredCount : null;
   const unclassified = linked.data
-    ? linked.data.items.filter((alert) => alert.status === 'new' || alert.status === 'acknowledged').length
+    ? linked.data.items.filter((alert) => alert.status === 'new' || alert.status === 'acknowledged')
+        .length
     : null;
   const readiness = closeReadiness(openRequired, unclassified);
   const reasonLength = closureReason.trim().length;
@@ -490,7 +499,12 @@ function IncidentFlyout({
           {incident && !incident.ownerId && incident.status !== 'closed' && canWrite && (
             <>
               <EuiCallOut size="s" color="warning" title="Este incidente no tiene responsable.">
-                <EuiButtonEmpty size="xs" flush="left" isLoading={busy} onClick={() => void command('reassign', { ownerId: session.subjectId })}>
+                <EuiButtonEmpty
+                  size="xs"
+                  flush="left"
+                  isLoading={busy}
+                  onClick={() => void command('reassign', { ownerId: session.subjectId })}
+                >
                   Asumirlo yo
                 </EuiButtonEmpty>
               </EuiCallOut>
@@ -499,7 +513,11 @@ function IncidentFlyout({
           )}
           {incident && incident.status !== 'closed' && (
             <>
-              <CloseChecklist openRequiredTasks={openRequired} unclassifiedAlerts={unclassified} onGo={setTab} />
+              <CloseChecklist
+                openRequiredTasks={openRequired}
+                unclassifiedAlerts={unclassified}
+                onGo={setTab}
+              />
               <EuiSpacer size="m" />
             </>
           )}
@@ -535,7 +553,11 @@ function IncidentFlyout({
             </section>
           )}
           {incident && tab === 'summary' && (
-            <IncidentSummary incident={incident} unclassified={unclassified} onGoAlerts={() => setTab('alerts')} />
+            <IncidentSummary
+              incident={incident}
+              unclassified={unclassified}
+              onGoAlerts={() => setTab('alerts')}
+            />
           )}
           {incident && tab === 'alerts' && <LinkedAlertsPanel linked={linked} />}
           {incident && tab === 'tasks' && <TasksPanel incident={incident} tasks={tasks} />}
@@ -590,7 +612,9 @@ function IncidentFlyout({
                         isLoading={busy}
                         isDisabled={closeBlocked}
                         onClick={() =>
-                          void command('close', { closureReason: closureText(conclusion, closureReason) })
+                          void command('close', {
+                            closureReason: closureText(conclusion, closureReason),
+                          })
                         }
                       >
                         Cerrar incidente
@@ -601,7 +625,10 @@ function IncidentFlyout({
                   <>
                     {step.secondary && (
                       <EuiFlexItem grow={false}>
-                        <EuiButton isLoading={busy} onClick={() => void command(step.secondary!.name)}>
+                        <EuiButton
+                          isLoading={busy}
+                          onClick={() => void command(step.secondary!.name)}
+                        >
                           {step.secondary.label}
                         </EuiButton>
                       </EuiFlexItem>
@@ -613,13 +640,18 @@ function IncidentFlyout({
                         </EuiButton>
                       </EuiFlexItem>
                     )}
-                    {incident.ownerId && incident.ownerId !== session.subjectId && incident.status !== 'closed' && (
-                      <EuiFlexItem grow={false}>
-                        <EuiButton isLoading={busy} onClick={() => void command('reassign', { ownerId: session.subjectId })}>
-                          Asumir responsabilidad
-                        </EuiButton>
-                      </EuiFlexItem>
-                    )}
+                    {incident.ownerId &&
+                      incident.ownerId !== session.subjectId &&
+                      incident.status !== 'closed' && (
+                        <EuiFlexItem grow={false}>
+                          <EuiButton
+                            isLoading={busy}
+                            onClick={() => void command('reassign', { ownerId: session.subjectId })}
+                          >
+                            Asumir responsabilidad
+                          </EuiButton>
+                        </EuiFlexItem>
+                      )}
                     {step.primary && (step.primary.name !== 'close' || canClose) && (
                       <EuiFlexItem grow={false}>
                         <EuiButton
@@ -675,14 +707,18 @@ export function IncidentSummary({
           <EuiText size="s" className="qapaqProse" data-qapaq-no-translate="">
             <p>
               {incident.closureReason || 'Sin conclusión registrada.'}
-              {incident.closedAt && <span className="qapaqMuted"> · {absoluteTime(incident.closedAt)}</span>}
+              {incident.closedAt && (
+                <span className="qapaqMuted"> · {absoluteTime(incident.closedAt)}</span>
+              )}
             </p>
           </EuiText>
         </>
       )}
       <EuiSpacer size="m" />
       <p className="qapaqCellMeta">
-        {alerts === 0 ? 'Sin alertas vinculadas' : `${alerts} ${alerts === 1 ? 'alerta vinculada' : 'alertas vinculadas'}`}
+        {alerts === 0
+          ? 'Sin alertas vinculadas'
+          : `${alerts} ${alerts === 1 ? 'alerta vinculada' : 'alertas vinculadas'}`}
         {unclassified ? ` · ${unclassified} sin clasificar` : ''}
         {alerts > 0 && (
           <>
@@ -864,7 +900,8 @@ function TasksPanel({ incident, tasks }: { incident: Incident; tasks: TasksState
         <ul className="qapaqTaskList">
           {items.map((task) => {
             const reasonLength = reason.trim().length;
-            const reasonValid = !task.required || (reasonLength >= REASON_MIN && reasonLength <= REASON_MAX);
+            const reasonValid =
+              !task.required || (reasonLength >= REASON_MIN && reasonLength <= REASON_MAX);
             return (
               <li key={task.id} className="qapaqTask" data-status={task.status}>
                 <div className="qapaqTask__main">
@@ -880,7 +917,12 @@ function TasksPanel({ incident, tasks }: { incident: Incident; tasks: TasksState
                         <Person id={task.assigneeId} viewerId={session.subjectId} />
                       </>
                     ) : null}
-                    {task.dueAt ? <> · vence <Timestamp iso={task.dueAt} focusable={false} /></> : null}
+                    {task.dueAt ? (
+                      <>
+                        {' '}
+                        · vence <Timestamp iso={task.dueAt} focusable={false} />
+                      </>
+                    ) : null}
                     {task.cancellationReason ? ` · motivo: ${task.cancellationReason}` : ''}
                   </span>
                   {cancelling === task.id && (
@@ -963,7 +1005,10 @@ function TasksPanel({ incident, tasks }: { incident: Incident; tasks: TasksState
                       </>
                     )}
                     {(task.status === 'done' || task.status === 'cancelled') && (
-                      <EuiButtonEmpty size="xs" onClick={() => void command(task, 'reopen', {}, 'Tarea reabierta.')}>
+                      <EuiButtonEmpty
+                        size="xs"
+                        onClick={() => void command(task, 'reopen', {}, 'Tarea reabierta.')}
+                      >
                         Reabrir
                       </EuiButtonEmpty>
                     )}

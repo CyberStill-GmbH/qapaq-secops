@@ -77,11 +77,11 @@ function PermissionMissingCallout({
       title="La identidad de QAPAQ no tiene permiso de lectura de grupos en Microsoft Graph"
     >
       <p>
-        QAPAQ recibió una denegación de Graph al resolver o leer Accesos_SOC. Revisa que la identidad
-        de aplicación configurada en el API tenga GroupMember.Read.All o Group.Read.All como permiso
-        de aplicación de Microsoft Graph, con consentimiento de administrador, en el mismo registro
-        de aplicación que usa QAPAQ. El token se renovará automáticamente y el grupo se volverá a
-        resolver sin reiniciar el servicio.
+        QAPAQ recibió una denegación de Graph al resolver o leer Accesos_SOC. Revisa que la
+        identidad de aplicación configurada en el API tenga GroupMember.Read.All o Group.Read.All
+        como permiso de aplicación de Microsoft Graph, con consentimiento de administrador, en el
+        mismo registro de aplicación que usa QAPAQ. El token se renovará automáticamente y el grupo
+        se volverá a resolver sin reiniciar el servicio.
       </p>
       {diagnostic && (
         <p>
@@ -139,35 +139,38 @@ export function AccessView() {
       description="Entra quien está en el grupo Accesos_SOC de Microsoft Entra ID. Salir del grupo cierra sus sesiones abiertas."
     >
       <div lang="es-PE" translate="no">
-      {!canUsers && !canSessions && !canRoleRequests && !canReviewRoles ? (
-        <EmptyLine>Tu rol no incluye la administración de accesos.</EmptyLine>
-      ) : (
-        <>
-          <EuiTabs size="s" className="qapaqTabs">
-            {canUsers && (
-              <EuiTab isSelected={tab === 'users'} onClick={() => setTab('users')}>
-                Miembros
-              </EuiTab>
+        {!canUsers && !canSessions && !canRoleRequests && !canReviewRoles ? (
+          <EmptyLine>Tu rol no incluye la administración de accesos.</EmptyLine>
+        ) : (
+          <>
+            <EuiTabs size="s" className="qapaqTabs">
+              {canUsers && (
+                <EuiTab isSelected={tab === 'users'} onClick={() => setTab('users')}>
+                  Miembros
+                </EuiTab>
+              )}
+              {canSessions && (
+                <EuiTab isSelected={tab === 'sessions'} onClick={() => setTab('sessions')}>
+                  Sesiones
+                </EuiTab>
+              )}
+              {(canRoleRequests || canReviewRoles) && (
+                <EuiTab
+                  isSelected={tab === 'role-requests'}
+                  onClick={() => setTab('role-requests')}
+                >
+                  Solicitudes de rol
+                </EuiTab>
+              )}
+            </EuiTabs>
+            <EuiSpacer size="m" />
+            {tab === 'users' && canUsers && <UsersPanel />}
+            {tab === 'sessions' && canSessions && <SessionsPanel />}
+            {tab === 'role-requests' && (canRoleRequests || canReviewRoles) && (
+              <RoleRequestsPanel canReviewRoles={canReviewRoles} />
             )}
-            {canSessions && (
-              <EuiTab isSelected={tab === 'sessions'} onClick={() => setTab('sessions')}>
-                Sesiones
-              </EuiTab>
-            )}
-            {(canRoleRequests || canReviewRoles) && (
-              <EuiTab isSelected={tab === 'role-requests'} onClick={() => setTab('role-requests')}>
-                Solicitudes de rol
-              </EuiTab>
-            )}
-          </EuiTabs>
-          <EuiSpacer size="m" />
-          {tab === 'users' && canUsers && <UsersPanel />}
-          {tab === 'sessions' && canSessions && <SessionsPanel />}
-          {tab === 'role-requests' && (canRoleRequests || canReviewRoles) && (
-            <RoleRequestsPanel canReviewRoles={canReviewRoles} />
-          )}
-        </>
-      )}
+          </>
+        )}
       </div>
     </QapaqPage>
   );
@@ -658,9 +661,7 @@ function RoleRequestsPanel({ canReviewRoles }: { canReviewRoles: boolean }) {
         if (!stageCapability) {
           return (
             <span className="qapaqCellMeta">
-              {request.approvalStage === 'security'
-                ? 'La aprueba Seguridad'
-                : 'La aprueba Accesos'}
+              {request.approvalStage === 'security' ? 'La aprueba Seguridad' : 'La aprueba Accesos'}
             </span>
           );
         }
@@ -886,8 +887,8 @@ function RoleChangeModal({
         ) : created ? (
           <EuiCallOut size="s" color="success" iconType="check" title="Solicitud registrada">
             <p>
-              Quedó pendiente de aprobación por otra persona (referencia <Mono>{created}</Mono>).
-              El rol no cambia hasta que se apruebe; puedes seguirla en «Solicitudes de rol».
+              Quedó pendiente de aprobación por otra persona (referencia <Mono>{created}</Mono>). El
+              rol no cambia hasta que se apruebe; puedes seguirla en «Solicitudes de rol».
             </p>
           </EuiCallOut>
         ) : current.data ? (
@@ -1000,7 +1001,11 @@ function RoleChangeModal({
           )}
           {!created && !applied && blockedReason && (
             <EuiFlexItem grow={false} style={{ flexBasis: '100%' }}>
-              <p id="qapaq-role-change-blocked" className="qapaqCellMeta" style={{ textAlign: 'right' }}>
+              <p
+                id="qapaq-role-change-blocked"
+                className="qapaqCellMeta"
+                style={{ textAlign: 'right' }}
+              >
                 {blockedReason}
               </p>
             </EuiFlexItem>
@@ -1099,8 +1104,8 @@ function RoleDecisionModal({
         <EuiSpacer size="m" />
         {securityStage && !stepUpMissing && (
           <p className="qapaqCellMeta">
-            Etapa de Seguridad: pide un inicio de sesión reciente. Si al aprobar se te pide,
-            cierra sesión, vuelve a entrar y repite la aprobación.
+            Etapa de Seguridad: pide un inicio de sesión reciente. Si al aprobar se te pide, cierra
+            sesión, vuelve a entrar y repite la aprobación.
           </p>
         )}
         <EuiFormRow label="Decisión" fullWidth>
@@ -1149,7 +1154,11 @@ function RoleDecisionModal({
           </EuiFlexItem>
           {(length < REASON_MIN || !capabilityAllowed) && (
             <EuiFlexItem grow={false} style={{ flexBasis: '100%' }}>
-              <p id="qapaq-role-decision-blocked" className="qapaqCellMeta" style={{ textAlign: 'right' }}>
+              <p
+                id="qapaq-role-decision-blocked"
+                className="qapaqCellMeta"
+                style={{ textAlign: 'right' }}
+              >
                 {!capabilityAllowed
                   ? 'Tu rol no puede decidir esta etapa.'
                   : `Escribe el motivo de la decisión (al menos ${REASON_MIN} caracteres; faltan ${REASON_MIN - length}).`}
@@ -1339,8 +1348,8 @@ function RevokeModal({
         {error != null && <ErrorCallout error={error} />}
         <p>
           {who} ({session.clientIp ? `IP ${session.clientIp}` : 'IP sin dato'},{' '}
-          {amrText(session.amr).toLowerCase()}) tendrá que volver a iniciar sesión. El motivo
-          queda en Auditoría.
+          {amrText(session.amr).toLowerCase()}) tendrá que volver a iniciar sesión. El motivo queda
+          en Auditoría.
         </p>
         <EuiSpacer size="m" />
         <EuiFormRow

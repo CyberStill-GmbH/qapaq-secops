@@ -44,7 +44,15 @@ import {
 import { TeamsSetupGuide, teamsSetupStep } from './channels_setup';
 import { useConsole } from './console_context';
 import { webhookProblem } from './notification_groups';
-import { EmptyLine, ErrorCallout, HealthMark, Mono, Person, Timestamp, useAsync } from './primitives';
+import {
+  EmptyLine,
+  ErrorCallout,
+  HealthMark,
+  Mono,
+  Person,
+  Timestamp,
+  useAsync,
+} from './primitives';
 
 /**
  * «Canales»: estado de Microsoft Teams, correo y consola; webhook de Teams, prueba y
@@ -84,8 +92,8 @@ export function ChannelsUnavailable({ problem }: { problem: 'forbidden' | 'unava
       <details className="qapaqGuide__details">
         <summary>Detalle técnico</summary>
         <p>
-          Tu rol sí puede ver los canales (no es un problema de permisos): el servidor no responde
-          a <Mono>GET /api/notifications/channels</Mono> o su registro de canales no inició.
+          Tu rol sí puede ver los canales (no es un problema de permisos): el servidor no responde a{' '}
+          <Mono>GET /api/notifications/channels</Mono> o su registro de canales no inició.
         </p>
       </details>
     </EuiCallOut>
@@ -123,7 +131,8 @@ export function ChannelsPanel() {
       setTests((current) => ({
         ...current,
         [channel.id]: {
-          error: failure instanceof QapaqApiError ? failure.message : 'No se pudo enviar la prueba.',
+          error:
+            failure instanceof QapaqApiError ? failure.message : 'No se pudo enviar la prueba.',
         },
       }));
     } finally {

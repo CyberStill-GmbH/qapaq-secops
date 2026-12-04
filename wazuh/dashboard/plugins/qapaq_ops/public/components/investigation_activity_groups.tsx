@@ -59,8 +59,7 @@ export function InvestigationActivityGroups({
       <ol className="qapaqActivityGroups__list">
         {groups.map((group, index) => {
           const sameDay = formatDay(group.firstAt) === formatDay(group.lastAt);
-          const ordered =
-            order === 'asc' ? group.events : [...group.events].reverse();
+          const ordered = order === 'asc' ? group.events : [...group.events].reverse();
           return (
             <li
               key={`${group.entity}:${group.firstAt}:${index}`}

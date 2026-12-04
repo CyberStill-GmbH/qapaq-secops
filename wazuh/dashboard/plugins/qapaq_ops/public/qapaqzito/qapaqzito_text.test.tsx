@@ -50,7 +50,9 @@ describe('Qapaqzito: lector de pantalla y textos', () => {
     );
     expect(cited).toContain('aria-label="Abrir incidente: Campaña de phishing"');
     expect(cited).toContain('Campaña de phishing</a>');
-    const loose = renderToStaticMarkup(<>{renderMarkdown(`Ver ${ID}.`, { onOpen: () => undefined })}</>);
+    const loose = renderToStaticMarkup(
+      <>{renderMarkdown(`Ver ${ID}.`, { onOpen: () => undefined })}</>,
+    );
     expect(loose).not.toContain('<a');
     expect(loose).toContain(`<code class="qapaqQapaqzito__id" title="${ID}">${ID}</code>`);
   });
@@ -66,7 +68,9 @@ describe('Qapaqzito: lector de pantalla y textos', () => {
       onSend: () => undefined,
       onStop: () => undefined,
     };
-    expect(renderToStaticMarkup(<QapaqzitoComposer {...props} draft="hola" />)).not.toContain('/ 4');
+    expect(renderToStaticMarkup(<QapaqzitoComposer {...props} draft="hola" />)).not.toContain(
+      '/ 4',
+    );
     const near = renderToStaticMarkup(<QapaqzitoComposer {...props} draft={'x'.repeat(3950)} />);
     expect(near).toContain('/ 4');
     expect(near).toContain('3');

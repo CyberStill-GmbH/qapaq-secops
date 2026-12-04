@@ -57,21 +57,36 @@ export function alertActionPlan(
         id: 'take',
         label: 'Tomar alerta',
         primary: true,
-        help: alert.assigneeId && !mine
-          ? 'La marca en revisión; sigue con su responsable actual.'
-          : 'La marca en revisión y quedas como responsable.',
+        help:
+          alert.assigneeId && !mine
+            ? 'La marca en revisión; sigue con su responsable actual.'
+            : 'La marca en revisión y quedas como responsable.',
       });
       break;
     case 'acknowledged':
-      if (mine) actions.push({ id: 'classify', label: 'Clasificar', primary: true, help: 'Registra si es real o no, con una nota.' });
-      else if (can.canAssign) actions.push({ id: 'assign_me', label: 'Asignármela', primary: true });
-      else hint = 'Solo la persona responsable puede clasificarla. Pide a tu líder que te la asigne.';
+      if (mine)
+        actions.push({
+          id: 'classify',
+          label: 'Clasificar',
+          primary: true,
+          help: 'Registra si es real o no, con una nota.',
+        });
+      else if (can.canAssign)
+        actions.push({ id: 'assign_me', label: 'Asignármela', primary: true });
+      else
+        hint = 'Solo la persona responsable puede clasificarla. Pide a tu líder que te la asigne.';
       break;
     case 'triaged':
       if (alert.verdict === 'true_positive') {
-        actions.push({ id: 'escalate', label: 'Escalar al líder SOC', primary: true, help: 'Avisa al líder para que decida la respuesta.' });
+        actions.push({
+          id: 'escalate',
+          label: 'Escalar al líder SOC',
+          primary: true,
+          help: 'Avisa al líder para que decida la respuesta.',
+        });
       }
-      if (!mine && can.canAssign) actions.push({ id: 'assign_me', label: 'Asignármela', primary: false });
+      if (!mine && can.canAssign)
+        actions.push({ id: 'assign_me', label: 'Asignármela', primary: false });
       break;
     default:
       break;
@@ -85,7 +100,11 @@ export function alertActionPlan(
       help: 'Agrupa la respuesta: responsable, tareas obligatorias y notas.',
     });
   }
-  if (alert.status === 'acknowledged' || alert.status === 'triaged' || alert.status === 'escalated') {
+  if (
+    alert.status === 'acknowledged' ||
+    alert.status === 'triaged' ||
+    alert.status === 'escalated'
+  ) {
     actions.push({ id: 'close', label: 'Cerrar alerta', primary: false });
   }
   if (alert.status === 'closed') actions.push({ id: 'reopen', label: 'Reabrir', primary: true });

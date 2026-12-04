@@ -10,7 +10,13 @@
 
 import type { IncidentCommandName, IncidentStatus } from '../../common';
 
-export const LIFECYCLE: readonly IncidentStatus[] = ['open', 'contained', 'eradicated', 'resolved', 'closed'];
+export const LIFECYCLE: readonly IncidentStatus[] = [
+  'open',
+  'contained',
+  'eradicated',
+  'resolved',
+  'closed',
+];
 
 export interface NextStep {
   /** Qué toca ahora, en una frase. */
@@ -55,7 +61,11 @@ export function nextStep(status: IncidentStatus): NextStep {
 export interface CloseReadiness {
   readonly ready: boolean;
   /** Líneas de la lista «Lo que falta para cerrar», cumplidas o no. */
-  readonly items: ReadonlyArray<{ readonly ok: boolean; readonly text: string; readonly tab: 'tasks' | 'alerts' }>;
+  readonly items: ReadonlyArray<{
+    readonly ok: boolean;
+    readonly text: string;
+    readonly tab: 'tasks' | 'alerts';
+  }>;
   /** Por qué no se puede cerrar aún, en una frase; null si se puede. */
   readonly blocker: string | null;
 }
@@ -63,7 +73,10 @@ export interface CloseReadiness {
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
 /** `null` en un contador significa «todavía no se sabe» (cargando o sin permiso). */
-export function closeReadiness(openRequiredTasks: number | null, unclassifiedAlerts: number | null): CloseReadiness {
+export function closeReadiness(
+  openRequiredTasks: number | null,
+  unclassifiedAlerts: number | null,
+): CloseReadiness {
   const items: Array<{ ok: boolean; text: string; tab: 'tasks' | 'alerts' }> = [];
   if (openRequiredTasks !== null) {
     items.push({
@@ -86,7 +99,9 @@ export function closeReadiness(openRequiredTasks: number | null, unclassifiedAle
     });
   }
   const pending = [
-    openRequiredTasks ? plural(openRequiredTasks, 'tarea obligatoria', 'tareas obligatorias') : null,
+    openRequiredTasks
+      ? plural(openRequiredTasks, 'tarea obligatoria', 'tareas obligatorias')
+      : null,
     unclassifiedAlerts ? `${plural(unclassifiedAlerts, 'alerta', 'alertas')} sin clasificar` : null,
   ].filter((part): part is string => Boolean(part));
   return {

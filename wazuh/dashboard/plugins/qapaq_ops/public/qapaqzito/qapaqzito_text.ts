@@ -52,7 +52,9 @@ export function finishedAnnouncement(text: string): string {
 
 export function reportNoteBody(message: NoteSource, now: Date = new Date()): string {
   const citations = (message.citations ?? [])
-    .map((citation) => `- ${citationKindLabel(citation.kind)}: ${citation.label} (ID ${citation.id})`)
+    .map(
+      (citation) => `- ${citationKindLabel(citation.kind)}: ${citation.label} (ID ${citation.id})`,
+    )
     .join('\n');
   const body = [
     'BORRADOR PRELIMINAR ASISTIDO POR IA. Requiere revisión humana antes de compartir o decidir.',

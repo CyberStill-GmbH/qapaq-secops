@@ -34,7 +34,9 @@ describe('puesta en marcha de Teams', () => {
   it('avanza configurar → activar → probar → verificar según lo que informa el API', () => {
     expect(teamsSetupStep(teams())).toBe('configure');
     expect(teamsSetupStep(teams({ configured: true, state: 'inactive' }))).toBe('enable');
-    expect(teamsSetupStep(teams({ configured: true, enabled: true, state: 'unknown' }))).toBe('test');
+    expect(teamsSetupStep(teams({ configured: true, enabled: true, state: 'unknown' }))).toBe(
+      'test',
+    );
     expect(
       teamsSetupStep(
         teams({
@@ -76,7 +78,8 @@ describe('puesta en marcha de Teams', () => {
         configured: true,
         enabled: true,
         state: 'active',
-        target: 'https://prod-00.westus.logic.azure.com/workflows/abc/triggers/manual/paths/invoke?sig=SECRET',
+        target:
+          'https://prod-00.westus.logic.azure.com/workflows/abc/triggers/manual/paths/invoke?sig=SECRET',
         lastDelivery: { ok: true, at: '2026-11-13T10:00:00Z' },
       }),
     );

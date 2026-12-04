@@ -41,7 +41,12 @@ function isApiErrorCode(value: unknown): value is ApiErrorCode {
 function errorFrom(status: number, body: unknown): QapaqApiError {
   const parsed = (body ?? {}) as Partial<ApiErrorBody>;
   if (isApiErrorCode(parsed.code)) {
-    return new QapaqApiError(parsed.code, status, parsed.correlationId ?? null, parsed.fields ?? []);
+    return new QapaqApiError(
+      parsed.code,
+      status,
+      parsed.correlationId ?? null,
+      parsed.fields ?? [],
+    );
   }
   const code: ApiErrorCode =
     status === 401
@@ -173,7 +178,9 @@ export class QapaqApiClient {
   }
 
   /** Descarga protegida de un archivo binario servido por la API QAPAQ. */
-  public async download(path: string): Promise<{ readonly blob: Blob; readonly filename: string; readonly sha256: string }> {
+  public async download(
+    path: string,
+  ): Promise<{ readonly blob: Blob; readonly filename: string; readonly sha256: string }> {
     await this.session();
     let response: Response;
     try {
@@ -203,7 +210,11 @@ export class QapaqApiClient {
     const disposition = response.headers.get('content-disposition') ?? '';
     const filename = /filename="(RabbitDLP-[a-z]+-(?:x64|arm64)\.zip)"/iu.exec(disposition)?.[1];
     const sha256 = response.headers.get('x-content-sha256') ?? '';
-    if (!filename || !/^[0-9a-f]{64}$/iu.test(sha256) || !(response.headers.get('content-type') ?? '').toLowerCase().includes('application/zip')) {
+    if (
+      !filename ||
+      !/^[0-9a-f]{64}$/iu.test(sha256) ||
+      !(response.headers.get('content-type') ?? '').toLowerCase().includes('application/zip')
+    ) {
       throw new QapaqApiError('DEPENDENCY_DEGRADED', response.status, null);
     }
     return { blob: await response.blob(), filename, sha256: sha256.toLowerCase() };

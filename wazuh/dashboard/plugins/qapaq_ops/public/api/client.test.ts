@@ -114,7 +114,9 @@ describe('QapaqApiClient', () => {
     }) as unknown as typeof fetch;
     const client = new QapaqApiClient({ apiPrefix: '/api', basePath: '', fetchImpl });
 
-    await expect(client.postStream('/assistant/chat/stream', {}, controller.signal)).rejects.toMatchObject({
+    await expect(
+      client.postStream('/assistant/chat/stream', {}, controller.signal),
+    ).rejects.toMatchObject({
       name: 'AbortError',
     });
   });

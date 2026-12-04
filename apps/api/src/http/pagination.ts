@@ -107,7 +107,9 @@ export function paginate<T>(
   const size = pageSizeOf(query.pageSize, correlationId);
   const after = query.cursor ? decodeCursor(query.cursor, scope, correlationId) : undefined;
   const ordered = [...rows].sort((left, right) => comparePageKeys(keyOf(left), keyOf(right)));
-  const remaining = after ? ordered.filter((row) => comparePageKeys(after, keyOf(row)) < 0) : ordered;
+  const remaining = after
+    ? ordered.filter((row) => comparePageKeys(after, keyOf(row)) < 0)
+    : ordered;
   const items = remaining.slice(0, size);
   const last = items.at(-1);
   return {

@@ -137,7 +137,10 @@ export function ErrorCallout({ error, onRetry }: { error: unknown; onRetry?: () 
     <EuiCallOut
       color={degraded ? 'warning' : 'danger'}
       iconType={degraded ? 'alert' : 'cross'}
-      title={apiError?.message ?? 'Algo falló de forma inesperada. Reintenta; si se repite, avisa al equipo de plataforma con la referencia.'}
+      title={
+        apiError?.message ??
+        'Algo falló de forma inesperada. Reintenta; si se repite, avisa al equipo de plataforma con la referencia.'
+      }
       size="s"
     >
       {apiError?.correlationId && (
@@ -189,7 +192,11 @@ export function useAsync<T>(load: () => Promise<T>, deps: React.DependencyList):
       },
       (error) => {
         if (generation.current === current)
-          setState((previous) => ({ data: keepOnError ? previous.data : null, error, loading: false }));
+          setState((previous) => ({
+            data: keepOnError ? previous.data : null,
+            error,
+            loading: false,
+          }));
       },
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps

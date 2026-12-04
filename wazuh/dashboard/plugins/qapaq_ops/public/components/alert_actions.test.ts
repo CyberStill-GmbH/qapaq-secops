@@ -17,9 +17,21 @@ const primary = (plan: ReturnType<typeof alertActionPlan>) =>
 describe('acciones de una alerta', () => {
   it('una sola acción principal por estado, en el orden del flujo', () => {
     expect(primary(alertActionPlan(alert({}), ME, ALL))).toEqual(['take']);
-    expect(primary(alertActionPlan(alert({ status: 'acknowledged', assigneeId: ME }), ME, ALL))).toEqual(['classify']);
-    expect(primary(alertActionPlan(alert({ status: 'acknowledged', assigneeId: 'otra' }), ME, ALL))).toEqual(['assign_me']);
-    expect(primary(alertActionPlan(alert({ status: 'triaged', verdict: 'true_positive', assigneeId: ME }), ME, ALL))).toEqual(['escalate']);
+    expect(
+      primary(alertActionPlan(alert({ status: 'acknowledged', assigneeId: ME }), ME, ALL)),
+    ).toEqual(['classify']);
+    expect(
+      primary(alertActionPlan(alert({ status: 'acknowledged', assigneeId: 'otra' }), ME, ALL)),
+    ).toEqual(['assign_me']);
+    expect(
+      primary(
+        alertActionPlan(
+          alert({ status: 'triaged', verdict: 'true_positive', assigneeId: ME }),
+          ME,
+          ALL,
+        ),
+      ),
+    ).toEqual(['escalate']);
     expect(primary(alertActionPlan(alert({ status: 'closed' }), ME, ALL))).toEqual(['reopen']);
   });
 
@@ -30,9 +42,14 @@ describe('acciones de una alerta', () => {
   });
 
   it('sin permiso para asignarse, explica qué hacer en vez de esconder el paso', () => {
-    const plan = alertActionPlan(alert({ status: 'acknowledged', assigneeId: 'otra' }), ME, { ...ALL, canAssign: false });
+    const plan = alertActionPlan(alert({ status: 'acknowledged', assigneeId: 'otra' }), ME, {
+      ...ALL,
+      canAssign: false,
+    });
     expect(primary(plan)).toEqual([]);
-    expect(plan.hint).toBe('Solo la persona responsable puede clasificarla. Pide a tu líder que te la asigne.');
+    expect(plan.hint).toBe(
+      'Solo la persona responsable puede clasificarla. Pide a tu líder que te la asigne.',
+    );
   });
 
   it('solo lectura lo dice', () => {
@@ -44,7 +61,9 @@ describe('acciones de una alerta', () => {
   it('no ofrece abrir incidente si ya tiene uno o está cerrada', () => {
     const ids = (patch: Record<string, unknown>) =>
       alertActionPlan(alert(patch), ME, ALL).actions.map((action) => action.id);
-    expect(ids({ status: 'acknowledged', assigneeId: ME, incidentId: 'inc-1' })).not.toContain('open_incident');
+    expect(ids({ status: 'acknowledged', assigneeId: ME, incidentId: 'inc-1' })).not.toContain(
+      'open_incident',
+    );
     expect(ids({ status: 'closed' })).toEqual(['reopen']);
   });
 });

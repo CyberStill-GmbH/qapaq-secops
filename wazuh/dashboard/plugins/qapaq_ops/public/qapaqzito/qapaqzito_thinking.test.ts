@@ -38,7 +38,11 @@ describe('progreso real de Qapaqzito', () => {
   it('muestra estados textuales y tiempo transcurrido accesible sin porcentajes estimados', () => {
     expect(elapsedLabel(68)).toBe('1 min 08 s');
     const markup = renderToStaticMarkup(
-      React.createElement(QapaqzitoThinking, { events, elapsedSeconds: 68, initiallyExpanded: true }),
+      React.createElement(QapaqzitoThinking, {
+        events,
+        elapsedSeconds: 68,
+        initiallyExpanded: true,
+      }),
     );
     expect(markup).toContain('En curso');
     expect(markup).toContain('Completo');
@@ -50,7 +54,11 @@ describe('progreso real de Qapaqzito', () => {
 
   it('no afirma actividad si todavía no llegó un evento SSE', () => {
     const markup = renderToStaticMarkup(
-      React.createElement(QapaqzitoThinking, { events: [], elapsedSeconds: 0, initiallyExpanded: true }),
+      React.createElement(QapaqzitoThinking, {
+        events: [],
+        elapsedSeconds: 0,
+        initiallyExpanded: true,
+      }),
     );
     expect(markup).toContain('Pensando…');
     expect(markup).not.toContain('aria-live="polite"');

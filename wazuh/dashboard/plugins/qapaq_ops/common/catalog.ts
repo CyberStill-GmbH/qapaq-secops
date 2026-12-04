@@ -103,7 +103,8 @@ export const AUDIT_VIOLATION_LABEL: Record<string, string> = {
 /** Mensajes públicos del catálogo de errores (packages/contracts de qapaq-secops). */
 export const API_ERROR_MESSAGE: Record<ApiErrorCode, string> = {
   AUTH_REQUIRED: 'Inicia sesión para continuar.',
-  AUTH_FAILED: 'No pudimos iniciar tu sesión con esas credenciales. Revísalas e inténtalo de nuevo.',
+  AUTH_FAILED:
+    'No pudimos iniciar tu sesión con esas credenciales. Revísalas e inténtalo de nuevo.',
   SESSION_EXPIRED: 'Tu sesión terminó. Vuelve a iniciar sesión.',
   PASSKEY_REQUIRED:
     'Fuera de la red de QAPAQ necesitas una llave de acceso (passkey) registrada. Entra con ella o conéctate a la red de QAPAQ.',
@@ -282,7 +283,9 @@ export const AMR_LABEL: Record<string, string> = {
 
 /** «Contraseña + Multifactor»; `emptyLabel` si la sesión no informa el método. */
 export function amrText(amr: readonly string[], emptyLabel = 'Método sin dato'): string {
-  return amr.length === 0 ? emptyLabel : amr.map((method) => AMR_LABEL[method] ?? method).join(' + ');
+  return amr.length === 0
+    ? emptyLabel
+    : amr.map((method) => AMR_LABEL[method] ?? method).join(' + ');
 }
 
 /** Capacidades de la sesión en palabras («Puedes: ver alertas, …»). El código queda plegado. */

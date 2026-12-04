@@ -337,13 +337,12 @@ async function gatherAlerts(context: ToolContext, scope: Row): Promise<Gathered>
   ).length;
   const kpis: ReportKpi[] = [
     { label: 'Alertas', value: String(matched.length) },
-    ...(parsed.priorities.length > 0
-      ? parsed.priorities
-      : (['P1', 'P2', 'P3', 'P4'] as const)
-    ).map((priority) => ({
-      label: `Alertas ${priority}`,
-      value: String(byPriority.get(priority) ?? 0),
-    })),
+    ...(parsed.priorities.length > 0 ? parsed.priorities : (['P1', 'P2', 'P3', 'P4'] as const)).map(
+      (priority) => ({
+        label: `Alertas ${priority}`,
+        value: String(byPriority.get(priority) ?? 0),
+      }),
+    ),
     { label: 'Abiertas', value: String(open) },
     { label: 'Sin responsable', value: String(unassigned), hint: 'abiertas sin asignar' },
   ];

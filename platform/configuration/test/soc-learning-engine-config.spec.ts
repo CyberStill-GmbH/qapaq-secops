@@ -22,9 +22,9 @@ describe('Aprendizaje SOC · etapa D · aprobadores designados', () => {
   });
 
   it.each(['svc:qapaq-soc-learning', 'lead-a,lead-a', 'lead a'])('rechaza %s', (value) => {
-    expect(() => loadSocLearningApprovers({ ...BASE, QAPAQ_SOC_LEARNING_APPROVERS: value })).toThrow(
-      ConfigurationError,
-    );
+    expect(() =>
+      loadSocLearningApprovers({ ...BASE, QAPAQ_SOC_LEARNING_APPROVERS: value }),
+    ).toThrow(ConfigurationError);
   });
 });
 

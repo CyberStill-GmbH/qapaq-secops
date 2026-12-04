@@ -28,7 +28,11 @@ export function ReasonTag({ code }: { code: string }) {
     );
   }
   return (
-    <code className="qapaqAiCode" title="Código sin descripción en esta consola" data-qapaq-no-translate="">
+    <code
+      className="qapaqAiCode"
+      title="Código sin descripción en esta consola"
+      data-qapaq-no-translate=""
+    >
       {code}
     </code>
   );

@@ -56,7 +56,11 @@ describe('línea de respuesta del inicio', () => {
 
   it('sin P1 ni P2, y con conteo parcial, lo dice', () => {
     const { text } = answerLine(
-      summary({ open: 140, byPriority: { P1: 0, P2: 0, P3: 100, P4: 40 }, unassignedPartial: true }),
+      summary({
+        open: 140,
+        byPriority: { P1: 0, P2: 0, P3: 100, P4: 40 },
+        unassignedPartial: true,
+      }),
     );
     expect(text).toBe('Tienes 140 alertas abiertas, ninguna P1 ni P2; al menos 4 sin responsable.');
   });
@@ -66,7 +70,10 @@ describe('alerta en «Alertas que requieren atención»', () => {
   it('muestra el título limpio, el porqué y el responsable, sin ID de regla', () => {
     const html = renderToStaticMarkup(
       <AttentionItem
-        alert={{ ...alert(), attention: { score: 150, why: 'Riesgo de entidad 72/100 · 3 fuentes', entityRisk: 72 } }}
+        alert={{
+          ...alert(),
+          attention: { score: 150, why: 'Riesgo de entidad 72/100 · 3 fuentes', entityRisk: 72 },
+        }}
         basePath="/base"
         viewerId="me"
       />,

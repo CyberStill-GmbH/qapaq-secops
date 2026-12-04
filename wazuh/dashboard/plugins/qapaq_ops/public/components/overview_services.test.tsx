@@ -8,11 +8,19 @@ import { INTEGRATIONS } from '../../common/integrations';
 import type { ServiceModel } from './service_cards';
 import { orderServices, ServicesSection } from './overview_view';
 
-function model(id: string, tone: ServiceModel['status']['tone'], critical24h?: number): ServiceModel {
+function model(
+  id: string,
+  tone: ServiceModel['status']['tone'],
+  critical24h?: number,
+): ServiceModel {
   const spec = INTEGRATIONS.find((item) => item.id === id)!;
   return {
     spec,
-    status: { tone, label: tone === 'ok' ? 'Funciona' : tone === 'fail' ? 'Caída' : 'Con problemas', detail: null },
+    status: {
+      tone,
+      label: tone === 'ok' ? 'Funciona' : tone === 'fail' ? 'Caída' : 'Con problemas',
+      detail: null,
+    },
     metrics: [],
     lastEventAt: undefined,
     events24h: null,
@@ -36,7 +44,12 @@ describe('Servicios en el inicio', () => {
   });
 
   it('los que necesitan atención primero; con igual estado, más eventos críticos primero', () => {
-    expect(orderServices(models).map((item) => item.spec.id)).toEqual(['aws', 'cato', 'wazuh', 'sophos']);
+    expect(orderServices(models).map((item) => item.spec.id)).toEqual([
+      'aws',
+      'cato',
+      'wazuh',
+      'sophos',
+    ]);
   });
 
   it('cada tarjeta dice sus eventos críticos de 24 h y enlaza a verlos', () => {
@@ -44,6 +57,8 @@ describe('Servicios en el inicio', () => {
     expect(html).toContain('3 eventos críticos en 24 h →');
     expect(html).toContain('1 evento crítico en 24 h →');
     expect(html).toContain('Sin eventos críticos en 24 h');
-    expect(html).toMatch(/class="qapaqService__critical"[^>]*href="\/b\/app\/data-explorer\/discover/u);
+    expect(html).toMatch(
+      /class="qapaqService__critical"[^>]*href="\/b\/app\/data-explorer\/discover/u,
+    );
   });
 });

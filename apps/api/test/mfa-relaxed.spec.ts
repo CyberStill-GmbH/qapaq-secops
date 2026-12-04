@@ -37,9 +37,13 @@ describe('MFA relajado temporal para Entra real', () => {
 
   it('lee la variable de entorno y rechaza fechas inválidas', () => {
     expect(mfaRelaxedFrom({})).toEqual({});
-    expect(mfaRelaxedFrom({ QAPAQ_ENTRA_MFA_RELAXED_UNTIL: '2026-12-31' }).mfaRelaxedUntil?.toISOString()).toBe(
-      '2026-12-31T00:00:00.000Z',
+    expect(
+      mfaRelaxedFrom({
+        QAPAQ_ENTRA_MFA_RELAXED_UNTIL: '2026-12-31',
+      }).mfaRelaxedUntil?.toISOString(),
+    ).toBe('2026-12-31T00:00:00.000Z');
+    expect(() => mfaRelaxedFrom({ QAPAQ_ENTRA_MFA_RELAXED_UNTIL: 'mañana' })).toThrow(
+      /CONFIG_VALUE_INVALID/u,
     );
-    expect(() => mfaRelaxedFrom({ QAPAQ_ENTRA_MFA_RELAXED_UNTIL: 'mañana' })).toThrow(/CONFIG_VALUE_INVALID/u);
   });
 });

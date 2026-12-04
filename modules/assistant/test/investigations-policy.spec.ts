@@ -835,9 +835,7 @@ describe('planActions · modos y guardas duras', () => {
       const plan = planActions(job, result, evidence, AUTONOMOUS, context);
       if (plan.some((action) => action.kind === 'escalate')) {
         expect(kinds(plan)).toContain('request_review');
-      } else if (
-        plan.some((action) => ['close_benign', 'acknowledge'].includes(action.kind))
-      ) {
+      } else if (plan.some((action) => ['close_benign', 'acknowledge'].includes(action.kind))) {
         expect(kinds(plan)).not.toContain('request_review');
       }
     }
@@ -1021,21 +1019,31 @@ describe('informes deterministas', () => {
 });
 
 describe('triage coverage and corroboration regression', () => {
-  it.each([
-    { ruleId: 'new-rule' },
-    { entityRefs: ['different-entity'] },
-    { entityRefs: [] },
-  ])('does not extend benign history to a different member scope %j', (member) => {
-    expect(triagePolicy({
-      priority: 'P2',
-      bundle: bundle({ history: BENIGN_HISTORY, relatedAlerts: [alert({ id: 'related', ...member })] }),
-    })).toMatchObject({ decision: 'infer', verdict: 'inconclusive' });
-  });
+  it.each([{ ruleId: 'new-rule' }, { entityRefs: ['different-entity'] }, { entityRefs: [] }])(
+    'does not extend benign history to a different member scope %j',
+    (member) => {
+      expect(
+        triagePolicy({
+          priority: 'P2',
+          bundle: bundle({
+            history: BENIGN_HISTORY,
+            relatedAlerts: [alert({ id: 'related', ...member })],
+          }),
+        }),
+      ).toMatchObject({ decision: 'infer', verdict: 'inconclusive' });
+    },
+  );
   it('skips inference for complete repeated benign evidence in the same scope', () => {
-    expect(triagePolicy({
-      priority: 'P2',
-      bundle: bundle({ history: BENIGN_HISTORY, relatedAlerts: [alert({ id: 'related' })] }),
-    })).toMatchObject({ decision: 'deterministic', maxOutputTokens: 0, verdict: 'likely_false_positive' });
+    expect(
+      triagePolicy({
+        priority: 'P2',
+        bundle: bundle({ history: BENIGN_HISTORY, relatedAlerts: [alert({ id: 'related' })] }),
+      }),
+    ).toMatchObject({
+      decision: 'deterministic',
+      maxOutputTokens: 0,
+      verdict: 'likely_false_positive',
+    });
   });
   it.each(['P3', 'P4'] as const)(
     'does not complete %s with missing evidence despite benign history',

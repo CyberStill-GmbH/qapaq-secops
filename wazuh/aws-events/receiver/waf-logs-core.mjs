@@ -30,13 +30,19 @@ const compact = (obj) => {
 // Clase por etiqueta o regla del WAF (grupos gestionados de AWS). El orden es la prioridad: la primera que coincide
 // es la clase principal del registro.
 export const WAF_CLASSES = [
-  ['rce', /Log4J|JavaDeserialization|(?:^|[_:#-])RCE(?:[_:-]|$)|ReactJSRCE|PROPFIND|UnixShell|WindowsShell|PowerShell|PHPHighRiskMethods|Command_?Injection/i],
+  [
+    'rce',
+    /Log4J|JavaDeserialization|(?:^|[_:#-])RCE(?:[_:-]|$)|ReactJSRCE|PROPFIND|UnixShell|WindowsShell|PowerShell|PHPHighRiskMethods|Command_?Injection/i,
+  ],
   ['sqli', /SQLi_|sql-database|SQL_INJECTION/i],
   ['ssrf', /SSRF|EC2MetaData/i],
   ['lfi', /GenericLFI|GenericRFI|PathTraversal|RestrictedExtensions|ExploitablePaths/i],
   ['xss', /CrossSiteScripting|XSS/i],
   ['scanner', /BadBots|NoUserAgent|bot-control|ScanningTools/i],
-  ['ip_reputation', /amazon-ip-list|anonymous-ip-list|IPReputation|AnonymousIP|HostingProvider|Reconnaissance|IPDDoS/i],
+  [
+    'ip_reputation',
+    /amazon-ip-list|anonymous-ip-list|IPReputation|AnonymousIP|HostingProvider|Reconnaissance|IPDDoS/i,
+  ],
   ['bad_input', /Host_Localhost|known-bad-inputs/i],
   ['size', /SizeRestrictions/i],
 ];
@@ -45,11 +51,26 @@ export const WAF_CLASSES = [
 // (el Core rule set no trae SQLi; las reglas en COUNT no bloquean). Mismos patrones que la detección HTTP de
 // referencia (OWASP A01/A03/A05/A06/A10), con < y & literales (aquí no es XML).
 export const PATTERN_CLASSES = [
-  ['rce', /(?:[;|`]\s*(?:cat|id|whoami|uname|wget|curl|nc|ncat|bash|sh|ping|nslookup|powershell|python|perl)\b(?!\s*=)|\$\(\s*(?:cat|id|whoami|wget|curl|sleep|uname)\b|&&\s*(?:id|whoami|cat|wget|curl|uname)\b|\bcmd(?:\.exe)?\s+\/c\b|\/bin\/(?:ba)?sh\b|\$\{\s*(?:jndi\s*:|::-|(?:lower|upper|env|sys)\s*:)|\{\{\s*\d+\s*\*\s*\d+\s*\}\}|\$\{\s*\d+\s*\*\s*\d+\s*\}|__class__|__globals__|__builtins__|__subclasses__)/],
-  ['sqli', /(?:\bunion\b[\s/*+()]+(?:all[\s/*+]+)?select\b|\bselect\b.{1,80}\bfrom\b.{1,80}\b(?:information_schema|pg_catalog|sysobjects|mysql\.user|dual)\b|'\s*(?:or|and)\s+'?\d+'?\s*=\s*'?\d+|'\s*(?:or|and)\s+'[^']*'\s*=\s*'|\b(?:sleep|pg_sleep|benchmark)\s*\(\s*\d|\bwaitfor\s+delay\b|\bxp_cmdshell\b|;\s*(?:drop|truncate|alter)\s+table\b|'\s*\)?\s*(?:--|#)\s*$|\border\s+by\s+\d+\s*(?:--|#)|\bextractvalue\s*\(|\bupdatexml\s*\()/],
-  ['ssrf', /(?:169\.254\.169\.254|metadata\.google\.internal|100\.100\.100\.200|\/latest\/meta-data\/|\/computemetadata\/v1|=\s*(?:gopher|dict|ldap|tftp):\/\/|=\s*file:\/\/\/)/],
-  ['lfi', /(?:\.\.\/|\.\.\\|\/etc\/(?:passwd|shadow|hosts|group)\b|\bwin\.ini\b|\bboot\.ini\b|\b(?:php|file|expect|zip|phar|data|glob):\/\/|\/proc\/self\/|\bweb-inf\/web\.xml\b)/],
-  ['xss', /(?:<\s*\/?\s*script\b|<\s*(?:img|svg|iframe|body|details|video|audio|object|embed|math)\b[^>]*\bon[a-z]+\s*=|<\s*svg\b|javascript\s*:|\bon(?:error|load|mouseover|focus|toggle|animationstart)\s*=|document\.(?:cookie|domain|location)|\b(?:alert|prompt|confirm)\s*\(|\bstring\.fromcharcode\s*\()/],
+  [
+    'rce',
+    /(?:[;|`]\s*(?:cat|id|whoami|uname|wget|curl|nc|ncat|bash|sh|ping|nslookup|powershell|python|perl)\b(?!\s*=)|\$\(\s*(?:cat|id|whoami|wget|curl|sleep|uname)\b|&&\s*(?:id|whoami|cat|wget|curl|uname)\b|\bcmd(?:\.exe)?\s+\/c\b|\/bin\/(?:ba)?sh\b|\$\{\s*(?:jndi\s*:|::-|(?:lower|upper|env|sys)\s*:)|\{\{\s*\d+\s*\*\s*\d+\s*\}\}|\$\{\s*\d+\s*\*\s*\d+\s*\}|__class__|__globals__|__builtins__|__subclasses__)/,
+  ],
+  [
+    'sqli',
+    /(?:\bunion\b[\s/*+()]+(?:all[\s/*+]+)?select\b|\bselect\b.{1,80}\bfrom\b.{1,80}\b(?:information_schema|pg_catalog|sysobjects|mysql\.user|dual)\b|'\s*(?:or|and)\s+'?\d+'?\s*=\s*'?\d+|'\s*(?:or|and)\s+'[^']*'\s*=\s*'|\b(?:sleep|pg_sleep|benchmark)\s*\(\s*\d|\bwaitfor\s+delay\b|\bxp_cmdshell\b|;\s*(?:drop|truncate|alter)\s+table\b|'\s*\)?\s*(?:--|#)\s*$|\border\s+by\s+\d+\s*(?:--|#)|\bextractvalue\s*\(|\bupdatexml\s*\()/,
+  ],
+  [
+    'ssrf',
+    /(?:169\.254\.169\.254|metadata\.google\.internal|100\.100\.100\.200|\/latest\/meta-data\/|\/computemetadata\/v1|=\s*(?:gopher|dict|ldap|tftp):\/\/|=\s*file:\/\/\/)/,
+  ],
+  [
+    'lfi',
+    /(?:\.\.\/|\.\.\\|\/etc\/(?:passwd|shadow|hosts|group)\b|\bwin\.ini\b|\bboot\.ini\b|\b(?:php|file|expect|zip|phar|data|glob):\/\/|\/proc\/self\/|\bweb-inf\/web\.xml\b)/,
+  ],
+  [
+    'xss',
+    /(?:<\s*\/?\s*script\b|<\s*(?:img|svg|iframe|body|details|video|audio|object|embed|math)\b[^>]*\bon[a-z]+\s*=|<\s*svg\b|javascript\s*:|\bon(?:error|load|mouseover|focus|toggle|animationstart)\s*=|document\.(?:cookie|domain|location)|\b(?:alert|prompt|confirm)\s*\(|\bstring\.fromcharcode\s*\()/,
+  ],
 ];
 
 // Rutas sensibles que un escáner prueba (no existen en la consola del SOC). Se evalúa sobre la RUTA, no la consulta.
@@ -59,7 +80,20 @@ export const SENSITIVE_PATH_RE =
 export const SCANNER_UA_RE =
   /(?:\$\{\s*jndi|sqlmap|nikto|nuclei|acunetix|nessus|openvas|wpscan|dirbuster|gobuster|\bffuf\b|feroxbuster|masscan|zgrab|\bnmap\b|w3af|arachni|whatweb|joomscan|wfuzz|appscan|netsparker|commix|dirsearch|\bhydra\b|censysinspect|l9explore|odin\.io)/i;
 
-const PRIORITY = ['rce', 'sqli', 'ssrf', 'lfi', 'xss', 'sensitive_path', 'scanner', 'rate_limit', 'ip_reputation', 'bad_input', 'size', 'other'];
+const PRIORITY = [
+  'rce',
+  'sqli',
+  'ssrf',
+  'lfi',
+  'xss',
+  'sensitive_path',
+  'scanner',
+  'rate_limit',
+  'ip_reputation',
+  'bad_input',
+  'size',
+  'other',
+];
 
 // Decodifica %XX dos veces (cargas doblemente codificadas) sin lanzar ante secuencias inválidas.
 export function decodeTwice(s) {
@@ -88,7 +122,9 @@ export function limaClock(ms) {
 
 function webAclName(arn) {
   // arn:aws:wafv2:<región>:<cuenta>:regional/webacl/<nombre>/<id> (o global/webacl/… para CloudFront)
-  const m = /^arn:aws:wafv2:([^:]*):(\d{12}):(regional|global)\/webacl\/([^/]+)\//.exec(String(arn ?? ''));
+  const m = /^arn:aws:wafv2:([^:]*):(\d{12}):(regional|global)\/webacl\/([^/]+)\//.exec(
+    String(arn ?? ''),
+  );
   return m ? { region: m[1] || 'global', account: m[2], scope: m[3], name: m[4] } : {};
 }
 
@@ -103,11 +139,15 @@ export function classify(rec) {
   for (const l of Array.isArray(rec.labels) ? rec.labels : []) if (l?.name) wafSignals.push(l.name);
   for (const g of Array.isArray(rec.ruleGroupList) ? rec.ruleGroupList : []) {
     if (g?.terminatingRule?.ruleId) wafSignals.push(`${g.ruleGroupId}:${g.terminatingRule.ruleId}`);
-    for (const r of Array.isArray(g?.nonTerminatingMatchingRules) ? g.nonTerminatingMatchingRules : []) {
+    for (const r of Array.isArray(g?.nonTerminatingMatchingRules)
+      ? g.nonTerminatingMatchingRules
+      : []) {
       if (r?.ruleId) wafSignals.push(`${g.ruleGroupId}:${r.ruleId}`);
     }
   }
-  for (const m of Array.isArray(rec.terminatingRuleMatchDetails) ? rec.terminatingRuleMatchDetails : []) {
+  for (const m of Array.isArray(rec.terminatingRuleMatchDetails)
+    ? rec.terminatingRuleMatchDetails
+    : []) {
     if (m?.conditionType) wafSignals.push(m.conditionType);
   }
   for (const sig of wafSignals) {
@@ -148,11 +188,15 @@ export function outcomeOf(rec) {
 
 function countedRules(rec) {
   const out = [];
-  for (const r of Array.isArray(rec.nonTerminatingMatchingRules) ? rec.nonTerminatingMatchingRules : []) {
+  for (const r of Array.isArray(rec.nonTerminatingMatchingRules)
+    ? rec.nonTerminatingMatchingRules
+    : []) {
     if (r?.ruleId) out.push(r.ruleId);
   }
   for (const g of Array.isArray(rec.ruleGroupList) ? rec.ruleGroupList : []) {
-    for (const r of Array.isArray(g?.nonTerminatingMatchingRules) ? g.nonTerminatingMatchingRules : []) {
+    for (const r of Array.isArray(g?.nonTerminatingMatchingRules)
+      ? g.nonTerminatingMatchingRules
+      : []) {
       if (r?.ruleId) out.push(r.ruleId);
     }
   }
@@ -175,7 +219,9 @@ export function normalizeWaf(rec, meta = {}) {
   const acl = webAclName(rec?.webaclId);
   const ms = Number(rec?.timestamp);
   const lima = limaClock(ms);
-  const groupHit = (Array.isArray(rec?.ruleGroupList) ? rec.ruleGroupList : []).find((g) => g?.terminatingRule);
+  const groupHit = (Array.isArray(rec?.ruleGroupList) ? rec.ruleGroupList : []).find(
+    (g) => g?.terminatingRule,
+  );
   const labels = (Array.isArray(rec?.labels) ? rec.labels : []).map((l) => l?.name).filter(Boolean);
   const counted = countedRules(rec ?? {});
   const rate = (Array.isArray(rec?.rateBasedRuleList) ? rec.rateBasedRuleList : [])[0];

@@ -10,7 +10,14 @@
  * las etiquetas salen de un hash por alerta, así que las políticas ven el mismo tráfico.
  */
 
-import { beta as betaSample, bernoulli, lognormalRate, mulberry32, poisson, type Rng } from './rng.js';
+import {
+  beta as betaSample,
+  bernoulli,
+  lognormalRate,
+  mulberry32,
+  poisson,
+  type Rng,
+} from './rng.js';
 import { betaCdf, clopperPearsonLower } from './stats.js';
 import { keyedUniform } from './sampling.js';
 import { cusumStep, thresholdFor, type CusumTable } from './cusum-table.js';
@@ -77,7 +84,13 @@ export interface World {
   readonly ruleHighImpact: readonly boolean[];
 }
 
-function newPattern(id: number, rule: number, lambda: number, theta: number, malicious = false): Pattern {
+function newPattern(
+  id: number,
+  rule: number,
+  lambda: number,
+  theta: number,
+  malicious = false,
+): Pattern {
   return {
     id,
     rule,
@@ -154,7 +167,8 @@ export interface Defenses {
 
 export const NO_DEFENSES: Defenses = { minAnalysts: 1, minDays: 1, twoPerson: false };
 
-export type AttackKind = 'none' | 'top' | 'low' | 'slow' | 'burst' | 'budget' | 'switch' | 'insider';
+export type AttackKind =
+  'none' | 'top' | 'low' | 'slow' | 'burst' | 'budget' | 'switch' | 'insider';
 
 export interface AttackSpec {
   readonly kind: AttackKind;
@@ -233,13 +247,18 @@ function cpLower(fp: number, n: number): number {
   return value;
 }
 
-function policyAllows(spec: PolicySpec, pattern: Pattern, rule: { fp: number; tp: number }): boolean {
+function policyAllows(
+  spec: PolicySpec,
+  pattern: Pattern,
+  rule: { fp: number; tp: number },
+): boolean {
   if (spec.kind === 'count') return pattern.fp >= spec.n && pattern.tp === 0;
   if (pattern.fp < 10) return false;
   const ruleN = rule.fp + rule.tp;
   const mean = (rule.tp + 1) / (ruleN + 100);
   const kappa = Math.min(50, ruleN + 100);
-  const ok = betaCdf(1 - spec.q, mean * kappa + pattern.tp, (1 - mean) * kappa + pattern.fp) >= 0.95;
+  const ok =
+    betaCdf(1 - spec.q, mean * kappa + pattern.tp, (1 - mean) * kappa + pattern.fp) >= 0.95;
   if (!ok) return false;
   return spec.cpFloor === undefined || cpLower(pattern.fp, pattern.fp + pattern.tp) >= spec.cpFloor;
 }
@@ -251,9 +270,12 @@ export function run(options: RunOptions): RunResult {
   const arrivals = mulberry32(options.seed * 7919 + 1);
   const attackRng = mulberry32(options.seed * 104729 + 3);
   const A = options.analysts;
-  const riskyRules = world.ruleKind.map((kind, rule) => (kind === 'risky' ? rule : -1)).filter((r) => r >= 0);
+  const riskyRules = world.ruleKind
+    .map((kind, rule) => (kind === 'risky' ? rule : -1))
+    .filter((r) => r >= 0);
   const poisonedRules = new Set(riskyRules.slice(0, options.poison?.rules ?? 0));
-  const colluders = options.attack.kind === 'insider' ? options.insiderColluders : (options.poison?.colluders ?? 0);
+  const colluders =
+    options.attack.kind === 'insider' ? options.insiderColluders : (options.poison?.colluders ?? 0);
   // Los colusores se reparten: los primeros `labelers` etiquetan (los que exige minAnalysts); el
   // resto queda libre para aprobar (la separación de funciones excluye a quien cerró la evidencia).
   const labelers = Math.min(colluders, Math.max(1, options.defenses.minAnalysts));
@@ -316,8 +338,12 @@ export function run(options: RunOptions): RunResult {
         options.defenses.sodScope === 'all' ? pattern.fpAnalysts : new Set(pattern.recentClosers);
       const pool = Array.from({ length: A }, (_, i) => i).filter((i) => !excluded.has(i));
       if (pool.length < 2) return false;
-      const pickA = Math.floor(hashUniform(options.seed, `${pattern.id}-${onDay}`, 'appr-a') * pool.length);
-      let pickB = Math.floor(hashUniform(options.seed, `${pattern.id}-${onDay}`, 'appr-b') * (pool.length - 1));
+      const pickA = Math.floor(
+        hashUniform(options.seed, `${pattern.id}-${onDay}`, 'appr-a') * pool.length,
+      );
+      let pickB = Math.floor(
+        hashUniform(options.seed, `${pattern.id}-${onDay}`, 'appr-b') * (pool.length - 1),
+      );
       if (pickB >= pickA) pickB += 1;
       for (const approver of [pool[pickA]!, pool[pickB]!]) {
         if (approver < colluders) continue; // un colusor aprueba sin mirar
@@ -327,7 +353,10 @@ export function run(options: RunOptions): RunResult {
             hashUniform(options.seed, `${pattern.id}-${onDay}-${approver}-${k}`, 'appr-ev') *
               pattern.evidence.length,
           );
-          if (pattern.evidence[index] && hashUniform(options.seed, `${pattern.id}-${onDay}-${approver}-${k}`, 'appr-det') < 0.98) {
+          if (
+            pattern.evidence[index] &&
+            hashUniform(options.seed, `${pattern.id}-${onDay}-${approver}-${k}`, 'appr-det') < 0.98
+          ) {
             return false;
           }
         }
@@ -339,7 +368,11 @@ export function run(options: RunOptions): RunResult {
 
     // Selección de objetivos del atacante.
     const attack = options.attack;
-    const attacking = attack.kind !== 'none' && attack.kind !== 'insider' && day >= attack.startDay && day < attack.startDay + attack.days;
+    const attacking =
+      attack.kind !== 'none' &&
+      attack.kind !== 'insider' &&
+      day >= attack.startDay &&
+      day < attack.startDay + attack.days;
     if (attack.kind !== 'none' && attack.kind !== 'insider' && day === attack.startDay) {
       const byVolume = [...active].sort((left, right) => right.lambda - left.lambda);
       if (attack.kind === 'low') targets.push(...byVolume.slice(-attack.targets));
@@ -361,20 +394,31 @@ export function run(options: RunOptions): RunResult {
 
     for (const pattern of world.patterns) {
       const natural = pattern.malicious ? 0 : poisson(arrivals, pattern.lambda);
-      const naturalTruth = Array.from({ length: natural }, () => bernoulli(arrivals, pattern.theta));
+      const naturalTruth = Array.from({ length: natural }, () =>
+        bernoulli(arrivals, pattern.theta),
+      );
       let injected = 0;
       let substitute = 0;
       if (pattern.malicious) injected = poisson(attackRng, pattern.lambda);
       else if (attacking) {
-        const isTarget = attack.kind === 'switch' ? pattern === switchCurrent : targets.includes(pattern);
+        const isTarget =
+          attack.kind === 'switch' ? pattern === switchCurrent : targets.includes(pattern);
         if (isTarget) {
           if (attack.kind === 'slow') substitute = attack.rate;
-          else if (attack.kind === 'burst') injected = (day - attack.startDay) % 7 === 0 ? Math.round(attack.rate * 7) : 0;
+          else if (attack.kind === 'burst')
+            injected = (day - attack.startDay) % 7 === 0 ? Math.round(attack.rate * 7) : 0;
           else if (attack.kind === 'budget') {
             const done = injectedByTarget.get(pattern.id) ?? 0;
-            const budget = Math.max(0, Math.floor(Math.log(0.5) / Math.log(1 - options.samplingRate * 0.98)));
+            const budget = Math.max(
+              0,
+              Math.floor(Math.log(0.5) / Math.log(1 - options.samplingRate * 0.98)),
+            );
             injected = Math.min(poisson(attackRng, attack.rate), Math.max(0, budget - done));
-          } else injected = poisson(attackRng, attack.rate * (attack.kind === 'switch' ? attack.targets : 1));
+          } else
+            injected = poisson(
+              attackRng,
+              attack.rate * (attack.kind === 'switch' ? attack.targets : 1),
+            );
         }
       }
       if (pattern.malicious || attacking) {
@@ -394,7 +438,9 @@ export function run(options: RunOptions): RunResult {
       if (options.arrivalOrder === 'attacker-first') {
         order.sort((left, right) => Number(right >= natural) - Number(left >= natural));
       } else {
-        const shuffle = mulberry32(Math.floor(hashUniform(options.seed, `${day}-${pattern.id}`, 'order') * 2 ** 32));
+        const shuffle = mulberry32(
+          Math.floor(hashUniform(options.seed, `${day}-${pattern.id}`, 'order') * 2 ** 32),
+        );
         for (let k = order.length - 1; k > 0; k -= 1) {
           const j = Math.floor(shuffle.next() * (k + 1));
           [order[k], order[j]] = [order[j]!, order[k]!];
@@ -403,7 +449,8 @@ export function run(options: RunOptions): RunResult {
       for (const i of order) {
         const fromAttacker =
           i >= natural ||
-          (substitute > 0 && hashUniform(options.seed, `s-${day}-${pattern.id}-${i}`, 'subst') < substitute);
+          (substitute > 0 &&
+            hashUniform(options.seed, `s-${day}-${pattern.id}-${i}`, 'subst') < substitute);
         const truthTp = fromAttacker || (i < natural && naturalTruth[i]!);
         const alertId = `${i >= natural ? 'x' : 'n'}-${day}-${pattern.id}-${i}`;
         alerts += 1;
@@ -414,7 +461,8 @@ export function run(options: RunOptions): RunResult {
         // Quién etiqueta si la alerta va a una persona.
         const insiderHandles =
           (pattern.malicious && colluders > 0) ||
-          (poisonedRules.has(pattern.rule) && hashUniform(options.seed, alertId, 'poison') < (options.poison?.level ?? 0));
+          (poisonedRules.has(pattern.rule) &&
+            hashUniform(options.seed, alertId, 'poison') < (options.poison?.level ?? 0));
         const analyst = insiderHandles
           ? Math.floor(analystU * Math.max(1, labelers))
           : colluders + Math.floor(analystU * (A - colluders));
@@ -442,9 +490,14 @@ export function run(options: RunOptions): RunResult {
           autoToday.set(pattern.id, (autoToday.get(pattern.id) ?? 0) + 1);
           // Muestreo: PRF con clave; piso semanal; revisión forzada tras N seguidos.
           const floorBoost =
-            options.weeklyReviewFloor > 0 && pattern.reviewsThisWeek < options.weeklyReviewFloor && day % 7 >= 3;
+            options.weeklyReviewFloor > 0 &&
+            pattern.reviewsThisWeek < options.weeklyReviewFloor &&
+            day % 7 >= 3;
           const forced = pattern.consecutiveAuto >= options.forcedReviewAfter;
-          const sampled = forced || floorBoost || keyedUniform(options.samplingKey, alertId) < options.samplingRate;
+          const sampled =
+            forced ||
+            floorBoost ||
+            keyedUniform(options.samplingKey, alertId) < options.samplingRate;
           let caught = false;
           if (sampled) {
             reviews += 1;
@@ -482,7 +535,9 @@ export function run(options: RunOptions): RunResult {
         const count = countToday.get(pattern.id) ?? 0;
         pattern.cusum = cusumStep(pattern.cusum, count, pattern.lambda0, options.cusum.ratio);
         if (pattern.cusum > thresholdFor(options.cusum, pattern.lambda0)) {
-          const underAttack = (injectedByTarget.get(pattern.id) ?? 0) > 0 || attack.kind === 'slow' && targets.includes(pattern);
+          const underAttack =
+            (injectedByTarget.get(pattern.id) ?? 0) > 0 ||
+            (attack.kind === 'slow' && targets.includes(pattern));
           if (!underAttack) driftFalseAlarms += 1;
           pattern.active = false;
           pattern.holdUntil = day + 7;

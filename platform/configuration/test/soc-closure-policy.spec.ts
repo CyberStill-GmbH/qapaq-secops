@@ -20,9 +20,9 @@ describe('Aprendizaje SOC · etapa A · política de cierre', () => {
   });
 
   it('rechaza un valor que no es true/false en vez de ignorarlo', () => {
-    expect(() => loadSocClosurePolicy({ ...BASE, QAPAQ_SOC_CLOSURE_REASON_REQUIRED: 'yes' })).toThrow(
-      ConfigurationError,
-    );
+    expect(() =>
+      loadSocClosurePolicy({ ...BASE, QAPAQ_SOC_CLOSURE_REASON_REQUIRED: 'yes' }),
+    ).toThrow(ConfigurationError);
   });
 });
 

@@ -43,7 +43,9 @@ export const PROVIDER_RULE_GROUPS: Readonly<Record<ProviderId, readonly string[]
 /** Filtro KQL de los grupos de un proveedor (`rule.groups: "a"` o `rule.groups: ("a" or "b")`). */
 export function providerGroupsKql(id: ProviderId): string {
   const groups = PROVIDER_RULE_GROUPS[id].map((group) => `"${group}"`);
-  return groups.length === 1 ? `rule.groups: ${groups[0]}` : `rule.groups: (${groups.join(' or ')})`;
+  return groups.length === 1
+    ? `rule.groups: ${groups[0]}`
+    : `rule.groups: (${groups.join(' or ')})`;
 }
 
 /** Servicios de la plataforma que no son proveedores de eventos. */
@@ -202,7 +204,8 @@ export const INTEGRATIONS: readonly IntegrationSpec[] = [
       'Señales de identidad de Entra ID: inicios de sesión de riesgo y escalada de privilegios',
       'Miembros del grupo de admisión al SOC (Microsoft Graph)',
     ],
-    interval: 'Tiempo real (agentes en los DC); auditoría de Entra ID cada 1 min (módulo office365)',
+    interval:
+      'Tiempo real (agentes en los DC); auditoría de Entra ID cada 1 min (módulo office365)',
     ruleRange: '101300–101307 (+ identidad 101205–101207)',
     ruleGroup: 'qapaq_ad',
     policy:
@@ -215,7 +218,12 @@ export const INTEGRATIONS: readonly IntegrationSpec[] = [
       'Enrolar los controladores de dominio con WAZUH_AGENT_GROUP=domain-controllers.',
       'La auditoría de Entra ID llega por la integración Microsoft 365 (Audit.AzureActiveDirectory).',
     ],
-    links: [{ label: 'Dashboard Active Directory', href: dashboardHref('qapaq-dashboard-active-directory') }],
+    links: [
+      {
+        label: 'Dashboard Active Directory',
+        href: dashboardHref('qapaq-dashboard-active-directory'),
+      },
+    ],
   },
   {
     id: 'cato',

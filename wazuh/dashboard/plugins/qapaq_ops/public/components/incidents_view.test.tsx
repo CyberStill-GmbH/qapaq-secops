@@ -6,7 +6,12 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { Incident } from '../../common';
 import { closeReadiness, closureText, nextStep, timelineLabel } from './incident_flow';
-import { CloseChecklist, IncidentSummary, IncidentTitleCell, LifecycleSteps } from './incidents_view';
+import {
+  CloseChecklist,
+  IncidentSummary,
+  IncidentTitleCell,
+  LifecycleSteps,
+} from './incidents_view';
 
 const noop = () => undefined;
 const INCIDENT: Incident = {
@@ -36,7 +41,8 @@ describe('flujo del incidente', () => {
   it('lo que falta para cerrar se sabe antes de intentarlo', () => {
     expect(closeReadiness(2, 1)).toMatchObject({
       ready: false,
-      blocker: 'No se puede cerrar todavía: quedan 2 tareas obligatorias y 1 alerta sin clasificar.',
+      blocker:
+        'No se puede cerrar todavía: quedan 2 tareas obligatorias y 1 alerta sin clasificar.',
     });
     expect(closeReadiness(0, 0)).toMatchObject({ ready: true, blocker: null });
     // Mientras carga, no se inventa un pendiente.
@@ -55,7 +61,9 @@ describe('flujo del incidente', () => {
 describe('incidente en pantalla', () => {
   it('el título de la fila es un botón (se abre con teclado)', () => {
     const html = renderToStaticMarkup(<IncidentTitleCell incident={INCIDENT} onOpen={noop} />);
-    expect(html).toMatch(/<button type="button" class="qapaqLinkButton"[^>]*>Acceso sospechoso a la cuenta de pagos<\/button>/u);
+    expect(html).toMatch(
+      /<button type="button" class="qapaqLinkButton"[^>]*>Acceso sospechoso a la cuenta de pagos<\/button>/u,
+    );
     expect(html).toContain('2 alertas');
   });
 
@@ -67,20 +75,29 @@ describe('incidente en pantalla', () => {
   });
 
   it('«Para cerrar» lista pendientes con un atajo a la pestaña', () => {
-    const html = renderToStaticMarkup(<CloseChecklist openRequiredTasks={1} unclassifiedAlerts={0} onGo={noop} />);
+    const html = renderToStaticMarkup(
+      <CloseChecklist openRequiredTasks={1} unclassifiedAlerts={0} onGo={noop} />,
+    );
     expect(html).toContain('Pendiente: </span>Faltan 1 tarea obligatoria');
     expect(html).toContain('Ver tareas');
     expect(html).toContain('Cumplido: </span>Alertas vinculadas clasificadas');
   });
 
   it('resumen: lo que se sabe primero; el identificador plegado; la conclusión si está cerrado', () => {
-    const open = renderToStaticMarkup(<IncidentSummary incident={INCIDENT} unclassified={1} onGoAlerts={noop} />);
+    const open = renderToStaticMarkup(
+      <IncidentSummary incident={INCIDENT} unclassified={1} onGoAlerts={noop} />,
+    );
     expect(open.indexOf('Qué se sabe')).toBeLessThan(open.indexOf('<details'));
     expect(open).toContain('2 alertas vinculadas · 1 sin clasificar');
     expect(open).not.toContain('Cerrado: Abierto');
     const closed = renderToStaticMarkup(
       <IncidentSummary
-        incident={{ ...INCIDENT, status: 'closed', closedAt: '2026-11-22T12:00:00.000Z', closureReason: 'Conclusión: Falso positivo. Escaneo autorizado.' }}
+        incident={{
+          ...INCIDENT,
+          status: 'closed',
+          closedAt: '2026-11-22T12:00:00.000Z',
+          closureReason: 'Conclusión: Falso positivo. Escaneo autorizado.',
+        }}
         unclassified={0}
         onGoAlerts={noop}
       />,

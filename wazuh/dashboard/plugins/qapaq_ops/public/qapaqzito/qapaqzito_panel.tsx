@@ -94,7 +94,6 @@ interface Message {
   readonly retryPrompt?: string;
 }
 
-
 /** Página de contexto para una pregunta abierta desde una vista («Preguntar a Qapaqzito»). */
 export function contextPage(context: QapaqzitoAskDetail['context']): string | null {
   const alertId = context?.['alertId'];
@@ -191,8 +190,13 @@ function errorText(error: unknown): string {
   return 'No pude responder. Inténtalo de nuevo.';
 }
 
-
-export function QapaqzitoLauncher({ state, imageUrl }: { state: QapaqzitoState; imageUrl: string }) {
+export function QapaqzitoLauncher({
+  state,
+  imageUrl,
+}: {
+  state: QapaqzitoState;
+  imageUrl: string;
+}) {
   const open = useQapaqzitoOpen(state);
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   useEffect(() => {
@@ -267,7 +271,10 @@ function FilesView({ api, onBack }: { api: QapaqApiClient; onBack: () => void })
   }, [api]);
   useEffect(() => load(), [load]);
   return (
-    <section className="qapaqQapaqzito__history qapaqQapaqzito__filesView" aria-label="Archivos generados">
+    <section
+      className="qapaqQapaqzito__history qapaqQapaqzito__filesView"
+      aria-label="Archivos generados"
+    >
       <div className="qapaqQapaqzito__historyHead">
         <h3>Archivos</h3>
         <button type="button" onClick={onBack}>
@@ -353,7 +360,8 @@ function HistoryView({
     setConfirming(target);
   };
   const cancel = (target: string | 'all') => {
-    returnFocus.current = target === 'all' ? 'qapaq-qapaqzito-delete-all' : `qapaq-qapaqzito-delete-${target}`;
+    returnFocus.current =
+      target === 'all' ? 'qapaq-qapaqzito-delete-all' : `qapaq-qapaqzito-delete-${target}`;
     setConfirming(null);
   };
 
@@ -369,7 +377,8 @@ function HistoryView({
       onDeleted(target === 'all' ? null : target);
     } catch {
       setDeleteFailed(true);
-      returnFocus.current = target === 'all' ? 'qapaq-qapaqzito-delete-all' : `qapaq-qapaqzito-delete-${target}`;
+      returnFocus.current =
+        target === 'all' ? 'qapaq-qapaqzito-delete-all' : `qapaq-qapaqzito-delete-${target}`;
     } finally {
       setBusy(false);
       setConfirming(null);
@@ -394,7 +403,8 @@ function HistoryView({
       )}
       {deleteFailed && (
         <p className="qapaqQapaqzito__historyNote" role="alert">
-          No se pudo borrar la conversación. Sigue en el historial; vuelve a intentarlo en un momento.
+          No se pudo borrar la conversación. Sigue en el historial; vuelve a intentarlo en un
+          momento.
         </p>
       )}
       {items === null && !failed && <p className="qapaqQapaqzito__historyNote">Cargando…</p>}
@@ -406,7 +416,11 @@ function HistoryView({
       <ul>
         {(items ?? []).map((item) => (
           <li key={item.id} className={item.id === currentId ? 'is-current' : ''}>
-            <button type="button" className="qapaqQapaqzito__historyOpen" onClick={() => onOpen(item.id)}>
+            <button
+              type="button"
+              className="qapaqQapaqzito__historyOpen"
+              onClick={() => onOpen(item.id)}
+            >
               <strong>{item.title || 'Conversación sin título'}</strong>
               <span>
                 {formatWhen(item.updatedAt)} · {item.messageCount}{' '}
@@ -990,7 +1004,9 @@ export function QapaqzitoPanel({
         );
         announce(
           finishedAnnouncement(reply.reply) +
-            (files.length > 0 ? ` Archivo listo: ${files.map((file) => file.filename).join(', ')}.` : ''),
+            (files.length > 0
+              ? ` Archivo listo: ${files.map((file) => file.filename).join(', ')}.`
+              : ''),
         );
         append({
           role: 'assistant',
@@ -1144,7 +1160,11 @@ export function QapaqzitoPanel({
   return (
     <>
       {mode === 'overlay' && (
-        <div className="qapaqQapaqzito__backdrop" aria-hidden="true" onClick={() => state.set(false)} />
+        <div
+          className="qapaqQapaqzito__backdrop"
+          aria-hidden="true"
+          onClick={() => state.set(false)}
+        />
       )}
       <aside
         id="qapaq-qapaqzito-panel"
@@ -1393,81 +1413,83 @@ export function QapaqzitoPanel({
                           <details className="qapaqQapaqzito__moreActions">
                             <summary>Más acciones</summary>
                             <div className="qapaqQapaqzito__moreBody">
-                          <QapaqzitoReportActions
-                            api={api}
-                            basePath={core.http.basePath.get()}
-                            messageId={message.id}
-                            text={message.text}
-                            citations={message.citations ?? []}
-                          />
-                          {canWriteNotes &&
-                            message.citations?.some((citation) => citation.kind === 'incident') && (
-                              <>
-                                <select
-                                  aria-label="Incidente donde guardar el borrador"
-                                  value={
-                                    (selectedIncident?.messageId === message.id
-                                      ? selectedIncident.incidentId
-                                      : '') ||
-                                    message.citations?.find(
-                                      (citation) => citation.kind === 'incident',
-                                    )?.id ||
-                                    ''
-                                  }
-                                  onChange={(event) =>
-                                    setSelectedIncident({
-                                      messageId: message.id,
-                                      incidentId: event.target.value,
-                                    })
-                                  }
-                                >
-                                  {(message.citations ?? [])
-                                    .filter((citation) => citation.kind === 'incident')
-                                    .map((citation) => (
-                                      <option key={citation.id} value={citation.id}>
-                                        {citation.label}
-                                      </option>
-                                    ))}
-                                </select>
-                                <button
-                                  type="button"
-                                  disabled={savingNoteId === message.id}
-                                  onClick={async () => {
-                                    const incidentId =
-                                      (selectedIncident?.messageId === message.id
-                                        ? selectedIncident.incidentId
-                                        : '') ||
-                                      message.citations?.find(
-                                        (citation) => citation.kind === 'incident',
-                                      )?.id;
-                                    if (!incidentId) return;
-                                    setSavingNoteId(message.id);
-                                    setNoteStatus(null);
-                                    try {
-                                      await api.post(
-                                        `/incidents/${encodeURIComponent(incidentId)}/notes`,
-                                        { body: reportNoteBody(message) },
-                                      );
-                                      setNoteStatus({
-                                        id: message.id,
-                                        text: 'Borrador guardado en las notas del incidente.',
-                                      });
-                                    } catch {
-                                      setNoteStatus({
-                                        id: message.id,
-                                        text: 'No se pudo guardar. Verifica tu acceso al incidente.',
-                                      });
-                                    } finally {
-                                      setSavingNoteId(null);
-                                    }
-                                  }}
-                                >
-                                  {savingNoteId === message.id
-                                    ? 'Guardando…'
-                                    : 'Guardar en incidente'}
-                                </button>
-                              </>
-                            )}
+                              <QapaqzitoReportActions
+                                api={api}
+                                basePath={core.http.basePath.get()}
+                                messageId={message.id}
+                                text={message.text}
+                                citations={message.citations ?? []}
+                              />
+                              {canWriteNotes &&
+                                message.citations?.some(
+                                  (citation) => citation.kind === 'incident',
+                                ) && (
+                                  <>
+                                    <select
+                                      aria-label="Incidente donde guardar el borrador"
+                                      value={
+                                        (selectedIncident?.messageId === message.id
+                                          ? selectedIncident.incidentId
+                                          : '') ||
+                                        message.citations?.find(
+                                          (citation) => citation.kind === 'incident',
+                                        )?.id ||
+                                        ''
+                                      }
+                                      onChange={(event) =>
+                                        setSelectedIncident({
+                                          messageId: message.id,
+                                          incidentId: event.target.value,
+                                        })
+                                      }
+                                    >
+                                      {(message.citations ?? [])
+                                        .filter((citation) => citation.kind === 'incident')
+                                        .map((citation) => (
+                                          <option key={citation.id} value={citation.id}>
+                                            {citation.label}
+                                          </option>
+                                        ))}
+                                    </select>
+                                    <button
+                                      type="button"
+                                      disabled={savingNoteId === message.id}
+                                      onClick={async () => {
+                                        const incidentId =
+                                          (selectedIncident?.messageId === message.id
+                                            ? selectedIncident.incidentId
+                                            : '') ||
+                                          message.citations?.find(
+                                            (citation) => citation.kind === 'incident',
+                                          )?.id;
+                                        if (!incidentId) return;
+                                        setSavingNoteId(message.id);
+                                        setNoteStatus(null);
+                                        try {
+                                          await api.post(
+                                            `/incidents/${encodeURIComponent(incidentId)}/notes`,
+                                            { body: reportNoteBody(message) },
+                                          );
+                                          setNoteStatus({
+                                            id: message.id,
+                                            text: 'Borrador guardado en las notas del incidente.',
+                                          });
+                                        } catch {
+                                          setNoteStatus({
+                                            id: message.id,
+                                            text: 'No se pudo guardar. Verifica tu acceso al incidente.',
+                                          });
+                                        } finally {
+                                          setSavingNoteId(null);
+                                        }
+                                      }}
+                                    >
+                                      {savingNoteId === message.id
+                                        ? 'Guardando…'
+                                        : 'Guardar en incidente'}
+                                    </button>
+                                  </>
+                                )}
                             </div>
                           </details>
                         </div>
@@ -1531,7 +1553,11 @@ export function QapaqzitoPanel({
 }
 
 /** Monta el panel en el `body` (el botón vive en la cabecera) y devuelve el desmontaje. */
-export function mountQapaqzitoPanel(core: CoreStart, api: QapaqApiClient, state: QapaqzitoState): () => void {
+export function mountQapaqzitoPanel(
+  core: CoreStart,
+  api: QapaqApiClient,
+  state: QapaqzitoState,
+): () => void {
   const container = document.createElement('div');
   container.dataset.qapaqQapaqzito = 'panel';
   // OSD vuelve a renderizar <body> después del `start` de los plugins y elimina los nodos

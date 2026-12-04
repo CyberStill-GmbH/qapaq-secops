@@ -266,167 +266,176 @@ function AuditContent() {
       }
     >
       <div lang="es-PE" translate="no">
-      {!canVerify && (
-        <>
-          <EmptyLine>
-            Tu rol puede leer la auditoría, pero no verificar su integridad. Pide la verificación a
-            un Auditor o a un Administrador de plataforma.
-          </EmptyLine>
-          <EuiSpacer size="m" />
-        </>
-      )}
-      {canVerify && verifying && !verification && (
-        <>
-          <p role="status" className="qapaqMuted">
-            Verificando la integridad de la auditoría…
-          </p>
-          <EuiSpacer size="m" />
-        </>
-      )}
-      {verifyError != null && (
-        <>
-          <ErrorCallout error={verifyError} />
-          <EuiSpacer size="m" />
-        </>
-      )}
-      {verification && (
-        <>
-          <EuiCallOut
-            size="s"
-            color={verification.ok ? 'success' : 'danger'}
-            iconType={verification.ok ? 'check' : 'alert'}
-            title={integrityHeadline(verification)}
-          >
-            <p className="qapaqCellMeta">
-              Verificado <Timestamp iso={verifiedAt} /> · hasta el evento #{verification.headSequence}
+        {!canVerify && (
+          <>
+            <EmptyLine>
+              Tu rol puede leer la auditoría, pero no verificar su integridad. Pide la verificación
+              a un Auditor o a un Administrador de plataforma.
+            </EmptyLine>
+            <EuiSpacer size="m" />
+          </>
+        )}
+        {canVerify && verifying && !verification && (
+          <>
+            <p role="status" className="qapaqMuted">
+              Verificando la integridad de la auditoría…
             </p>
-            {!verification.ok && (
-              <ul className="qapaqList">
-                {verification.violations.map((violation) => (
-                  <li key={`${violation.code}-${violation.sequence}`}>
-                    {AUDIT_VIOLATION_LABEL[violation.code] ?? violation.code} en la secuencia{' '}
-                    <Mono>{violation.sequence}</Mono>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </EuiCallOut>
-          <EuiSpacer size="m" />
-        </>
-      )}
-      <EuiFlexGroup gutterSize="s" responsive wrap className="qapaqFilters">
-        <EuiFlexItem grow={1}>
-          <EuiSelect
-            compressed
-            fullWidth
-            aria-label="Periodo"
-            value={days}
-            onChange={(event) => setDays(event.target.value)}
-            options={WINDOWS}
-          />
-        </EuiFlexItem>
-        <EuiFlexItem grow={1}>
-          <EuiSelect
-            compressed
-            fullWidth
-            aria-label="Resultado"
-            value={outcome}
-            onChange={(event) => setOutcome(event.target.value as AuditOutcome | '')}
-            options={[
-              { value: '', text: 'Todos los resultados' },
-              ...(Object.keys(OUTCOME_LABEL) as AuditOutcome[]).map((value) => ({
-                value,
-                text: OUTCOME_LABEL[value],
-              })),
-            ]}
-          />
-        </EuiFlexItem>
-        <EuiFlexItem grow={2}>
-          <EuiSelect
-            compressed
-            fullWidth
-            aria-label="Acción"
-            value={AUDIT_ACTION_LABEL[action] ? action : ''}
-            onChange={(event) => {
-              setAction(event.target.value);
-              setActionInput(event.target.value);
-            }}
-            options={[
-              { value: '', text: action && !AUDIT_ACTION_LABEL[action] ? `Código: ${action}` : 'Todas las acciones' },
-              ...Object.keys(AUDIT_ACTION_LABEL)
-                .sort((a, b) => AUDIT_ACTION_LABEL[a].localeCompare(AUDIT_ACTION_LABEL[b], 'es'))
-                .map((value) => ({ value, text: AUDIT_ACTION_LABEL[value] })),
-            ]}
-          />
-        </EuiFlexItem>
-      </EuiFlexGroup>
-      <EuiSpacer size="s" />
-      <details className="qapaqGuide__details">
-        <summary>Filtros avanzados (código de acción, persona o recurso)</summary>
-        <EuiSpacer size="s" />
+            <EuiSpacer size="m" />
+          </>
+        )}
+        {verifyError != null && (
+          <>
+            <ErrorCallout error={verifyError} />
+            <EuiSpacer size="m" />
+          </>
+        )}
+        {verification && (
+          <>
+            <EuiCallOut
+              size="s"
+              color={verification.ok ? 'success' : 'danger'}
+              iconType={verification.ok ? 'check' : 'alert'}
+              title={integrityHeadline(verification)}
+            >
+              <p className="qapaqCellMeta">
+                Verificado <Timestamp iso={verifiedAt} /> · hasta el evento #
+                {verification.headSequence}
+              </p>
+              {!verification.ok && (
+                <ul className="qapaqList">
+                  {verification.violations.map((violation) => (
+                    <li key={`${violation.code}-${violation.sequence}`}>
+                      {AUDIT_VIOLATION_LABEL[violation.code] ?? violation.code} en la secuencia{' '}
+                      <Mono>{violation.sequence}</Mono>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </EuiCallOut>
+            <EuiSpacer size="m" />
+          </>
+        )}
         <EuiFlexGroup gutterSize="s" responsive wrap className="qapaqFilters">
-          <EuiFlexItem grow={2}>
-            <EuiFieldSearch
+          <EuiFlexItem grow={1}>
+            <EuiSelect
               compressed
               fullWidth
-              placeholder="Código de acción, p. ej. access.session.revoked"
-              value={actionInput}
-              onChange={(event) => setActionInput(event.target.value)}
-              onSearch={(value) => setAction(value.trim())}
-              aria-label="Filtrar por código de acción"
+              aria-label="Periodo"
+              value={days}
+              onChange={(event) => setDays(event.target.value)}
+              options={WINDOWS}
+            />
+          </EuiFlexItem>
+          <EuiFlexItem grow={1}>
+            <EuiSelect
+              compressed
+              fullWidth
+              aria-label="Resultado"
+              value={outcome}
+              onChange={(event) => setOutcome(event.target.value as AuditOutcome | '')}
+              options={[
+                { value: '', text: 'Todos los resultados' },
+                ...(Object.keys(OUTCOME_LABEL) as AuditOutcome[]).map((value) => ({
+                  value,
+                  text: OUTCOME_LABEL[value],
+                })),
+              ]}
             />
           </EuiFlexItem>
           <EuiFlexItem grow={2}>
-            <EuiFieldSearch
+            <EuiSelect
               compressed
               fullWidth
-              placeholder="Identificador de la persona"
-              value={actorInput}
-              onChange={(event) => setActorInput(event.target.value)}
-              onSearch={(value) => setActorId(value.trim())}
-              aria-label="Filtrar por persona"
-            />
-          </EuiFlexItem>
-          <EuiFlexItem grow={2}>
-            <EuiFieldSearch
-              compressed
-              fullWidth
-              placeholder="Recurso: tipo o tipo:id (p. ej. incident:…)"
-              value={resourceInput}
-              onChange={(event) => setResourceInput(event.target.value)}
-              onSearch={(value) => setResource(value.trim())}
-              aria-label="Filtrar por recurso"
+              aria-label="Acción"
+              value={AUDIT_ACTION_LABEL[action] ? action : ''}
+              onChange={(event) => {
+                setAction(event.target.value);
+                setActionInput(event.target.value);
+              }}
+              options={[
+                {
+                  value: '',
+                  text:
+                    action && !AUDIT_ACTION_LABEL[action]
+                      ? `Código: ${action}`
+                      : 'Todas las acciones',
+                },
+                ...Object.keys(AUDIT_ACTION_LABEL)
+                  .sort((a, b) => AUDIT_ACTION_LABEL[a].localeCompare(AUDIT_ACTION_LABEL[b], 'es'))
+                  .map((value) => ({ value, text: AUDIT_ACTION_LABEL[value] })),
+              ]}
             />
           </EuiFlexItem>
         </EuiFlexGroup>
-      </details>
-      <EuiSpacer size="m" />
-      {page.error ? (
-        <ErrorCallout error={page.error} onRetry={page.reload} />
-      ) : (
-        <DataZone>
-          <EuiBasicTable<AuditEvent>
-            items={items as AuditEvent[]}
-            columns={columns}
-            loading={page.loading}
-            responsive
-            compressed
-            tableLayout="auto"
-            noItemsMessage={
-              page.loading ? 'Cargando auditoría…' : 'Sin eventos en el periodo y filtros elegidos.'
-            }
-          />
-          {moreError != null && <ErrorCallout error={moreError} onRetry={loadMore} />}
-          {cursor && (
-            <>
-              <EuiSpacer size="s" />
-              <EuiButtonEmpty size="s" isLoading={loadingMore} onClick={loadMore}>
-                Cargar más
-              </EuiButtonEmpty>
-            </>
-          )}
-        </DataZone>
-      )}
+        <EuiSpacer size="s" />
+        <details className="qapaqGuide__details">
+          <summary>Filtros avanzados (código de acción, persona o recurso)</summary>
+          <EuiSpacer size="s" />
+          <EuiFlexGroup gutterSize="s" responsive wrap className="qapaqFilters">
+            <EuiFlexItem grow={2}>
+              <EuiFieldSearch
+                compressed
+                fullWidth
+                placeholder="Código de acción, p. ej. access.session.revoked"
+                value={actionInput}
+                onChange={(event) => setActionInput(event.target.value)}
+                onSearch={(value) => setAction(value.trim())}
+                aria-label="Filtrar por código de acción"
+              />
+            </EuiFlexItem>
+            <EuiFlexItem grow={2}>
+              <EuiFieldSearch
+                compressed
+                fullWidth
+                placeholder="Identificador de la persona"
+                value={actorInput}
+                onChange={(event) => setActorInput(event.target.value)}
+                onSearch={(value) => setActorId(value.trim())}
+                aria-label="Filtrar por persona"
+              />
+            </EuiFlexItem>
+            <EuiFlexItem grow={2}>
+              <EuiFieldSearch
+                compressed
+                fullWidth
+                placeholder="Recurso: tipo o tipo:id (p. ej. incident:…)"
+                value={resourceInput}
+                onChange={(event) => setResourceInput(event.target.value)}
+                onSearch={(value) => setResource(value.trim())}
+                aria-label="Filtrar por recurso"
+              />
+            </EuiFlexItem>
+          </EuiFlexGroup>
+        </details>
+        <EuiSpacer size="m" />
+        {page.error ? (
+          <ErrorCallout error={page.error} onRetry={page.reload} />
+        ) : (
+          <DataZone>
+            <EuiBasicTable<AuditEvent>
+              items={items as AuditEvent[]}
+              columns={columns}
+              loading={page.loading}
+              responsive
+              compressed
+              tableLayout="auto"
+              noItemsMessage={
+                page.loading
+                  ? 'Cargando auditoría…'
+                  : 'Sin eventos en el periodo y filtros elegidos.'
+              }
+            />
+            {moreError != null && <ErrorCallout error={moreError} onRetry={loadMore} />}
+            {cursor && (
+              <>
+                <EuiSpacer size="s" />
+                <EuiButtonEmpty size="s" isLoading={loadingMore} onClick={loadMore}>
+                  Cargar más
+                </EuiButtonEmpty>
+              </>
+            )}
+          </DataZone>
+        )}
       </div>
     </QapaqPage>
   );

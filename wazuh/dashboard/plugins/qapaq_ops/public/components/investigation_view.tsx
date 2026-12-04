@@ -109,7 +109,8 @@ const ALERT_ENTITY_KIND: Record<string, EntityKind> = { user: 'user', ip: 'ip', 
 export const ACCESS_MESSAGE: Record<Exclude<IndexerAccess, 'ok'>, string> = {
   forbidden:
     'Tu cuenta no tiene permiso para ver los eventos del SIEM. Pide acceso a un administrador del SOC.',
-  error: 'El SIEM no respondió. Reintenta en unos segundos; si sigue fallando, revisa Salud de fuentes.',
+  error:
+    'El SIEM no respondió. Reintenta en unos segundos; si sigue fallando, revisa Salud de fuentes.',
 };
 
 type TimelineView = 'list' | 'groups';
@@ -169,7 +170,9 @@ export function InvestigationView({
   const current = alert.data;
   // La API manda la regla aparte (el título ya no lleva «(wazuh N)»); el título queda de respaldo.
   const ruleId = current
-    ? (current.ruleId && /^\d{1,7}$/u.test(current.ruleId) ? current.ruleId : wazuhRuleIdOfTitle(current.title))
+    ? current.ruleId && /^\d{1,7}$/u.test(current.ruleId)
+      ? current.ruleId
+      : wazuhRuleIdOfTitle(current.title)
     : null;
   // La respuesta recuerda para qué alerta se pidió: así no se confunde «aún no llegó» con «vacío».
   const source = useAsync<{ forId: string; response: SourceResponse } | null>(
@@ -1371,7 +1374,11 @@ function EventDetail({ basePath, id }: { basePath: string; id: string }) {
   if (loaded.error) return <ErrorCallout error={loaded.error} onRetry={loaded.reload} />;
   const event = loaded.data?.event;
   if (!event) {
-    return <EmptyLine>Este evento ya no está en el SIEM. Puede haberse borrado por antigüedad.</EmptyLine>;
+    return (
+      <EmptyLine>
+        Este evento ya no está en el SIEM. Puede haberse borrado por antigüedad.
+      </EmptyLine>
+    );
   }
   return (
     <div className="qapaqEventDetail">
@@ -1473,7 +1480,9 @@ function SourceEvent({
       ) : access !== 'ok' ? (
         <EuiCallOut size="s" color="warning" iconType="lock" title={ACCESS_MESSAGE[access]} />
       ) : !event ? (
-        <EmptyLine>No se encontró el evento original. Puede haberse borrado por antigüedad.</EmptyLine>
+        <EmptyLine>
+          No se encontró el evento original. Puede haberse borrado por antigüedad.
+        </EmptyLine>
       ) : (
         <>
           <EventKeyValues basePath={basePath} event={event} />
@@ -1605,7 +1614,9 @@ function IncidentPanel({
           />
         ) : (
           <>
-            <EmptyLine>Sin incidente. Abre uno si hace falta coordinar tareas o dejar notas.</EmptyLine>
+            <EmptyLine>
+              Sin incidente. Abre uno si hace falta coordinar tareas o dejar notas.
+            </EmptyLine>
             {alert.status === 'closed' ? (
               <p className="qapaqInvestigation__note">
                 La alerta está cerrada: no se puede abrir un incidente.
