@@ -97,6 +97,15 @@ export interface InvestigationEvidenceSummary {
   readonly packTruncated: boolean;
   /** Reputación de IP consultada (se persiste para mostrarla en el expediente). Opcional. */
   readonly ipReputation?: readonly EvidenceIpReputation[];
+  /** Estado por fuente consultada al leer (ausente en expedientes anteriores). */
+  readonly sources?: readonly {
+    readonly id: string;
+    readonly label: string;
+    readonly state: string;
+    readonly fresh: boolean;
+    readonly verdict?: string;
+    readonly reasons?: readonly string[];
+  }[];
 }
 
 export interface InvestigationJob {
@@ -317,6 +326,17 @@ export interface EvidenceSourceHealth {
   /** `healthy` | `degraded` | `failed` | `disabled` | `unknown` (catálogo de `modules/soc`). */
   readonly state: string;
   readonly fresh: boolean;
+  /**
+   * Veredicto multiseñal (docs/20): `healthy | quiet | degraded | failing | unknown`. `quiet` es
+   * una fuente sana sin eventos nuevos (latido correcto): `state` queda `healthy` y `fresh: true`.
+   */
+  readonly verdict?: string;
+  /** Proveedor de la fuente en el vocabulario de `providerOf` (`m365`, `aws`, …). */
+  readonly provider?: string;
+  /** Códigos de motivo del veredicto (sin texto libre). */
+  readonly reasons?: readonly string[];
+  readonly lastHeartbeatAt?: string | null;
+  readonly lastEventAt?: string | null;
 }
 
 export interface EvidenceCompleteness {

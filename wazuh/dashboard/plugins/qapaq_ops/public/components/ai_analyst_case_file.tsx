@@ -45,9 +45,12 @@ import {
   sanitizeErrorCode,
   SOURCE_STATES,
   SOURCE_TONE,
+  SOURCE_VERDICT_LABEL,
+  SOURCE_VERDICT_TONE,
   SourceState,
   stageLabel,
   verdictLabel,
+  verdictReasonLabel,
 } from '../../common';
 import { citationPath } from '../qapaqzito/chat_client';
 import { describeDetail } from './ai_analyst_model';
@@ -864,6 +867,27 @@ export function AiEvidenceCoverage({ evidence }: { evidence: AiEvidence | null }
       ) : (
         <ul className="qapaqAiSources">
           {evidence.sources.map((source) => {
+            // Veredicto multiseñal (docs/20): «sin eventos» con latido sano no es un vacío.
+            if (source.verdict) {
+              return (
+                <li key={source.id}>
+                  <span className="qapaqAiSources__name" data-qapaq-no-translate="">
+                    {source.label}
+                  </span>
+                  <span className="qapaqAiSources__state">
+                    <HealthMark
+                      tone={SOURCE_VERDICT_TONE[source.verdict]}
+                      label={SOURCE_VERDICT_LABEL[source.verdict]}
+                    />
+                  </span>
+                  <span className="qapaqCellMeta">
+                    {source.reasons.length > 0
+                      ? source.reasons.map(verdictReasonLabel).join(' · ')
+                      : 'sin motivo informado'}
+                  </span>
+                </li>
+              );
+            }
             const state = evidenceSourceStateLabel(source.state);
             return (
               <li key={source.id}>

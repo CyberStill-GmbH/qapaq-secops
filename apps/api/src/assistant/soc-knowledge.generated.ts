@@ -5,8 +5,8 @@ import type { SocKnowledge } from './soc-knowledge.js';
 
 export const SOC_KNOWLEDGE: SocKnowledge = {
  "attackVersion": "Enterprise v16",
- "runbookIndex": "# Runbooks de triage e investigación QAPAQ\n\nParte de [17 · Ingeniería de detección](../../17-ingenieria-de-deteccion.md). Cada runbook sigue el mismo\nesquema: **alcance** (reglas), **triage en 10 minutos**, **investigación**, **contención** (siempre por Ankay\n con aprobación del Líder SOC), **recuperación**, **cierre y evidencia** y **consultas** (KQL para\nDiscover sobre `wazuh-alerts-*`).\n\n| Runbook | Casos de uso | Prioridad típica |\n| --- | --- | --- |\n| [Ataques de credenciales](credenciales.md) | M365 fuerza bruta/spray y cadena, BEC, Kerberos, consola AWS, SSH | P1–P2 |\n| [Escalada de privilegios](escalada-de-privilegios.md) | Roles de Entra y tier 0, IAM/Identity Center, grupos de AD, sudo/grupos y persistencia Linux | P1–P2 |\n| [Malware y EDR](malware-edr.md) | Sophos (malware, protección deshabilitada), Outlook → proceso | P1–P2 |\n| [Vulnerabilidad expuesta](vulnerabilidad-expuesta.md) | Wazuh VD priorizado con KEV/EPSS y exposición | P1–P3 |\n| [CloudTrail y auditoría](cloudtrail-y-auditoria.md) | CloudTrail/GuardDuty/Config apagados, auditoría de M365 desactivada | P1 |\n| [Exfiltración desde SharePoint](exfiltracion-sharepoint.md) | SharePoint/OneDrive: descarga masiva, borrado, uso compartido externo, política, etiquetas, postura | P1–P3 |\n| [DLP de endpoints](dlp-endpoint.md) | RabbitDLP/Ferrispector: coincidencias de contenido, cuarentena SHA-256 exacta, USB (101110–101116) | P1–P3 |\n| [Reglas estándar de Wazuh](reglas-estandar-wazuh.md) | Office 365 (MailItemsAccessed, envíos, descargas, admin), FIM, rootcheck, paquetes, SSH, SCA | P3–P4 |\n\nReglas comunes a todos:\n\n- **Evidencia primero:** antes de contener, exportar la alerta QAPAQ (id, prioridad, razones) y los documentos\n  Wazuh (`_id`, índice). La auditoría QAPAQ con cadena hash registra cada transición.\n- **Sin datos personales en canales abiertos:** en Teams/correo solo referencias; el detalle vive en QAPAQ (N2).\n- **Nada se suprime sin registro:** un falso positivo se documenta en el incidente y se convierte en afinamiento\n  (lista CDB, ventana de mantenimiento en QAPAQ o PR de la regla).\n- **Cierre:** clasificación VP/FP/benigno, causa raíz, acciones y lección para el backlog de detección.",
- "playbooks": "# 04 · Playbooks de Ankay\n\nParte de [17 · Ingeniería de detección](../17-ingenieria-de-deteccion.md). Archivos:\n[`ankay/playbooks/`](../../ankay/playbooks/) (exportables de Shuffle 2.3.0, el motor heredado que\ncorre hoy en AWS con la marca Ankay). Contrato verificado por `node --test ankay/playbooks/playbooks.test.mjs`.\n\n> **Requieren aprobación de QAPAQ.** Ninguno está importado en la instancia. Los de contención llevan la compuerta\n> `qapaq_contencion_habilitada = false`: encenderla es una decisión que se registra en\n> [10](../10-decisiones.md) (A13, N5) junto con los permisos de proveedor que exige. El destino de diseño sigue\n> siendo Step Functions ([13](../13-ankay-qapaq.md)); estos flujos documentan la lógica para portarla.\n\n| Archivo | Catálogo | Riesgo | Aprobación | Efectos |\n| --- | --- | --- | --- | --- |\n| `qapaq-triage-enriquecimiento.json` | `qapaq.triage-enrichment` | Bajo | No (solo lectura) | Nota en el incidente QAPAQ y aviso por correo |\n| `qapaq-contencion-identidad-aprobada.json` | `qapaq.identity-containment` | Alto | Líder SOC + step-up, SoD | Revocar sesiones y deshabilitar la cuenta de Entra |\n| `qapaq-contencion-endpoint-aprobada.json` | `qapaq.endpoint-containment` | Medio | Líder SOC, SoD | `firewall-drop` 600 s en el agente (Wazuh Active Response) |\n\n## Triage y enriquecimiento\n\nDisparo: webhook del adaptador `infra/wazuh/shuffle` (alertas nivel ≥ 12, payload v1 **sin** usuario, IP ni\n`full_log`). Pasos: `validar_y_deduplicar` (contrato v1, `executionKey = alert.id`, clasifica la fuente y elige\nel runbook) → `buscar_alerta_qapaq` (prioridad P1–P4 y razones, API QAPAQ de solo lectura) y\n`contexto_agente_wazuh` (estado, SO y grupo) → `resumen_triage` (texto en español) → `nota_en_incidente_qapaq`\n(solo si la alerta ya está en un incidente) y `aviso_correo_qapaq`.\n\n**Correo:** usa el mismo contrato que el servicio de correo QAPAQ (`wazuh/alert-mail`): Graph `sendMail` desde el\nbuzón del SOC, asunto `QAPAQ SecOps · <SEVERIDAD> · <título>`, contenido mínimo y enlace a la consola. Hoy la app no\ntiene `Mail.Send`; hasta concederlo (acotado al buzón con Application Access Policy), el paso falla cerrado y la\nnota en QAPAQ se conserva. Que Ankay tenga esa credencial es una excepción a «Respond no guarda credenciales\nde proveedor» y debe aprobarse; la alternativa es encolar la intención de aviso en el outbox de QAPAQ (contrato\npendiente en [14](../14-ankay-conexion-qapaq.md)).\n\n## Contención con aprobación\n\nDisparo: solicitud de QAPAQ Core (`incidentRef`, `executionKey`, `requestedBy`, `targetRef`, `actionId`; nunca\ncontraseñas ni tokens). Flujo: `validar_solicitud` → `contexto_para_aprobar` → **User Input**\n`aprobacion_lider_soc` → `verificar_compuerta` (aprobador ≠ solicitante **y** `qapaq_contencion_habilitada = true`)\n→ acción → `resultado_en_incidente_qapaq` (ejecutada, rechazada o bloqueada; sin reintento ciego, ADR-028).\n\n| Playbook | Prerrequisitos antes de habilitar |\n| --- | --- |\n| Identidad (Entra) | Permisos Graph `User.RevokeSessions.All` y `User.EnableDisableAccount.All` en una app dedicada; step-up para aprobar (docs/07, gate 2); prueba sobre una cuenta sintética |\n| Endpoint (Wazuh AR) | Usuario de la API de Wazuh con solo `active-response:command` (docs/07, gate 3); `firewall-drop` solo existe en agentes Linux; allowlist de IPs administrativas (`QAPAQ_AR_WHITELIST`) |\n\nLas autenticaciones se referencian por nombre (`qapaq-api-lectura`, `qapaq-graph-contencion`,\n`wazuh-api-active-response`, …) y se crean en el almacén cifrado de Ankay; el JSON no contiene secretos\n(lo comprueba el test).",
+ "runbookIndex": "# Runbooks de triage e investigación QAPAQ\n\nParte de [17 · Ingeniería de detección](../../17-ingenieria-de-deteccion.md). Cada runbook sigue el mismo\nesquema: **alcance** (reglas), **triage en 10 minutos**, **investigación**, **contención** (siempre por Ankay\n con aprobación del Líder SOC), **recuperación**, **cierre y evidencia** y **consultas** (KQL para\nDiscover sobre `wazuh-alerts-*`).\n\n| Runbook | Casos de uso | Prioridad típica |\n| --- | --- | --- |\n| [Ataques de credenciales](credenciales.md) | M365 fuerza bruta/spray y cadena, BEC, Kerberos, consola AWS, SSH | P1–P2 |\n| [Escalada de privilegios](escalada-de-privilegios.md) | Roles de Entra y tier 0, IAM/Identity Center, grupos de AD, sudo/grupos y persistencia Linux | P1–P2 |\n| [Malware y EDR](malware-edr.md) | Sophos (malware, protección deshabilitada), Outlook → proceso | P1–P2 |\n| [Vulnerabilidad expuesta](vulnerabilidad-expuesta.md) | Wazuh VD priorizado con KEV/EPSS y exposición | P1–P3 |\n| [Inyecciones y escaneos en el WAF de AWS](oleada-waf-aws.md) | AWS WAF 102200–102226 (OWASP, rutas sensibles, escaneo nocturno, oleadas) y cambios WAF/Route 53 102240–102248 | P1–P3 |\n| [CloudTrail y auditoría](cloudtrail-y-auditoria.md) | CloudTrail/GuardDuty/Config apagados, auditoría de M365 desactivada | P1 |\n| [Exfiltración desde SharePoint](exfiltracion-sharepoint.md) | SharePoint/OneDrive: descarga masiva, borrado, uso compartido externo, política, etiquetas, postura | P1–P3 |\n| [DLP de endpoints](dlp-endpoint.md) | RabbitDLP/Ferrispector: coincidencias de contenido, cuarentena SHA-256 exacta, USB (101110–101116) | P1–P3 |\n| [Reglas estándar de Wazuh](reglas-estandar-wazuh.md) | Office 365 (MailItemsAccessed, envíos, descargas, admin), FIM, rootcheck, paquetes, SSH, SCA | P3–P4 |\n\nReglas comunes a todos:\n\n- **Evidencia primero:** antes de contener, exportar la alerta QAPAQ (id, prioridad, razones) y los documentos\n  Wazuh (`_id`, índice). La auditoría QAPAQ con cadena hash registra cada transición.\n- **Sin datos personales en canales abiertos:** en Teams/correo solo referencias; el detalle vive en QAPAQ (N2).\n- **Nada se suprime sin registro:** un falso positivo se documenta en el incidente y se convierte en afinamiento\n  (lista CDB, ventana de mantenimiento en QAPAQ o PR de la regla).\n- **Cierre:** clasificación VP/FP/benigno, causa raíz, acciones y lección para el backlog de detección.",
+ "playbooks": "# 04 · Playbooks de Ankay\n\nParte de [17 · Ingeniería de detección](../17-ingenieria-de-deteccion.md). Archivos:\n[`ankay/playbooks/`](../../ankay/playbooks/) (exportables de Shuffle 2.3.0, el motor heredado que\ncorre hoy en AWS con la marca Ankay). Contrato verificado por `node --test ankay/playbooks/playbooks.test.mjs`.\n\n> **Requieren aprobación de QAPAQ.** Ninguno está importado en la instancia. Los de contención llevan la compuerta\n> `qapaq_contencion_habilitada = false`: encenderla es una decisión que se registra en\n> [10](../10-decisiones.md) (A13, N5) junto con los permisos de proveedor que exige. El destino de diseño sigue\n> siendo Step Functions ([13](../13-ankay-qapaq.md)); estos flujos documentan la lógica para portarla.\n\n| Archivo | Catálogo | Riesgo | Aprobación | Efectos |\n| --- | --- | --- | --- | --- |\n| `qapaq-triage-enriquecimiento.json` | `qapaq.triage-enrichment` | Bajo | No (solo lectura) | Nota en el incidente QAPAQ y aviso por correo |\n| `qapaq-contencion-identidad-aprobada.json` | `qapaq.identity-containment` | Alto | Líder SOC + step-up, SoD | Revocar sesiones y deshabilitar la cuenta de Entra |\n| `qapaq-contencion-endpoint-aprobada.json` | `qapaq.endpoint-containment` | Medio | Líder SOC, SoD | `firewall-drop` 600 s en el agente (Wazuh Active Response) |\n| `qapaq-contencion-waf-ip-aprobada.json` | `qapaq.waf-ip-containment` | Medio | Líder SOC, SoD | IP /32 al IP set de bloqueo del WAF del ALB (102222 y scan-waves; [docs/28](../28-aws-waf-y-dns.md)) |\n\n## Triage y enriquecimiento\n\nDisparo: webhook del adaptador `infra/wazuh/shuffle` (alertas nivel ≥ 12, payload v1 **sin** usuario, IP ni\n`full_log`). Pasos: `validar_y_deduplicar` (contrato v1, `executionKey = alert.id`, clasifica la fuente y elige\nel runbook) → `buscar_alerta_qapaq` (prioridad P1–P4 y razones, API QAPAQ de solo lectura) y\n`contexto_agente_wazuh` (estado, SO y grupo) → `resumen_triage` (texto en español) → `nota_en_incidente_qapaq`\n(solo si la alerta ya está en un incidente) y `aviso_correo_qapaq`.\n\n**Correo:** usa el mismo contrato que el servicio de correo QAPAQ (`wazuh/alert-mail`): Graph `sendMail` desde el\nbuzón del SOC, asunto `QAPAQ SecOps · <SEVERIDAD> · <título>`, contenido mínimo y enlace a la consola. Hoy la app no\ntiene `Mail.Send`; hasta concederlo (acotado al buzón con Application Access Policy), el paso falla cerrado y la\nnota en QAPAQ se conserva. Que Ankay tenga esa credencial es una excepción a «Respond no guarda credenciales\nde proveedor» y debe aprobarse; la alternativa es encolar la intención de aviso en el outbox de QAPAQ (contrato\npendiente en [14](../14-ankay-conexion-qapaq.md)).\n\n## Contención con aprobación\n\nDisparo: solicitud de QAPAQ Core (`incidentRef`, `executionKey`, `requestedBy`, `targetRef`, `actionId`; nunca\ncontraseñas ni tokens). Flujo: `validar_solicitud` → `contexto_para_aprobar` → **User Input**\n`aprobacion_lider_soc` → `verificar_compuerta` (aprobador ≠ solicitante **y** `qapaq_contencion_habilitada = true`)\n→ acción → `resultado_en_incidente_qapaq` (ejecutada, rechazada o bloqueada; sin reintento ciego, ADR-028).\n\n| Playbook | Prerrequisitos antes de habilitar |\n| --- | --- |\n| Identidad (Entra) | Permisos Graph `User.RevokeSessions.All` y `User.EnableDisableAccount.All` en una app dedicada; step-up para aprobar (docs/07, gate 2); prueba sobre una cuenta sintética |\n| WAF (AWS) | Decisión del dueño en docs/10; `enable_waf_ip_blocklist = true`; identidad AWS para Shuffle limitada a `wafv2:GetIPSet`/`UpdateIPSet` sobre `qapaq-*-waf-blocklist` (hoy no existe); listas de exclusión completas; retiro manual al vencer (1–4 h) |\n| Endpoint (Wazuh AR) | Usuario de la API de Wazuh con solo `active-response:command` (docs/07, gate 3); `firewall-drop` solo existe en agentes Linux; allowlist de IPs administrativas (`QAPAQ_AR_WHITELIST`) |\n\nLas autenticaciones se referencian por nombre (`qapaq-api-lectura`, `qapaq-graph-contencion`,\n`wazuh-api-active-response`, …) y se crean en el almacén cifrado de Ankay; el JSON no contiene secretos\n(lo comprueba el test).",
  "runbooks": [
   {
    "id": "cloudtrail-y-auditoria",
@@ -258,6 +258,54 @@ export const SOC_KNOWLEDGE: SocKnowledge = {
     "QAPAQ-DET-WIN-001"
    ],
    "markdown": "# Runbook · Malware y EDR\n\nAlcance: Sophos Central (`qapaq_sophos_cato_rules.xml`, 101551–101558: eventos y alertas por severidad), paquete\nde lanzamiento Sophos/Windows (101201, 101202, 101208–101211, 101219) y `windows/outlook-child-process` (101100).\nPlaybook: `qapaq-contencion-endpoint-aprobada` (Linux) y aislamiento en la consola de Sophos Central por un\noperador con el ticket.\n\n## Triage en 10 minutos\n\n1. **¿Activo o remediado?** Alerta Sophos crítica o alta (101558/101557) sin limpieza confirmada = malware activo\n   → P1. Detección limpiada o bloqueada por el EDR → P2, salvo repetición en el mismo endpoint en 1 h → P1.\n2. **¿Con la protección apagada?** Protección deshabilitada o manipulación del agente (paquete de lanzamiento\n   Sophos/Windows) con malware presente → **P1**: el atacante o un técnico apagó la defensa. Llamar al\n   usuario/owner del endpoint.\n3. **¿Endpoint crítico?** Razón `CRITICAL_ASSET` en QAPAQ (servidores de pagos, estaciones de Tesorería) → P1.\n\n<a id=\"proteccion-deshabilitada\"></a>\n## Protección deshabilitada + malware\n\n- En Sophos Central: política aplicada, protección contra manipulación, quién cambió la política (registro de\n  auditoría de Sophos Central).\n- ¿Hubo cambio aprobado (instalación de software)? Si no, tratar como evasión (T1562.001).\n- **Contener:** aislar el endpoint en Sophos Central (aprobación del Líder SOC; el collector QAPAQ es solo\n  lectura) y volver a aplicar la política.\n\n## Investigación\n\n- Amenaza, ruta y hash; primer endpoint con esa amenaza (`dhost` y `type` del evento Sophos).\n- Mismo usuario en M365/Entra: inicios y reenvíos en las 24 h previas (phishing como vector).\n- Si el endpoint tiene agente Wazuh: FIM y procesos (Sysmon cuando exista, BL-E01).\n\n## Recuperación y cierre\n\nEscaneo completo, reimagen si hubo persistencia, rotación de credenciales usadas en el equipo, verificación de que\nla política volvió a aplicarse y lección (p. ej. activar la protección contra manipulación del agente).\n\n## Consultas\n\n```text\nrule.groups:qapaq_malware\nrule.groups:sophos and rule.level >= 10\nrule.groups:sophos and data.dhost:\"<host>\"\n```"
+  },
+  {
+   "id": "oleada-waf-aws",
+   "title": "Inyecciones, escaneos y oleadas en el WAF de AWS",
+   "path": "docs/detection-engineering/runbooks/oleada-waf-aws.md",
+   "sections": [
+    "Triage en 10 minutos",
+    "Contención (siempre con aprobación)",
+    "Investigación y cierre",
+    "Consultas"
+   ],
+   "ruleIds": [
+    "102200",
+    "102201",
+    "102202",
+    "102203",
+    "102204",
+    "102205",
+    "102206",
+    "102207",
+    "102208",
+    "102209",
+    "102210",
+    "102211",
+    "102212",
+    "102220",
+    "102221",
+    "102222",
+    "102223",
+    "102224",
+    "102225",
+    "102226",
+    "102240",
+    "102241",
+    "102242",
+    "102243",
+    "102244",
+    "102245",
+    "102246",
+    "102247",
+    "102248"
+   ],
+   "useCases": [
+    "QAPAQ-DET-AWS-004",
+    "QAPAQ-DET-AWSWAF-001",
+    "QAPAQ-DET-AWSWAF-002"
+   ],
+   "markdown": "# Runbook · Inyecciones, escaneos y oleadas en el WAF de AWS\n\nAlcance: `aws-waf/attack-signals` (102200–102212), `aws-waf/scan-waves` (102220–102226) y `aws/waf-dns-changes`\n(102240–102248). Diseño, fuentes y límites en [28 · AWS WAF y Route 53](../../28-aws-waf-y-dns.md). Adaptado del\nrunbook de oleadas de Cloudflare: aquí los datos son los logs de la Web ACL `qapaq-soc-dev-alb` (ALB de\n`app.jappi.net.pe`), no Logpush.\n\n## Triage en 10 minutos\n\n1. **¿Qué disparó?**\n   - 102222 = escaneo **nocturno** de rutas sensibles (15 en 2 min, hora del evento en Lima entre 20:00 y 08:00) → P2,\n     propone contención (ver abajo). 102221 = el mismo escaneo de día.\n   - 102220/102223 = campaña de una IP (5 ataques en 10 min; nocturna en 102223). 102224 = una IP insistente\n     (20 bloqueos en 5 min). 102225 = el límite de tasa por IP (2000/5 min) la está bloqueando.\n   - 102226 = oleada distribuida (50 IPs distintas en 10 min contra un host) → P2.\n   - 102240/102244 = alguien quitó el WAF o su logging, borró la zona o apagó DNSSEC → **P1** (runbook\n     [CloudTrail y auditoría](cloudtrail-y-auditoria.md) en paralelo).\n2. **¿Qué buscan?** `data.awswaf.attack_class` (sqli, xss, lfi, rce, ssrf, sensitive_path, scanner),\n   `data.awswaf.uri`, `data.awswaf.managed_rule` y `data.awswaf.labels`. Rutas de un CVE reciente o `/login` cambian\n   la prioridad.\n3. **¿Pasó algo?** 102206 (nivel 5) = un ataque **pasó** el WAF (permitido o solo contado). El Core rule set no trae\n   SQLi: una inyección SQL permitida es esperable hasta añadir `AWSManagedRulesSQLiRuleSet` (docs/28, brecha G1).\n   Correlacionar con errores 5xx del edge nginx (`rule.groups:qapaq_edge`) y logins exitosos en la misma ventana.\n4. **¿Alguien tocó los controles?** 102240–102243 (WAF) o 102244–102248 (Route 53) en la misma ventana → P1.\n5. **¿Es nuestro?** IPs de `qapaq-authorized-scanners` caen en 102212 y nunca agregan; IPs de\n   `qapaq-admin-ips` y monitoreo sintético deben descartarse antes de contener.\n\n## Contención (siempre con aprobación)\n\n- **IP única (102222, 102221, 102220, 102223, 102224):** Ankay `qapaq.waf-ip-containment`\n  ([playbook](../../../ankay/playbooks/qapaq-contencion-waf-ip-aprobada.json)) valida IP pública /32, exclusiones y\n  regla, lee el IP set (`GetIPSet`), pide aprobación al Líder SOC (SoD) y solo entonces hace `UpdateIPSet`. Hoy está\n  **autorizado-con-compuerta, no desplegado**: requiere `enable_waf_ip_blocklist = true`, la identidad AWS limitada y\n  la decisión del dueño en [docs/10](../../10-decisiones.md). Mientras tanto, el bloqueo es un cambio manual aprobado\n  en la consola de WAF (mismo IP set) registrado en el incidente.\n- **Vigencia:** 1 h inicial, hasta 4 h. El retiro es manual (quitar la `/32` del IP set) y se registra en el incidente.\n- **Oleada distribuida (102226) o límite de tasa (102225):** no se bloquean IPs una a una; cambio aprobado de la Web\n  ACL (bajar el límite de tasa, regla geográfica o por ruta, pasar a `block` una regla en `count`).\n- Nunca bloquear rangos de proveedores de QAPAQ, del monitoreo ni de los agentes Wazuh sin confirmarlo.\n\n## Investigación y cierre\n\nTop IPs, países (`data.awswaf.country`), user agents y JA3/JA4 (`data.awswaf.ja3`) de la ventana; repetir la consulta\npor JA3 para ver la misma herramienta desde otras IPs. Los `.log.gz` crudos están 90 días en\n`aws-waf-logs-qapaq-soc-dev-<cuenta>` (ruta en `data.qapaq.s3_object`). Cerrar con la medida aplicada, su\nvencimiento y, si un ataque pasó el WAF, la regla gestionada que falta.\n\n## Consultas\n\n```text\nrule.id:(102220 or 102221 or 102222 or 102223 or 102224 or 102225 or 102226)\nrule.groups:aws_waf and data.awswaf.client_ip:\"<ip>\"\nrule.id:102206 and data.awswaf.attack_class:sqli\nrule.groups:(qapaq_aws_waf_change or qapaq_aws_dns_change)\n```"
   },
   {
    "id": "reglas-estandar-wazuh",
@@ -722,6 +770,108 @@ export const SOC_KNOWLEDGE: SocKnowledge = {
    ],
    "dataSources": [
     "CloudTrail vía EventBridge → SQS → poller QAPAQ (trail de la cuenta, 598294a)"
+   ]
+  },
+  {
+   "id": "QAPAQ-DET-AWS-004",
+   "title": "Cambios en el WAF (Web ACL, IP sets, logging) y en Route 53 (zona, registros, DNSSEC, dominios)",
+   "source": "aws",
+   "useCase": "waf-dns-changes",
+   "status": "testing",
+   "ruleIds": [
+    "102240",
+    "102241",
+    "102242",
+    "102243",
+    "102244",
+    "102245",
+    "102246",
+    "102247",
+    "102248"
+   ],
+   "mitre": [
+    "T1562.007",
+    "T1562.008",
+    "T1584.002"
+   ],
+   "priorityHint": "P1 para 102240/102244 fuera de un cambio aprobado",
+   "falsePositives": [
+    "Terraform del SOC (aws-poweruser, rol SSO SOC-PowerUser): degradado a 3 o 9 por qapaq-aws-trusted-principals.",
+    "Renovación de certificados (registros CNAME de validación ACM o _acme-challenge): 102246/102247."
+   ],
+   "dataSources": [
+    "CloudTrail vía EventBridge → SQS → poller aws-events (categoría «waf» de la región principal; Route 53 por el centinela de us-east-1)"
+   ]
+  },
+  {
+   "id": "QAPAQ-DET-AWSWAF-001",
+   "title": "Inyecciones (OWASP), sondeo de rutas sensibles y escáneres en los logs del WAF del ALB",
+   "source": "aws-waf",
+   "useCase": "attack-signals",
+   "status": "pending-provider-evidence",
+   "ruleIds": [
+    "102200",
+    "102201",
+    "102202",
+    "102203",
+    "102204",
+    "102205",
+    "102206",
+    "102207",
+    "102208",
+    "102209",
+    "102210",
+    "102211",
+    "102212"
+   ],
+   "mitre": [
+    "T1190",
+    "T1552.005",
+    "T1595.002",
+    "T1595.003",
+    "T1595",
+    "T1498"
+   ],
+   "priorityHint": "P3/P4; las campañas, escaneos nocturnos y oleadas (scan-waves) suben la prioridad",
+   "falsePositives": [
+    "SizeRestrictions_BODY en COUNT (importación de saved objects del dashboard): clase size, solo la regla base (nivel 0).",
+    "Texto legítimo con «select … from»: el patrón SQL exige un catálogo de sistema (information_schema, pg_catalog…).",
+    "Pentest autorizado: IPs en qapaq-authorized-scanners caen en 102212 (nivel 2) y no cuentan para agregaciones."
+   ],
+   "dataSources": [
+    "Logs de AWS WAF (Web ACL qapaq-soc-dev-alb) → S3 aws-waf-logs-* → SQS → poller aws-waf (wazuh/aws-events/receiver/waf-s3-poller.mjs)"
+   ]
+  },
+  {
+   "id": "QAPAQ-DET-AWSWAF-002",
+   "title": "Campañas, escaneos nocturnos, límite de tasa y oleadas distribuidas en el WAF del ALB",
+   "source": "aws-waf",
+   "useCase": "scan-waves",
+   "status": "pending-provider-evidence",
+   "ruleIds": [
+    "102220",
+    "102221",
+    "102222",
+    "102223",
+    "102224",
+    "102225",
+    "102226"
+   ],
+   "mitre": [
+    "T1190",
+    "T1595.002",
+    "T1595.003",
+    "T1595",
+    "T1498",
+    "T1110.001"
+   ],
+   "priorityHint": "P2 para 102222 (propone contención con aprobación); P3 el resto",
+   "falsePositives": [
+    "Pentest autorizado: qapaq-authorized-scanners (nunca agrega; fixture H).",
+    "Monitoreo sintético o integraciones que superan el límite de tasa: confirmar la IP de origen antes de contener."
+   ],
+   "dataSources": [
+    "Logs de AWS WAF vía el poller aws-waf (señales de detections/aws-waf/attack-signals)"
    ]
   },
   {
@@ -6390,6 +6540,560 @@ export const SOC_KNOWLEDGE: SocKnowledge = {
     "vulnerabilidad-expuesta"
    ]
   },
+  "102200": {
+   "id": "102200",
+   "level": 0,
+   "description": "QAPAQ AWS WAF: petición $(awswaf.method) $(awswaf.host)$(awswaf.uri) de $(awswaf.client_ip): $(awswaf.action).",
+   "mitre": [],
+   "groups": [],
+   "file": "detections/aws-waf/attack-signals/rule.xml",
+   "useCases": [
+    "QAPAQ-DET-AWSWAF-001"
+   ],
+   "runbooks": [
+    "oleada-waf-aws"
+   ]
+  },
+  "102201": {
+   "id": "102201",
+   "level": 2,
+   "description": "QAPAQ AWS WAF: inyección SQL (OWASP A03) bloqueada desde $(awswaf.client_ip) en $(awswaf.host)$(awswaf.uri) (regla $(awswaf.terminating_rule)).",
+   "mitre": [
+    "T1190"
+   ],
+   "groups": [
+    "qapaq_waf_attack",
+    "qapaq_waf_enforced",
+    "owasp_a03_injection"
+   ],
+   "file": "detections/aws-waf/attack-signals/rule.xml",
+   "useCases": [
+    "QAPAQ-DET-AWSWAF-001"
+   ],
+   "runbooks": [
+    "oleada-waf-aws"
+   ]
+  },
+  "102202": {
+   "id": "102202",
+   "level": 2,
+   "description": "QAPAQ AWS WAF: cross-site scripting (OWASP A03) bloqueado desde $(awswaf.client_ip) en $(awswaf.host)$(awswaf.uri) (regla $(awswaf.managed_rule)).",
+   "mitre": [
+    "T1190"
+   ],
+   "groups": [
+    "qapaq_waf_attack",
+    "qapaq_waf_enforced",
+    "owasp_a03_injection"
+   ],
+   "file": "detections/aws-waf/attack-signals/rule.xml",
+   "useCases": [
+    "QAPAQ-DET-AWSWAF-001"
+   ],
+   "runbooks": [
+    "oleada-waf-aws"
+   ]
+  },
+  "102203": {
+   "id": "102203",
+   "level": 2,
+   "description": "QAPAQ AWS WAF: recorrido de rutas o inclusión de archivos (OWASP A01) bloqueado desde $(awswaf.client_ip) en $(awswaf.host)$(awswaf.uri) (regla $(awswaf.managed_rule)).",
+   "mitre": [
+    "T1190"
+   ],
+   "groups": [
+    "qapaq_waf_attack",
+    "qapaq_waf_enforced",
+    "owasp_a01_access_control"
+   ],
+   "file": "detections/aws-waf/attack-signals/rule.xml",
+   "useCases": [
+    "QAPAQ-DET-AWSWAF-001"
+   ],
+   "runbooks": [
+    "oleada-waf-aws"
+   ]
+  },
+  "102204": {
+   "id": "102204",
+   "level": 2,
+   "description": "QAPAQ AWS WAF: ejecución remota o inyección de comandos (Log4Shell, deserialización, shell) bloqueada desde $(awswaf.client_ip) en $(awswaf.host)$(awswaf.uri) (regla $(awswaf.managed_rule)).",
+   "mitre": [
+    "T1190"
+   ],
+   "groups": [
+    "qapaq_waf_attack",
+    "qapaq_waf_enforced",
+    "owasp_a03_injection"
+   ],
+   "file": "detections/aws-waf/attack-signals/rule.xml",
+   "useCases": [
+    "QAPAQ-DET-AWSWAF-001"
+   ],
+   "runbooks": [
+    "oleada-waf-aws"
+   ]
+  },
+  "102205": {
+   "id": "102205",
+   "level": 2,
+   "description": "QAPAQ AWS WAF: SSRF contra metadatos de nube (OWASP A10) bloqueado desde $(awswaf.client_ip) en $(awswaf.host)$(awswaf.uri) (regla $(awswaf.managed_rule)).",
+   "mitre": [
+    "T1190",
+    "T1552.005"
+   ],
+   "groups": [
+    "qapaq_waf_attack",
+    "qapaq_waf_enforced",
+    "owasp_a10_ssrf"
+   ],
+   "file": "detections/aws-waf/attack-signals/rule.xml",
+   "useCases": [
+    "QAPAQ-DET-AWSWAF-001"
+   ],
+   "runbooks": [
+    "oleada-waf-aws"
+   ]
+  },
+  "102206": {
+   "id": "102206",
+   "level": 5,
+   "description": "QAPAQ AWS WAF: un ataque $(awswaf.attack_class) desde $(awswaf.client_ip) pasó el WAF ($(awswaf.outcome)) y llegó a la aplicación: $(awswaf.method) $(awswaf.host)$(awswaf.uri). Ninguna regla gestionada lo bloqueó; confirmar la respuesta del origen.",
+   "mitre": [
+    "T1190"
+   ],
+   "groups": [
+    "qapaq_waf_attack",
+    "qapaq_waf_passed"
+   ],
+   "file": "detections/aws-waf/attack-signals/rule.xml",
+   "useCases": [
+    "QAPAQ-DET-AWSWAF-001"
+   ],
+   "runbooks": [
+    "oleada-waf-aws"
+   ]
+  },
+  "102207": {
+   "id": "102207",
+   "level": 2,
+   "description": "QAPAQ AWS WAF: herramienta de escaneo o bot ($(awswaf.user_agent)) desde $(awswaf.client_ip) en $(awswaf.host)$(awswaf.uri) ($(awswaf.action)).",
+   "mitre": [
+    "T1595.002"
+   ],
+   "groups": [
+    "qapaq_waf_probe",
+    "owasp_a05_misconfiguration"
+   ],
+   "file": "detections/aws-waf/attack-signals/rule.xml",
+   "useCases": [
+    "QAPAQ-DET-AWSWAF-001"
+   ],
+   "runbooks": [
+    "oleada-waf-aws"
+   ]
+  },
+  "102208": {
+   "id": "102208",
+   "level": 2,
+   "description": "QAPAQ AWS WAF: sondeo de ruta sensible $(awswaf.uri) desde $(awswaf.client_ip) en $(awswaf.host) ($(awswaf.action)).",
+   "mitre": [
+    "T1595.003"
+   ],
+   "groups": [
+    "qapaq_waf_probe",
+    "owasp_a05_misconfiguration"
+   ],
+   "file": "detections/aws-waf/attack-signals/rule.xml",
+   "useCases": [
+    "QAPAQ-DET-AWSWAF-001"
+   ],
+   "runbooks": [
+    "oleada-waf-aws"
+   ]
+  },
+  "102209": {
+   "id": "102209",
+   "level": 2,
+   "description": "QAPAQ AWS WAF: IP de mala reputación $(awswaf.client_ip) ($(awswaf.managed_rule)) contra $(awswaf.host): $(awswaf.action).",
+   "mitre": [
+    "T1595"
+   ],
+   "groups": [
+    "qapaq_waf_enforced"
+   ],
+   "file": "detections/aws-waf/attack-signals/rule.xml",
+   "useCases": [
+    "QAPAQ-DET-AWSWAF-001"
+   ],
+   "runbooks": [
+    "oleada-waf-aws"
+   ]
+  },
+  "102210": {
+   "id": "102210",
+   "level": 2,
+   "description": "QAPAQ AWS WAF: límite de tasa por IP ($(awswaf.terminating_rule), máx. $(awswaf.rate_limit_max)/5 min) bloqueó a $(awswaf.client_ip) en $(awswaf.host).",
+   "mitre": [
+    "T1498"
+   ],
+   "groups": [
+    "qapaq_waf_enforced",
+    "qapaq_waf_rate"
+   ],
+   "file": "detections/aws-waf/attack-signals/rule.xml",
+   "useCases": [
+    "QAPAQ-DET-AWSWAF-001"
+   ],
+   "runbooks": [
+    "oleada-waf-aws"
+   ]
+  },
+  "102211": {
+   "id": "102211",
+   "level": 2,
+   "description": "QAPAQ AWS WAF: petición bloqueada desde $(awswaf.client_ip) por $(awswaf.terminating_rule) $(awswaf.managed_rule) en $(awswaf.host)$(awswaf.uri).",
+   "mitre": [],
+   "groups": [
+    "qapaq_waf_enforced"
+   ],
+   "file": "detections/aws-waf/attack-signals/rule.xml",
+   "useCases": [
+    "QAPAQ-DET-AWSWAF-001"
+   ],
+   "runbooks": [
+    "oleada-waf-aws"
+   ]
+  },
+  "102212": {
+   "id": "102212",
+   "level": 2,
+   "description": "QAPAQ AWS WAF: actividad $(awswaf.attack_class) del escáner autorizado $(awswaf.client_ip) en $(awswaf.host)$(awswaf.uri).",
+   "mitre": [],
+   "groups": [
+    "qapaq_trusted_principal"
+   ],
+   "file": "detections/aws-waf/attack-signals/rule.xml",
+   "useCases": [
+    "QAPAQ-DET-AWSWAF-001"
+   ],
+   "runbooks": [
+    "oleada-waf-aws"
+   ]
+  },
+  "102220": {
+   "id": "102220",
+   "level": 8,
+   "description": "QAPAQ AWS WAF: campaña de ataques web desde $(awswaf.client_ip) contra $(awswaf.host): 5+ intentos (último $(awswaf.attack_class), $(awswaf.outcome)) en 10 min.",
+   "mitre": [
+    "T1190",
+    "T1595.002"
+   ],
+   "groups": [
+    "qapaq_waf_wave",
+    "qapaq_attack"
+   ],
+   "file": "detections/aws-waf/scan-waves/rule.xml",
+   "useCases": [
+    "QAPAQ-DET-AWSWAF-002"
+   ],
+   "runbooks": [
+    "oleada-waf-aws"
+   ]
+  },
+  "102221": {
+   "id": "102221",
+   "level": 10,
+   "description": "QAPAQ AWS WAF: escaneo de rutas sensibles desde $(awswaf.client_ip) contra $(awswaf.host): 15+ sondeos en 2 min (último $(awswaf.uri), $(awswaf.action)).",
+   "mitre": [
+    "T1595.003",
+    "T1595.002"
+   ],
+   "groups": [
+    "qapaq_waf_wave",
+    "qapaq_waf_scan",
+    "qapaq_attack"
+   ],
+   "file": "detections/aws-waf/scan-waves/rule.xml",
+   "useCases": [
+    "QAPAQ-DET-AWSWAF-002"
+   ],
+   "runbooks": [
+    "oleada-waf-aws"
+   ]
+  },
+  "102222": {
+   "id": "102222",
+   "level": 12,
+   "description": "QAPAQ AWS WAF: escaneo NOCTURNO de rutas sensibles desde $(awswaf.client_ip) contra $(awswaf.host) ($(awswaf.lima_time), hora de Lima): 15+ sondeos en 2 min. Candidato a contención en el IP set del WAF (aprobación del Líder SOC).",
+   "mitre": [
+    "T1595.003"
+   ],
+   "groups": [
+    "qapaq_waf_wave",
+    "qapaq_waf_scan",
+    "qapaq_waf_night_scan",
+    "qapaq_attack"
+   ],
+   "file": "detections/aws-waf/scan-waves/rule.xml",
+   "useCases": [
+    "QAPAQ-DET-AWSWAF-002"
+   ],
+   "runbooks": [
+    "oleada-waf-aws"
+   ]
+  },
+  "102223": {
+   "id": "102223",
+   "level": 10,
+   "description": "QAPAQ AWS WAF: campaña NOCTURNA de ataques web desde $(awswaf.client_ip) contra $(awswaf.host) ($(awswaf.lima_time), hora de Lima): 5+ intentos en 10 min.",
+   "mitre": [
+    "T1190"
+   ],
+   "groups": [
+    "qapaq_waf_wave",
+    "qapaq_attack"
+   ],
+   "file": "detections/aws-waf/scan-waves/rule.xml",
+   "useCases": [
+    "QAPAQ-DET-AWSWAF-002"
+   ],
+   "runbooks": [
+    "oleada-waf-aws"
+   ]
+  },
+  "102224": {
+   "id": "102224",
+   "level": 10,
+   "description": "QAPAQ AWS WAF: 20+ bloqueos para $(awswaf.client_ip) en 5 min contra $(awswaf.host); ataque sostenido contra el perímetro (última regla $(awswaf.terminating_rule)).",
+   "mitre": [
+    "T1190",
+    "T1595"
+   ],
+   "groups": [
+    "qapaq_waf_wave",
+    "qapaq_attack"
+   ],
+   "file": "detections/aws-waf/scan-waves/rule.xml",
+   "useCases": [
+    "QAPAQ-DET-AWSWAF-002"
+   ],
+   "runbooks": [
+    "oleada-waf-aws"
+   ]
+  },
+  "102225": {
+   "id": "102225",
+   "level": 8,
+   "description": "QAPAQ AWS WAF: el límite de tasa bloquea a $(awswaf.client_ip) en $(awswaf.host) (10+ peticiones rechazadas en 5 min); posible inundación, fuerza bruta o scraping.",
+   "mitre": [
+    "T1498",
+    "T1110.001"
+   ],
+   "groups": [
+    "qapaq_waf_wave",
+    "qapaq_attack"
+   ],
+   "file": "detections/aws-waf/scan-waves/rule.xml",
+   "useCases": [
+    "QAPAQ-DET-AWSWAF-002"
+   ],
+   "runbooks": [
+    "oleada-waf-aws"
+   ]
+  },
+  "102226": {
+   "id": "102226",
+   "level": 8,
+   "description": "QAPAQ AWS WAF: oleada distribuida contra $(awswaf.host): 50+ bloqueos desde IPs distintas en 10 min.",
+   "mitre": [
+    "T1595.002",
+    "T1190"
+   ],
+   "groups": [
+    "qapaq_waf_wave",
+    "qapaq_attack"
+   ],
+   "file": "detections/aws-waf/scan-waves/rule.xml",
+   "useCases": [
+    "QAPAQ-DET-AWSWAF-002"
+   ],
+   "runbooks": [
+    "oleada-waf-aws"
+   ]
+  },
+  "102240": {
+   "id": "102240",
+   "level": 12,
+   "description": "QAPAQ AWS: $(aws.principal) quitó protección o visibilidad del WAF ($(aws.event_name)) desde $(aws.source_ip).",
+   "mitre": [
+    "T1562.007",
+    "T1562.008"
+   ],
+   "groups": [
+    "qapaq_aws_waf_change",
+    "qapaq_aws_defense_disabled",
+    "qapaq_audit"
+   ],
+   "file": "detections/aws/waf-dns-changes/rule.xml",
+   "useCases": [
+    "QAPAQ-DET-AWS-004"
+   ],
+   "runbooks": [
+    "oleada-waf-aws"
+   ]
+  },
+  "102241": {
+   "id": "102241",
+   "level": 8,
+   "description": "QAPAQ AWS: cambio de configuración del WAF ($(aws.event_name)) por $(aws.principal) desde $(aws.source_ip).",
+   "mitre": [
+    "T1562.007"
+   ],
+   "groups": [
+    "qapaq_aws_waf_change",
+    "qapaq_audit"
+   ],
+   "file": "detections/aws/waf-dns-changes/rule.xml",
+   "useCases": [
+    "QAPAQ-DET-AWS-004"
+   ],
+   "runbooks": [
+    "oleada-waf-aws"
+   ]
+  },
+  "102242": {
+   "id": "102242",
+   "level": 3,
+   "description": "QAPAQ AWS: cambio de configuración del WAF ($(aws.event_name)) por el principal de confianza $(aws.principal).",
+   "mitre": [],
+   "groups": [
+    "qapaq_aws_waf_change",
+    "qapaq_audit",
+    "qapaq_trusted_principal"
+   ],
+   "file": "detections/aws/waf-dns-changes/rule.xml",
+   "useCases": [
+    "QAPAQ-DET-AWS-004"
+   ],
+   "runbooks": [
+    "oleada-waf-aws"
+   ]
+  },
+  "102243": {
+   "id": "102243",
+   "level": 9,
+   "description": "QAPAQ AWS: el principal de confianza $(aws.principal) quitó protección o visibilidad del WAF ($(aws.event_name)); confirmar el cambio aprobado.",
+   "mitre": [
+    "T1562.007"
+   ],
+   "groups": [
+    "qapaq_aws_waf_change",
+    "qapaq_audit",
+    "qapaq_trusted_principal"
+   ],
+   "file": "detections/aws/waf-dns-changes/rule.xml",
+   "useCases": [
+    "QAPAQ-DET-AWS-004"
+   ],
+   "runbooks": [
+    "oleada-waf-aws"
+   ]
+  },
+  "102244": {
+   "id": "102244",
+   "level": 12,
+   "description": "QAPAQ AWS: $(aws.principal) ejecutó $(aws.event_name) en Route 53 desde $(aws.source_ip): zona, DNSSEC o dominio del SOC en riesgo.",
+   "mitre": [
+    "T1584.002"
+   ],
+   "groups": [
+    "qapaq_aws_dns_change",
+    "qapaq_audit"
+   ],
+   "file": "detections/aws/waf-dns-changes/rule.xml",
+   "useCases": [
+    "QAPAQ-DET-AWS-004"
+   ],
+   "runbooks": [
+    "oleada-waf-aws"
+   ]
+  },
+  "102245": {
+   "id": "102245",
+   "level": 10,
+   "description": "QAPAQ AWS: $(aws.principal) cambió registros NS/DS (delegación) en Route 53 desde $(aws.source_ip).",
+   "mitre": [
+    "T1584.002"
+   ],
+   "groups": [
+    "qapaq_aws_dns_change",
+    "qapaq_audit"
+   ],
+   "file": "detections/aws/waf-dns-changes/rule.xml",
+   "useCases": [
+    "QAPAQ-DET-AWS-004"
+   ],
+   "runbooks": [
+    "oleada-waf-aws"
+   ]
+  },
+  "102246": {
+   "id": "102246",
+   "level": 7,
+   "description": "QAPAQ AWS: cambio de registros DNS en Route 53 por $(aws.principal) desde $(aws.source_ip).",
+   "mitre": [
+    "T1584.002"
+   ],
+   "groups": [
+    "qapaq_aws_dns_change",
+    "qapaq_audit"
+   ],
+   "file": "detections/aws/waf-dns-changes/rule.xml",
+   "useCases": [
+    "QAPAQ-DET-AWS-004"
+   ],
+   "runbooks": [
+    "oleada-waf-aws"
+   ]
+  },
+  "102247": {
+   "id": "102247",
+   "level": 3,
+   "description": "QAPAQ AWS: cambio de registros DNS en Route 53 por el principal de confianza $(aws.principal).",
+   "mitre": [],
+   "groups": [
+    "qapaq_aws_dns_change",
+    "qapaq_audit",
+    "qapaq_trusted_principal"
+   ],
+   "file": "detections/aws/waf-dns-changes/rule.xml",
+   "useCases": [
+    "QAPAQ-DET-AWS-004"
+   ],
+   "runbooks": [
+    "oleada-waf-aws"
+   ]
+  },
+  "102248": {
+   "id": "102248",
+   "level": 6,
+   "description": "QAPAQ AWS: $(aws.event_name) en Route 53 por $(aws.principal) desde $(aws.source_ip).",
+   "mitre": [
+    "T1584.002"
+   ],
+   "groups": [
+    "qapaq_aws_dns_change",
+    "qapaq_audit"
+   ],
+   "file": "detections/aws/waf-dns-changes/rule.xml",
+   "useCases": [
+    "QAPAQ-DET-AWS-004"
+   ],
+   "runbooks": [
+    "oleada-waf-aws"
+   ]
+  },
   "19003": {
    "id": "19003",
    "level": 5,
@@ -7294,6 +7998,15 @@ export const SOC_KNOWLEDGE: SocKnowledge = {
     }
    ]
   },
+  "T1498": {
+   "name": "Network Denial of Service",
+   "tactics": [
+    {
+     "id": "TA0040",
+     "name": "Impacto"
+    }
+   ]
+  },
   "T1499": {
    "name": "Endpoint Denial of Service",
    "tactics": [
@@ -7415,6 +8128,15 @@ export const SOC_KNOWLEDGE: SocKnowledge = {
   },
   "T1552.001": {
    "name": "Unsecured Credentials: Credentials In Files",
+   "tactics": [
+    {
+     "id": "TA0006",
+     "name": "Acceso a credenciales"
+    }
+   ]
+  },
+  "T1552.005": {
+   "name": "Unsecured Credentials: Cloud Instance Metadata API",
    "tactics": [
     {
      "id": "TA0006",
@@ -7595,6 +8317,15 @@ export const SOC_KNOWLEDGE: SocKnowledge = {
     {
      "id": "TA0011",
      "name": "Comando y control"
+    }
+   ]
+  },
+  "T1584.002": {
+   "name": "Compromise Infrastructure: DNS Server",
+   "tactics": [
+    {
+     "id": "TA0042",
+     "name": "Desarrollo de recursos"
     }
    ]
   },

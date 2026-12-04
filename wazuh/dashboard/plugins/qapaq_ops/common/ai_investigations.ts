@@ -6,6 +6,8 @@ import type { AlertStatus, AlertVerdict, Priority, SourceState } from './api_con
 import { ALERT_STATUSES, ALERT_VERDICTS, PRIORITIES, SOURCE_STATES } from './api_contract';
 import type { HealthTone } from './catalog';
 import { SOURCE_STATE_LABEL } from './catalog';
+import type { SourceVerdict } from './source_health';
+import { SOURCE_VERDICTS } from './source_health';
 
 /**
  * Analista IA (`/api/ai-investigations`): investigaciones durables de alertas. Según el modo que
@@ -134,6 +136,10 @@ export interface AiEvidenceSource {
   readonly label: string;
   readonly state: string;
   readonly fresh: boolean | null;
+  /** Veredicto multiseñal de la fuente al leer (docs/20); `null` en expedientes anteriores. */
+  readonly verdict: SourceVerdict | null;
+  /** Códigos de motivo del veredicto (sin texto libre). */
+  readonly reasons: readonly string[];
 }
 
 /** Reputación externa de una IP de la alerta (AbuseIPDB). La IP no viaja: solo la referencia. */
@@ -425,6 +431,8 @@ function normalizeEvidence(raw: unknown): AiEvidence | null {
       label: text(source.label, 200) ?? id,
       state: text(source.state, 64) ?? 'unknown',
       fresh: flag(source.fresh),
+      verdict: oneOf(SOURCE_VERDICTS, source.verdict),
+      reasons: strings(source.reasons, 6, 40),
     });
   }
   const ipReputation: AiIpReputation[] = [];

@@ -222,6 +222,71 @@ describe('lector de evidencia', () => {
     expect(degraded.completeness.complete).toBe(false);
     expect(degraded.sourceHealth[0]).toMatchObject({ state: 'failed', fresh: false });
   });
+
+  it('salud por fuente: solo los proveedores de la alerta; sin medición se declara el vacío', async () => {
+    const aws = putAlert({ title: 'QAPAQ AWS: CloudTrail detenido', priority: 'P2' });
+    const m365 = putAlert({ title: 'QAPAQ Office 365: regla de reenvío', priority: 'P2' });
+    const health = [
+      { id: 'wazuh-indexer', label: 'Wazuh', state: 'healthy', fresh: true, verdict: 'healthy' },
+      {
+        id: 'aws',
+        label: 'AWS',
+        provider: 'aws',
+        state: 'healthy',
+        fresh: true,
+        verdict: 'quiet',
+        reasons: ['HEARTBEAT_OK', 'NO_RECENT_EVENTS'],
+      },
+      {
+        id: 'aws-extra',
+        label: 'AWS opcional',
+        provider: 'aws',
+        state: 'unknown',
+        fresh: false,
+        verdict: 'unknown',
+      },
+      {
+        id: 'm365',
+        label: 'Microsoft 365',
+        provider: 'm365',
+        state: 'unknown',
+        fresh: false,
+        verdict: 'unknown',
+      },
+      {
+        id: 'sophos',
+        label: 'Sophos',
+        provider: 'sophos',
+        state: 'failed',
+        fresh: false,
+        verdict: 'failing',
+      },
+    ];
+    const reader = (alertId: string) =>
+      new RuntimeEvidenceReader({
+        tenantId: T,
+        soc: {
+          alertById: (tenantId, id) => soc.alertById(tenantId, id),
+          listAlerts: (query) => soc.listAlerts(query),
+        },
+        sourceHealth: async () => health,
+        now: () => new Date(),
+      }).collect(
+        { tenantId: T, alertIds: [alertId] } as unknown as InvestigationJob,
+        new AbortController().signal,
+      );
+    const awsBundle = await reader(aws.id);
+    // Ingesta + la fuente AWS medida; la hermana `unknown` y el proveedor ajeno quedan fuera.
+    expect(awsBundle.sourceHealth.map((item) => item.id)).toEqual(['wazuh-indexer', 'aws']);
+    expect(awsBundle.sourceHealth[1]).toMatchObject({ verdict: 'quiet', fresh: true });
+    expect(awsBundle.completeness.gaps.join(' ')).not.toContain('AWS no medida');
+    const m365Bundle = await reader(m365.id);
+    // Proveedor sin ninguna fuente medida: no cuenta como fuente caída, se nombra como vacío.
+    expect(m365Bundle.sourceHealth.map((item) => item.id)).toEqual(['wazuh-indexer']);
+    expect(m365Bundle.completeness.gaps).toContain(
+      'Salud de la fuente Microsoft 365 / Entra / SharePoint no medida por QAPAQ',
+    );
+  });
 });
 
 describe('acciones del analista sobre el SOC', () => {

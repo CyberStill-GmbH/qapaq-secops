@@ -350,11 +350,28 @@ export class RuntimeEvidenceReader implements EvidenceReader {
           subject: null,
           eventsScanned: 0,
           incomplete: false,
-          unmeasured: [] as string[],
+          providers: [] as string[],
         };
     if (extra.incomplete) complete = false;
-    for (const provider of extra.unmeasured) {
-      gaps.push(`Salud de la fuente ${provider} no medida por QAPAQ`);
+    // Solo cuentan la ingesta Wazuh y las fuentes de los proveedores de las alertas (veredicto
+    // multiseñal, docs/20). Un proveedor sin ninguna fuente medida (todas `unknown`, p. ej. un
+    // collector no desplegado o señales sin configurar) no entra en la lista: se nombra como vacío,
+    // igual que antes. Si alguna está medida, se descartan sus hermanas `unknown` (collector opcional).
+    const involved = new Set(['wazuh', ...extra.providers]);
+    const relevant = sourceHealth.filter((item) => !item.provider || involved.has(item.provider));
+    const measuredProviders = new Set(
+      relevant
+        .filter((item) => item.provider && item.verdict !== 'unknown')
+        .map((item) => item.provider),
+    );
+    sourceHealth = relevant.filter(
+      (item) =>
+        !item.provider || (measuredProviders.has(item.provider) && item.verdict !== 'unknown'),
+    );
+    for (const provider of extra.providers) {
+      if (!measuredProviders.has(provider)) {
+        gaps.push(`Salud de la fuente ${PROVIDER_LABEL[provider] ?? provider} no medida por QAPAQ`);
+      }
     }
 
     const watermark = createHash('sha256')
@@ -364,7 +381,7 @@ export class RuntimeEvidenceReader implements EvidenceReader {
           relatedAlerts.map((alert) => [alert.id, alert.revision]),
           history,
           candidate ? [candidate.id, candidate.score, candidate.memberCount] : null,
-          sourceHealth.map((source) => [source.id, source.state, source.fresh]),
+          sourceHealth.map((source) => [source.id, source.state, source.fresh, source.verdict ?? null]),
           extra.context
             ? [
                 extra.context.incidents.map((incident) => [
@@ -426,7 +443,8 @@ export class RuntimeEvidenceReader implements EvidenceReader {
     readonly subject: EvidenceSubject;
     readonly eventsScanned: number;
     readonly incomplete: boolean;
-    readonly unmeasured: string[];
+    /** Proveedores de las alertas, salvo Wazuh (ids de `providerOf`). */
+    readonly providers: string[];
   }> {
     const { tenantId, soc } = this.sources;
     const now = this.sources.now();
@@ -883,11 +901,10 @@ export class RuntimeEvidenceReader implements EvidenceReader {
       }
     }
 
-    // Fuentes involucradas sin medición de salud propia.
-    const measured = new Set(['wazuh']);
-    const unmeasured = [
-      ...new Set(alerts.map((alert) => providerOf(alert.title)).filter((id) => !measured.has(id))),
-    ].map((id) => PROVIDER_LABEL[id] ?? id);
+    // Proveedores involucrados: su salud se cruza con las fuentes medidas en `read`.
+    const providers = [
+      ...new Set(alerts.map((alert) => providerOf(alert.title)).filter((id) => id !== 'wazuh')),
+    ];
 
     return {
       context: {
@@ -904,7 +921,7 @@ export class RuntimeEvidenceReader implements EvidenceReader {
       subject: subjectFromRaw(primaryRaw, ruleGroups, primary.entityKeys.length > 0),
       eventsScanned,
       incomplete,
-      unmeasured,
+      providers,
     };
   }
 }

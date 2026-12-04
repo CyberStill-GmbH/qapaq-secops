@@ -593,6 +593,16 @@ export class InvestigationRunner {
       fingerprint,
       estimatedInputTokens: null,
       packTruncated: false,
+      sources: bundle.sourceHealth.slice(0, 12).map((source) => ({
+        id: source.id.slice(0, 64),
+        label: source.label.slice(0, 120),
+        state: source.state.slice(0, 24),
+        fresh: source.fresh === true,
+        ...(source.verdict ? { verdict: source.verdict.slice(0, 16) } : {}),
+        ...(source.reasons
+          ? { reasons: source.reasons.slice(0, 6).map((code) => code.slice(0, 40)) }
+          : {}),
+      })),
       ...(bundle.context?.ipReputation && bundle.context.ipReputation.length > 0
         ? { ipReputation: bundle.context.ipReputation.slice(0, 5) }
         : {}),

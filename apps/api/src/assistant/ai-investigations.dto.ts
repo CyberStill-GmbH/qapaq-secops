@@ -210,8 +210,15 @@ export function runDetailView(
           truncated: evidence.truncated || evidence.packTruncated,
           alertsScanned: evidence.alertCount + evidence.relatedAlertCount,
           eventsScanned: evidence.eventCount,
-          // La lista de fuentes no se persiste; el conteo de las no sanas va en los vacíos.
-          sources: [],
+          // Estado por fuente al leer; los expedientes anteriores no lo guardaron (lista vacía).
+          sources: (evidence.sources ?? []).map((source) => ({
+            id: source.id,
+            label: source.label,
+            state: source.state,
+            fresh: source.fresh,
+            verdict: source.verdict ?? null,
+            reasons: source.reasons ?? [],
+          })),
           gaps: [
             ...(evidence.unhealthySourceCount > 0
               ? [`${evidence.unhealthySourceCount} fuente(s) sin datos frescos o con falla al leer`]

@@ -29,4 +29,6 @@ export const RULE_SOURCE_RANGES: readonly RuleSourceRange[] = Object.freeze([
   { from: 102020, to: 102029, source: 'reserved' },
   { from: 102100, to: 102149, source: 'platform' },
   { from: 102150, to: 102179, source: 'vulnerability' },
+  { from: 102200, to: 102229, source: 'aws-waf' },
+  { from: 102240, to: 102249, source: 'aws' },
 ]);

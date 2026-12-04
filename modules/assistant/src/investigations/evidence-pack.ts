@@ -208,6 +208,8 @@ export function buildEvidencePack(
         label: clean(source.label, 60),
         state: short(source.state, 24),
         fresh: source.fresh === true,
+        ...(source.verdict ? { verdict: short(source.verdict, 16) } : {}),
+        ...(source.reasons ? { reasons: list(source.reasons, 4) } : {}),
       })),
       // Proyección por allowlist del contexto ampliado (nunca notas ni metadatos libres).
       context:
