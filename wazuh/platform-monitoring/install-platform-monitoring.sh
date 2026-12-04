@@ -11,9 +11,8 @@
 #        - Postgres: rol qapaq_monitor sin contraseña (solo socket local del contenedor), SELECT en las
 #          tablas de salud de ingesta.
 #   2. Código en /opt/qapaq/platform-monitoring/bin, configs en etc/ (0600), estado en state/.
-#      Actualiza el collector Snyk (enriquecimiento KEV/EPSS en línea) sin reinstalar los collectors.
 #   3. Descarga KEV/EPSS y genera las listas CDB antes del reinicio (así cargan ya).
-#   4. Reglas 101800-101879, listas qapaq-vuln-kev / qapaq-vuln-noise en <ruleset> y <localfile> de
+#   4. Reglas 102100-102179, listas qapaq-vuln-kev / qapaq-vuln-noise en <ruleset> y <localfile> de
 #      platform-health.jsonl y vulnprio.jsonl entre marcadores QAPAQ:platform-monitoring. Respaldo,
 #      wazuh-analysisd -t (revierte si falla), persistencia en el ossec.conf montado y reinicio SOLO
 #      del manager (salvo --no-restart).
@@ -49,7 +48,7 @@ docker inspect "$M" >/dev/null 2>&1 || fail "no existe el contenedor $M"
 install -d -m 0700 "$PMS" "$BACKUP"
 install -d -m 0750 "$ROOT" "$BIN" "$STATE" "$STATE/vulnprio"
 install -d -m 0700 "$ETC"
-chmod 0755 "$ROOT" "$STATE" "$STATE/vulnprio"   # la caché KEV/EPSS la lee el collector Snyk
+chmod 0755 "$ROOT" "$STATE" "$STATE/vulnprio"   # caché KEV/EPSS legible para diagnóstico
 
 admin_env() { # VAR → valor desde compose.env, sin exportarlo al entorno de los hijos
   python3 - "$SECRETS/compose.env" "$1" <<'PY'
@@ -138,6 +137,15 @@ ALTER ROLE qapaq_monitor SET default_transaction_read_only = on;
 GRANT CONNECT ON DATABASE qapaq_secops TO qapaq_monitor;
 GRANT USAGE ON SCHEMA public TO qapaq_monitor;
 GRANT SELECT ON public.source_poll_observations, public.source_stream_activity, public.source_health_transitions TO qapaq_monitor;
+-- Motor de aprendizaje SOC (fase 2): solo si las tablas ya existen (migración aplicada).
+DO $$ DECLARE t text; BEGIN
+  FOREACH t IN ARRAY ARRAY['soc_learning_config_events', 'soc_learning_worker_heartbeats',
+                           'soc_learning_jobs', 'soc_learning_pattern_events'] LOOP
+    IF to_regclass('public.' || t) IS NOT NULL THEN
+      EXECUTE format('GRANT SELECT ON public.%I TO qapaq_monitor', t);
+    END IF;
+  END LOOP;
+END $$;
 SQL
 docker exec "$PG" psql -X -At -U qapaq_monitor -d qapaq_secops -c 'select count(*) from source_poll_observations' >/dev/null \
   || fail 'autoprueba Postgres qapaq_monitor'
@@ -150,21 +158,7 @@ OUT="$LOGVOL/qapaq-collectors"
 install -d -m 0750 "$OUT"
 install -m 0640 "$HERE"/qapaq_*.py "$WAZUH_SRC/provider-ingestion/common/qapaq_collector.py" \
   "$WAZUH_SRC/provider-ingestion/common/qapaq_vuln_priority.py" "$BIN/"
-# collector Snyk: enriquecimiento en línea (no reinstala los collectors ni reinicia nada)
-CI=/opt/qapaq/collectors/provider-ingestion
-if [[ -d $CI/snyk ]]; then
-  cp -a "$CI/snyk/issues.py" "$BACKUP/snyk-issues.py.orig" 2>/dev/null || true
-  install -m 0640 "$WAZUH_SRC/provider-ingestion/common/qapaq_vuln_priority.py" "$CI/common/"
-  install -m 0640 "$WAZUH_SRC/provider-ingestion/snyk/issues.py" "$CI/snyk/"
-  if [[ -f /opt/qapaq/collectors/etc/snyk.json ]]; then
-    python3 - /opt/qapaq/collectors/etc/snyk.json "$STATE/vulnprio" <<'PY'
-import json, sys
-p, d = sys.argv[1:3]; c = json.load(open(p)); c["vulnprio_dir"] = d
-json.dump(c, open(p, "w"), indent=1)
-PY
-  fi
-fi
-find "$BIN" "$CI" -name '*.py' -exec sed -i 's/\r$//' {} + 2>/dev/null || true
+find "$BIN" -name '*.py' -exec sed -i 's/\r$//' {} + 2>/dev/null || true
 for f in platform-health vulnprio; do [[ -e $OUT/$f.jsonl ]] || install -m 0640 /dev/null "$OUT/$f.jsonl"; done
 
 python3 - "$ETC" "$STATE" "$OUT" "$PMS" "$CERTS" "$SOC_HOSTNAME" "${QAPAQ_EXPOSED_AGENTS:-}" <<'PY'
@@ -185,9 +179,6 @@ write("monitor.json", {
     "wazuh_api": {"url": "https://127.0.0.1:55000", "ca_file": f"{pms}/wazuh-api-ca.pem", "verify_hostname": False,
                   "user": "qapaq-monitor", "password_file": f"{pms}/wazuh-api-monitor-password"},
     "collectors": {
-        "snyk": {"unit": "qapaq-collector-snyk", "state_file": f"{coll}/snyk.json", "interval_minutes": 15, "fail_after_intervals": 3},
-        "cloudflare": {"unit": "qapaq-collector-cloudflare", "state_file": f"{coll}/cloudflare.json", "interval_minutes": 5, "fail_after_intervals": 4},
-        "bitdefender": {"unit": "qapaq-collector-bitdefender", "state_file": f"{coll}/bitdefender.json", "interval_minutes": 10, "fail_after_intervals": 3},
         "vulnprio": {"unit": "qapaq-vulnprio", "state_file": f"{state}/vulnprio.json", "interval_minutes": 60, "fail_after_intervals": 3},
         "canary": {"unit": "qapaq-canary-verify", "state_file": f"{state}/canary.json", "interval_minutes": 10, "fail_after_intervals": 6},
         # SharePoint/OneDrive (docs/23): auditoría por el módulo office365 (ActivityFeed.Read) + postura; required=False si no se instalaron.
@@ -197,12 +188,6 @@ write("monitor.json", {
     # Cadencia esperada por fuente. heartbeat = fuente de bajo volumen: se exige el latido del pipeline
     # (éxito del collector o receptor sano) y solo se esperan eventos dentro de event_window_hours.
     "sources": {
-        "snyk": {"mode": "heartbeat", "heartbeat": {"collector": "snyk"}, "max_silence_minutes": 45, "event_window_hours": 168,
-                 "query": {"term": {"rule.groups": "snyk"}}},
-        "cloudflare": {"mode": "heartbeat", "heartbeat": {"collector": "cloudflare"}, "max_silence_minutes": 20, "event_window_hours": 72,
-                       "query": {"term": {"rule.groups": "cloudflare"}}},
-        "bitdefender": {"mode": "heartbeat", "heartbeat": {"collector": "bitdefender"}, "max_silence_minutes": 30, "event_window_hours": 26,
-                        "query": {"term": {"rule.groups": "bitdefender"}}},
         "aws": {"mode": "heartbeat", "heartbeat": {"container": "qapaq-aws-events-1"}, "max_silence_minutes": 15, "event_window_hours": 72,
                 "query": {"term": {"rule.groups": "aws"}}},
         # Alertas de seguridad no son un heartbeat: un entorno sin alertas se marcaba falso en silencio.
@@ -210,8 +195,9 @@ write("monitor.json", {
         "wazuh-agents": {"mode": "heartbeat", "heartbeat": {"container": "qapaq-wazuh.manager-1"},
                          "max_silence_minutes": 15, "event_window_hours": 0,
                          "query": {"bool": {"must_not": [{"terms": {"rule.groups": ["qapaq_provider", "office365", "aws", "qapaq_platform"]}}]}}},
-        "office365": {"enabled": False, "mode": "events", "max_silence_minutes": 360, "query": {"term": {"rule.groups": "office365"}},
-                      "disabled_reason": "Office 365 bloqueado: falta ActivityFeed.Read (docs/20)."},
+        # Office 365 activo desde 2026-11 (ActivityFeed.Read concedido; ~5000 eventos/día): 6 h sin
+        # eventos es un silencio real del módulo office365 de Wazuh.
+        "office365": {"mode": "events", "max_silence_minutes": 360, "query": {"term": {"rule.groups": "office365"}}},
         "sharepoint": {"mode": "heartbeat", "heartbeat": {"collector": "sharepoint-audit"}, "max_silence_minutes": 40,
                        "event_window_hours": 72, "query": {"term": {"rule.groups": "qapaq_sharepoint"}}},
     },
@@ -243,19 +229,15 @@ write("monitor.json", {
 })
 write("vulnprio.json", {
     "cache_dir": f"{state}/vulnprio", "state_file": f"{state}/vulnprio.json", "output_file": f"{out}/vulnprio.jsonl",
-    "snyk_jsonl": f"{out}/snyk-issues.jsonl", "indexer": indexer, "refresh_hours": 24, "summary_hours": 24,
+    "indexer": indexer, "refresh_hours": 24, "summary_hours": 24,
     "policy": {"epss_high": 0.5, "epss_low": 0.1, "p4_requires_no_fix": True, "max_cache_age_hours": 72},
-    "exposure": {"cdb_list": "qapaq-internet-facing-projects", "snyk_projects": [], "snyk_project_patterns": [],
-                 "agents": [a for a in agents.split(",") if a]},
+    "exposure": {"agents": [a for a in agents.split(",") if a]},
     "manager": {"container": "qapaq-wazuh.manager-1"}, "sync_cdb_lists": True, "max_events_per_run": 500,
 })
 write("canary.json", {
     "state_file": f"{state}/canary.json", "deadline_minutes": 30, "check_qapaq": True, "indexer": indexer, "postgres": postgres,
     "monitor_watch": {"state_file": f"{state}/monitor.json", "stale_minutes": 30, "output_file": f"{out}/platform-health.jsonl"},
     "pipelines": {
-        "snyk": {"vendor": "snyk", "source": "issues", "file": f"{out}/snyk-issues.jsonl", "unit": "qapaq-collector-snyk"},
-        "cloudflare": {"vendor": "cloudflare", "source": "security", "file": f"{out}/cloudflare-security.jsonl", "unit": "qapaq-collector-cloudflare"},
-        "bitdefender": {"vendor": "bitdefender", "source": "gravityzone", "file": f"{out}/bitdefender-gz.jsonl", "unit": "qapaq-collector-bitdefender"},
         "aws": {"vendor": "aws", "source": "eventbridge", "file": f"{out}/aws/aws-events.jsonl"},
         "platform": {"vendor": "qapaq-platform", "source": "monitor", "file": f"{out}/platform-health.jsonl", "unit": "qapaq-platform-monitor"},
         "vulnprio": {"vendor": "qapaq-vulnprio", "source": "vulnprio", "file": f"{out}/vulnprio.jsonl", "unit": "qapaq-vulnprio"},
@@ -312,7 +294,7 @@ docker exec -u 0 "$M" bash -euo pipefail -c '
   fi
   rm -rf $S
 '
-log "reglas 101800-101879 instaladas; wazuh-analysisd -t OK (respaldo $BACKUP)"
+log "reglas 102100-102179 instaladas; wazuh-analysisd -t OK (respaldo $BACKUP)"
 HOSTCONF="$(docker inspect "$M" --format '{{range .Mounts}}{{if eq .Destination "/wazuh-config-mount/etc/ossec.conf"}}{{.Source}}{{end}}{{end}}')"
 if [[ -n $HOSTCONF && -f $HOSTCONF ]]; then
   cp -p "$HOSTCONF" "$BACKUP/wazuh_manager.conf.host"

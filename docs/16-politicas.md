@@ -54,7 +54,6 @@ contener líneas de comando y secretos, y asignarlo exige aprobación de privaci
 | Active Response | **Ninguna respuesta automática** por defecto | docs/07 y docs/13: toda acción con efectos pasa por Ankay con aprobación del Líder SOC |
 | Auto-bloqueo opcional | `QAPAQ_AR_AUTO_BLOCK=1`: `firewall-drop` local, 600 s (`QAPAQ_AR_TIMEOUT`), reglas 5712/5763 (fuerza bruta SSH confirmada por frecuencia) | Solo Linux: el ejecutable no existe en Windows y las reglas solo salen de sshd. `QAPAQ_AR_WHITELIST` agrega IP/CIDR a `white_list`. Encenderlo exige registrar la excepción en docs/10 |
 | Lista `qapaq-break-glass` | Declarada en `<ruleset>`; si falta o está vacía se crea con un centinela `.invalid` | La usan las reglas QAPAQ de Office 365 |
-| Lista `qapaq-internet-facing-projects` | Igual; clave = proyecto Snyk, valor = zona/host de Cloudflare | La usan 101730–101731 (Snyk expuesto, [17](17-ingenieria-de-deteccion.md)) |
 
 Las integraciones (`<integration>`, syslog, wodles de proveedores) no las toca este script: son de
 `wazuh/manager/ossec.qapaq-integrations.xml.tmpl`, `wazuh/office365` y `wazuh/provider-ingestion`.

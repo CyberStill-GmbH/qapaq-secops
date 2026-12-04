@@ -7,11 +7,13 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { Dedupe, JsonlSink } from './aws-events-core.mjs';
 import {
+  heartbeatRecord,
   makeCredentialProvider,
   makeSqsClient,
   parseQueueUrl,
   pollOnce,
   processMessages,
+  run,
   signV4,
   SqsError,
 } from './sqs-poller.mjs';
@@ -240,4 +242,44 @@ test('pollOnce: si la escritura falla no borra, devuelve los mensajes a la cola 
   assert.deepEqual(calls.map((c) => c.action), ['ReceiveMessage', 'ChangeMessageVisibilityBatch']);
   assert.equal(calls[1].params.Entries[0].ReceiptHandle, m.ReceiptHandle);
   assert.ok(!dedupe.has(m.MessageId) && !dedupe.has('evt:evt-fail'));
+});
+
+test('latido de salud: registros y sondeos del tramo, sin URL de la cola ni cuerpos', async () => {
+  const empty = heartbeatRecord({ polls: 0, errors: 0, records: 0, lastMessageAt: null }, null, {
+    startedAt: 'a',
+    now: 'b',
+    runId: 'aws-x',
+  });
+  assert.equal(empty.qapaq.event_type, 'source_heartbeat');
+  assert.equal(empty.qapaq.heartbeat.source_id, 'aws');
+  assert.equal(empty.qapaq.heartbeat.auth, 'unknown');
+  const failing = heartbeatRecord({ polls: 0, errors: 3, records: 0, lastMessageAt: null }, null, {
+    startedAt: 'a',
+    now: 'b',
+    runId: 'aws-x',
+  }).qapaq.heartbeat;
+  assert.equal(failing.outcome, 'error');
+  assert.equal(failing.auth, 'error');
+
+  const sink = tmpSink();
+  const ctrl = new AbortController();
+  let clock = Date.parse('2026-12-04T10:00:00Z');
+  let calls = 0;
+  const sqs = async (action) => {
+    if (action === 'GetQueueAttributes') return { Attributes: {} };
+    if (action === 'DeleteMessageBatch') return {};
+    calls += 1;
+    clock += 200000;
+    if (calls === 1) return { Messages: [sqsMessage(sgEvent('hb-1'))] };
+    ctrl.abort();
+    return {};
+  };
+  await run({ sqs, sink, dedupe: new Dedupe(), queue, signal: ctrl.signal, heartbeatMs: 300000, now: () => clock });
+  const out = lines(sink);
+  const beats = out.filter((line) => line.qapaq?.event_type === 'source_heartbeat');
+  assert.equal(beats.length, 1);
+  assert.equal(beats[0].qapaq.heartbeat.items_fetched, 1);
+  assert.equal(beats[0].qapaq.heartbeat.polls, 2);
+  assert.ok(beats[0].qapaq.heartbeat.last_message_at);
+  assert.ok(!JSON.stringify(beats[0]).includes(QUEUE_URL));
 });

@@ -5,7 +5,7 @@ Seis dashboards de OSD 2.19 (global tenant), con IDs estables `qapaq-det-*` (imp
 idempotente) y la paleta de la identidad QAPAQ (docs/brand/qapaq-visual-identity.md):
 
   QAPAQ · Cobertura MITRE ATT&CK      técnicas y tácticas observadas + matriz del repositorio y brechas
-  QAPAQ · Gestión de vulnerabilidades Wazuh Vulnerability Detection (wazuh-states-vulnerabilities-*) + Snyk
+  QAPAQ · Gestión de vulnerabilidades Wazuh Vulnerability Detection (wazuh-states-vulnerabilities-*) + exposición
   QAPAQ · Identidad y acceso          inicios de sesión M365/Entra, AWS y SSH; privilegio y cadenas
   QAPAQ · Integridad y cumplimiento   FIM (persistencia QAPAQ 101755–101760) y SCA CIS
   QAPAQ · Threat hunting              búsquedas guardadas con hipótesis (H01–H10)
@@ -46,7 +46,6 @@ LEVEL_BANDS = [
 ]
 LEVEL_COLORS = {"Baja (0–3)": OK, "Media (4–7)": MED, "Alta (8–11)": HIGH, "Crítica (12–15)": CRIT}
 VD_COLORS = {"Critical": CRIT, "High": HIGH, "Medium": MED, "Low": OK, "-": NEUTRAL}
-SNYK_COLORS = {"critical": CRIT, "high": HIGH, "medium": MED, "low": OK}
 FOOTER = "\n\n---\n*QAPAQ SecOps · Ingeniería de detección · docs/17-ingenieria-de-deteccion.md*"
 
 
@@ -261,14 +260,12 @@ def mitre_dashboard():
 
 # ----------------------------------------------------------------------------- 2. Vulnerabilidades
 def vuln_dashboard():
-    snyk_open = "rule.groups:snyk and data.snyk.issue.status:open and data.snyk.issue.ignored:false"
     about = ("## Gestión de vulnerabilidades\n\n"
              "**Infraestructura:** Wazuh Vulnerability Detection sobre el inventario de paquetes de los agentes "
              "(índice de estado `wazuh-states-vulnerabilities-*`, sin filtro de tiempo: es el estado actual).\n\n"
-             "**Código:** issues de Snyk (`rule.groups:snyk`, reglas 101450–101458) y **exposición**: crítica/alta "
-             "con exploit maduro en un proyecto publicado por Cloudflare (101730–101731, lista "
-             "`qapaq-internet-facing-projects`).\n\n"
-             "Prioridad QAPAQ: exposición + exploit maduro primero (P1), luego crítica/alta. Runbook: "
+             "**Exposición:** cambios que abren recursos de AWS a Internet (`rule.groups:qapaq_exposure`: "
+             "grupos de seguridad y buckets S3 públicos).\n\n"
+             "Prioridad QAPAQ: exposición primero (P1), luego crítica/alta. Runbook: "
              "`docs/detection-engineering/runbooks/vulnerabilidad-expuesta.md`.")
     objs = {
         "about": markdown("qapaq-det-vuln-about", "QAPAQ · Vulnerabilidades · resumen", about),
@@ -276,12 +273,8 @@ def vuln_dashboard():
                            index=VULNS),
         "vd_crit": metric("qapaq-det-vuln-vd-critical", "QAPAQ · Vulnerabilidades · críticas y altas (agentes)",
                           "vulnerability.severity:(Critical or High)", "Críticas y altas", index=VULNS, color=CRIT),
-        "snyk_open": metric("qapaq-det-vuln-snyk-open", "QAPAQ · Vulnerabilidades · issues Snyk críticos/altos",
-                            f"{snyk_open} and data.snyk.issue.severity:(critical or high)", "Issues",
-                            metric_agg=agg("1", "cardinality", "metric", field="data.snyk.issue.id",
-                                           customLabel="Issues críticos/altos"), color=HIGH),
-        "exposed": metric("qapaq-det-vuln-exposed", "QAPAQ · Vulnerabilidades · expuestas con exploit",
-                          "rule.groups:qapaq_exposure", "Expuestas con exploit", color=CRIT),
+        "exposed": metric("qapaq-det-vuln-exposed", "QAPAQ · Vulnerabilidades · exposición a Internet",
+                          "rule.groups:qapaq_exposure", "Exposición a Internet", color=CRIT),
         "vd_sev": pie("qapaq-det-vuln-vd-severity", "QAPAQ · Vulnerabilidades · severidad (agentes)", "",
                       terms("2", "vulnerability.severity", "Severidad", 6, "segment"), index=VULNS, colors=VD_COLORS),
         "vd_cves": table("qapaq-det-vuln-vd-cves", "QAPAQ · Vulnerabilidades · CVE con mayor puntaje",
@@ -301,27 +294,13 @@ def vuln_dashboard():
         "vd_agents": bars("qapaq-det-vuln-vd-agents", "QAPAQ · Vulnerabilidades · agentes más expuestos",
                           "vulnerability.severity:(Critical or High)", "agent.name", "Agente", 10, index=VULNS,
                           metric_agg=count("CVE críticas/altas"), color=CRIT),
-        "snyk_sev": pie("qapaq-det-vuln-snyk-severity", "QAPAQ · Vulnerabilidades · Snyk por severidad", snyk_open,
-                        terms("2", "data.snyk.issue.severity", "Severidad", 4, "segment"), colors=SNYK_COLORS,
-                        metric_agg=agg("1", "cardinality", "metric", field="data.snyk.issue.id", customLabel="Issues")),
-        "snyk_proj": table("qapaq-det-vuln-snyk-projects", "QAPAQ · Vulnerabilidades · proyectos Snyk", snyk_open,
-                           [terms("2", "data.snyk.project.name", "Proyecto", 20, order_by="3")],
-                           [count("Eventos"), agg("3", "cardinality", "metric", field="data.snyk.issue.id",
-                                                  customLabel="Issues abiertos"),
-                            agg("4", "max", "metric", field="rule.level", customLabel="Nivel máx.")]),
-        "snyk_mature": search("qapaq-det-vuln-snyk-mature", "QAPAQ · Vulnerabilidades · Snyk con exploit maduro",
-                              "rule.groups:snyk and data.snyk.issue.exploit_maturity:Mature",
-                              ["rule.level", "rule.description", "data.snyk.issue.severity", "data.snyk.project.name",
-                               "data.snyk.issue.package.name"]),
     }
     layout = [(objs["about"], (0, 0, 24, 12)), (objs["vd_total"], (24, 0, 12, 6)), (objs["vd_crit"], (36, 0, 12, 6)),
-              (objs["snyk_open"], (24, 6, 12, 6)), (objs["exposed"], (36, 6, 12, 6)),
+              (objs["exposed"], (24, 6, 24, 6)),
               (objs["vd_sev"], (0, 12, 16, 13)), (objs["vd_agents"], (16, 12, 32, 13)),
-              (objs["vd_cves"], (0, 25, 24, 18)), (objs["vd_pkgs"], (24, 25, 24, 18)),
-              (objs["snyk_sev"], (0, 43, 16, 13)), (objs["snyk_proj"], (16, 43, 32, 13)),
-              (objs["snyk_mature"], (0, 56, 48, 14))]
+              (objs["vd_cves"], (0, 25, 24, 18)), (objs["vd_pkgs"], (24, 25, 24, 18))]
     return list(objs.values()), dashboard("qapaq-det-dashboard-vulnerabilities", "QAPAQ · Gestión de vulnerabilidades",
-                                          "Wazuh Vulnerability Detection (estado actual por agente) y Snyk (código y dependencias), con exposición a Internet.",
+                                          "Wazuh Vulnerability Detection (estado actual por agente), con exposición a Internet.",
                                           layout, "now-30d")
 
 
@@ -469,14 +448,14 @@ HUNTS = [
      "Roles nuevos, políticas administrativas y credenciales en apps/usuarios. Validar contra cambios aprobados.",
      ["rule.level", "rule.description", "data.office365.UserId", "data.office365.ObjectId", "data.aws.principal", "data.aws.event_name"]),
     ("h06", "H06 · Evasión de defensas", "rule.groups:qapaq_defense_evasion",
-     "Auditoría, CloudTrail, GuardDuty, WAF o antimalware apagados. Todo hallazgo exige quién, desde dónde y por qué.",
-     ["rule.level", "rule.description", "data.aws.principal", "data.cloudflare.audit.actor_email", "data.bitdefender.endpoint.name"]),
-    ("h07", "H07 · Exposición explotable", "rule.groups:qapaq_exposure or (rule.groups:snyk and data.snyk.issue.exploit_maturity:Mature) or rule.id:(101513 or 101740)",
-     "Vulnerabilidad con exploit maduro + ataques al WAF sobre el mismo servicio = ventana de explotación abierta.",
-     ["rule.level", "rule.description", "data.snyk.project.name", "data.cloudflare.firewall.host", "data.cloudflare.firewall.client_ip"]),
-    ("h08", "H08 · WAF: IPs y rutas más atacadas", "rule.groups:qapaq_waf",
-     "Concentración por IP, ASN y ruta; IPs que pasan en modo log (101511) pueden ser falsos negativos del WAF.",
-     ["data.cloudflare.firewall.action", "data.cloudflare.firewall.client_ip", "data.cloudflare.firewall.host", "data.cloudflare.firewall.path", "data.cloudflare.firewall.country"]),
+     "Auditoría, CloudTrail, GuardDuty, firewall o antimalware apagados. Todo hallazgo exige quién, desde dónde y por qué.",
+     ["rule.level", "rule.description", "data.aws.principal", "data.office365.UserId", "data.dhost"]),
+    ("h07", "H07 · Exposición explotable", "rule.groups:(qapaq_exposure or qapaq_threat_allowed)",
+     "Un recurso abierto a Internet (S3, grupos de seguridad) + tráfico con detección que Cato dejó pasar = ventana de explotación abierta.",
+     ["rule.level", "rule.description", "data.aws.principal", "data.aws.event_name", "data.cato.fields.dest_ip"]),
+    ("h08", "H08 · Cato: IPs y destinos con detección de amenaza", "rule.groups:qapaq_cato_security",
+     "Concentración por IP de origen y destino; lo permitido (101573) pesa más que lo bloqueado (101574).",
+     ["data.cato.fields.action", "data.cato.fields.event_sub_type", "data.cato.fields.src_ip", "data.cato.fields.dest_ip", "data.cato.fields.src_user"]),
     ("h09", "H09 · Cuentas de emergencia y root", "rule.id:(100530 or 101605 or 101606 or 101711)",
      "Break-glass de Entra y root de AWS: todo uso se revisa (P1 no suprimible).",
      ["rule.level", "rule.description", "data.office365.UserId", "data.aws.source_ip"]),

@@ -46,7 +46,6 @@ brechas · **Baja** 3 cubiertas, 4 brechas.
 | **Windows / AD** | T1003.001 LSASS, T1486 ransomware, T1490, T1021.001 RDP, T1219 | Agentes en estaciones y DC; Sysmon con gate de privacidad (N2) | BL-E01, BL-E02 |
 | **Linux** | T1505.003 web shell, T1609/T1610/T1611 contenedores | auditd y eventos del daemon de Docker en el nodo | BL-L01, BL-L02 |
 | **AWS** | T1552.005 credenciales de instancia, T1580/T1087.004 descubrimiento, T1648, T1651 | Hallazgos de GuardDuty (ya llegan), eventos read-only (costo) | BL-A01, BL-A02 |
-| **SaaS** | T1195.001 (parcial: solo T1195 genérico) | Clasificación de paquetes maliciosos de Snyk | BL-S02 |
 
 ## Mantenimiento
 

@@ -71,7 +71,7 @@ describe('enmascarado y fuente', () => {
 
   it('reconoce el proveedor por el prefijo del título o la regla del correlador', () => {
     expect(sourceFromTitle('QAPAQ M365: algo', '100510')?.vendor).toBe('Microsoft 365');
-    expect(sourceFromTitle('QAPAQ Plataforma: disco', '101807')?.vendor).toBe('Plataforma QAPAQ (monitor)');
+    expect(sourceFromTitle('QAPAQ Plataforma: disco', '102107')?.vendor).toBe('Plataforma QAPAQ (monitor)');
     expect(sourceFromTitle('Cadena', 'qapaq-correlator:bec-chain')?.vendor).toBe('Correlador QAPAQ');
   });
 

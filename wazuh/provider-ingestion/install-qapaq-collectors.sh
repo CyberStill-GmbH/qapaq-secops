@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # QAPAQ SecOps — instala en el host Docker (AWS PowerUser o local con systemd) los collectors de
-# Sophos Central y Cato Networks (y, solo si se piden explícitamente, Bitdefender GravityZone, Snyk
-# y Cloudflare) y el servicio de correo de alertas críticas/altas.
+# Sophos Central, Cato Networks y SharePoint, y el servicio de correo de alertas críticas/altas.
+# Bitdefender, Snyk y Cloudflare están fuera del alcance de QAPAQ: el instalador solo apaga sus
+# timers y retira sus reglas si quedaron de una instalación anterior.
 #
 #   sudo bash wazuh/provider-ingestion/install-qapaq-collectors.sh
 #
@@ -25,10 +26,9 @@
 #     (SOPHOS_ID_CLIENT + SOPHOS_SECRET [SOPHOS_TENANT_ID, SOPHOS_DATA_REGION];
 #      CATO_ACCESS_KEY/CATO_SECRET_KEY + ID de cuenta [CATO_REGION]); QAPAQ_ENABLE_{SOPHOS,CATO}=false los apaga.
 #     Si falta un dato obligatorio, el proveedor queda apagado con un mensaje (no falla la instalación).
-#   - Bitdefender, Snyk y Cloudflare: APAGADOS por defecto; solo con QAPAQ_ENABLE_<X>=true y sus secretos.
 #
 # Variables: QAPAQ_WAZUH_CONTAINER (qapaq-wazuh.manager-1), QAPAQ_SECRETS (/opt/qapaq/secrets),
-#   QAPAQ_ENABLE_{SOPHOS,CATO,BITDEFENDER,SNYK,CLOUDFLARE,ALERT_MAIL,SHAREPOINT}=true|false.
+#   QAPAQ_ENABLE_{SOPHOS,CATO,ALERT_MAIL,SHAREPOINT}=true|false.
 set -Eeuo pipefail
 umask 077
 
@@ -56,9 +56,6 @@ if [[ -s ${SECRETS}/services.env ]]; then
 import os, pathlib, re, sys
 src, dest = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
 mapping = {
-    "BITDEFENDER_API_KEY": "bitdefender-api-key", "BITDEFENDER_REGION": "bitdefender-region",
-    "SNYK_TOKEN": "snyk-token", "SNYK_ORG_ID": "snyk-org-id", "SNYK_API_URL": "snyk-api-url",
-    "CLOUDFLARE_API_TOKEN": "cloudflare-api-token",
     "TENANT_ID": "entra-tenant-id", "CLIENT_ID": "entra-client-id", "CLIENT_SECRET": "entra-client-secret",
     "ID_APP": "entra-client-id", "ID_OBJETO": "entra-app-object-id",
     "ALERT_EMAIL_TO": "alert-email-to", "ALERT_EMAIL_FROM": "alert-email-from",
@@ -106,18 +103,9 @@ PY
 fi
 has() { [[ -s ${CS}/$1 ]]; }
 want() { local v="${!1:-}"; if [[ -n $v ]]; then [[ $v == true ]]; else shift; for f in "$@"; do has "$f" || return 1; done; fi; }
-# Solo con QAPAQ_ENABLE_<X>=true explícito y el secreto presente (proveedores fuera del alcance del cliente).
-optin() { # variable etiqueta archivo-secreto
-  [[ ${!1:-false} == true ]] || return 1
-  has "$3" && return 0
-  log "$2: solicitado con $1=true pero falta el secreto; queda apagado"; return 1
-}
-BD=false; SN=false; CF=false; AM=false
-optin QAPAQ_ENABLE_BITDEFENDER Bitdefender bitdefender-api-key && BD=true
-optin QAPAQ_ENABLE_SNYK Snyk snyk-token && SN=true
-optin QAPAQ_ENABLE_CLOUDFLARE Cloudflare cloudflare-api-token && CF=true
+AM=false
 want QAPAQ_ENABLE_ALERT_MAIL entra-tenant-id entra-client-id entra-client-secret alert-email-to alert-email-from && AM=true
-log "habilitados: bitdefender=$BD snyk=$SN cloudflare=$CF (apagados salvo QAPAQ_ENABLE_<X>=true) alert-mail=$AM"
+log "habilitados: alert-mail=$AM"
 # Sophos/Cato: automáticos con sus secretos; la validación fina (cuenta Cato, región) se hace al escribir configs.
 SO=false; CA=false
 if [[ ${QAPAQ_ENABLE_SOPHOS:-} == false ]]; then log 'Sophos: apagado por QAPAQ_ENABLE_SOPHOS=false'
@@ -127,6 +115,12 @@ if [[ ${QAPAQ_ENABLE_CATO:-} == false ]]; then log 'Cato: apagado por QAPAQ_ENAB
 elif has cato-access-key || has cato-secret-key; then CA=true
 else log 'Cato: apagado; faltan CATO_ACCESS_KEY / CATO_SECRET_KEY en services.env'; fi
 SP=false
+# Sin QAPAQ_ENABLE_SHAREPOINT explícito se conserva el estado vigente: re-ejecutar el instalador por
+# otro proveedor no debe apagar SharePoint (incidente 2026-11-16 21:22, auditoría sin recolectar).
+if [[ -z ${QAPAQ_ENABLE_SHAREPOINT:-} ]] && systemctl is-enabled --quiet qapaq-collector-sharepoint-audit.timer 2>/dev/null; then
+  QAPAQ_ENABLE_SHAREPOINT=true
+  log 'SharePoint: ya estaba activo; se mantiene (QAPAQ_ENABLE_SHAREPOINT=false para apagarlo)'
+fi
 if [[ ${QAPAQ_ENABLE_SHAREPOINT:-false} == true ]]; then
   if has entra-tenant-id && has entra-client-id && has entra-client-secret; then SP=true
   else log 'SharePoint: solicitado pero apagado; faltan credenciales M365'; fi
@@ -139,7 +133,7 @@ LOGVOL="$(docker inspect "$M" --format '{{range .Mounts}}{{if eq .Destination "/
 OUT="${LOGVOL}/qapaq-collectors"
 install -d -m 0750 "$ROOT" "$ROOT/provider-ingestion" "$ROOT/alert-mail" "$STATE" "$OUT"
 install -d -m 0700 "$ETC"
-for d in common bitdefender snyk cloudflare sharepoint cato sophos/upstream; do
+for d in common sharepoint cato sophos/upstream; do
   install -d -m 0750 "$ROOT/provider-ingestion/$d"
   install -m 0640 "${HERE}/$d"/*.py "$ROOT/provider-ingestion/$d/"
 done
@@ -151,30 +145,18 @@ find "$ROOT" -name '*.py' -exec sed -i 's/\r$//' {} +
 read_file() { if [[ -s ${CS}/$1 ]]; then tr -d '\r\n' <"${CS}/$1"; fi; }
 # Crear los JSONL antes de reiniciar el manager: si no existen al arrancar, logcollector los abre
 # más tarde desde el final y se pierde el primer lote.
-for f in bitdefender-gz snyk-issues cloudflare-security sharepoint-audit sharepoint-posture sophos cato; do
+for f in sharepoint-audit sharepoint-posture sophos cato; do
   [[ -e $OUT/$f.jsonl ]] || install -m 0640 /dev/null "$OUT/$f.jsonl"
 done
 
-python3 - "$ETC" "$CS" "$STATE" "$OUT" "$LOGVOL" "$(read_file bitdefender-region)" "$(read_file snyk-org-id)" \
-  "$(read_file snyk-api-url)" "$(read_file alert-email-to)" "$(read_file alert-email-from)" <<'PY'
+python3 - "$ETC" "$CS" "$STATE" "$OUT" "$LOGVOL" "$(read_file alert-email-to)" "$(read_file alert-email-from)" <<'PY'
 import json, os, sys
-etc, cs, state, out, logvol, region, org, snyk_api, to, sender = sys.argv[1:11]
+etc, cs, state, out, logvol, to, sender = sys.argv[1:8]
 def write(name, data):
     path = os.path.join(etc, name)
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w") as stream:
         json.dump(data, stream, indent=1)
-write("bitdefender.json", {"region": region or "us", "api_key_file": f"{cs}/bitdefender-api-key",
-    "state_file": f"{state}/bitdefender.json", "output_file": f"{out}/bitdefender-gz.jsonl"})
-snyk = {"api_url": snyk_api or "https://api.snyk.io", "token_file": f"{cs}/snyk-token",
-    "state_file": f"{state}/snyk.json", "output_file": f"{out}/snyk-issues.jsonl", "initial_lookback_hours": 24,
-    # Caché KEV/EPSS de wazuh/platform-monitoring (docs/20); si falta, los eventos no se enriquecen.
-    "vulnprio_dir": "/opt/qapaq/platform-monitoring/state/vulnprio"}
-if org:
-    snyk["org_id"] = org
-write("snyk.json", snyk)
-write("cloudflare.json", {"token_file": f"{cs}/cloudflare-api-token", "state_file": f"{state}/cloudflare.json",
-    "output_file": f"{out}/cloudflare-security.jsonl", "initial_lookback_hours": 1, "max_lookback_hours": 24})
 write("sharepoint-audit.json", {"credentials_dir": cs, "mode": "auto",
     "state_file": f"{state}/sharepoint-audit.json", "output_file": f"{out}/sharepoint-audit.jsonl",
     "initial_lookback_hours": 168, "max_lookback_days": 7,
@@ -312,11 +294,10 @@ cp "${HERE}"/rules/*.xml "$stage/"
 sed -i 's/\r$//' "$stage"/*.xml
 docker cp "$M:/var/ossec/etc/ossec.conf" "$stage/ossec.conf"
 cp "$stage/ossec.conf" "$stage/ossec.conf.orig"
-python3 - "$stage/ossec.conf" "$BEGIN" "$END" "$BD" "$SN" "$CF" "$SP" "$SO" "$CA" <<'PY'
+python3 - "$stage/ossec.conf" "$BEGIN" "$END" "$SP" "$SO" "$CA" <<'PY'
 import re, sys
-path, begin, end, bd, sn, cf, sp, so, ca = sys.argv[1:10]
-files = [("bitdefender-gz", "bitdefender", bd), ("snyk-issues", "snyk", sn), ("cloudflare-security", "cloudflare", cf),
-         ("sharepoint-audit", "sharepoint", sp), ("sharepoint-posture", "sharepoint", sp),
+path, begin, end, sp, so, ca = sys.argv[1:7]
+files = [("sharepoint-audit", "sharepoint", sp), ("sharepoint-posture", "sharepoint", sp),
          ("sophos", "sophos", so), ("cato", "cato", ca)]
 # El JSON del cliente oficial de Sophos no trae proveedor: la etiqueta qapaq.vendor lo identifica
 # para las reglas 101550-101569. Cato ya escribe integration.vendor=cato.
@@ -341,8 +322,9 @@ docker exec -u 0 "$M" bash -euo pipefail -c '
   O=/var/ossec; S=/tmp/qapaq-collectors
   bak=$O/etc/qapaq-backup-collectors-$(date -u +%Y%m%dT%H%M%SZ); mkdir -p "$bak"
   cp -a $O/etc/ossec.conf "$bak/"; cp -a $O/etc/rules "$bak/rules"
-  install -o wazuh -g wazuh -m 0660 $S/qapaq_bitdefender_rules.xml $S/qapaq_snyk_rules.xml $S/qapaq_cloudflare_rules.xml \
-    $S/qapaq_sophos_cato_rules.xml $O/etc/rules/
+  install -o wazuh -g wazuh -m 0660 $S/qapaq_sophos_cato_rules.xml $O/etc/rules/
+  # Proveedores retirados del alcance (Bitdefender, Snyk, Cloudflare): sus reglas ya no se instalan.
+  rm -f $O/etc/rules/qapaq_bitdefender_rules.xml $O/etc/rules/qapaq_snyk_rules.xml $O/etc/rules/qapaq_cloudflare_rules.xml
   install -o root -g wazuh -m 0660 $S/ossec.conf $O/etc/ossec.conf
   if ! $O/bin/wazuh-analysisd -t >/tmp/qapaq-collectors-analysisd.log 2>&1; then
     tail -20 /tmp/qapaq-collectors-analysisd.log >&2
@@ -403,9 +385,6 @@ EOF
   chmod 0644 "/etc/systemd/system/$1.service" "/etc/systemd/system/$1.timer"
 }
 PI="$ROOT/provider-ingestion"
-unit qapaq-collector-bitdefender 'QAPAQ Bitdefender GravityZone collector' "/usr/bin/python3 -I $PI/bitdefender/gravityzone.py --config $ETC/bitdefender.json" 10min
-unit qapaq-collector-snyk 'QAPAQ Snyk issues collector' "/usr/bin/python3 -I $PI/snyk/issues.py --config $ETC/snyk.json" 15min
-unit qapaq-collector-cloudflare 'QAPAQ Cloudflare security collector' "/usr/bin/python3 -I $PI/cloudflare/security.py --config $ETC/cloudflare.json" 5min
 # Sophos: cliente oficial (sin -I: en Python >= 3.11 -I implica -P y siem.py no encontraría sus módulos
 # hermanos). Alertas y eventos en dos ejecuciones: con endpoint=all el cliente duplica las alertas
 # (agrega un segundo FileHandler). Siempre --quiet: sin él registra el cuerpo del token.
@@ -441,7 +420,9 @@ fi
 
 # Units heredados (third_party.py con qapaq-provider-ingest@ y configure.py con Wazuh en el host):
 # en este nodo Docker no deben correr en paralelo con los qapaq-collector-*.
-for t in qapaq-provider-bitdefender qapaq-provider-snyk qapaq-provider-cloudflare qapaq-sophos-ingest qapaq-cato-ingest; do
+# También los collectors de proveedores retirados del alcance (Bitdefender, Snyk, Cloudflare).
+for t in qapaq-provider-bitdefender qapaq-provider-snyk qapaq-provider-cloudflare qapaq-sophos-ingest qapaq-cato-ingest \
+  qapaq-collector-bitdefender qapaq-collector-snyk qapaq-collector-cloudflare; do
   if systemctl cat "$t.timer" >/dev/null 2>&1; then
     systemctl disable --now "$t.timer" >/dev/null 2>&1 || true
     log "timer heredado $t deshabilitado"
@@ -462,9 +443,8 @@ if [[ $SO == true && ! -s $STATE/sophos/state.json ]]; then
   done
 fi
 
-jsonl_of() { case $1 in bitdefender) echo bitdefender-gz ;; snyk) echo snyk-issues ;; cloudflare) echo cloudflare-security ;; *) echo "$1" ;; esac; }
-for p in sophos cato bitdefender snyk cloudflare; do
-  case $p in bitdefender) on=$BD ;; snyk) on=$SN ;; cloudflare) on=$CF ;; sophos) on=$SO ;; cato) on=$CA ;; esac
+for p in sophos cato; do
+  case $p in sophos) on=$SO ;; cato) on=$CA ;; esac
   if [[ $on == true ]]; then
     systemctl start "qapaq-collector-$p.service" || true
     systemctl enable --now "qapaq-collector-$p.timer" >/dev/null
@@ -473,7 +453,7 @@ for p in sophos cato bitdefender snyk cloudflare; do
     # La ausencia de una línea en journald no debe abortar la configuración de proveedores
     # (Sophos --quiet y eventos de primera ejecución pueden no emitir una línea coincidente).
     msg="$(journalctl -u "qapaq-collector-$p.service" --no-pager -o cat 2>/dev/null | grep -E "^qapaq-$p(-ingest)?:" | tail -1 || true)"
-    log "$p: exit=$rc · $msg · líneas JSONL=$(wc -l <"$OUT/$(jsonl_of "$p").jsonl" 2>/dev/null || echo 0)"
+    log "$p: exit=$rc · $msg · líneas JSONL=$(wc -l <"$OUT/$p.jsonl" 2>/dev/null || echo 0)"
   else
     systemctl disable --now "qapaq-collector-$p.timer" >/dev/null 2>&1 || true
   fi

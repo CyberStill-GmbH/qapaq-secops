@@ -4,7 +4,7 @@
 
 export const PLUGIN_ID = 'qapaqOps';
 export const PLUGIN_NAME = 'QAPAQ SecOps';
-/** Nombre descriptivo del grupo de navegación en el menú lateral. */
+/** Obsoleto: el menú usa `NAV_CATEGORIES` (common/navigation.ts). Se conserva por compatibilidad. */
 export const NAV_CATEGORY_NAME = 'QAPAQ SecOps';
 
 /** Rutas propias del dashboard (servidas por este plugin, sin sesión de OSD). */
@@ -88,6 +88,14 @@ export const QAPAQ_APPS = [
     category: 'soc',
   },
   {
+    id: 'qapaq-dlp',
+    view: 'dlp',
+    title: 'DLP en equipos',
+    icon: 'qapaq-audit.svg',
+    order: 38,
+    category: 'soc',
+  },
+  {
     id: 'qapaq-audit',
     view: 'audit',
     title: 'Auditoría e integridad',
@@ -129,8 +137,8 @@ export type QapaqView = (typeof QAPAQ_APPS)[number]['view'];
  */
 export const RESPOND_APP = {
   id: 'ankay',
-  /** Nombre de producto en el menú; «SOAR» queda como descripción (`tooltip`). */
-  title: 'Ankay',
+  /** Título del menú y de la pestaña; el nombre de producto «Ankay» va en el tooltip. */
+  title: 'Respuesta automática (SOAR)',
   subtitle: 'SOAR',
   icon: 'ankay.svg',
   order: 5,
@@ -153,5 +161,6 @@ export * from './investigation';
 export * from './qapaqzito_bridge';
 export * from './navigation';
 export * from './platform_health';
+export * from './source_health';
 export * from './ai_investigations';
 export * from './ai_activity';

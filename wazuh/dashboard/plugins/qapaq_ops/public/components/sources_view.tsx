@@ -2,13 +2,14 @@
  * Copyright QAPAQ. SPDX-License-Identifier: Apache-2.0
  */
 
-import React from 'react';
+import React, { useState } from 'react';
 import {
   EuiBasicTable,
   EuiButtonEmpty,
   EuiDescriptionList,
   EuiFlexGrid,
   EuiFlexItem,
+  EuiLoadingContent,
   EuiPanel,
   EuiSpacer,
   EuiText,
@@ -16,12 +17,23 @@ import {
 } from '@elastic/eui';
 import {
   CAPABILITIES,
+  parseVerdicts,
   SOURCE_REASON_LABEL,
   SOURCE_STATE_LABEL,
   SOURCE_TONE,
+  SOURCE_VERDICT_LABEL,
+  SOURCE_VERDICT_TONE,
   SourceHealth,
+  SourceHealthModelInfo,
+  SourceVerdictView,
+  sortVerdicts,
+  summarizeVerdicts,
+  verdictNeedsAttention,
+  verdictReasonLabel,
 } from '../../common';
 import { QapaqPage, useChanges, useConsole } from './console_context';
+import { OperationsView } from './operations_view';
+import { PlatformHealthSection } from './platform_health_view';
 import { EmptyLine, ErrorCallout, HealthMark, Mono, Timestamp, useAsync } from './primitives';
 
 /** Streams medidos por la API: suscripciones de Office 365 y proveedores por grupo de regla. */
@@ -47,67 +59,111 @@ function lag(value: number | null): string {
   return `${(value / 1_000).toFixed(1)} s`;
 }
 
-export function SourcesView() {
+/**
+ * «Salud de fuentes»: la respuesta primero («X de Y fuentes funcionan; estas fallan y por qué»),
+ * las fuentes con problemas abiertas y ordenadas por gravedad, las que funcionan plegadas, y el
+ * detalle técnico (historial por conexión, monitor de plataforma y salud operativa) al final,
+ * plegado. Un solo botón «Actualizar» recarga todo (`refreshKey`).
+ */
+export function SourcesView({ basePath = '' }: { basePath?: string }) {
   const { can } = useConsole();
   if (!can(CAPABILITIES.sourcesRead)) {
     return (
       <QapaqPage title="Salud de fuentes">
-        <EmptyLine>Tu rol no incluye la lectura de la salud de las fuentes.</EmptyLine>
+        <EmptyLine>
+          Tu rol no incluye la salud de las fuentes. Pídela a un Administrador de plataforma si la
+          necesitas.
+        </EmptyLine>
       </QapaqPage>
     );
   }
-  return <SourcesContent />;
+  return <SourcesContent basePath={basePath} />;
 }
 
-function SourcesContent() {
+function SourcesContent({ basePath }: { basePath: string }) {
   const { api } = useConsole();
+  const [refreshKey, setRefreshKey] = useState(0);
   const health = useAsync(
-    () => api.get<{ checkedAt: string; sources: SourceHealth[] }>('/sources/health'),
-    [api],
+    () =>
+      api.get<{
+        checkedAt: string;
+        sources: SourceHealth[];
+        verdicts?: unknown;
+        healthModel?: SourceHealthModelInfo;
+      }>('/sources/health'),
+    [api, refreshKey],
   );
   useChanges(['source'], () => health.reload());
+  const refresh = () => setRefreshKey((value) => value + 1);
 
   return (
     <QapaqPage
       title="Salud de fuentes"
-      description="Estado de la ingesta que alimenta la cola: cuándo se leyó por última vez y por qué está así."
+      description="¿Llegan los datos de cada fuente? Lo que falla aparece primero."
       actions={
-        <EuiButtonEmpty
-          size="s"
-          iconType="refresh"
-          onClick={health.reload}
-          isLoading={health.loading}
-        >
-          Actualizar
-        </EuiButtonEmpty>
+        <span className="qapaqSourcesActions">
+          {health.data && (
+            <span className="qapaqMuted">
+              Actualizado <Timestamp iso={health.data.checkedAt} />
+            </span>
+          )}
+          <EuiButtonEmpty size="s" iconType="refresh" onClick={refresh} isLoading={health.loading}>
+            Actualizar
+          </EuiButtonEmpty>
+        </span>
       }
     >
-      {health.error != null && <ErrorCallout error={health.error} onRetry={health.reload} />}
-      {health.data && (
-        <>
-          <EuiText size="xs" color="subdued">
-            <p>
-              Comprobado <Timestamp iso={health.data.checkedAt} />
+      <div lang="es-PE" translate="no">
+        {health.error != null && <ErrorCallout error={health.error} onRetry={refresh} />}
+        {health.loading && !health.data && health.error == null && (
+          <EuiLoadingContent lines={4} />
+        )}
+        {health.data && (
+          <>
+            <SourceVerdicts
+              verdicts={parseVerdicts(health.data.verdicts)}
+              model={health.data.healthModel ?? null}
+            />
+            <EuiSpacer size="l" />
+            <p className="qapaqMuted">
+              Para conectar una fuente o revisar sus permisos, ve a{' '}
+              <a href={`${basePath}/app/qapaq-integrations`}>Integraciones</a>.
             </p>
-          </EuiText>
-          <EuiSpacer size="m" />
-          {health.data.sources.length === 0 ? (
-            <EmptyLine>No hay fuentes configuradas para este tenant.</EmptyLine>
-          ) : (
-            <>
-              <SourceActivityChart sources={health.data.sources} />
-              <EuiSpacer size="m" />
-              <EuiFlexGrid columns={2} gutterSize="m" responsive>
-                {health.data.sources.map((source) => (
-                  <EuiFlexItem key={`${source.sourceId}:${source.dataset}`}>
-                    <SourceCard source={source} />
-                  </EuiFlexItem>
-                ))}
-              </EuiFlexGrid>
-            </>
+          </>
+        )}
+        <EuiSpacer size="l" />
+        <details className="qapaqGuide__details">
+          <summary>Detalle técnico de la plataforma</summary>
+          <EuiSpacer size="s" />
+          {health.data && (
+            <section aria-labelledby="qapaq-source-history-title" className="qapaqTechSection">
+              <EuiTitle size="xs">
+                <h3 id="qapaq-source-history-title">Historial de cada conexión</h3>
+              </EuiTitle>
+              <EuiSpacer size="s" />
+              {health.data.sources.length === 0 ? (
+                <EmptyLine>No hay conexiones configuradas para esta organización.</EmptyLine>
+              ) : (
+                <>
+                  <SourceActivityChart sources={health.data.sources} />
+                  <EuiSpacer size="m" />
+                  <EuiFlexGrid columns={2} gutterSize="m" responsive>
+                    {health.data.sources.map((source) => (
+                      <EuiFlexItem key={`${source.sourceId}:${source.dataset}`}>
+                        <SourceCard source={source} />
+                      </EuiFlexItem>
+                    ))}
+                  </EuiFlexGrid>
+                </>
+              )}
+            </section>
           )}
-        </>
-      )}
+          <EuiSpacer size="l" />
+          <PlatformHealthSection basePath={basePath} refreshKey={refreshKey} />
+          <EuiSpacer size="l" />
+          <OperationsView embedded refreshKey={refreshKey} />
+        </details>
+      </div>
     </QapaqPage>
   );
 }
@@ -183,11 +239,212 @@ export function SourceActivityChart({ sources }: { sources: readonly SourceHealt
 
 type SubscriptionItem = NonNullable<SourceHealth['subscriptions']>['items'][number];
 
+function seconds(value: number | null | undefined): string {
+  if (value === null || value === undefined) return 'Sin dato';
+  if (value < 60) return `${Math.round(value)} s`;
+  if (value < 3600) return `${Math.round(value / 60)} min`;
+  return `${(value / 3600).toFixed(1)} h`;
+}
+
+/** Volumen de la ventana actual contra la mediana de la misma hora de semanas anteriores. */
+export function volumeText(volume: SourceVerdictView['volume']): string {
+  if (!volume) return 'Sin dato';
+  const window = `${volume.current} en ${volume.windowHours} h`;
+  if (volume.expected === null) {
+    return `${window} · esperado: Sin dato (${volume.weeksUsed} semana${
+      volume.weeksUsed === 1 ? '' : 's'
+    } con datos)`;
+  }
+  return `${window} · esperado ≈ ${Math.round(volume.expected)} (mediana de ${
+    volume.weeksUsed
+  } semanas)${volume.drop ? ' · por debajo de lo esperado' : ''}`;
+}
+
+export function ingestLagText(lag: SourceVerdictView['ingestLag']): string {
+  if (!lag || lag.maxSeconds === null) return 'Sin dato';
+  return `p50 ${seconds(lag.p50Seconds)} · máx ${seconds(lag.maxSeconds)} · ${lag.samples} muestra${
+    lag.samples === 1 ? '' : 's'
+  }`;
+}
+
+/** Salud por fuente: la respuesta, las fuentes con problemas abiertas y las que funcionan plegadas. */
+export function SourceVerdicts({
+  verdicts,
+  model,
+}: {
+  verdicts: readonly SourceVerdictView[];
+  model: SourceHealthModelInfo | null;
+}) {
+  const summary = summarizeVerdicts(verdicts);
+  const sorted = sortVerdicts(verdicts);
+  const attention = sorted.filter((item) => verdictNeedsAttention(item.verdict));
+  const working = sorted.filter((item) => !verdictNeedsAttention(item.verdict));
+  return (
+    <section aria-labelledby="qapaq-source-verdicts-title">
+      <EuiTitle size="xs">
+        <h2 id="qapaq-source-verdicts-title">Salud por fuente</h2>
+      </EuiTitle>
+      <EuiSpacer size="s" />
+      {verdicts.length === 0 ? (
+        <EmptyLine>
+          No se pudo medir la salud por fuente. Pulsa Actualizar; si persiste, avisa a plataforma.
+        </EmptyLine>
+      ) : (
+        <>
+          <div className="qapaqSourcesAnswer" data-tone={summary.tone}>
+            <p className="qapaqSourcesAnswer__headline">
+              <HealthMark tone={summary.tone} label={summary.headline} />
+            </p>
+            {summary.details.length > 0 && (
+              <ul className="qapaqList" aria-label="Fuentes que necesitan atención">
+                {summary.details.map((detail) => (
+                  <li key={detail}>{detail}</li>
+                ))}
+              </ul>
+            )}
+            {model?.stale && (
+              <p className="qapaqMuted">
+                Esta medición es de <Timestamp iso={model.measuredAt} />: QAPAQ no pudo consultar el
+                SIEM en la última comprobación.
+              </p>
+            )}
+          </div>
+          <EuiSpacer size="m" />
+          {attention.length > 0 && (
+            <EuiFlexGrid columns={3} gutterSize="m" responsive>
+              {attention.map((item) => (
+                <EuiFlexItem key={item.id}>
+                  <SourceVerdictCard item={item} />
+                </EuiFlexItem>
+              ))}
+            </EuiFlexGrid>
+          )}
+          {working.length > 0 && (
+            <>
+              <EuiSpacer size="m" />
+              <details className="qapaqGuide__details">
+                <summary>
+                  {working.length === 1
+                    ? 'Ver la fuente que funciona'
+                    : `Ver las ${working.length} fuentes que funcionan`}
+                </summary>
+                <EuiSpacer size="s" />
+                <p className="qapaqMuted">
+                  «Sin eventos (normal)» significa que la conexión funciona pero no hubo eventos
+                  nuevos en el periodo revisado.
+                </p>
+                <EuiSpacer size="s" />
+                <EuiFlexGrid columns={3} gutterSize="m" responsive>
+                  {working.map((item) => (
+                    <EuiFlexItem key={item.id}>
+                      <SourceVerdictCard item={item} />
+                    </EuiFlexItem>
+                  ))}
+                </EuiFlexGrid>
+              </details>
+            </>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+export function SourceVerdictCard({ item }: { item: SourceVerdictView }) {
+  const verdict = SOURCE_VERDICT_LABEL[item.verdict];
+  const firstReason = item.reasons[0] ? verdictReasonLabel(item.reasons[0]) : null;
+  const summary =
+    item.verdict === 'healthy'
+      ? 'La última comprobación confirma que los datos están llegando.'
+      : item.verdict === 'quiet'
+        ? 'La conexión funciona; no hubo eventos nuevos en el periodo revisado.'
+        : item.verdict === 'degraded'
+          ? `Los datos llegan, pero con un problema${firstReason ? `: ${firstReason}.` : '.'}`
+          : item.verdict === 'failing'
+            ? `No se puede confirmar que lleguen datos${firstReason ? `: ${firstReason}.` : '.'}`
+            : 'QAPAQ todavía no pudo comprobar si los datos están llegando.';
+  const titleId = `qapaq-source-${item.id}`;
+  return (
+    <section aria-labelledby={titleId}>
+      <EuiPanel hasBorder paddingSize="m" className="qapaqSourceCard" data-verdict={item.verdict}>
+        <EuiTitle size="xxs">
+          <h3 id={titleId}>{item.label}</h3>
+        </EuiTitle>
+        <EuiSpacer size="xs" />
+        <HealthMark tone={SOURCE_VERDICT_TONE[item.verdict]} label={verdict} />
+        <p>{summary}</p>
+        <EuiSpacer size="s" />
+        <details className="qapaqGuide__details">
+          <summary>Ver comprobaciones y tiempos</summary>
+          <EuiSpacer size="s" />
+          {item.reasons.length > 0 && (
+            <ul className="qapaqList" aria-label="Motivos detectados">
+              {item.reasons.map((reason) => (
+                <li key={reason}>{verdictReasonLabel(reason)}</li>
+              ))}
+            </ul>
+          )}
+          <EuiDescriptionList
+            type="responsiveColumn"
+            compressed
+            className="qapaqFacts"
+            listItems={verdictSignalItems(item)}
+          />
+        </details>
+      </EuiPanel>
+    </section>
+  );
+}
+
+/** Línea de tiempo de señales de una fuente; cada señal sin dato dice «Sin dato». */
+export function verdictSignalItems(
+  item: SourceVerdictView,
+): { title: string; description: NonNullable<React.ReactNode> }[] {
+  const run = item.heartbeat;
+  return [
+          {
+            title: 'Último reporte del colector',
+            description:
+              item.expectedHeartbeatMs === null && item.id !== 'wazuh-indexer' ? (
+                <span className="qapaqMuted">No aplica (sin colector propio)</span>
+              ) : (
+                <Timestamp iso={item.lastHeartbeatAt} />
+              ),
+          },
+          { title: 'Última lectura correcta', description: <Timestamp iso={item.lastSuccessfulRunAt} /> },
+          { title: 'Última autenticación correcta', description: <Timestamp iso={item.lastAuthOkAt} /> },
+          { title: 'Último evento', description: <Timestamp iso={item.lastEventAt} /> },
+          { title: 'Volumen vs lo esperado', description: volumeText(item.volume) },
+          { title: 'Retraso hasta el SIEM', description: ingestLagText(item.ingestLag) },
+          { title: 'Atraso del proveedor', description: seconds(item.providerLagSeconds) },
+          { title: 'Evento de prueba automático', description: <Timestamp iso={item.canaryAt} /> },
+          {
+            title: 'Última lectura',
+            description: run ? (
+              <span>
+                <Mono>{`${run.outcome ?? '?'} · auth ${run.auth ?? '?'} · HTTP ${
+                  run.httpStatusClass ?? '?'
+                }`}</Mono>
+                {run.errorCode ? (
+                  <>
+                    {' '}
+                    <Mono>{run.errorCode}</Mono>
+                  </>
+                ) : null}
+                {run.consecutiveFailures > 0 ? ` · ${run.consecutiveFailures} fallo(s) seguidos` : ''}
+              </span>
+            ) : (
+              <span className="qapaqMuted">Sin dato</span>
+            ),
+          },
+  ];
+}
+
 function SourceCard({ source }: { source: SourceHealth }) {
   return (
     <EuiPanel hasBorder paddingSize="m" className="qapaqSourceCard">
-      <EuiTitle size="xs">
-        <h2>{source.displayName}</h2>
+      <EuiTitle size="xxs">
+        <h4>{source.displayName}</h4>
       </EuiTitle>
       <EuiSpacer size="xs" />
       <HealthMark tone={SOURCE_TONE[source.state]} label={SOURCE_STATE_LABEL[source.state]} />
@@ -208,7 +465,7 @@ function SourceCard({ source }: { source: SourceHealth }) {
           },
           { title: 'Último evento de fuente', description: <Timestamp iso={source.lastEventAt} /> },
           {
-            title: 'Lag evento → fin de lectura',
+            title: 'Retraso evento → fin de lectura',
             description: (
               <>
                 <span className="qapaqTabular">
@@ -216,7 +473,7 @@ function SourceCard({ source }: { source: SourceHealth }) {
                   {lag(source.eventLag.p99Ms)} · muestras {source.eventLag.sampleCount}/
                   {source.eventLag.sampleWindow}
                   {source.eventLag.clockSkewSamples > 0
-                    ? ` · skew ${source.eventLag.clockSkewSamples}`
+                    ? ` · ${source.eventLag.clockSkewSamples} con reloj desfasado`
                     : ''}
                 </span>
                 <br />
@@ -247,7 +504,7 @@ function SourceCard({ source }: { source: SourceHealth }) {
         <>
           <EuiSpacer size="m" />
           <EuiTitle size="xxs">
-            <h3>Cambios recientes</h3>
+            <h5>Cambios recientes</h5>
           </EuiTitle>
           <EuiSpacer size="s" />
           <ol className="qapaqTimeline">
@@ -279,7 +536,7 @@ export function ProcessingSummary({ processing }: { processing: SourceHealth['pr
     <>
       <EuiSpacer size="m" />
       <EuiTitle size="xxs">
-        <h3>Último sondeo y procesamiento</h3>
+        <h5>Último sondeo y procesamiento</h5>
       </EuiTitle>
       {processing ? (
         <>
@@ -366,7 +623,7 @@ export function SubscriptionActivity({
     <>
       <EuiSpacer size="m" />
       <EuiTitle size="xxs">
-        <h3>Actividad por flujo (últimas {subscriptions.windowHours} h)</h3>
+        <h5>Actividad por flujo (últimas {subscriptions.windowHours} h)</h5>
       </EuiTitle>
       <EuiText size="xs" color="subdued">
         <p>

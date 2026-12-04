@@ -135,9 +135,11 @@ services:
     volumes:
       - /opt/qapaq/pki/ca.pem:/etc/qapaq-local/ca.pem:ro
     networks:
-      - default
-      - correlator-internal
-      - reports-internal
+      # Reserve a distinct address so API recreation cannot take the edge proxy's .11.
+      default:
+        ipv4_address: 172.30.89.15
+      correlator-internal: {}
+      reports-internal: {}
     depends_on:
       postgres:
         condition: service_healthy
@@ -175,6 +177,8 @@ services:
     env_file:
       - /opt/qapaq/config/correlator.env
     environment:
+      QAPAQ_CORRELATOR_PATTERNS_JSON: '${QAPAQ_CORRELATOR_PATTERNS_JSON:-[]}'
+      QAPAQ_CORRELATOR_MEMBERS_DIR: /var/lib/qapaq/members
       QAPAQ_CORRELATOR_LISTEN: ':8080'
       QAPAQ_CORRELATOR_API_URL: http://api:3000/api
       QAPAQ_CORRELATOR_GATEWAY_URL: https://wazuh-gateway:8443
@@ -186,6 +190,7 @@ services:
       QAPAQ_CORRELATOR_CRITICALITY_FILE: /etc/qapaq-correlator/criticality
       QAPAQ_CORRELATOR_ADMIN_IPS_FILE: /etc/qapaq-correlator/qapaq-admin-ips
     volumes:
+      - qapaq-correlator-members:/var/lib/qapaq/members
       - /opt/qapaq/secrets/correlator/gateway.token:/run/secrets/qapaq-correlator/gateway.token:ro
       - /opt/qapaq/secrets/correlator/service.token:/run/secrets/qapaq-correlator/service.token:ro
       - /opt/qapaq/secrets/correlator/read.token:/run/secrets/qapaq-correlator/read.token:ro
@@ -328,4 +333,5 @@ services:
     restart: unless-stopped
 
 volumes:
+  qapaq-correlator-members:
   qapaq-postgres:

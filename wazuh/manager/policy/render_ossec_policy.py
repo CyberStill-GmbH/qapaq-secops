@@ -9,7 +9,7 @@ Cambios en su sitio (solo el primer bloque activo de cada sección):
   <vulnerability-detection>            enabled=yes, index-status=yes, feed-update-interval
   <indexer><enabled>yes                exigido por la detección de vulnerabilidades
   <ruleset><list>etc/lists/qapaq-break-glass  lista que referencian las reglas QAPAQ de Office 365
-  <ruleset><list>etc/lists/qapaq-internet-facing-projects  proyectos Snyk expuestos (detections/snyk, 101730-101731)
+  <ruleset> sin etc/lists/qapaq-internet-facing-projects  lista retirada con Snyk (se quita si quedó)
 Bloque administrado QAPAQ:policy:begin/end (al final): Active Response opt-in y white_list.
 
 Variables: QAPAQ_LOG_ALERT_LEVEL (3), QAPAQ_VD_FEED_INTERVAL (60m), QAPAQ_AR_AUTO_BLOCK (0|1),
@@ -24,7 +24,9 @@ import sys
 
 BEGIN = "<!-- QAPAQ:policy:begin"
 END = "<!-- QAPAQ:policy:end -->"
-QAPAQ_LISTS = ("etc/lists/qapaq-break-glass", "etc/lists/qapaq-internet-facing-projects")
+QAPAQ_LISTS = ("etc/lists/qapaq-break-glass",)
+# Listas de fuentes retiradas (Snyk): se quitan de <ruleset> para poder borrar su archivo.
+RETIRED_LISTS = ("etc/lists/qapaq-internet-facing-projects",)
 
 
 def env_int(name, default, lo, hi):
@@ -124,6 +126,9 @@ def apply(conf, template):
     span = first_block(conf, "ruleset")
     if span is None:
         sys.exit("ossec.conf sin <ruleset> activo")
+    for lst in RETIRED_LISTS:
+        conf = conf[:span[0]] + re.sub(rf"[ \t]*<list>{re.escape(lst)}</list>[ \t]*\r?\n?", "", conf[span[0]:span[1]]) + conf[span[1]:]
+        span = first_block(conf, "ruleset")
     for lst in QAPAQ_LISTS:
         if f"<list>{lst}</list>" not in strip_comments(conf[span[0]:span[1]]):
             close = conf.rfind("</ruleset>", span[0], span[1])

@@ -183,8 +183,8 @@ Cobertura en el repo: `ankay/` (frontend), `infra/wazuh/shuffle/` (adaptador de 
 
 ### 8.1 SSO desde QAPAQ SecOps (decisión B11)
 
-Decisión del dueño (2026-11-03, [10 · B11](10-decisiones.md)): una vez dentro del SOC se entra a QAPAQ
-Respond sin segundo login y se puede volver al SIEM. Sustituye la regla anterior de que la autenticación
+Decisión del dueño (2026-11-03, [10 · B11](10-decisiones.md)): una vez dentro del SOC se entra a Ankay
+ sin segundo login y se puede volver al SIEM. Sustituye la regla anterior de que la autenticación
 propia de Shuffle siguiera controlando el acceso dentro de `/ankay/`. La regla central (§1) sigue
 valiendo para las acciones del catálogo de la QAPAQ API; Shuffle es el estado heredado hasta M5.
 

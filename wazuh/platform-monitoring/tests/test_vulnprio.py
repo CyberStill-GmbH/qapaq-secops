@@ -1,8 +1,7 @@
-"""KEV/EPSS prioritization: core model, Snyk inline enrichment, prioritizer job and report."""
+"""KEV/EPSS prioritization: core model, prioritizer job and report."""
 
 from __future__ import annotations
 
-import importlib.util
 import json
 import pathlib
 import re
@@ -15,22 +14,12 @@ from qapaq_platform_common import HttpResult, ProviderError
 from conftest import NOW, epss_csv, kev_json
 
 PM = pathlib.Path(__file__).resolve().parents[1]
-PI = PM.parent / "provider-ingestion"
-
-
-def load_snyk():
-    spec = importlib.util.spec_from_file_location("qapaq_snyk_vp", PI / "snyk" / "issues.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
 # --------------------------------------------------------------------------- core
 
 
 def test_extract_cves_filters_and_dedupes():
-    assert vp.extract_cves(["SNYK-JS-1", "cve-2021-44228", "CVE-2021-44228", "CVE-2023-0001"]) == ["CVE-2021-44228", "CVE-2023-0001"]
-    assert vp.extract_cves("CVE-2020-0003,SNYK-X") == ["CVE-2020-0003"]
+    assert vp.extract_cves(["GHSA-xxxx-yyyy", "cve-2021-44228", "CVE-2021-44228", "CVE-2023-0001"]) == ["CVE-2021-44228", "CVE-2023-0001"]
+    assert vp.extract_cves("CVE-2020-0003,RHSA-2020:1") == ["CVE-2020-0003"]
     assert vp.extract_cves(None) == []
 
 
@@ -85,58 +74,21 @@ def test_policy_thresholds_are_configurable(cache_dir):
 
 def test_exposure_sources(cache_dir):
     intel = vp.load_intel(cache_dir, now=NOW)
-    assert vp.project_exposed("WEB/portal.example", intel)
-    assert vp.project_exposed("public-api", intel)
-    assert not vp.project_exposed("internal/batch", intel)
     assert vp.agent_exposed("qapaq-soc-dev-node", intel)
+    assert vp.agent_exposed("QAPAQ-SOC-DEV-NODE", intel)
+    assert not vp.agent_exposed("internal-node", intel)
 
 
-def test_level_mirror_matches_logtest_expectations():
-    expected = (PM / "tests" / "logtest-expected.txt").read_text(encoding="utf-8").split()
-    assert "101850:14" in expected and vp.snyk_level_after("critical", False, "P1") == 14
-    assert "101852:13" in expected and vp.snyk_level_after("high", False, "P1") == 13
-    assert "101856:11" in expected and vp.snyk_level_after("high", False, "P2") == 11
-    assert "101858:6" in expected and vp.snyk_level_after("critical", False, "P4") == 6
-    assert "101867:12" in expected and vp.snyk_level_after("critical", False, "P2") == 12
-    assert "101733:7" in expected and vp.snyk_level_before("high", False) == 7
-    assert "101734:10" in expected and vp.snyk_level_before("critical", False) == 10
-    assert "101732:2" in expected and vp.snyk_level_before("low", False) == 2
-    assert "101456:12" in expected and vp.snyk_level_before("critical", False, exposed=True) == 12
-    assert "101730:14" in expected and vp.snyk_level_before("critical", True, exposed=True) == 14
-    assert vp.snyk_level_after("critical", True, "P4") == 13  # mature is never lowered
+def test_vd_level_mirror():
+    assert vp.vd_level_before("High") == 10 and vp.vd_level_before("Critical") == 13
     assert vp.vd_level_after("High", "P4", False) == 5 and vp.vd_level_after("Medium", "P1", True) == 14
 
 
 def test_rule_file_ids_are_in_reserved_range():
     for name in ("qapaq_watch_platform_rules.xml", "qapaq_watch_vulnprio_rules.xml"):
         ids = [int(i) for i in re.findall(r'rule id="(\d+)"', (PM / "rules" / name).read_text(encoding="utf-8"))]
-        assert ids and all(101800 <= i <= 101879 for i in ids)
+        assert ids and all(102100 <= i <= 102179 for i in ids)
         assert len(ids) == len(set(ids))
-
-
-# --------------------------------------------------------------------------- Snyk inline
-
-
-def snyk_event(severity="critical", problems=("CVE-2020-0003",), fixable="false", project="internal/batch", maturity=""):
-    return {"qapaq": {"vendor": "snyk"}, "snyk": {"issue": {"id": "i1", "severity": severity, "problems": list(problems),
-            "fixable": fixable, "exploit_maturity": maturity, "status": "open", "ignored": "false"},
-            "project": {"name": project}}}
-
-
-def test_snyk_inline_enrichment(cache_dir):
-    snyk = load_snyk()
-    events = [snyk_event(), snyk_event(problems=("CVE-2021-44228",)), snyk_event(project="web/portal.example", problems=("CVE-2023-0001",))]
-    assert snyk.enrich_events(events, {"vulnprio_dir": str(cache_dir)}) == 3
-    assert [e["qapaq"]["vuln"]["priority"] for e in events] == ["P4", "P1", "P1"]
-    assert events[0]["qapaq"]["vuln"]["source"] == "inline"
-
-
-def test_snyk_inline_fail_safe_without_cache(tmp_path):
-    snyk = load_snyk()
-    events = [snyk_event()]
-    assert snyk.enrich_events(events, {"vulnprio_dir": str(tmp_path / "missing")}) == 0
-    assert "vuln" not in events[0]["qapaq"]
-    assert snyk.enrich_events(events, {}) == 0
 
 
 # --------------------------------------------------------------------------- feeds
@@ -192,25 +144,6 @@ def test_redirect_must_stay_https():
 # --------------------------------------------------------------------------- prioritizer job
 
 
-def write_snyk_jsonl(path: pathlib.Path):
-    lines = [
-        {"qapaq": {"vendor": "snyk", "event_type": "issue"}, "snyk": {"issue": {"id": "a", "status": "open", "ignored": "false",
-         "severity": "critical", "problems": ["CVE-2020-0003"], "fixable": "false", "updated_at": "2026-11-01T00:00:00Z"},
-         "project": {"name": "internal/batch"}}},
-        {"qapaq": {"vendor": "snyk", "event_type": "issue", "vuln": {"priority": "P3"}}, "snyk": {"issue": {"id": "b", "status": "open",
-         "ignored": "false", "severity": "high", "problems": ["CVE-2021-44228"], "fixable": "true",
-         "updated_at": "2026-11-01T00:00:00Z"}, "project": {"name": "internal/batch"}}},
-        {"qapaq": {"vendor": "snyk", "event_type": "issue"}, "snyk": {"issue": {"id": "c", "status": "open", "ignored": "false",
-         "severity": "high", "problems": [], "updated_at": "2026-11-01T00:00:00Z"}, "project": {"name": "x"}}},
-        # later update resolves c
-        {"qapaq": {"vendor": "snyk", "event_type": "issue"}, "snyk": {"issue": {"id": "c", "status": "resolved", "ignored": "false",
-         "severity": "high", "problems": [], "updated_at": "2026-11-05T00:00:00Z"}, "project": {"name": "x"}}},
-        {"qapaq": {"vendor": "snyk", "event_type": "canary", "canary": {"id": "x"}}},
-        "not json",
-    ]
-    path.write_text("\n".join(l if isinstance(l, str) else json.dumps(l) for l in lines) + "\n")
-
-
 class FakeIndexer:
     def __init__(self, hits):
         self.hits = hits
@@ -228,45 +161,32 @@ def vd_hit(agent, cve, severity, n=0):
                         "vulnerability": {"id": cve, "severity": severity}}, "sort": [agent, cve, n]}
 
 
-def test_snyk_findings_latest_open_only(tmp_path):
-    path = tmp_path / "snyk-issues.jsonl"
-    write_snyk_jsonl(path)
-    findings = job.snyk_findings([path.with_name("missing.1"), path])
-    assert sorted(f["id"] for f in findings) == ["a", "b"]
-    assert {f["id"]: f["inline_priority"] for f in findings}["b"] == "P3"
-
-
 def test_run_end_to_end(tmp_path, cache_dir):
-    snyk_path = tmp_path / "snyk-issues.jsonl"
-    write_snyk_jsonl(snyk_path)
     config = {"cache_dir": str(cache_dir), "state_file": str(tmp_path / "state.json"), "output_file": str(tmp_path / "out.jsonl"),
-              "snyk_jsonl": str(snyk_path), "refresh_hours": 24,
-              "exposure": {"cdb_list": "qapaq-internet-facing-projects", "agents": ["qapaq-soc-dev-node"]}}
+              "refresh_hours": 24, "exposure": {"agents": ["qapaq-soc-dev-node"]}}
     indexer = FakeIndexer([
         vd_hit("qapaq-soc-dev-node", "CVE-2021-44228", "Critical", 1),   # KEV + exposed → P1
         vd_hit("internal-node", "CVE-2020-0003", "High", 2),           # low EPSS, fix UNKNOWN → stays P3
         vd_hit("internal-node", "CVE-2023-0002", "High", 3),           # P3
         vd_hit("qapaq-soc-dev-node", "CVE-2020-0004", "High", 4),        # exposed host → never P4
     ])
-    result = job.cmd_run(config, NOW, indexer=indexer, getter=None, list_reader=lambda c, n: ["web/portal.example", "x.invalid"],
-                         do_sync=False)
+    result = job.cmd_run(config, NOW, indexer=indexer, getter=None, do_sync=False)
     report = result["report"]
-    # Snyk a: critical, explicit no-fix, low EPSS, internal → P4 (10 → 6); b: high in KEV → P1 (7 → 13)
-    assert report["snyk"]["before"]["high_or_critical"] == 1 and report["snyk"]["after"]["high_or_critical"] == 1
-    assert report["snyk"]["priority"] == {"P1": 1, "P4": 1} and report["snyk"]["raised"] == 1
+    assert set(report) == {"wazuh-vd", "total"}
     # VD: fix status unknown → nothing demoted; KEV still raises
     assert report["wazuh-vd"]["before"]["high_or_critical"] == 4 and report["wazuh-vd"]["after"]["high_or_critical"] == 4
     assert report["wazuh-vd"]["priority"].get("P4", 0) == 0
     events = [json.loads(l) for l in (tmp_path / "out.jsonl").read_text(encoding="utf-8").splitlines()]
     findings = [e for e in events if e["qapaq"]["event_type"] == "finding"]
-    # P1 Snyk issue b (inline P3 → P1) and the VD P1; P4/P3 are not emitted one by one
-    assert sorted(e["qapaq"]["vuln"]["finding_id"].split("|")[0] for e in findings) == ["001", "b"]
+    # only the VD P1 is emitted; P3 findings are not emitted one by one
+    assert [e["qapaq"]["vuln"]["finding_id"].split("|")[0] for e in findings] == ["001"]
+    assert findings[0]["qapaq"]["vuln"]["asset_type"] == "agent"
     assert any(e["qapaq"]["event_type"] == "summary" for e in events)
     exposure = json.loads((cache_dir / "exposure.json").read_text(encoding="utf-8"))
-    assert exposure["snyk_projects"] == ["web/portal.example"]
+    assert exposure["agents"] == ["qapaq-soc-dev-node"] and set(exposure) == {"generated_at", "agents"}
     # second run: no change → no new findings, no new summary
     indexer.calls = 0
-    again = job.cmd_run(config, NOW, indexer=indexer, getter=None, list_reader=lambda c, n: [], do_sync=False)
+    again = job.cmd_run(config, NOW, indexer=indexer, getter=None, do_sync=False)
     assert again["events"] == 0
 
 

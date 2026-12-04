@@ -43,13 +43,12 @@ RULE_FILES = sorted(
         "wazuh/office365/rules/qapaq_office365_rules.xml",
         "wazuh/platform-monitoring/rules/qapaq_watch_platform_rules.xml",
         "wazuh/platform-monitoring/rules/qapaq_watch_vulnprio_rules.xml",
-        "wazuh/provider-ingestion/rules/qapaq_bitdefender_rules.xml",
-        "wazuh/provider-ingestion/rules/qapaq_cloudflare_rules.xml",
-        "wazuh/provider-ingestion/rules/qapaq_snyk_rules.xml",
+        "wazuh/provider-ingestion/rules/qapaq_sophos_cato_rules.xml",
     }
 )
-RULE_ID = re.compile(r"\b(10[01]\d{3})\b")
-RANGE = re.compile(r"\b(10[01]\d{3})\s*[–-]\s*(10[01]\d{3})\b")
+# IDs QAPAQ de 100000 a 102999 (incluye 1015xx Sophos/Cato y 1021xx monitor de plataforma).
+RULE_ID = re.compile(r"\b(10[0-2]\d{3})\b")
+RANGE = re.compile(r"\b(10[0-2]\d{3})\s*[–-]\s*(10[0-2]\d{3})\b")
 
 
 def parse_rules(path: Path) -> list[dict]:

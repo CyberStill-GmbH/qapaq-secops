@@ -10,7 +10,6 @@ agentes Wazuh en endpoints/servidores; `Presupuesto` = licencia o gasto; `—` =
 | --- | --- | --- | --- | --- |
 | BL-I01 | ~~Conceder `ActivityFeed.Read` a la app de Wazuh~~ **Hecho 2026-11-10** segun verificacion documentada en [18](../18-integraciones.md); revisar frescura antes de declarar fuente sana | Sin actividad M365 el SOC queda ciego | Entra | Platform + admin de Entra |
 | BL-I04 | Poblar `qapaq-break-glass` con las cuentas de emergencia reales | 100530 (P1 no suprimible) no puede disparar con el centinela | — | Identidad |
-| BL-S01 | Poblar `qapaq-internet-facing-projects` (proyecto Snyk → zona Cloudflare); luego automatizarlo desde la API de zonas | Sin lista, 101730/101731 no disparan | — | Security Engineering |
 | BL-Q01 | ~~Afinar 521 (rootcheck, nivel 11)~~ **Hecho 2026-11-09**: exclusión de overlay en el agente, regla 101765 y 328 FP cerrados con auditoría ([07](07-ajuste-falsos-positivos.md)) | Ruido que tapaba P2 en el correo de nivel ≥ 8 | — | Ingeniería de detección |
 | BL-R03 | Usuario de la API de Wazuh con solo `active-response:command` | Prerrequisito del playbook de contención de endpoint | — | Platform |
 | BL-M01 | MTTD/MTTA/MTTR medidos desde QAPAQ (vista o informe) | Sin medición no hay SLO publicable (N8) | — | Backend QAPAQ |
@@ -41,7 +40,6 @@ agentes Wazuh en endpoints/servidores; `Presupuesto` = licencia o gasto; `—` =
 | BL-L01 | auditd en servidores Linux (execve de shells, `docker exec`) | T1059.004, T1609, T1611 | **Agentes** | Platform |
 | BL-L02 | Eventos del daemon de Docker en el nodo | T1610 contenedores nuevos | — | Platform |
 | BL-A02 | Eventos read-only de CloudTrail (filtrados) | T1580/T1087.004 descubrimiento; costo por volumen | **Presupuesto** | Monitoreo AWS |
-| BL-S02 | Snyk: alerta de paquetes maliciosos (T1195.001) | Supply chain en dependencias | — | AppSec |
 | BL-B04 | Cobertura 24×7 (guardia rotativa o MSSP sin SaaS de logs, N1) | P1 fuera de horario | **Presupuesto** | Dirección |
 | BL-W01 | Wazuh 5 + Security Analytics (Sigma) en clúster nuevo | Correlación entre tipos de log sin XML a mano | — | Platform (A16) |
 

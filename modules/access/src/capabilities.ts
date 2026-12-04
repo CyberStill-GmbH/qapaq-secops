@@ -67,6 +67,19 @@ export const CAPABILITIES = [
    * cola de alertas: solo administración de plataforma, con sesión reciente (step-up).
    */
   'investigations.configure',
+  /** Consultar la política DLP y el estado de los equipos Ferrispector. */
+  'dlp.read',
+  /** Administrar reglas Ferrispector, fingerprints y equipos; solo administración de plataforma. */
+  'dlp.configure',
+  /** Aprendizaje SOC · etapa D: ver patrones de FP, su evidencia y sus bloqueos de preparación. */
+  'learning.read',
+  /**
+   * Firmar, rechazar o revocar patrones de FP. Además de la capability, la persona debe estar en
+   * la lista de aprobadores designados (`QAPAQ_SOC_LEARNING_APPROVERS`): se otorga por persona.
+   */
+  'learning.patterns.approve',
+  /** Etapa E: resolver revisiones del motor (muestras, propuestas en dry-run) y revertir autocierres. */
+  'learning.reviews.resolve',
 ] as const;
 export type Capability = (typeof CAPABILITIES)[number];
 
@@ -102,6 +115,9 @@ export const ROLE_CAPABILITIES: Readonly<Record<string, readonly Capability[]>> 
     'notifications.read',
     'investigations.read',
     'investigations.run',
+    'dlp.read',
+    'learning.read',
+    'learning.reviews.resolve',
   ],
   'qapaq.soc.lead': [
     'events.read',
@@ -121,6 +137,9 @@ export const ROLE_CAPABILITIES: Readonly<Record<string, readonly Capability[]>> 
     'audit.read',
     'investigations.read',
     'investigations.run',
+    'learning.read',
+    'learning.patterns.approve',
+    'learning.reviews.resolve',
   ],
   'qapaq.auditor': [
     'audit.read',
@@ -128,6 +147,7 @@ export const ROLE_CAPABILITIES: Readonly<Record<string, readonly Capability[]>> 
     'audit.verify',
     'incidents.read',
     'sources.health.read',
+    'learning.read',
   ],
   // La solicitud del producto define al administrador de plataforma como el rol
   // operativo con acceso a todos los módulos actuales. El enforcement sigue siendo
@@ -163,6 +183,8 @@ export const ROLE_CAPABILITIES: Readonly<Record<string, readonly Capability[]>> 
     // Configurar el analista concede autonomía sobre la cola: solo este rol (no aprueba roles,
     // así que no se autoconcede nada por esta vía).
     'investigations.configure',
+    'dlp.read',
+    'dlp.configure',
   ],
   // Aprobadores de cambios de rol. No son asignables desde la consola ni por `QAPAQ_ROLE_BINDINGS`:
   // solo los reciben los OID declarados en `QAPAQ_ACCESS_APPROVER_OIDS` y
@@ -188,6 +210,8 @@ const SCOPE_CAPABILITIES: Readonly<Record<Scope, readonly Capability[]>> = Objec
     'users.read',
     'sessions.read',
     'investigations.read',
+    'dlp.read',
+    'learning.read',
   ],
   'soc.write': [
     'alerts.triage',
@@ -204,6 +228,9 @@ const SCOPE_CAPABILITIES: Readonly<Record<Scope, readonly Capability[]>> = Objec
     'roles.approve.privileged',
     'investigations.run',
     'investigations.configure',
+    'dlp.configure',
+    'learning.patterns.approve',
+    'learning.reviews.resolve',
   ],
   'audit.read': ['audit.read', 'audit.read_sensitive', 'audit.verify'],
 });

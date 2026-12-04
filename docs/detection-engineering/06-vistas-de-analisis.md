@@ -8,7 +8,7 @@ Parte de [17 · Ingeniería de detección](../17-ingenieria-de-deteccion.md). Fu
 | Dashboard | ID | Qué responde | Índices |
 | --- | --- | --- | --- |
 | **QAPAQ · Cobertura MITRE ATT&CK** | `qapaq-det-dashboard-mitre` | Qué técnicas y tácticas disparan, cuáles cubre el repositorio y qué brechas quedan | `wazuh-alerts-*` + matriz generada |
-| **QAPAQ · Gestión de vulnerabilidades** | `qapaq-det-dashboard-vulnerabilities` | Qué CVE y paquetes parchar primero en los agentes, y qué issues de Snyk están expuestos con exploit | `wazuh-states-vulnerabilities-*`, `wazuh-alerts-*` |
+| **QAPAQ · Gestión de vulnerabilidades** | `qapaq-det-dashboard-vulnerabilities` | Qué CVE y paquetes parchar primero en los agentes, priorizados con KEV/EPSS | `wazuh-states-vulnerabilities-*`, `wazuh-alerts-*` |
 | **QAPAQ · Identidad y acceso** | `qapaq-det-dashboard-identity` | Quién falla y entra, desde dónde, y qué privilegios cambian (M365/Entra, AWS, SSH) | `wazuh-alerts-*` |
 | **QAPAQ · Integridad y cumplimiento** | `qapaq-det-dashboard-integrity` | Qué archivos cambian (persistencia QAPAQ), qué controles CIS fallan y qué requisitos PCI/NIST tienen alertas | `wazuh-alerts-*` |
 | **QAPAQ · Threat hunting** | `qapaq-det-dashboard-hunting` | Diez cazas (H01–H10) con hipótesis, abribles en Discover | `wazuh-alerts-*` |

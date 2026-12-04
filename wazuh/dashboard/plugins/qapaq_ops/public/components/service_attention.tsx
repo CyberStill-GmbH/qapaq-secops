@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   discoverUrlForQuery,
+  LEVEL_BAND_RANGES,
+  LevelBand,
   PROVIDER_IDS,
   providerGroupsKql,
   ProviderId,
@@ -10,11 +12,39 @@ import {
 } from '../../common';
 import { DataZone, Timestamp } from './primitives';
 
+function withGroup(range: string, service?: ServiceId): string {
+  return service && (PROVIDER_IDS as readonly string[]).includes(service)
+    ? `${range} and ${providerGroupsKql(service as ProviderId)}`
+    : range;
+}
+
+/** Eventos de nivel 8 o más, o solo de nivel 12 o más, de un servicio. */
 export function attentionQuery(service: ServiceId, criticalOnly: boolean): string {
-  const level = `rule.level >= ${criticalOnly ? 12 : 8}`;
-  return (PROVIDER_IDS as readonly string[]).includes(service)
-    ? `${level} and ${providerGroupsKql(service as ProviderId)}`
-    : level;
+  return withGroup(`rule.level >= ${criticalOnly ? 12 : 8}`, service);
+}
+
+/**
+ * KQL de exactamente una banda de nivel (12–15, 8–11, 4–7 o 0–3), opcionalmente de un servicio. La lista que abre cuenta lo mismo que la cifra.
+ */
+export function levelBandQuery(band: LevelBand, service?: ServiceId): string {
+  const { from, to } = LEVEL_BAND_RANGES[band];
+  const range =
+    band === 'critical'
+      ? `rule.level >= ${from}`
+      : from === 0
+        ? `rule.level <= ${to - 1}`
+        : `rule.level >= ${from} and rule.level <= ${to - 1}`;
+  return withGroup(range, service);
+}
+
+/** Discover con solo los eventos de una banda en la ventana indicada (por defecto 24 h). */
+export function levelBandHref(
+  basePath: string,
+  band: LevelBand,
+  service?: ServiceId,
+  from = 'now-24h',
+): string {
+  return discoverUrlForQuery(basePath, levelBandQuery(band, service), from, 'now');
 }
 
 export function filterAttention(events: readonly TopEvent[], criticalOnly: boolean, query: string) {
@@ -28,19 +58,41 @@ export function filterAttention(events: readonly TopEvent[], criticalOnly: boole
   );
 }
 
+/**
+ * Pulsación de una cifra de la tarjeta sobre la lista «Atención prioritaria»: `critical` deja solo
+ * el nivel 12 o más; `all`, el nivel 8 o más. `seq` cambia en cada pulsación (aunque se repita la
+ * cifra) para volver a aplicar el filtro y limpiar la búsqueda.
+ */
+export interface AttentionFocus {
+  readonly band: 'critical' | 'all';
+  readonly seq: number;
+}
+
 export function ServiceAttentionList({
   service,
   name,
   data,
   basePath,
+  focus,
+  criticalTotal,
 }: {
   service: ServiceId;
   name: string;
   data?: ServiceAttention;
   basePath: string;
+  focus?: AttentionFocus;
+  /** Total de nivel 12 o más en 24 h (de la tarjeta), para el resumen cuando solo se ven esos. */
+  criticalTotal?: number;
 }) {
-  const [criticalOnly, setCriticalOnly] = useState(false);
+  const [criticalOnly, setCriticalOnly] = useState(focus?.band === 'critical');
   const [query, setQuery] = useState('');
+  const statusRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (!focus || focus.seq === 0) return;
+    setCriticalOnly(focus.band === 'critical');
+    setQuery('');
+    statusRef.current?.focus({ preventScroll: true });
+  }, [focus]);
   const events = filterAttention(data?.events ?? [], criticalOnly, query);
   const allHref = discoverUrlForQuery(
     basePath,
@@ -48,11 +100,16 @@ export function ServiceAttentionList({
     'now-24h',
     'now',
   );
+  const filtered = criticalOnly || query.trim() !== '';
   return (
-    <section className="qapaqAttention" aria-label={`Atención prioritaria: ${name}`}>
+    <section
+      className="qapaqAttention"
+      aria-label={`Atención prioritaria: ${name}`}
+      data-filter={criticalOnly ? 'critical' : 'all'}
+    >
       <header>
         <strong>Atención prioritaria</strong>
-        <span>24 h · críticas primero</span>
+        <span>24 h · nivel más alto primero</span>
       </header>
       {!data || data.access !== 'ok' ? (
         <p role="status">
@@ -63,32 +120,63 @@ export function ServiceAttentionList({
       ) : (
         <>
           <div className="qapaqAttention__controls">
-            <label>
+            <label className="qapaqAttention__toggle" data-active={criticalOnly}>
               <input
                 type="checkbox"
                 checked={criticalOnly}
                 onChange={(e) => setCriticalOnly(e.target.checked)}
               />{' '}
-              Solo críticas (nivel ≥ 12)
+              Solo nivel 12 o más
             </label>
             <input
               type="search"
               aria-label={`Buscar en eventos visibles de ${name}`}
-              placeholder="Buscar título, regla o equipo"
+              placeholder="Buscar por nombre, regla o equipo"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
           </div>
+          <p
+            className="qapaqAttention__filter"
+            role="status"
+            tabIndex={-1}
+            ref={statusRef}
+            data-active={filtered}
+          >
+            <span>
+              {criticalOnly
+                ? 'Mostrando solo nivel 12 o más'
+                : 'Mostrando nivel 8 o más'}
+              {query.trim() ? ` que contienen «${query.trim()}»` : ''}
+            </span>
+            {filtered && (
+              <button
+                type="button"
+                className="qapaqAttention__clear"
+                onClick={() => {
+                  setCriticalOnly(false);
+                  setQuery('');
+                }}
+              >
+                Quitar filtro
+              </button>
+            )}
+          </p>
           <p className="qapaqAttention__scope">
-            {events.length} visibles · {data.total} altas y críticas.
+            {events.length} visibles ·{' '}
+            {criticalOnly && criticalTotal !== undefined
+              ? `${criticalTotal} de nivel 12 o más en 24 h.`
+              : `${data.total} de nivel 8 o más.`}
             {(data.total ?? 0) > data.events.length &&
-              ' Vista limitada a los 100 eventos de mayor severidad; abre la lista completa para revisar el resto.'}
+              ' Se muestran los 100 de nivel más alto; abre la lista completa para ver el resto.'}
           </p>
           {events.length === 0 ? (
             <p>
               {data.total === 0
-                ? 'Sin eventos altos o críticos en esta ventana.'
-                : 'Sin coincidencias en los eventos cargados.'}
+                ? 'Sin eventos de nivel 8 o más en las últimas 24 h.'
+                : criticalOnly && !query.trim()
+                  ? 'Ninguno de nivel 12 o más entre los cargados.'
+                  : 'Sin coincidencias en los eventos cargados.'}
             </p>
           ) : (
             <ol className="qapaqAttention__list" tabIndex={0} aria-label={`Eventos de ${name}`}>
@@ -96,16 +184,17 @@ export function ServiceAttentionList({
                 <li key={event.id}>
                   <div className="qapaqAttention__row">
                     <span className="qapaqAttention__severity" data-critical={event.level >= 12}>
-                      {event.level >= 12 ? 'Crítica' : 'Alta'} · {event.level}
+                      <span aria-hidden="true">{event.level >= 12 ? '▲' : '△'}</span> Nivel{' '}
+                      {event.level}
                     </span>
-                    <Timestamp iso={event.at || null} />
+                    <Timestamp iso={event.at || null} focusable={false} />
                   </div>
                   <DataZone>
                     <strong>{event.description}</strong>
                   </DataZone>
                   <div className="qapaqAttention__row">
-                    Regla {event.ruleId} ·{' '}
-                    <DataZone>{event.agent ?? 'Equipo no informado'}</DataZone>
+                    <span data-qapaq-no-translate="">{event.agent ?? 'Equipo no informado'}</span>
+                    <span className="qapaqAttention__rule">Regla {event.ruleId}</span>
                   </div>
                   <a
                     href={discoverUrlForQuery(
@@ -122,12 +211,8 @@ export function ServiceAttentionList({
             </ol>
           )}
           <a className="qapaqAttention__all" href={allHref}>
-            Ver todos los eventos {criticalOnly ? 'críticos' : 'altos y críticos'} →
+            Ver todos los eventos de nivel {criticalOnly ? '12' : '8'} o más →
           </a>
-          <small>
-            Severidad del SIEM; el estado de respuesta se gestiona en la cola QAPAQ. Las fuentes
-            pueden compartir eventos.
-          </small>
         </>
       )}
     </section>

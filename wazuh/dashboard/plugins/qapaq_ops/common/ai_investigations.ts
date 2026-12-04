@@ -136,6 +136,41 @@ export interface AiEvidenceSource {
   readonly fresh: boolean | null;
 }
 
+/** Reputación externa de una IP de la alerta (AbuseIPDB). La IP no viaja: solo la referencia. */
+export interface AiIpReputation {
+  readonly entityRef: string;
+  readonly provider: string;
+  readonly abuseConfidenceScore: number;
+  readonly totalReports: number | null;
+  readonly distinctUsers: number | null;
+  readonly lastReportedAt: string | null;
+  readonly countryCode: string | null;
+  readonly usageType: string | null;
+  readonly isp: string | null;
+  readonly isTor: boolean | null;
+  readonly isWhitelisted: boolean | null;
+  readonly checkedAt: string | null;
+}
+
+export type AiIpReputationBand = 'malicious' | 'suspicious' | 'low' | 'clean' | 'whitelisted';
+
+/** Banda legible: mismo umbral (75) que la política de triaje del analista. */
+export function ipReputationBand(entry: AiIpReputation): AiIpReputationBand {
+  if (entry.isWhitelisted === true) return 'whitelisted';
+  if (entry.abuseConfidenceScore >= 75) return 'malicious';
+  if (entry.abuseConfidenceScore >= 25) return 'suspicious';
+  if ((entry.totalReports ?? 0) > 0) return 'low';
+  return 'clean';
+}
+
+export const AI_IP_REPUTATION_BAND_LABEL: Record<AiIpReputationBand, string> = {
+  malicious: 'Maliciosa conocida',
+  suspicious: 'Sospechosa',
+  low: 'Pocos reportes',
+  clean: 'Sin reportes en 90 días',
+  whitelisted: 'En lista de confianza',
+};
+
 export interface AiEvidence {
   /** `null`: el backend no informó si la evidencia está completa (no se asume que sí). */
   readonly complete: boolean | null;
@@ -144,6 +179,8 @@ export interface AiEvidence {
   readonly eventsScanned: number | null;
   readonly sources: readonly AiEvidenceSource[];
   readonly gaps: readonly string[];
+  /** Vacío: no se consultó reputación (sin IP pública o sin AbuseIPDB configurado). */
+  readonly ipReputation: readonly AiIpReputation[];
 }
 
 export interface AiStatement {
@@ -211,12 +248,16 @@ export interface AiBudget {
   readonly enabled: boolean | null;
   readonly mode: string | null;
   readonly inferenceEnabled: boolean | null;
+  readonly overBudgetEnabled: boolean | null;
   readonly day: {
     readonly date: string | null;
     readonly limitMicroUsd: number | null;
     readonly reservedMicroUsd: number | null;
     readonly settledMicroUsd: number | null;
     readonly unknownInvocations: number | null;
+    readonly usedMicroUsd: number | null;
+    readonly estimatedRunMicroUsd: number | null;
+    readonly budgetOverrideRequired: boolean | null;
   };
   readonly tokens: {
     readonly input: number | null;
@@ -386,6 +427,28 @@ function normalizeEvidence(raw: unknown): AiEvidence | null {
       fresh: flag(source.fresh),
     });
   }
+  const ipReputation: AiIpReputation[] = [];
+  for (const item of list(value.ipReputation, 10)) {
+    const entry = bag(item);
+    const entityRef = entry ? text(entry.entityRef, 160) : null;
+    const score = entry ? count(entry.abuseConfidenceScore) : null;
+    if (!entry || !entityRef || score === null) continue;
+    const country = text(entry.countryCode, 3);
+    ipReputation.push({
+      entityRef,
+      provider: text(entry.provider, 40) ?? 'abuseipdb',
+      abuseConfidenceScore: Math.min(100, score),
+      totalReports: count(entry.totalReports),
+      distinctUsers: count(entry.distinctUsers),
+      lastReportedAt: isoOrNull(entry.lastReportedAt),
+      countryCode: country && /^[A-Z]{2}$/.test(country) ? country : null,
+      usageType: text(entry.usageType, 80),
+      isp: text(entry.isp, 120),
+      isTor: flag(entry.isTor),
+      isWhitelisted: flag(entry.isWhitelisted),
+      checkedAt: isoOrNull(entry.checkedAt),
+    });
+  }
   return {
     complete: flag(value.complete),
     truncated: flag(value.truncated),
@@ -393,6 +456,7 @@ function normalizeEvidence(raw: unknown): AiEvidence | null {
     eventsScanned: count(value.eventsScanned),
     sources,
     gaps: strings(value.gaps, 50),
+    ipReputation,
   };
 }
 
@@ -506,12 +570,16 @@ export function normalizeBudget(raw: unknown): AiBudget {
     enabled: flag(value.enabled),
     mode: text(value.mode, 32),
     inferenceEnabled: flag(value.inferenceEnabled),
+    overBudgetEnabled: flag(value.overBudgetEnabled),
     day: {
       date: text(day.date, 32),
       limitMicroUsd: count(day.limitMicroUsd),
       reservedMicroUsd: count(day.reservedMicroUsd),
       settledMicroUsd: count(day.settledMicroUsd),
       unknownInvocations: count(day.unknownInvocations),
+      usedMicroUsd: count(day.usedMicroUsd),
+      estimatedRunMicroUsd: count(day.estimatedRunMicroUsd),
+      budgetOverrideRequired: flag(day.budgetOverrideRequired),
     },
     tokens: {
       input: count(tokens.input),
@@ -539,7 +607,7 @@ export const AI_RUN_STATUS_LABEL: Record<AiRunStatusView, string> = {
   requires_review: 'Requiere revisión',
   partial: 'Parcial',
   budget_exhausted: 'Presupuesto agotado',
-  usage_unreconciled: 'Uso por conciliar',
+  usage_unreconciled: 'Costo por confirmar',
   cancelled: 'Detenida',
   failed: 'Fallida',
   unknown: 'Estado desconocido',
@@ -560,11 +628,11 @@ export const AI_RUN_STATUS_TONE: Record<AiRunStatusView, HealthTone> = {
 
 export const AI_STAGE_LABEL: Record<AiRunStage, string> = {
   fetching_evidence: 'Recolección de evidencia',
-  triage: 'Triaje determinista',
-  model: 'Consulta al modelo',
-  validating: 'Validación de citas',
+  triage: 'Revisión con reglas',
+  model: 'Consulta a la IA',
+  validating: 'Comprobación de la evidencia',
   acting: 'Acciones del analista',
-  writing: 'Registro del resultado',
+  writing: 'Guardado del resultado',
 };
 
 /** Etapa conocida → rótulo; desconocida → `null` (la UI muestra el código crudo en mono). */
@@ -576,8 +644,8 @@ export function stageLabel(stage: string | null): string | null {
 
 export const AI_INFERENCE_LABEL: Record<AiInference | 'unknown', string> = {
   none: 'Sin IA',
-  economy: 'Económico',
-  advanced: 'Avanzado',
+  economy: 'IA estándar',
+  advanced: 'IA avanzada',
   unknown: 'Nivel desconocido',
 };
 
@@ -589,11 +657,11 @@ export const AI_VERDICT_LABEL: Record<AiVerdict | 'unknown', string> = {
   likely_true_positive: 'Probable verdadero positivo',
   likely_false_positive: 'Probable falso positivo',
   inconclusive: 'No concluyente',
-  unknown: 'Veredicto desconocido',
+  unknown: 'Conclusión desconocida',
 };
 
 export function verdictLabel(verdict: AiRunSummary['verdict']): string {
-  return verdict === null ? 'Sin veredicto' : AI_VERDICT_LABEL[verdict];
+  return verdict === null ? 'Sin conclusión' : AI_VERDICT_LABEL[verdict];
 }
 
 export const AI_CONFIDENCE_LABEL: Record<AiConfidence | 'unknown', string> = {
@@ -614,11 +682,11 @@ export const AI_TRIGGER_LABEL: Record<AiRunSummary['trigger'], string> = {
 };
 
 export const AI_INVOCATION_STATE_LABEL: Record<AiInvocationState | 'unknown', string> = {
-  reserved: 'Presupuesto reservado',
-  dispatching: 'Llamada en envío',
-  settled: 'Uso confirmado',
-  released: 'Reserva liberada',
-  usage_unknown: 'Uso por conciliar',
+  reserved: 'Costo apartado',
+  dispatching: 'Enviando a la IA',
+  settled: 'Costo confirmado',
+  released: 'Costo devuelto',
+  usage_unknown: 'Costo por confirmar',
   unknown: 'Estado desconocido',
 };
 
@@ -651,6 +719,7 @@ export const AI_EVENT_KIND_LABEL: Record<AiStepStatus, string> = {
 
 export const AI_DETERMINISTIC_REASON_LABEL: Record<string, string> = {
   KNOWN_BENIGN_PATTERN: 'Coincide con un patrón benigno conocido',
+  IP_REPUTATION_MALICIOUS: 'IP con reputación maliciosa conocida (AbuseIPDB)',
   DUPLICATE_OF_OPEN_INCIDENT: 'Duplica un incidente que ya está abierto',
   ISOLATED_LOW_SIGNAL: 'Señal aislada de baja relevancia',
   EVIDENCE_INCOMPLETE: 'La evidencia disponible está incompleta',
@@ -1071,6 +1140,8 @@ export type AiDigestMode = (typeof AI_DIGEST_MODES)[number];
 export const AI_SETTINGS_LIMITS = {
   minHistoryMin: 3,
   minHistoryMax: 50,
+  /** Mismo tope que `ANALYST_SETTINGS_LIMITS.maxDailyCeilingMicroUsd` del backend (US$1.000). */
+  dailyCeilingMicroUsdMax: 1_000_000_000,
   hourMin: 0,
   hourMax: 23,
   instructionsMax: 1000,
@@ -1102,6 +1173,7 @@ export interface AnalystSettingsInput {
   readonly budget: {
     /** `null`: IA desactivada (solo reglas deterministas). */
     readonly dailyCeilingMicroUsd: number | null;
+    readonly overBudgetEnabled: boolean;
     readonly maxOutputTokens: number;
     readonly advancedTierEnabled: boolean;
   };
@@ -1128,6 +1200,8 @@ export interface AnalystSettingsView {
    * en este entorno y lo guardado aquí no tiene efecto hasta encenderlo. `null`: la API no lo dijo.
    */
   readonly deploymentEnabled: boolean | null;
+  /** Techo fijado por el despliegue; ausente en APIs antiguos, `null` cuando la inferencia está apagada. */
+  readonly deploymentCeilingMicroUsd?: number | null;
 }
 
 /** Lista de enums estricta: un elemento desconocido invalida la lectura completa. */
@@ -1180,6 +1254,7 @@ export function normalizeSettings(raw: unknown): AnalystSettings | null {
   const ceiling = ceilingRaw === null ? null : count(ceilingRaw);
   const maxOutputTokens = count(budget.maxOutputTokens);
   const advancedTierEnabled = flag(budget.advancedTierEnabled);
+  const overBudgetEnabled = flag(budget.overBudgetEnabled);
   const perRun = flag(reports.perRun);
   const digest = oneOf(AI_DIGEST_MODES, reports.digest);
   const digestHourLima = count(reports.digestHourLima);
@@ -1203,6 +1278,7 @@ export function normalizeSettings(raw: unknown): AnalystSettings | null {
     (ceilingRaw !== null && ceiling === null) ||
     maxOutputTokens === null ||
     advancedTierEnabled === null ||
+    overBudgetEnabled === null ||
     perRun === null ||
     digest === null ||
     digestHourLima === null ||
@@ -1227,7 +1303,7 @@ export function normalizeSettings(raw: unknown): AnalystSettings | null {
     escalation: { minConfidence, priorities: escalationPriorities },
     closeBenign: { maxPriority, minHistory },
     review: { notifyPriorities, notifyOnStatuses },
-    budget: { dailyCeilingMicroUsd: ceiling, maxOutputTokens, advancedTierEnabled },
+    budget: { dailyCeilingMicroUsd: ceiling, overBudgetEnabled, maxOutputTokens, advancedTierEnabled },
     reports: { perRun, digest, digestHourLima },
     instructions: value.instructions,
   };
@@ -1240,7 +1316,19 @@ export function normalizeSettingsView(raw: unknown): AnalystSettingsView | null 
   // Sin `canConfigure: true` explícito el formulario queda en solo lectura.
   const deploymentEnabled =
     typeof value.deploymentEnabled === 'boolean' ? value.deploymentEnabled : null;
-  return { settings, canConfigure: value.canConfigure === true, deploymentEnabled };
+  const rawCeiling = value.deploymentCeilingMicroUsd;
+  const deploymentCeilingMicroUsd =
+    rawCeiling === null
+      ? null
+      : typeof rawCeiling === 'number' && Number.isSafeInteger(rawCeiling) && rawCeiling >= 0
+        ? rawCeiling
+        : undefined;
+  return {
+    settings,
+    canConfigure: value.canConfigure === true,
+    deploymentEnabled,
+    ...(deploymentCeilingMicroUsd !== undefined ? { deploymentCeilingMicroUsd } : {}),
+  };
 }
 
 /** Texto en US$ («1,50» o «1.50») → micro-USD; `null` si no es un monto válido y positivo. */
@@ -1277,6 +1365,7 @@ export interface AiSettingsDraft {
   readonly notifyOnStatuses: readonly AiReviewStatus[];
   /** `false` ⇒ `dailyCeilingMicroUsd: null` (IA desactivada). */
   readonly inferenceOn: boolean;
+  readonly overBudgetEnabled: boolean;
   readonly dailyCeilingUsd: string;
   readonly maxOutputTokens: string;
   readonly advancedTierEnabled: boolean;
@@ -1286,8 +1375,22 @@ export interface AiSettingsDraft {
   readonly instructions: string;
 }
 
-export function draftFromSettings(settings: AnalystSettingsInput): AiSettingsDraft {
-  const ceiling = settings.budget.dailyCeilingMicroUsd;
+export function draftFromSettings(
+  settings: AnalystSettingsInput,
+  deploymentCeilingMicroUsd?: number | null,
+): AiSettingsDraft {
+  const storedCeiling = settings.budget.dailyCeilingMicroUsd;
+  const inferenceDisabledByDeployment =
+    deploymentCeilingMicroUsd === null || deploymentCeilingMicroUsd === 0;
+  const maximum =
+    deploymentCeilingMicroUsd === undefined
+      ? AI_SETTINGS_LIMITS.dailyCeilingMicroUsdMax
+      : Math.min(AI_SETTINGS_LIMITS.dailyCeilingMicroUsdMax, deploymentCeilingMicroUsd ?? 0);
+  const ceiling = inferenceDisabledByDeployment
+    ? null
+    : storedCeiling === null || storedCeiling <= 0
+      ? null
+      : Math.min(storedCeiling, maximum);
   return {
     enabled: settings.enabled,
     mode: settings.mode,
@@ -1300,8 +1403,9 @@ export function draftFromSettings(settings: AnalystSettingsInput): AiSettingsDra
     closeMinHistory: String(settings.closeBenign.minHistory),
     notifyPriorities: settings.review.notifyPriorities,
     notifyOnStatuses: settings.review.notifyOnStatuses,
-    inferenceOn: ceiling !== null,
-    dailyCeilingUsd: ceiling === null ? '' : microUsdToUsdText(ceiling),
+    inferenceOn: !inferenceDisabledByDeployment && ceiling !== null,
+    overBudgetEnabled: settings.budget.overBudgetEnabled,
+    dailyCeilingUsd: ceiling === null || inferenceDisabledByDeployment ? '' : microUsdToUsdText(ceiling),
     maxOutputTokens: String(settings.budget.maxOutputTokens),
     advancedTierEnabled: settings.budget.advancedTierEnabled,
     reportsPerRun: settings.reports.perRun,
@@ -1326,7 +1430,10 @@ export interface AiSettingsParse {
 }
 
 /** Valida el borrador con los mismos límites que el backend y arma el cuerpo del PUT. */
-export function settingsFromDraft(draft: AiSettingsDraft): AiSettingsParse {
+export function settingsFromDraft(
+  draft: AiSettingsDraft,
+  deploymentCeilingMicroUsd?: number | null,
+): AiSettingsParse {
   const errors: Record<string, string> = {};
   const limits = AI_SETTINGS_LIMITS;
 
@@ -1349,10 +1456,25 @@ export function settingsFromDraft(draft: AiSettingsDraft): AiSettingsParse {
     errors['closeBenign.minHistory'] =
       `Escribe un número entero entre ${limits.minHistoryMin} y ${limits.minHistoryMax}.`;
   }
-  const ceiling = draft.inferenceOn ? usdTextToMicroUsd(draft.dailyCeilingUsd) : null;
-  if (draft.inferenceOn && ceiling === null) {
+  // Con API antigua (undefined) sigue aplicándose el tope fijo. Si el despliegue declara `null`,
+  // la inferencia no está disponible: se persiste sin techo para permitir guardar otros campos.
+  const inferenceUnavailable = deploymentCeilingMicroUsd === null || deploymentCeilingMicroUsd === 0;
+  const ceiling = draft.inferenceOn && !inferenceUnavailable
+    ? usdTextToMicroUsd(draft.dailyCeilingUsd)
+    : null;
+  if (draft.inferenceOn && !inferenceUnavailable && ceiling === null) {
     errors['budget.dailyCeilingMicroUsd'] =
       'Escribe un monto en US$ mayor que cero, por ejemplo 2,50. Para no usar IA, desactívala.';
+  }
+  if (ceiling !== null && ceiling > limits.dailyCeilingMicroUsdMax) {
+    errors['budget.dailyCeilingMicroUsd'] = 'El máximo permitido por el sistema es US$1.000 al día.';
+  } else if (
+    ceiling !== null &&
+    deploymentCeilingMicroUsd !== undefined &&
+    ceiling > (deploymentCeilingMicroUsd ?? 0)
+  ) {
+    errors['budget.dailyCeilingMicroUsd'] =
+      `El máximo de este despliegue es US$${microUsdToUsdText(deploymentCeilingMicroUsd ?? 0)} al día.`;
   }
   const maxOutputTokens = wholeNumber(draft.maxOutputTokens);
   if (
@@ -1402,6 +1524,7 @@ export function settingsFromDraft(draft: AiSettingsDraft): AiSettingsParse {
       },
       budget: {
         dailyCeilingMicroUsd: ceiling,
+        overBudgetEnabled: draft.overBudgetEnabled,
         maxOutputTokens,
         advancedTierEnabled: draft.advancedTierEnabled,
       },
@@ -1429,6 +1552,7 @@ export function actionApplies(mode: AiMode, action: AiSettingsAction): boolean {
 export interface AiSettingsRisk {
   readonly autonomous: boolean;
   readonly closeBenign: boolean;
+  readonly overBudget: boolean;
 }
 
 /** Cambios que exigen confirmación explícita antes de guardar. */
@@ -1436,6 +1560,7 @@ export function settingsRisk(saved: AnalystSettingsInput, draft: AiSettingsDraft
   return {
     autonomous: draft.mode === 'autonomous' && saved.mode !== 'autonomous',
     closeBenign: draft.actions.closeBenign && !saved.actions.closeBenign,
+    overBudget: draft.overBudgetEnabled && !saved.budget.overBudgetEnabled,
   };
 }
 

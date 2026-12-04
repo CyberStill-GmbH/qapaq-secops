@@ -103,7 +103,7 @@ lectura:
 | Módulo | Uso |
 | --- | --- |
 | Discover | Búsqueda libre en `wazuh-alerts-*` |
-| Dashboards | Paneles QAPAQ por proveedor (Microsoft 365, Bitdefender, Snyk, Cloudflare, AWS) y vistas de detección (MITRE, vulnerabilidades, identidad, integridad, caza, calidad) |
+| Dashboards | Paneles QAPAQ por proveedor (Microsoft 365, Sophos, Cato, AWS) y vistas de detección (MITRE, vulnerabilidades, identidad, integridad, caza, calidad) |
 | Vulnerabilidades | Estado por agente a partir del inventario |
 | Evaluación de configuración (SCA) | Cumplimiento CIS por agente |
 | Integridad de archivos (FIM) | Cambios en rutas vigiladas |

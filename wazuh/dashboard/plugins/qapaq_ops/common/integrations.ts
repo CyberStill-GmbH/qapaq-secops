@@ -86,6 +86,10 @@ export interface IntegrationSpec {
   readonly permissions: readonly string[];
   /** Qué hacer si está bloqueada o sin datos. */
   readonly nextSteps: readonly string[];
+  readonly flow?: {
+    readonly steps: readonly string[];
+    readonly coverageNote: string;
+  };
   readonly links: readonly IntegrationLink[];
 }
 

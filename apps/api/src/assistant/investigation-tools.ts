@@ -12,6 +12,7 @@
  * Los recorridos están acotados (páginas y tamaño de resultado) para no degradar la API.
  */
 
+import { isIP } from 'node:net';
 import type { AssistantTool, Citation, ToolInput, ToolOutcome } from '@qapaq/assistant';
 
 import { ruleForAlert, ruleView, type SocKnowledge } from './soc-knowledge.js';
@@ -33,7 +34,7 @@ const MAX_ALERT_PAGES = 5;
 const MAX_EVENT_PAGES = 3;
 const RAW_MAX_CHARS = 4_000;
 
-export const PROVIDERS = ['snyk', 'bitdefender', 'cloudflare', 'aws', 'm365', 'wazuh'] as const;
+export const PROVIDERS = ['sophos', 'cato', 'aws', 'm365', 'wazuh'] as const;
 export type Provider = (typeof PROVIDERS)[number];
 
 class InputError extends Error {}
@@ -50,9 +51,8 @@ export function limaLabel(iso: unknown): string | null {
 /** Proveedor de origen según el prefijo «QAPAQ <Fuente>:» del título (o palabras clave). */
 export function providerOf(title: unknown): Provider {
   const text = typeof title === 'string' ? title.toLocaleLowerCase('es') : '';
-  if (text.includes('snyk')) return 'snyk';
-  if (text.includes('bitdefender') || text.includes('gravityzone')) return 'bitdefender';
-  if (text.includes('cloudflare')) return 'cloudflare';
+  if (text.includes('sophos')) return 'sophos';
+  if (/cato/u.test(text)) return 'cato';
   if (/\baws\b|cloudtrail|guardduty|\biam\b/u.test(text)) return 'aws';
   if (/\bm365\b|office 365|office365|\bentra\b|exchange|sharepoint/u.test(text)) return 'm365';
   return 'wazuh';
@@ -340,7 +340,7 @@ export function buildInvestigationTools(
       name: 'find_alerts',
       label: 'Buscando alertas',
       description:
-        'Busca alertas del SOC combinando filtros que la consola no ofrece juntos: proveedor de origen, entidad (IP, usuario/UPN, host o referencia ent_…), rango de tiempo, prioridad, estado y texto. Devuelve conteos por prioridad, proveedor y estado, y hasta `limit` alertas compactas (id, título, prioridad, estado, hora Lima/UTC, entidades, regla y MITRE si se conoce). Úsala para colas («P1 abiertas»), panoramas por proveedor («alertas de Snyk de la semana»), resúmenes semanales y para saber qué alertas tocan una entidad. Recorre como máximo 1000 alertas recientes; si `complete` es false, acota con fechas. `provider=wazuh` son las detecciones propias de Wazuh (Linux, Windows, AD, FIM); `m365` hoy no tiene datos (fuente bloqueada).',
+        'Busca alertas del SOC combinando filtros que la consola no ofrece juntos: proveedor de origen, entidad (IP, usuario/UPN, host o referencia ent_…), rango de tiempo, prioridad, estado y texto. Devuelve conteos por prioridad, proveedor y estado, y hasta `limit` alertas compactas (id, título, prioridad, estado, hora Lima/UTC, entidades, regla y MITRE si se conoce). Úsala para colas («P1 abiertas»), panoramas por proveedor («alertas de Sophos de la semana»), resúmenes semanales y para saber qué alertas tocan una entidad. Recorre como máximo 1000 alertas recientes; si `complete` es false, acota con fechas. `provider=wazuh` son las detecciones propias de Wazuh (Linux, Windows, AD, FIM); `m365` hoy no tiene datos (fuente bloqueada).',
       inputSchema: {
         type: 'object',
         additionalProperties: false,
@@ -507,7 +507,7 @@ export function buildInvestigationTools(
       name: 'entity_activity',
       label: 'Investigando la entidad',
       description:
-        'Actividad de UNA entidad (IP, usuario/UPN, host o referencia ent_…): alertas que la involucran en la ventana (por defecto 7 días) y, si el rol tiene events.read, eventos de Wazuh donde aparece (ventana de eventos por defecto 24 h, máximo 31 días) con conteos por categoría, resultado y regla, primera y última vez vista. Úsala para «¿qué más hizo esta IP/usuario?», alertas relacionadas y alcance de un incidente.',
+        'Actividad de UNA entidad (IP, usuario/UPN, host o referencia ent_…): alertas relacionadas y eventos de Wazuh en la ventana (por defecto 24 h, máximo 31 días). Para IP, solicita al Indexer una agregación por regla, categoría y host sin enviar filas al modelo; para otras entidades devuelve una muestra acotada e indica si quedó incompleta. Úsala para «¿qué más hizo esta IP/usuario?» y alcance de un incidente.',
       inputSchema: {
         type: 'object',
         additionalProperties: false,
@@ -537,7 +537,44 @@ export function buildInvestigationTools(
         if (!isScan(scan)) return failure(scan);
         const alerts = scan.matched;
         let events: unknown = { note: 'Tu rol no tiene events.read: no se consultaron eventos.' };
-        if (canEvents && input['includeEvents'] !== false) {
+        if (canEvents && input['includeEvents'] !== false && isIP(entity) !== 0) {
+          const eventsFrom = new Date(
+            Math.max(fromInput?.getTime() ?? to.getTime() - DAY, to.getTime() - 31 * DAY),
+          );
+          const response = await get(
+            `/api/events/ip-summary?${new URLSearchParams({
+              ip: entity,
+              from: eventsFrom.toISOString(),
+              to: to.toISOString(),
+            }).toString()}`,
+          );
+          const body = response.body as Row | null;
+          const summary = body?.['summary'] as Row | undefined;
+          events =
+            response.status === 200 && body?.['status'] === 'ok' && summary
+              ? {
+                  window: {
+                    fromLima: limaLabel(eventsFrom.toISOString()),
+                    toLima: limaLabel(to.toISOString()),
+                  },
+                  aggregation: 'OpenSearch; conteo en origen, sin enviar filas al modelo',
+                  total: summary['total'],
+                  totalIsExact: summary['totalIsExact'],
+                  firstSeenLima: limaLabel(summary['firstSeenAt']),
+                  lastSeenLima: limaLabel(summary['lastSeenAt']),
+                  byRule: summary['byRule'],
+                  byCategory: summary['byCategory'],
+                  byHost: summary['byHost'],
+                  byAction: summary['byAction'],
+                  byCountry: summary['byCountry'],
+                  byPath: summary['byPath'],
+                }
+              : body?.['status'] === 'disabled'
+                ? { note: 'El análisis agregado por IP no está disponible en este despliegue.' }
+                : {
+                    note: 'No se pudo completar el análisis agregado por IP; no se estimaron resultados.',
+                  };
+        } else if (canEvents && input['includeEvents'] !== false) {
           const eventsFrom = new Date(
             Math.max(fromInput?.getTime() ?? to.getTime() - DAY, to.getTime() - 31 * DAY),
           );
@@ -693,9 +730,19 @@ export function buildInvestigationTools(
         const alertIds = candidates.flatMap((candidate) =>
           Array.isArray(candidate['qapaqAlertIds']) ? (candidate['qapaqAlertIds'] as string[]) : [],
         );
+        const shadow = Array.isArray(data['shadowCandidates']) ? data['shadowCandidates'] : [];
         return {
           ok: true,
-          data: withLima({ available: true, ...data }),
+          data: withLima({
+            available: true,
+            ...data,
+            ...(shadow.length > 0
+              ? {
+                  shadowNote:
+                    'shadowCandidates son reglas en evaluación (modo sombra): no se emitieron como alertas ni son hallazgos. No los presentes como detección confirmada; menciónalos solo como contexto en evaluación.',
+                }
+              : {}),
+          }),
           ...(alertIds.length > 0
             ? {
                 citations: alertIds.slice(0, 10).map((id) => ({

@@ -65,9 +65,13 @@ function RespondView({ api, basePath }: { api: QapaqApiClient; basePath: string 
 
   if (state === 'forbidden') {
     return (
-      <div className="ankayNotice" role="status">
-        <h2>Ankay</h2>
-        <p>Tu rol no incluye la respuesta a incidentes. Pide acceso a tu Líder SOC.</p>
+      <div className="ankayNotice" role="status" lang="es-PE">
+        <h2>Respuesta automática (SOAR)</h2>
+        <p>
+          Ankay requiere un rol con gestión de incidentes, y el tuyo no la incluye. Revisa tu
+          rol en <a href={`${basePath}/app/qapaq-session`}>Mi sesión</a> y pide el cambio a tu Líder
+          SOC.
+        </p>
       </div>
     );
   }
@@ -88,7 +92,10 @@ function RespondView({ api, basePath }: { api: QapaqApiClient; basePath: string 
       {state === 'unavailable' && (
         <div className="ankayNotice" role="alert">
           <h2>Ankay no está disponible</h2>
-          <p>El servicio no respondió. Puedes reintentar o abrirlo en una pestaña aparte.</p>
+          <p>
+            El servicio no respondió. Reintenta o ábrelo en una pestaña aparte; si sigue sin
+            cargar, avisa a plataforma.
+          </p>
           <p>
             <button type="button" className="ankayRetry" onClick={() => setAttempt((n) => n + 1)}>
               Reintentar

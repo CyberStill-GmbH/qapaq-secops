@@ -212,6 +212,50 @@ export async function pollOnce({ sqs, sink, dedupe, queue, signal, now = () => D
   return { received: messages.length, ...result.stats };
 }
 
+// ------------------------------------------------------------------ latido de salud
+
+export const HEARTBEAT_VERSION = '2026.12.04';
+
+/**
+ * Latido periódico del poller (docs/20 «Salud por fuente»): mismo esquema que
+ * `wazuh/provider-ingestion/common/qapaq_collector.heartbeat_event`, en el mismo JSONL que los
+ * eventos, así su llegada prueba poller → logcollector → analysisd → indexer aunque AWS no haya
+ * enviado nada. `auth` es `ok` si algún ReceiveMessage firmado respondió en el tramo y `error` si
+ * todos fallaron. Sin URL de la cola, credenciales ni cuerpos.
+ */
+export function heartbeatRecord(totals, previous, { startedAt, now, runId }) {
+  const items = totals.records - (previous?.records ?? 0);
+  const polls = totals.polls - (previous?.polls ?? 0);
+  const errors = totals.errors - (previous?.errors ?? 0);
+  const outcome = polls > 0 ? 'ok' : errors > 0 ? 'error' : 'ok';
+  return {
+    qapaq: {
+      vendor: 'aws',
+      source: 'eventbridge',
+      event_type: 'source_heartbeat',
+      collected_at: now,
+      heartbeat: {
+        schema: 1,
+        source_id: 'aws',
+        run_id: runId,
+        started_at: startedAt,
+        finished_at: now,
+        outcome,
+        auth: polls > 0 ? 'ok' : errors > 0 ? 'error' : 'unknown',
+        http_status_class: 'none',
+        items_fetched: Math.max(0, items),
+        cursor_advanced: items > 0,
+        collector_version: HEARTBEAT_VERSION,
+        polls,
+        poll_errors: errors,
+        ...(totals.lastMessageAt ? { last_message_at: totals.lastMessageAt } : {}),
+      },
+    },
+  };
+}
+
+const runIdOf = (now) => `aws-${now.replace(/[-:]/g, '').slice(0, 15)}Z-${crypto.randomBytes(3).toString('hex')}`;
+
 // ------------------------------------------------------------------ arranque
 
 const sleep = (ms, signal) =>
@@ -223,7 +267,7 @@ const sleep = (ms, signal) =>
     });
   });
 
-export async function run({ sqs, sink, dedupe, queue, heartbeat, signal }) {
+export async function run({ sqs, sink, dedupe, queue, heartbeat, signal, heartbeatMs = 300000, now = () => Date.now() }) {
   try {
     const attrs = await sqs('GetQueueAttributes', { AttributeNames: ['ApproximateNumberOfMessages', 'ApproximateNumberOfMessagesNotVisible'] });
     log('info', 'cola accesible', { queue: queue.name, region: queue.region, ...attrs.Attributes });
@@ -231,13 +275,37 @@ export async function run({ sqs, sink, dedupe, queue, heartbeat, signal }) {
     log('warn', 'GetQueueAttributes falló (se reintenta en el bucle)', { error: err.message });
   }
   let backoff = 1000;
+  const totals = { polls: 0, errors: 0, records: 0, lastMessageAt: null };
+  let previous = { ...totals };
+  let startedAt = new Date(now()).toISOString();
+  let nextBeat = now() + heartbeatMs;
+  const beat = () => {
+    if (now() < nextBeat) return;
+    const at = new Date(now()).toISOString();
+    try {
+      sink.write([heartbeatRecord(totals, previous, { startedAt, now: at, runId: runIdOf(at) })]);
+      previous = { ...totals };
+      startedAt = at;
+    } catch (err) {
+      log('error', 'no se pudo escribir el latido', { error: err.message });
+    }
+    nextBeat = now() + heartbeatMs;
+  };
   while (!signal.aborted) {
     try {
-      await pollOnce({ sqs, sink, dedupe, queue, signal });
+      const result = await pollOnce({ sqs, sink, dedupe, queue, signal });
+      totals.polls += 1;
+      if (result.records) {
+        totals.records += result.records;
+        totals.lastMessageAt = new Date(now()).toISOString();
+      }
       backoff = 1000;
       if (heartbeat) fs.writeFileSync(heartbeat, new Date().toISOString());
+      beat();
     } catch (err) {
       if (signal.aborted) break;
+      totals.errors += 1;
+      beat();
       log('error', 'error de sondeo', { error: err.message, retry_ms: backoff });
       await sleep(backoff, signal);
       backoff = Math.min(backoff * 2, 60000);
@@ -255,7 +323,16 @@ function main() {
   const ctrl = new AbortController();
   for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => ctrl.abort());
   log('info', 'iniciando long polling', { queue: queue.name, region: queue.region });
-  run({ sqs, sink, dedupe: new Dedupe(), queue, heartbeat: process.env.QAPAQ_HEARTBEAT_FILE ?? '/tmp/aws-events.heartbeat', signal: ctrl.signal })
+  const heartbeatMs = Math.max(60, Number(process.env.QAPAQ_AWS_HEARTBEAT_SECONDS ?? 300)) * 1000;
+  run({
+    sqs,
+    sink,
+    dedupe: new Dedupe(),
+    queue,
+    heartbeat: process.env.QAPAQ_HEARTBEAT_FILE ?? '/tmp/aws-events.heartbeat',
+    heartbeatMs,
+    signal: ctrl.signal,
+  })
     .then(() => process.exit(0))
     .catch((err) => {
       log('error', 'fin inesperado', { error: err.message });

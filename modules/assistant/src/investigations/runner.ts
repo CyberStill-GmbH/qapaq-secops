@@ -56,6 +56,7 @@ import {
 import { estimateMicroUsd, worstCaseMicroUsd, type RateCard } from './rate-card.js';
 import { buildRunReport } from './reports.js';
 import {
+  ADMIN_OVER_BUDGET_ALLOWANCE_MICRO_USD,
   DEFAULT_ANALYST_SETTINGS,
   type AnalystSettings,
   type AnalystSettingsStore,
@@ -496,15 +497,29 @@ export class InvestigationRunner {
       : undefined;
     context.settings = settings;
     const base = this.options.limits;
+    const explicitBudgetOverride =
+      job.trigger === 'user' &&
+      job.source === 'manual' &&
+      job.initiatedBy !== null &&
+      job.idempotencyKey.startsWith('manual:budget-override:') &&
+      settings?.enabled === true &&
+      settings.budget.dailyCeilingMicroUsd !== null &&
+      base.dailyCeilingMicroUsd !== null;
     const limits: InvestigationRunnerLimits = settings
       ? {
           ...base,
-          dailyCeilingMicroUsd:
-            !settings.enabled || settings.budget.dailyCeilingMicroUsd === null
-              ? null
-              : base.dailyCeilingMicroUsd === null
+          dailyCeilingMicroUsd: (() => {
+            if (!settings.enabled || settings.budget.dailyCeilingMicroUsd === null) return null;
+            // A manual, administrator-requested budget override runs without the daily ceiling.
+            if (explicitBudgetOverride) return null;
+            const standard =
+              base.dailyCeilingMicroUsd === null
                 ? settings.budget.dailyCeilingMicroUsd
-                : Math.min(base.dailyCeilingMicroUsd, settings.budget.dailyCeilingMicroUsd),
+                : Math.min(base.dailyCeilingMicroUsd, settings.budget.dailyCeilingMicroUsd);
+            return settings.budget.overBudgetEnabled
+              ? standard + ADMIN_OVER_BUDGET_ALLOWANCE_MICRO_USD
+              : standard;
+          })(),
           maxOutputTokens: Math.min(base.maxOutputTokens, settings.budget.maxOutputTokens),
         }
       : base;
@@ -565,6 +580,7 @@ export class InvestigationRunner {
     context.bundle = bundle;
     const fingerprint = fingerprintOf(job.tenantId, job.alertIds, bundle.watermark, POLICY_VERSION);
     let evidence: InvestigationEvidenceSummary = {
+      ...(bundle.candidate ? { candidateId: bundle.candidate.id } : {}),
       alertCount: bundle.alerts.length,
       relatedAlertCount: bundle.relatedAlerts.length,
       eventCount: bundle.events.length,
@@ -577,6 +593,9 @@ export class InvestigationRunner {
       fingerprint,
       estimatedInputTokens: null,
       packTruncated: false,
+      ...(bundle.context?.ipReputation && bundle.context.ipReputation.length > 0
+        ? { ipReputation: bundle.context.ipReputation.slice(0, 5) }
+        : {}),
     };
     await this.note(context, 'fetching_evidence', 'completed', {
       alerts: evidence.alertCount,
@@ -642,7 +661,7 @@ export class InvestigationRunner {
     // ── 3. Modelo (una sola llamada) ─────────────────────────────────────────────────────────
     const skip = async (reason: string): Promise<void> =>
       this.note(context, 'model', 'skipped', { reason });
-    if (limits.dailyCeilingMicroUsd === null) {
+    if (limits.dailyCeilingMicroUsd === null && !explicitBudgetOverride) {
       const reason = settings && !settings.enabled ? 'ANALYST_DISABLED' : 'INFERENCE_DISABLED';
       await skip(reason);
       return fallback(reason);
@@ -688,10 +707,14 @@ export class InvestigationRunner {
         (prior.status === 'completed' || prior.status === 'partial');
       await skip(reusable ? 'REUSED_PRIOR_RESULT' : 'PRIOR_INFERENCE_SETTLED');
       if (!reusable || !prior.result) return fallback('PRIOR_INFERENCE_SETTLED');
+      // Sampling the pack for the model is not missing evidence (EVIDENCE_SAMPLED_FOR_MODEL, 2026-11-15).
+      const partial = decision.partial || prior.status === 'partial';
       return this.finish(context, {
-        status: decision.partial ? 'partial' : 'completed',
+        status: partial ? 'partial' : 'completed',
         result: {
           ...prior.result,
+          verdict: partial ? 'inconclusive' : prior.result.verdict,
+          confidence: partial ? 'low' : prior.result.confidence,
           deterministic: { reasons: [...decision.reasons, 'REUSED_PRIOR_RESULT'] },
         },
         inference: 'none',

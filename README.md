@@ -10,8 +10,9 @@ respuesta gobernada de **Ankay** y al asistente **Qapaqzito**.
 
 - **En producción de demo:** `https://dev.security.qapaq.pe`, un nodo EC2 en la cuenta AWS de QAPAQ con
   ALB + WAF, sin recursos IAM ([arquitectura](docs/02-arquitectura.md)).
-- **Fuentes:** agentes Wazuh, Microsoft 365, Bitdefender GravityZone, Snyk, Cloudflare y la propia
-  cuenta AWS ([integraciones](docs/18-integraciones.md)).
+- **Fuentes:** agentes Wazuh (Active Directory, Windows, Linux), Microsoft 365 / Entra ID y SharePoint,
+  Sophos, Cato, AWS CloudTrail y GuardDuty, y DLP de endpoint Ferrispector/RabbitDLP
+  ([integraciones](docs/18-integraciones.md)).
 - **Detección como código** en [`detections/`](detections/README.md) ([docs/17](docs/17-ingenieria-de-deteccion.md)).
 
 ## Documentación

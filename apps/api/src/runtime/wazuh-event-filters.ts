@@ -87,7 +87,11 @@ export const WAZUH_ENTITY_FIELDS = Object.freeze({
     'data.win.eventdata.targetUserName',
     'data.win.eventdata.subjectUserName',
   ],
-  ip: ['data.srcip', 'data.dstip', 'data.office365.ClientIP'],
+  ip: [
+    'data.srcip',
+    'data.dstip',
+    'data.office365.ClientIP',
+  ],
 });
 
 const ENTITY_VALUE = /^[^\p{Cc}]+$/u;

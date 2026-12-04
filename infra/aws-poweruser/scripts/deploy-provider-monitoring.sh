@@ -22,13 +22,18 @@ EDGE_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt
 [[ -f $SRC/wazuh/provider-ingestion/third_party.py && -f $RULES ]] || { echo 'provider source or rules missing' >&2; exit 1; }
 install -d -m 0750 -o 1000 -g 1000 "$LOG_DIR"
 install -d -m 0700 "$STATE_DIR" "$BACKUP"
-for f in "$LOG_DIR/cloudflare.jsonl" "$LOG_DIR/snyk.jsonl" "$LOG_DIR/bitdefender.jsonl" "$LOG_DIR/health.jsonl"; do
+for f in "$LOG_DIR/health.jsonl"; do
   [[ -e $f ]] || install -m 0640 -o 1000 -g 1000 /dev/null "$f"
 done
 chown -R 1000:1000 "$LOG_DIR"
 chmod 0750 "$LOG_DIR"
 chmod 0640 "$LOG_DIR"/*.jsonl
-for unit in qapaq-provider-ingest@.service qapaq-provider-cloudflare.timer qapaq-provider-snyk.timer qapaq-provider-bitdefender.timer qapaq-provider-m365-health.timer; do
+# Retiro de Cloudflare, Snyk y Bitdefender (ya no monitoreados): timers y logs heredados fuera.
+for legacy in cloudflare snyk bitdefender; do
+  systemctl disable --now "qapaq-provider-$legacy.timer" 2>/dev/null || true
+  rm -f "/etc/systemd/system/qapaq-provider-$legacy.timer" "$LOG_DIR/$legacy.jsonl"
+done
+for unit in qapaq-provider-ingest@.service qapaq-provider-m365-health.timer; do
   install -m 0644 "$UNITS/$unit" "/etc/systemd/system/$unit"
 done
 docker cp "$MANAGER:/var/ossec/etc/ossec.conf" "$BACKUP/ossec.conf"
@@ -37,7 +42,7 @@ python3 - "$BACKUP/ossec.conf" <<'PY'
 import pathlib, sys, xml.etree.ElementTree as ET
 path = pathlib.Path(sys.argv[1])
 begin, end = "<!-- QAPAQ:provider-services:begin -->", "<!-- QAPAQ:provider-services:end -->"
-vendors = ("cloudflare", "snyk", "bitdefender", "health")
+vendors = ("health",)
 blocks = []
 for vendor in vendors:
     blocks.append(
@@ -71,10 +76,10 @@ COMPOSE=(docker compose --env-file "$ROOT/secrets/compose.env" -f "$WD/docker-co
 "${COMPOSE[@]}" config -q
 "${COMPOSE[@]}" up -d --no-deps --force-recreate wazuh.manager
 systemctl daemon-reload
-for timer in qapaq-provider-cloudflare.timer qapaq-provider-snyk.timer qapaq-provider-bitdefender.timer qapaq-provider-m365-health.timer; do
+for timer in qapaq-provider-m365-health.timer; do
   systemctl enable --now "$timer"
 done
-for vendor in cloudflare snyk bitdefender m365; do
+for vendor in m365; do
   if systemctl start "qapaq-provider-ingest@$vendor.service"; then
     printf '%s collector=started\n' "$vendor"
   else
@@ -82,5 +87,5 @@ for vendor in cloudflare snyk bitdefender m365; do
   fi
 done
 "${COMPOSE[@]}" ps wazuh.manager
-printf 'provider log lines: cloudflare=%s snyk=%s bitdefender=%s health=%s\n' "$(wc -l <"$LOG_DIR/cloudflare.jsonl")" "$(wc -l <"$LOG_DIR/snyk.jsonl")" "$(wc -l <"$LOG_DIR/bitdefender.jsonl")" "$(wc -l <"$LOG_DIR/health.jsonl")"
+printf 'provider log lines: health=%s\n' "$(wc -l <"$LOG_DIR/health.jsonl")"
 printf 'SOAR services were not touched.\n'

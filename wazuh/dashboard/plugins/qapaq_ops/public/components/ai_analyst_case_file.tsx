@@ -3,7 +3,7 @@
  */
 
 import React from 'react';
-import { EuiButton, EuiButtonEmpty, EuiCallOut } from '@elastic/eui';
+import { EuiButton, EuiButtonEmpty, EuiCallOut, EuiToolTip } from '@elastic/eui';
 import {
   AI_ACTION_KIND_LABEL,
   AI_ACTION_STATE_LABEL,
@@ -11,12 +11,15 @@ import {
   AI_CITATION_KIND_LABEL,
   AI_EVENT_KIND_LABEL,
   AI_INFERENCE_LABEL,
+  AI_IP_REPUTATION_BAND_LABEL,
   AI_INVOCATION_STATE_LABEL,
   AI_INVOCATION_STATE_TONE,
   AI_RUN_STATUS_LABEL,
   AI_TRIGGER_LABEL,
   AiCitation,
   AiEvidence,
+  AiIpReputation,
+  AiIpReputationBand,
   AiResult,
   AiRunAction,
   AiRunDetail,
@@ -32,7 +35,9 @@ import {
   formatCount,
   formatDuration,
   formatMicroUsd,
+  HealthTone,
   inferenceLabel,
+  ipReputationBand,
   isActive,
   isTerminal,
   NO_DATA,
@@ -94,31 +99,23 @@ export function AiRunStatusCallout({ run }: { run: AiRunDetail }) {
     );
   }
   switch (run.status) {
-    case 'requires_review':
-      return (
-        <EuiCallOut size="s" color="warning" iconType="alert" title="Requiere revisión humana">
-          <p>
-            El resultado no superó la verificación automática. Trátalo como hipótesis y contrasta
-            cada afirmación con la evidencia antes de actuar.
-          </p>
-        </EuiCallOut>
-      );
+    // «Requiere revisión» ya lo dicen «Tu revisión» y la línea de verificación de la conclusión:
+    // un tercer aviso solo repetiría lo mismo.
     case 'budget_exhausted':
       return (
         <EuiCallOut size="s" color="warning" iconType="alert" title="Presupuesto diario agotado">
           <p>
-            No se llamó al modelo porque el techo diario de inferencia ya estaba comprometido. Se
-            puede reintentar cuando haya presupuesto.
+            No se usó la IA porque ya se alcanzó el gasto máximo de IA de hoy. Puedes reintentar
+            cuando haya presupuesto (mañana o si alguien sube el techo diario).
           </p>
         </EuiCallOut>
       );
     case 'usage_unreconciled':
       return (
-        <EuiCallOut size="s" color="warning" iconType="alert" title="Uso por conciliar">
+        <EuiCallOut size="s" color="warning" iconType="alert" title="Costo pendiente de confirmar">
           <p>
-            Se envió una llamada al modelo y su consumo no se confirmó. El costo de esta
-            investigación es desconocido hasta la conciliación; la consola no la reintenta para no
-            duplicar el gasto.
+            No sabemos aún cuánto costó la llamada a la IA. No se reintenta para no cobrarla dos
+            veces.
           </p>
         </EuiCallOut>
       );
@@ -289,9 +286,60 @@ function TextList({
 
 // ------------------------------------------------------------------ Conclusión
 
+/** Largo del resumen dentro de la conclusión; el resto queda en «Explicación del analista». */
+export const CONCLUSION_SUMMARY_MAX = 320;
+/** Pasos recomendados que se ven en la conclusión. */
+export const CONCLUSION_STEPS_MAX = 3;
+
+/** Recorta en un límite de palabra; `clipped` dice si quedó texto fuera. */
+export function clipText(text: string, max: number): { text: string; clipped: boolean } {
+  const clean = text.trim();
+  if (clean.length <= max) return { text: clean, clipped: false };
+  const cut = clean.slice(0, max);
+  const space = cut.lastIndexOf(' ');
+  return { text: `${(space > max * 0.6 ? cut.slice(0, space) : cut).replace(/[\s.,;:]+$/u, '')}…`, clipped: true };
+}
+
+const PRIORITY_RANK: Readonly<Record<string, number>> = { P1: 1, P2: 2, P3: 3, P4: 4 };
+
+/** Prioridad sugerida frente a la de la alerta, en palabras. */
+export function priorityAdvice(
+  current: AiRunDetail['priority'],
+  suggested: AiResult['recommendedPriority'],
+): string | null {
+  if (!suggested) return null;
+  if (!current || !(current in PRIORITY_RANK)) return `Sugiere ${suggested}`;
+  if (current === suggested) return `Mantener en ${suggested}`;
+  return PRIORITY_RANK[suggested] < PRIORITY_RANK[current]
+    ? `Sugiere subir a ${suggested}`
+    : `Sugiere bajar a ${suggested}`;
+}
+
+/** Qué significa cada nivel de confianza (ayuda breve junto al medidor). */
+export const CONFIDENCE_HELP: Readonly<Record<string, string>> = {
+  high: 'Alta: hechos con cita y sin vacíos relevantes.',
+  medium: 'Media: la evidencia apunta en esa dirección, pero hay algo sin confirmar.',
+  low: 'Baja: poca evidencia o vacíos importantes; tómala como una pista.',
+  unknown: 'El servicio no informó un nivel de confianza reconocible.',
+};
+
+function gapCountText(count: number): string {
+  return count === 1 ? 'Falta verificar 1 punto' : `Falta verificar ${formatCount(count)} puntos`;
+}
+
+function jumpTo(id: string) {
+  return (event: React.MouseEvent<HTMLAnchorElement>) => {
+    const target = document.getElementById(id);
+    if (!target) return;
+    event.preventDefault();
+    target.scrollIntoView({ block: 'start' });
+    if (target.hasAttribute('tabindex')) target.focus({ preventScroll: true });
+  };
+}
+
 /**
- * Lo primero del expediente: veredicto, confianza y prioridad sugerida, grandes y juntos.
- * Sin resultado dice por qué (en curso o terminó sin conclusión).
+ * Lo primero del expediente, al estilo de un copiloto de SOC: qué concluyó (veredicto, confianza,
+ * resumen), qué recomienda (primeros pasos) y qué falta verificar. Sin resultado dice por qué.
  */
 export function AiConclusion({ run }: { run: AiRunDetail }) {
   const result = run.result;
@@ -301,9 +349,10 @@ export function AiConclusion({ run }: { run: AiRunDetail }) {
     return (
       <section className="qapaqAiConclusion" data-tone="neutral" aria-labelledby="qapaqAiConclusion">
         <h3 id="qapaqAiConclusion" className="qapaqAiConclusion__eyebrow" tabIndex={-1}>
-          Conclusión del analista
+          Conclusión del Analista IA
         </h3>
-        <p className="qapaqAiConclusion__empty">
+        {/* Región de estado breve: solo cambia cuando cambia la etapa (no cada segundo). */}
+        <p className="qapaqAiConclusion__empty" role={active ? 'status' : undefined}>
           {active
             ? `Aún no hay conclusión: la investigación sigue en curso${
                 stage ? ` (${stage.toLowerCase()})` : ''
@@ -314,6 +363,11 @@ export function AiConclusion({ run }: { run: AiRunDetail }) {
     );
   }
   const alertChanged = changedAlert(run.actions);
+  const summary = clipText(result.summary, CONCLUSION_SUMMARY_MAX);
+  const steps = result.nextSteps.slice(0, CONCLUSION_STEPS_MAX);
+  const moreSteps = result.nextSteps.length - steps.length;
+  const advice = priorityAdvice(run.priority, result.recommendedPriority);
+  const confidenceKey = result.confidence ?? 'unknown';
   return (
     <section
       className="qapaqAiConclusion"
@@ -321,8 +375,15 @@ export function AiConclusion({ run }: { run: AiRunDetail }) {
       aria-labelledby="qapaqAiConclusion"
     >
       <h3 id="qapaqAiConclusion" className="qapaqAiConclusion__eyebrow" tabIndex={-1}>
-        Conclusión del analista{run.status === 'partial' ? ' (resultado parcial)' : ''}
+        Conclusión del Analista IA{run.status === 'partial' ? ' (resultado parcial)' : ''}
       </h3>
+      {active && (
+        <p className="qapaqAiSrOnly" role="status">
+          {`La investigación sigue en curso${
+            stageLabel(run.stage) ? `: ${stageLabel(run.stage)!.toLowerCase()}` : ''
+          }.`}
+        </p>
+      )}
       <div className="qapaqAiConclusion__grid">
         <div className="qapaqAiConclusion__verdict">
           <VerdictBadge verdict={result.verdict} size="l" />
@@ -331,39 +392,90 @@ export function AiConclusion({ run }: { run: AiRunDetail }) {
           <div>
             <dt>Confianza</dt>
             <dd>
-              <ConfidenceMeter confidence={result.confidence} />
+              <EuiToolTip content={CONFIDENCE_HELP[confidenceKey] ?? CONFIDENCE_HELP.unknown}>
+                <span tabIndex={0} className="qapaqAiConclusion__help">
+                  <ConfidenceMeter confidence={result.confidence} short />
+                </span>
+              </EuiToolTip>
             </dd>
           </div>
           <div>
-            <dt>Prioridad sugerida</dt>
+            <dt>Prioridad</dt>
             <dd>
-              {result.recommendedPriority ? (
-                <PriorityMark priority={result.recommendedPriority} />
+              {advice ? (
+                <span className="qapaqAiConclusion__priority">
+                  {result.recommendedPriority && <PriorityMark priority={result.recommendedPriority} />}
+                  <span>{advice}</span>
+                </span>
               ) : (
                 <span className="qapaqMuted">Sin sugerencia</span>
               )}
             </dd>
           </div>
           <div>
-            <dt>Verificación</dt>
-            <dd>
-              {result.verified ? (
-                <HealthMark tone="ok" label="Citas verificadas" />
-              ) : (
-                <HealthMark tone="warn" label="Sin verificar" />
-              )}
-            </dd>
-          </div>
-          <div>
-            <dt>Análisis</dt>
+            <dt>Uso de IA</dt>
             <dd>
               <span className="qapaqAi__tier" data-tier={run.inference ?? 'unknown'}>
-                {run.inference === 'none' ? AI_INFERENCE_LABEL.none : `IA: ${inferenceLabel(run.inference).toLowerCase()}`}
+                {run.inference === 'none'
+                  ? `${AI_INFERENCE_LABEL.none} · sin costo`
+                  : `${inferenceLabel(run.inference)} · ${runCostText(run)}`}
               </span>
             </dd>
           </div>
         </dl>
       </div>
+      <p className="qapaqAiConclusion__verification" data-verified={result.verified ? 'true' : 'false'}>
+        {result.verified ? (
+          <HealthMark tone="ok" label="Citas verificadas contra la evidencia" />
+        ) : (
+          <HealthMark
+            tone="warn"
+            label="Sin verificar: las afirmaciones no se pudieron comprobar contra la evidencia citada. Trátala como hipótesis."
+          />
+        )}
+      </p>
+      {summary.text ? (
+        <DataZone className="qapaqProse qapaqAiConclusion__summary">
+          {summary.text}
+          {summary.clipped && (
+            <>
+              {' '}
+              <a href="#qapaqAiSummary" onClick={jumpTo('qapaqAiSummary')}>
+                Leer la explicación completa
+              </a>
+            </>
+          )}
+        </DataZone>
+      ) : (
+        <p className="qapaqMuted">El analista no dejó un resumen.</p>
+      )}
+      <div className="qapaqAiConclusion__next">
+        <h4 className="qapaqAiConclusion__subhead">Qué recomienda</h4>
+        {steps.length === 0 ? (
+          <p className="qapaqMuted">No sugirió pasos concretos.</p>
+        ) : (
+          <ol className="qapaqAiConclusion__steps">
+            {steps.map((step, index) => (
+              <li key={index}>
+                <DataZone className="qapaqProse">{step}</DataZone>
+              </li>
+            ))}
+          </ol>
+        )}
+        {moreSteps > 0 && (
+          <a href="#qapaqAiNextSteps" onClick={jumpTo('qapaqAiNextSteps')}>
+            {moreSteps === 1 ? 'Ver 1 paso más' : `Ver ${formatCount(moreSteps)} pasos más`}
+          </a>
+        )}
+      </div>
+      {result.gaps.length > 0 && (
+        <p className="qapaqAiConclusion__gaps">
+          <HealthMark tone="warn" label={gapCountText(result.gaps.length)} />{' '}
+          <a href="#qapaqAiGaps" onClick={jumpTo('qapaqAiGaps')}>
+            Ver qué falta
+          </a>
+        </p>
+      )}
       <p className="qapaqAiConclusion__note">
         {alertChanged
           ? 'El analista actuó sobre esta alerta según la configuración vigente; el detalle está en «Acciones del analista». La prioridad sugerida es solo una recomendación.'
@@ -386,34 +498,9 @@ export function AiResultView({
   /** Se conserva por compatibilidad: la nota de cambio vive ahora en la conclusión. */
   alertChanged?: boolean;
 }) {
+  const summary = clipText(result.summary, CONCLUSION_SUMMARY_MAX);
   return (
     <>
-      {!result.verified && (
-        <EuiCallOut
-          size="s"
-          color="warning"
-          iconType="alert"
-          title="Sin citas verificadas: requiere revisión humana"
-        >
-          <p>Las afirmaciones no se pudieron comprobar contra la evidencia citada.</p>
-        </EuiCallOut>
-      )}
-      <Section id="qapaqAiSummary" title={partial ? 'Resumen (resultado parcial)' : 'Resumen'}>
-        <DataZone className="qapaqProse qapaqAiSummary">
-          {result.summary || <span className="qapaqMuted">Sin resumen.</span>}
-        </DataZone>
-      </Section>
-      {result.deterministicReasons.length > 0 && (
-        <Section id="qapaqAiDeterministic" title="Por qué decidió así">
-          <ul className="qapaqAiReasons">
-            {result.deterministicReasons.map((code) => (
-              <li key={code}>
-                <ReasonTag code={code} />
-              </li>
-            ))}
-          </ul>
-        </Section>
-      )}
       <Section
         id="qapaqAiFacts"
         title="Hechos observados"
@@ -430,15 +517,32 @@ export function AiResultView({
             variant="fact"
           />
         )}
+        {result.citations.length > 0 && (
+          <div className="qapaqAiCitations">
+            <p className="qapaqAi__subhead">
+              Evidencia citada{' '}
+              <span className="qapaqAiSection__count qapaqTabular">{result.citations.length}</span>
+            </p>
+            <span className="qapaqChips">
+              {result.citations.map((citation) => (
+                <CitationChip
+                  key={`${citation.kind}:${citation.id}`}
+                  citation={citation}
+                  basePath={basePath}
+                />
+              ))}
+            </span>
+          </div>
+        )}
       </Section>
       <Section
         id="qapaqAiInferences"
-        title="Inferencias"
+        title="Hipótesis"
         count={result.inferences.length}
-        hint="Hipótesis del analista a partir de los hechos: contrástalas antes de actuar."
+        hint="Lo que el analista deduce a partir de los hechos: contrástalo antes de actuar."
       >
         {result.inferences.length === 0 ? (
-          <p className="qapaqMuted">No se registraron inferencias.</p>
+          <p className="qapaqMuted">No se registraron hipótesis.</p>
         ) : (
           <Statements
             items={result.inferences}
@@ -460,24 +564,28 @@ export function AiResultView({
           <TextList items={result.gaps} variant="gap" />
         )}
       </Section>
-      <Section id="qapaqAiNextSteps" title="Siguientes pasos" count={result.nextSteps.length}>
-        {result.nextSteps.length === 0 ? (
-          <p className="qapaqMuted">No se sugirieron pasos.</p>
-        ) : (
+      {result.nextSteps.length > CONCLUSION_STEPS_MAX && (
+        <Section id="qapaqAiNextSteps" title="Siguientes pasos" count={result.nextSteps.length}>
           <TextList items={result.nextSteps} variant="step" ordered />
-        )}
-      </Section>
-      {result.citations.length > 0 && (
-        <Section id="qapaqAiCitations" title="Evidencia citada" count={result.citations.length}>
-          <span className="qapaqChips">
-            {result.citations.map((citation) => (
-              <CitationChip
-                key={`${citation.kind}:${citation.id}`}
-                citation={citation}
-                basePath={basePath}
-              />
+        </Section>
+      )}
+      {summary.clipped && (
+        <Section
+          id="qapaqAiSummary"
+          title={partial ? 'Explicación del analista (resultado parcial)' : 'Explicación del analista'}
+        >
+          <DataZone className="qapaqProse qapaqAiSummary">{result.summary}</DataZone>
+        </Section>
+      )}
+      {result.deterministicReasons.length > 0 && (
+        <Section id="qapaqAiDeterministic" title="Por qué decidió así">
+          <ul className="qapaqAiReasons">
+            {result.deterministicReasons.map((code) => (
+              <li key={code}>
+                <ReasonTag code={code} />
+              </li>
             ))}
-          </span>
+          </ul>
         </Section>
       )}
     </>
@@ -604,6 +712,24 @@ export function AiRunActions({
 
 // ------------------------------------------------------------------ Progreso
 
+const CLOCK = new Intl.DateTimeFormat('es-PE', {
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+});
+
+/** Hora absoluta (HH:MM:SS): no cambia cada segundo como «hace 12 s». */
+function ClockTime({ iso }: { iso: string | null }) {
+  if (!iso) return <span className="qapaqMuted">{NO_DATA}</span>;
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return <span className="qapaqMuted">{NO_DATA}</span>;
+  return (
+    <time dateTime={iso} className="qapaqTabular" data-qapaq-no-translate="">
+      {CLOCK.format(date)}
+    </time>
+  );
+}
+
 export function AiProgress({ run, now }: { run: AiRunDetail; now: number }) {
   const active = isActive(run.status);
   const steps = buildProgressTimeline(run.events, active);
@@ -623,12 +749,8 @@ export function AiProgress({ run, now }: { run: AiRunDetail; now: number }) {
         </>
       }
     >
-      <div
-        role="log"
-        aria-live="polite"
-        aria-relevant="additions text"
-        aria-label="Etapas registradas por el servicio"
-      >
+      {/* Sin región viva: el cambio de etapa se anuncia una vez en la conclusión (role="status"). */}
+      <div aria-label="Etapas registradas por el servicio" role="group">
         {steps.length === 0 ? (
           <p className="qapaqMuted">
             {active
@@ -652,7 +774,7 @@ export function AiProgress({ run, now }: { run: AiRunDetail; now: number }) {
                       {AI_EVENT_KIND_LABEL[step.status]}
                       {duration && ` · ${duration}`}
                       {' · '}
-                      <Timestamp iso={step.endedAt ?? step.startedAt} />
+                      <ClockTime iso={step.endedAt ?? step.startedAt} />
                     </span>
                     {plain.length > 0 && (
                       <span className="qapaqAiStep__detail">
@@ -672,7 +794,7 @@ export function AiProgress({ run, now }: { run: AiRunDetail; now: number }) {
                     )}
                     {technical.length > 0 && (
                       <details className="qapaqAiDetails">
-                        <summary>Detalles técnicos</summary>
+                        <summary>Datos sin traducir</summary>
                         <span className="qapaqAi__detail" data-qapaq-no-translate="" translate="no">
                           {technical.map((entry) => (
                             <code key={entry.key} className="qapaqMono">
@@ -777,6 +899,75 @@ export function AiEvidenceCoverage({ evidence }: { evidence: AiEvidence | null }
   );
 }
 
+// ------------------------------------------------------------------ Reputación de IP
+
+const IP_BAND_TONE: Record<AiIpReputationBand, HealthTone> = {
+  malicious: 'fail',
+  suspicious: 'warn',
+  low: 'info',
+  clean: 'ok',
+  whitelisted: 'ok',
+};
+
+function ipReputationMeta(entry: AiIpReputation): string[] {
+  const parts: string[] = [];
+  if (entry.totalReports !== null) {
+    parts.push(
+      `${formatCount(entry.totalReports)} ${entry.totalReports === 1 ? 'reporte' : 'reportes'}` +
+        (entry.distinctUsers !== null
+          ? ` de ${formatCount(entry.distinctUsers)} ${entry.distinctUsers === 1 ? 'usuario' : 'usuarios'}`
+          : ''),
+    );
+  }
+  if (entry.countryCode) parts.push(entry.countryCode);
+  if (entry.usageType) parts.push(entry.usageType);
+  if (entry.isp) parts.push(entry.isp);
+  if (entry.isTor === true) parts.push('Nodo Tor');
+  return parts;
+}
+
+/** Reputación externa de las IP públicas de la alerta, tal como la recibió el analista. */
+export function AiIpReputationView({ evidence }: { evidence: AiEvidence | null }) {
+  if (!evidence || evidence.ipReputation.length === 0) return null;
+  return (
+    <Section id="qapaqAiIpReputation" title="Reputación de IP (AbuseIPDB)">
+      <ul className="qapaqAi__sources">
+        {evidence.ipReputation.map((entry) => {
+          const band = ipReputationBand(entry);
+          return (
+            <li key={entry.entityRef}>
+              <span>
+                <HealthMark
+                  tone={IP_BAND_TONE[band]}
+                  label={`${AI_IP_REPUTATION_BAND_LABEL[band]} · puntaje ${entry.abuseConfidenceScore}/100`}
+                />
+              </span>
+              <span className="qapaqCellMeta">
+                <Mono>{entry.entityRef}</Mono>
+                {ipReputationMeta(entry).map((part, index) => (
+                  <React.Fragment key={index}>
+                    {' · '}
+                    <span data-qapaq-no-translate="">{part}</span>
+                  </React.Fragment>
+                ))}
+              </span>
+              <span className="qapaqCellMeta">
+                Último reporte:{' '}
+                {entry.lastReportedAt ? <Timestamp iso={entry.lastReportedAt} /> : 'nunca'}
+                {' · '}consultada <Timestamp iso={entry.checkedAt} />
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="qapaqAi__note">
+        Reportes de los últimos 90 días en AbuseIPDB. Es contexto del origen: un puntaje alto no
+        prueba que el ataque tuviera éxito y un puntaje bajo no prueba que la IP sea legítima.
+      </p>
+    </Section>
+  );
+}
+
 // ------------------------------------------------------------------ Uso y costo
 
 export function AiUsageView({ run }: { run: AiRunDetail }) {
@@ -788,7 +979,7 @@ export function AiUsageView({ run }: { run: AiRunDetail }) {
           <span className="qapaqAi__tier" data-tier="none">
             {AI_INFERENCE_LABEL.none}
           </span>{' '}
-          Resuelta con reglas deterministas, sin llamada al modelo: no generó costo de inferencia.
+          Resuelta con reglas automáticas, sin usar IA (sin costo).
         </p>
       </Section>
     );
@@ -798,21 +989,21 @@ export function AiUsageView({ run }: { run: AiRunDetail }) {
       <dl className="qapaqAiFile">
         <dt>Costo</dt>
         <dd className="qapaqTabular">{runCostText(run)}</dd>
-        <dt>Nivel de inferencia</dt>
+        <dt>Uso de IA</dt>
         <dd>{inferenceLabel(run.inference)}</dd>
-        <dt>Tokens (entrada / salida)</dt>
+        <dt>Volumen de texto enviado / recibido (tokens)</dt>
         <dd className="qapaqTabular">
           {formatCount(run.usage ? run.usage.inputTokens : null)} /{' '}
           {formatCount(run.usage ? run.usage.outputTokens : null)}
         </dd>
-        <dt>Caché (lectura / escritura)</dt>
+        <dt>Texto reutilizado / guardado para reutilizar (tokens)</dt>
         <dd className="qapaqTabular">
           {formatCount(run.usage ? run.usage.cacheReadTokens : null)} /{' '}
           {formatCount(run.usage ? run.usage.cacheWriteTokens : null)}
         </dd>
       </dl>
       {run.invocations.length > 0 && (
-        <ul className="qapaqAiInvocations" aria-label="Llamadas al modelo">
+        <ul className="qapaqAiInvocations" aria-label="Llamadas a la IA">
           {run.invocations.map((item, index) => (
             <li key={index}>
               <span className="qapaqAiInvocations__head">
@@ -831,8 +1022,8 @@ export function AiUsageView({ run }: { run: AiRunDetail }) {
         </ul>
       )}
       <p className="qapaqAi__note">
-        {unknownUsage && 'Hay llamadas con uso por conciliar: el costo real puede diferir. '}
-        Costo estimado según el tarifario; facturación no conectada.
+        {unknownUsage && 'Hay llamadas con costo pendiente de confirmar. '}
+        Costo aproximado; puede diferir de la factura.
       </p>
     </Section>
   );
@@ -909,48 +1100,60 @@ export function AiCaseFile({
   basePath,
   now,
   mode = null,
+  review = null,
 }: {
   run: AiRunDetail;
   basePath: string;
   now: number;
   /** Modo vigente del analista (no el de la corrida, que el contrato no informa). */
   mode?: string | null;
+  /** «Tu revisión»: va justo después de la conclusión, para decidir con ella a la vista. */
+  review?: React.ReactNode;
 }) {
   const active = isActive(run.status);
   return (
     <div className="qapaqAiCase">
       <AiRunStatusCallout run={run} />
       <AiConclusion run={run} />
-      <div className="qapaqAiCase__layout">
-        <div className="qapaqAiCase__main">
-          {run.result ? (
-            <AiResultView
-              result={run.result}
-              partial={run.status === 'partial'}
-              basePath={basePath}
-            />
-          ) : (
-            <Section id="qapaqAiSummary" title="Resultado">
-              <p className="qapaqMuted">
-                {active
-                  ? 'Aún no hay resultado: la investigación sigue en curso.'
-                  : 'Esta investigación no produjo un resultado.'}
-              </p>
-            </Section>
-          )}
-          <AiRunActions actions={run.actions} basePath={basePath} mode={mode} active={active} />
+      {review}
+      <div className="qapaqAiCase__main">
+        {run.result && (
+          <AiResultView
+            result={run.result}
+            partial={run.status === 'partial'}
+            basePath={basePath}
+            alertChanged={changedAlert(run.actions)}
+          />
+        )}
+        <AiRunActions actions={run.actions} basePath={basePath} mode={mode} active={active} />
+        <AiIpReputationView evidence={run.evidence} />
+        {/* En curso, la cronología es lo que importa: se ve sin desplegar nada. */}
+        {active && <AiProgress run={run} now={now} />}
+        <AiTechnicalDetails>
+          {!active && <AiProgress run={run} now={now} />}
           <AiEvidenceCoverage evidence={run.evidence} />
-          <AiProgress run={run} now={now} />
-        </div>
-        <aside className="qapaqAiCase__aside" aria-label="Ficha del expediente">
-          <AiCaseFacts run={run} basePath={basePath} />
           <AiUsageView run={run} />
-        </aside>
+          <AiCaseFacts run={run} basePath={basePath} />
+        </AiTechnicalDetails>
       </div>
     </div>
   );
 }
 
+/** Todo lo técnico (cronología, cobertura, uso y costo, datos del expediente) bajo un solo pliegue. */
+export function AiTechnicalDetails({ children }: { children: React.ReactNode }) {
+  return (
+    <details className="qapaqAiDetails qapaqAiTechnical">
+      <summary id={TECHNICAL_ID}>
+        Detalles técnicos
+        <span className="qapaqCellMeta"> · cronología, evidencia examinada, uso y costo, datos del expediente</span>
+      </summary>
+      <div className="qapaqAiTechnical__body">{children}</div>
+    </details>
+  );
+}
+
+export const TECHNICAL_ID = 'qapaqAiTechnical';
 /** Acciones del expediente. Detener y reintentar solo con `investigations.run`. */
 export function AiCaseFileActions({
   run,

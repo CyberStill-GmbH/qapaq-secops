@@ -1,6 +1,6 @@
 // Package resolve turns raw Wazuh alert documents (as served by the QAPAQ wazuh-gateway) into
 // observations with canonical entities, and keeps the alias graph that links identifiers of
-// the same host (agent name, private IP, EC2 instance id, Bitdefender endpoint) and of the
+// the same host (agent name, private IP, EC2 instance id) and of the
 // same person (UPN/e-mail, AWS SSO role session, IAM user via configured aliases).
 //
 // Resolution rules (documented in the tests):
@@ -12,10 +12,12 @@
 //   - hosts: first DNS label, lower-cased. Identifiers seen together in one alert are merged
 //     (union-find). Only private/CGNAT IPs alias a host: a public IP may be NAT shared.
 //   - ip: canonical textual form (netip); private IPs that alias a host resolve to the host.
-//   - cloud: AWS ARNs (roles, resources), S3 buckets, security groups, Cloudflare zones.
+//   - cloud: AWS ARNs (roles, resources), S3 buckets, security groups.
 package resolve
 
 import (
+	"crypto/sha256"
+	"fmt"
 	"net/netip"
 	"regexp"
 	"sort"
@@ -226,7 +228,10 @@ func NormalizeIP(raw string) string {
 	if raw == "" {
 		return ""
 	}
-	addr, err := netip.ParseAddr(strings.Trim(raw, "[]"))
+	if strings.HasPrefix(raw, "[") && strings.HasSuffix(raw, "]") {
+		raw = raw[1 : len(raw)-1]
+	}
+	addr, err := netip.ParseAddr(raw)
 	if err != nil {
 		return ""
 	}
@@ -269,33 +274,41 @@ func NormalizeHost(raw string) string {
 
 // NormalizeUser resolves a raw principal to a canonical user value, or "".
 func (r *Resolver) NormalizeUser(raw string) string {
+	u, _, _ := r.normalizeUser(raw)
+	return u
+}
+
+// normalizeUser also reports how the value was obtained. Exact provider identifiers
+// (UPN/e-mail, ARN structure) and explicitly configured aliases are high confidence; a
+// default-domain completion is medium; a bare name is low and never pivots a sequence.
+func (r *Resolver) normalizeUser(raw string) (string, string, model.Confidence) {
 	u := strings.ToLower(strings.TrimSpace(raw))
 	if junkUsers[u] || strings.HasSuffix(u, "$") {
-		return ""
+		return "", "", ""
 	}
 	if alias, ok := r.userAliases[u]; ok {
-		return alias
+		return alias, "alias", model.ConfidenceHigh
 	}
 	if strings.HasPrefix(u, "arn:aws:") {
-		return r.userFromARN(u)
+		return r.userFromARN(u), "exact", model.ConfidenceHigh
 	}
 	if i := strings.IndexByte(u, '\\'); i > 0 && i < len(u)-1 {
 		name := u[i+1:]
 		if alias, ok := r.userAliases[name]; ok {
-			return alias
+			return alias, "alias", model.ConfidenceHigh
 		}
 		if r.defaultDomain != "" {
-			return name + "@" + r.defaultDomain
+			return name + "@" + r.defaultDomain, "domain_default", model.ConfidenceMedium
 		}
-		return name
+		return name, "bare_name", model.ConfidenceLow
 	}
 	if emailRe.MatchString(u) {
-		return u
+		return u, "exact", model.ConfidenceHigh
 	}
 	if strings.ContainsAny(u, " \t") || len(u) > 128 {
-		return ""
+		return "", "", ""
 	}
-	return u
+	return u, "bare_name", model.ConfidenceLow
 }
 
 func (r *Resolver) userFromARN(arn string) string {
@@ -399,10 +412,6 @@ func SourceOf(doc Doc, groups map[string]bool) string {
 		return "m365"
 	case groups["amazon"] || groups["aws"] || str(doc, "data.aws.eventSource") != "":
 		return "aws"
-	case groups["cloudflare"]:
-		return "cloudflare"
-	case groups["bitdefender"]:
-		return "bitdefender"
 	case groups["sshd"]:
 		return "linux-ssh"
 	case groups["windows"] || str(doc, "data.win.system.eventID") != "":
@@ -459,25 +468,64 @@ func (r *Resolver) Observe(doc Doc) (model.Observation, bool) {
 		Groups:      groupList,
 		Tactics:     tactics,
 		Source:      SourceOf(doc, groups),
+		IngestedAt:  at,
+		TimeSource:  "ingest",
+		Location:    strings.ToLower(str(doc, "GeoLocation.country_name")),
+		Provenance:  map[string]model.Provenance{},
+	}
+	// Tenant and session provenance are taken only from provider-owned identifiers.
+	if organization := str(doc, "data.office365.OrganizationId"); organizationID.MatchString(organization) {
+		obs.ProviderTenant = "m365:" + strings.ToLower(organization)
+		if session := str(doc, "data.office365.SessionId"); organizationID.MatchString(session) {
+			obs.SessionRef = fmt.Sprintf("%x", sha256.Sum256([]byte(obs.ProviderTenant+"/"+strings.ToLower(session))))
+		}
 	}
 	if obs.ID == "" {
 		obs.ID = ruleID + "@" + at.UTC().Format(time.RFC3339Nano)
+	}
+	// Sequences are evaluated on provider event time. A provider clock in the future of
+	// ingestion, or older than the late-arrival bound, is not trusted.
+	for _, field := range providerTimeFields {
+		raw := str(doc, field)
+		if raw == "" {
+			continue
+		}
+		if pt, err := parseTime(raw); err == nil && !pt.After(at.Add(maxProviderSkew)) && !pt.Before(at.Add(-MaxLateArrival)) {
+			obs.Time, obs.TimeSource = pt, "provider"
+		}
+		break
 	}
 
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	ents := map[string]model.Entity{}
-	add := func(e model.Entity) {
+	addWith := func(e model.Entity, field, method string, confidence model.Confidence) {
 		if e.Value == "" {
 			return
 		}
 		ents[e.Key()] = e
+		if prev, ok := obs.Provenance[e.Key()]; ok && prev.Confidence.Rank() >= confidence.Rank() {
+			return
+		}
+		obs.Provenance[e.Key()] = model.Provenance{Key: e.Key(), Field: field, Method: method, Confidence: confidence}
 	}
+	add := func(e model.Entity) { addWith(e, "", "exact", model.ConfidenceHigh) }
+	// hostProvenance: an FQDN truncated to its first label may collide across domains.
+	hostProvenance := func(raw string) (string, model.Confidence) {
+		if NormalizeHost(raw) != strings.ToLower(strings.TrimSpace(raw)) {
+			return "first_label", model.ConfidenceMedium
+		}
+		return "exact", model.ConfidenceHigh
+	}
+	hostField, hostRaw := "", ""
 
 	// --- hosts: every identifier of the reporting/affected machine, merged together.
 	hostIDs := []string{}
-	addHost := func(raw string) {
+	addHost := func(field, raw string) {
 		if h := NormalizeHost(raw); h != "" {
+			if hostField == "" {
+				hostField, hostRaw = field, raw
+			}
 			hostIDs = append(hostIDs, "host:"+h)
 			if m := ec2HostRe.FindStringSubmatch(h); m != nil {
 				hostIDs = append(hostIDs, "ip:"+m[1]+"."+m[2]+"."+m[3]+"."+m[4])
@@ -492,44 +540,34 @@ func (r *Resolver) Observe(doc Doc) (model.Observation, bool) {
 	agentID := str(doc, "agent.id")
 	agentName := str(doc, "agent.name")
 	vendor := obs.Source
-	isProvider := vendor == "cloudflare" || vendor == "aws" || vendor == "m365" || vendor == "snyk" || vendor == "bitdefender"
+	isProvider := vendor == "aws" || vendor == "m365" || vendor == "sophos" || vendor == "cato"
 	// The manager (agent 000) is only the collector for provider events: it is not the
 	// affected host there, so it is not attached to them.
 	if agentName != "" && !(isProvider && (agentID == "000" || agentID == "")) {
-		addHost(agentName)
+		addHost("agent.name", agentName)
 		addHostIP(str(doc, "agent.ip"))
 	}
 	if h := str(doc, "predecoder.hostname"); h != "" && !isProvider {
-		addHost(h)
-	}
-	if bd := str(doc, "data.bitdefender.endpoint.name"); bd != "" {
-		// A Bitdefender endpoint is its own host group (name, FQDN, IP).
-		group := []string{}
-		if h := NormalizeHost(bd); h != "" {
-			group = append(group, "host:"+h)
-		}
-		if h := NormalizeHost(str(doc, "data.bitdefender.endpoint.fqdn")); h != "" {
-			group = append(group, "host:"+h)
-		}
-		if ip := NormalizeIP(str(doc, "data.bitdefender.endpoint.ip")); ip != "" && IsInternalIP(ip) {
-			group = append(group, "ip:"+ip)
-		}
-		r.link(group)
-		if len(group) > 0 {
-			add(entityOf(r.find(group[0])))
-		}
+		addHost("predecoder.hostname", h)
 	}
 	if comp := str(doc, "data.win.system.computer"); comp != "" {
-		addHost(comp)
+		addHost("data.win.system.computer", comp)
 	}
 	for _, field := range []string{"data.aws.instance_id", "data.aws.instanceId", "data.aws.resource.instanceDetails.instanceId"} {
 		if id := strings.ToLower(str(doc, field)); instanceRe.MatchString(id) {
+			if hostField == "" {
+				hostField, hostRaw = field, instanceRe.FindString(id)
+			}
 			hostIDs = append(hostIDs, "host:"+instanceRe.FindString(id))
 		}
 	}
 	r.link(hostIDs)
 	if len(hostIDs) > 0 {
-		add(entityOf(r.find(hostIDs[0])))
+		method, confidence := "host_alias", model.ConfidenceMedium // only agent.ip seen
+		if hostField != "" {
+			method, confidence = hostProvenance(hostRaw)
+		}
+		addWith(entityOf(r.find(hostIDs[0])), hostField, method, confidence)
 	}
 
 	// --- users
@@ -540,7 +578,7 @@ func (r *Resolver) Observe(doc Doc) (model.Observation, bool) {
 	}
 	for _, field := range []string{
 		"data.office365.UserId", "data.aws.principal_arn", "data.aws.userIdentity.arn",
-		"data.aws.principal", "data.aws.userIdentity.userName", "data.cloudflare.audit.actor_email",
+		"data.aws.principal", "data.aws.userIdentity.userName",
 		"data.win.eventdata.targetUserName", "data.win.eventdata.subjectUserName",
 		"data.srcuser", "data.dstuser", "data.user",
 	} {
@@ -557,7 +595,7 @@ func (r *Resolver) Observe(doc Doc) (model.Observation, bool) {
 		if field == "data.win.eventdata.subjectUserName" && str(doc, "data.win.eventdata.targetUserName") != "" {
 			continue
 		}
-		u := r.NormalizeUser(raw)
+		u, method, confidence := r.normalizeUser(raw)
 		if u == "" {
 			continue
 		}
@@ -568,9 +606,10 @@ func (r *Resolver) Observe(doc Doc) (model.Observation, bool) {
 					continue
 				}
 				u = "local:" + hostForLocal + "/" + u
+				method, confidence = "host_scoped", model.ConfidenceMedium
 			}
 		}
-		add(model.Entity{Type: model.EntityUser, Value: u})
+		addWith(model.Entity{Type: model.EntityUser, Value: u}, field, method, confidence)
 		if strings.HasPrefix(strings.ToLower(raw), "arn:aws:") {
 			if role := roleFromARN(raw); role != "" {
 				add(model.Entity{Type: model.EntityCloud, Value: role})
@@ -581,24 +620,22 @@ func (r *Resolver) Observe(doc Doc) (model.Observation, bool) {
 	// --- source IPs (actors). A private IP known as a host resolves to that host.
 	for _, field := range []string{
 		"data.srcip", "data.aws.source_ip", "data.aws.sourceIPAddress", "data.office365.ClientIP",
-		"data.office365.ActorIpAddress", "data.cloudflare.firewall.client_ip",
-		"data.cloudflare.audit.actor_ip", "data.win.eventdata.ipAddress", "data.src_ip",
+		"data.office365.ActorIpAddress", "data.win.eventdata.ipAddress", "data.src_ip",
 	} {
 		ip := NormalizeIP(stripPort(str(doc, field)))
 		if ip == "" {
 			continue
 		}
 		key := r.find("ip:" + ip)
-		add(entityOf(key))
+		if key == "ip:"+ip {
+			addWith(entityOf(key), field, "exact", model.ConfidenceHigh)
+		} else {
+			// A private IP aliasing a host: the host is inferred from co-occurrence.
+			addWith(entityOf(key), field, "host_alias", model.ConfidenceMedium)
+		}
 	}
 
 	// --- cloud resources
-	if zone := strings.ToLower(str(doc, "data.cloudflare.zone_name")); zone != "" {
-		add(model.Entity{Type: model.EntityCloud, Value: "cloudflare:zone/" + zone})
-	}
-	if project := strings.ToLower(str(doc, "data.snyk.project.name")); project != "" {
-		add(model.Entity{Type: model.EntityCloud, Value: "snyk:project/" + project})
-	}
 	if params := str(doc, "data.aws.request_parameters"); params != "" {
 		for _, re := range []*regexp.Regexp{bucketRe, sgRe} {
 			if m := re.FindStringSubmatch(params); m != nil {
@@ -620,13 +657,62 @@ func (r *Resolver) Observe(doc Doc) (model.Observation, bool) {
 	for _, k := range keys {
 		obs.Entities = append(obs.Entities, ents[k])
 	}
-	obs.Stages = classify(doc, groups, obs)
+	obs.Stages, obs.StageCriteria = classify(doc, groups, obs)
 	return obs, true
 }
 
+// MaxLateArrival bounds how old a provider event time may be relative to ingestion.
+const MaxLateArrival = 7 * 24 * time.Hour
+
+const maxProviderSkew = 5 * time.Minute
+
+var providerTimeFields = []string{
+	"data.qapaq.event_time", "data.office365.CreationTime", "data.aws.eventTime", "data.aws.event_time",
+	"data.win.system.systemTime",
+}
+
+// Heartbeat is a collector heartbeat read from the alert stream (qapaq_collector.py).
+type Heartbeat struct {
+	Vendor      string
+	Outcome     string
+	FinishedAt  time.Time
+	LagSeconds  *float64
+	Position    string
+	ItemsRead   int
+	CursorMoved bool
+}
+
+// ParseHeartbeat recognizes a collector heartbeat. Heartbeats are coverage evidence, never
+// observations: they carry no entity and must not add risk.
+func ParseHeartbeat(doc Doc) (Heartbeat, bool) {
+	if str(doc, "data.qapaq.event_type") != "source_heartbeat" {
+		return Heartbeat{}, false
+	}
+	hb := Heartbeat{
+		Vendor:      strings.ToLower(str(doc, "data.qapaq.vendor")),
+		Outcome:     str(doc, "data.qapaq.heartbeat.outcome"),
+		Position:    str(doc, "data.qapaq.heartbeat.cursor_position"),
+		CursorMoved: truthy(doc, "data.qapaq.heartbeat.cursor_advanced"),
+	}
+	if hb.Vendor == "" {
+		return Heartbeat{}, false
+	}
+	if t, err := parseTime(str(doc, "data.qapaq.heartbeat.finished_at")); err == nil {
+		hb.FinishedAt = t
+	}
+	if v, ok := get(doc, "data.qapaq.heartbeat.provider_lag_seconds").(float64); ok && v >= 0 {
+		hb.LagSeconds = &v
+	}
+	if v, ok := get(doc, "data.qapaq.heartbeat.items_fetched").(float64); ok && v >= 0 {
+		hb.ItemsRead = int(v)
+	}
+	return hb, true
+}
+
 var (
-	bucketRe = regexp.MustCompile(`"bucketName"\s*:\s*"([a-z0-9.\-]{3,63})"`)
-	sgRe     = regexp.MustCompile(`"groupId"\s*:\s*"(sg-[0-9a-f]{8,17})"`)
+	organizationID = regexp.MustCompile(`(?i)^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$`)
+	bucketRe       = regexp.MustCompile(`"bucketName"\s*:\s*"([a-z0-9.\-]{3,63})"`)
+	sgRe           = regexp.MustCompile(`"groupId"\s*:\s*"(sg-[0-9a-f]{8,17})"`)
 )
 
 func (r *Resolver) link(keys []string) {
@@ -646,16 +732,15 @@ func entityOf(key string) model.Entity {
 }
 
 func stripPort(v string) string {
-	if strings.Count(v, ":") == 1 {
-		if host, _, ok := strings.Cut(v, ":"); ok {
-			return host
-		}
+	if endpoint, err := netip.ParseAddrPort(strings.TrimSpace(v)); err == nil {
+		return endpoint.Addr().String()
 	}
 	return v
 }
 
 func parseTime(v string) (time.Time, error) {
-	for _, layout := range []string{time.RFC3339Nano, "2006-01-02T15:04:05.000-0700", "2006-01-02T15:04:05.000Z0700", "2006-01-02T15:04:05Z0700"} {
+	// Zone-less timestamps (Office 365 CreationTime) are UTC by provider contract.
+	for _, layout := range []string{time.RFC3339Nano, "2006-01-02T15:04:05.000-0700", "2006-01-02T15:04:05.000Z0700", "2006-01-02T15:04:05Z0700", "2006-01-02T15:04:05"} {
 		if t, err := time.Parse(layout, v); err == nil {
 			return t.UTC(), nil
 		}
@@ -663,66 +748,108 @@ func parseTime(v string) (time.Time, error) {
 	return time.Time{}, &time.ParseError{Value: v}
 }
 
-// classify maps the alert to the multi-stage pattern vocabulary.
-func classify(doc Doc, groups map[string]bool, obs model.Observation) []model.Stage {
+var (
+	// identityO365 are account credential / authentication-method changes in Entra/M365.
+	identityO365 = map[string]bool{
+		"Reset user password.": true, "Change user password.": true, "Set force change user password.": true,
+		"User registered security info": true, "User deleted security info": true,
+		"User changed default security info": true, "Admin registered security info": true,
+		"Admin deleted security info": true, "Disable Strong Authentication.": true,
+		"Update StsRefreshTokenValidFrom Timestamp.": true,
+	}
+	identityAWS = map[string]bool{
+		"UpdateLoginProfile": true, "CreateLoginProfile": true, "DeactivateMFADevice": true,
+		"DeleteVirtualMFADevice": true, "EnableMFADevice": true, "ResyncMFADevice": true,
+		"ChangePassword": true, "ResetServiceSpecificCredential": true,
+	}
+	endpointSources = map[string]bool{"windows": true, "linux-ssh": true, "sysmon": true}
+)
+
+// classify maps the alert to the multi-stage pattern vocabulary and records, per stage, the
+// field/value that satisfied it (shown to the analyst; never raw payload).
+func classify(doc Doc, groups map[string]bool, obs model.Observation) ([]model.Stage, map[model.Stage]string) {
 	out := []model.Stage{}
-	addStage := func(s model.Stage) {
-		for _, x := range out {
-			if x == s {
-				return
-			}
+	criteria := map[model.Stage]string{}
+	addStage := func(s model.Stage, why string) {
+		if _, ok := criteria[s]; ok {
+			return
 		}
+		criteria[s] = why
 		out = append(out, s)
-	}
-	action := strings.ToLower(str(doc, "data.cloudflare.firewall.action"))
-	if obs.Source == "cloudflare" && (action == "block" || action == "drop" || action == "managed_challenge" || action == "challenge" || action == "jschallenge") {
-		addStage(model.StageEdgeWAFBlock)
-	}
-	if obs.Source == "cloudflare" && obs.RuleID == "101740" {
-		addStage(model.StageEdgeScan) // WAF attack surge = scanning at the edge
 	}
 	webScan := (groups["web"] || groups["accesslog"] || groups["nginx"] || groups["apache"]) &&
 		(groups["attack"] || groups["recon"] || groups["web_scan"] || groups["invalid_access"] || groups["sql_injection"] || groups["multiple_web_errors"])
 	if webScan || hasAny(groups, "web_scan", "scan", "recon") {
-		addStage(model.StageEdgeScan)
+		addStage(model.StageEdgeScan, "rule.groups de escaneo web/recon")
 	}
 	if groups["sshd"] && (groups["authentication_failed"] || groups["invalid_login"] || groups["authentication_failures"] || groups["brute_force"]) {
-		addStage(model.StageSSHBruteForce)
+		addStage(model.StageSSHBruteForce, "rule.groups sshd + fallo de autenticación")
 	}
 	if groups["sshd"] && groups["authentication_success"] {
-		addStage(model.StageSSHSuccess)
+		addStage(model.StageSSHSuccess, "rule.groups sshd + authentication_success")
 	}
 	consoleLogin := strings.ToLower(str(doc, "data.aws.console_login"))
 	op := str(doc, "data.office365.Operation")
-	if hasAny(groups, "authentication_failed", "authentication_failures", "win_authentication_failed", "invalid_login") ||
-		consoleLogin == "failure" || op == "UserLoginFailed" {
-		addStage(model.StageAuthFailure)
+	switch {
+	case op == "UserLoginFailed":
+		addStage(model.StageAuthFailure, "data.office365.Operation=UserLoginFailed")
+	case consoleLogin == "failure":
+		addStage(model.StageAuthFailure, "data.aws.console_login=failure")
+	case hasAny(groups, "authentication_failed", "authentication_failures", "win_authentication_failed", "invalid_login"):
+		addStage(model.StageAuthFailure, "rule.groups de fallo de autenticación")
 	}
-	if groups["authentication_success"] || consoleLogin == "success" || op == "UserLoggedIn" {
-		addStage(model.StageAuthSuccess)
+	switch {
+	case op == "UserLoggedIn":
+		addStage(model.StageAuthSuccess, "data.office365.Operation=UserLoggedIn")
+	case consoleLogin == "success":
+		addStage(model.StageAuthSuccess, "data.aws.console_login=success")
+	case groups["authentication_success"]:
+		addStage(model.StageAuthSuccess, "rule.groups authentication_success")
 	}
 	eventName := str(doc, "data.aws.event_name")
 	if eventName == "" {
 		eventName = str(doc, "data.aws.eventName")
 	}
-	if privilegedAWS[eventName] || op == "Add member to role." || op == "Add member to group." ||
-		hasAny(groups, "qapaq_privilege_escalation", "group_changed", "adduser", "sudo_privilege") {
-		addStage(model.StagePrivilegedChange)
+	switch {
+	case privilegedAWS[eventName]:
+		addStage(model.StagePrivilegedChange, "data.aws.eventName="+eventName)
+	case op == "Add member to role." || op == "Add member to group.":
+		addStage(model.StagePrivilegedChange, "data.office365.Operation="+op)
+	case hasAny(groups, "qapaq_privilege_escalation", "group_changed", "adduser", "sudo_privilege"):
+		addStage(model.StagePrivilegedChange, "rule.groups de cambio privilegiado")
 	}
 	for _, t := range obs.Tactics {
 		if t == "privilege-escalation" && (obs.Source == "aws" || obs.Source == "m365" || obs.Source == "entra") {
-			addStage(model.StagePrivilegedChange)
+			addStage(model.StagePrivilegedChange, "rule.mitre.tactic=privilege-escalation en "+obs.Source)
 		}
 	}
+	switch {
+	case identityO365[op]:
+		addStage(model.StageIdentityChange, "data.office365.Operation="+op)
+	case identityAWS[eventName]:
+		addStage(model.StageIdentityChange, "data.aws.eventName="+eventName)
+	case groups["qapaq_identity_change"]:
+		addStage(model.StageIdentityChange, "rule.groups qapaq_identity_change")
+	}
 	if tamperAWS[eventName] {
-		addStage(model.StageCloudTamper)
+		addStage(model.StageCloudTamper, "data.aws.eventName="+eventName)
 	}
-	if truthy(doc, "data.bitdefender.endpoint.antimalware_disabled") || truthy(doc, "data.bitdefender.endpoint.atc_disabled") {
-		addStage(model.StageProtectionOff)
+	if hasAny(groups, "malware", "virus", "virustotal") {
+		addStage(model.StageEndpointMalware, "rule.groups de malware")
 	}
-	if truthy(doc, "data.bitdefender.endpoint.infected") || truthy(doc, "data.bitdefender.endpoint.detection") ||
-		hasAny(groups, "malware", "virus", "virustotal") {
-		addStage(model.StageEndpointMalware)
+	// Endpoint activity requires both a user and a managed host on the same event from an
+	// endpoint source; failed logons are attempts, not activity of the account.
+	if endpointSources[obs.Source] {
+		_, failed := criteria[model.StageAuthFailure]
+		_, brute := criteria[model.StageSSHBruteForce]
+		hasUser, hasHost := false, false
+		for _, e := range obs.Entities {
+			hasUser = hasUser || e.Type == model.EntityUser
+			hasHost = hasHost || e.Type == model.EntityHost
+		}
+		if hasUser && hasHost && !failed && !brute {
+			addStage(model.StageEndpointActivity, "usuario y equipo gestionado en el mismo evento ("+obs.Source+", regla "+obs.RuleID+")")
+		}
 	}
-	return out
+	return out, criteria
 }

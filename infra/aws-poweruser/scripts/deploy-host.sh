@@ -147,6 +147,10 @@ if [[ ! -s $SECRETS/api.env ]]; then
   } >"$SECRETS/api.env"
   chmod 600 "$SECRETS/api.env"
 fi
+# Retiro de Cloudflare (QAPAQ ya no lo monitorea): se borran del entorno privado del API el token del
+# feed de la lista blanca y la configuración QAPAQ_CLOUDFLARE_* de despliegues anteriores.
+sed -i -e '/^QAPAQ_ALLOWLIST_FEED_TOKEN=/d' -e '/^QAPAQ_CLOUDFLARE_/d' "$SECRETS/api.env"
+rm -f "$SECRETS/collectors/allowlist-feed-token" "$SECRETS/collectors/cloudflare-logpush-token"
 # Entra uses the app registration secret provisioned from the local .env into services.env.
 # Never let a generated placeholder secret make production sign-in appear configured.
 entra_client_secret="$(grep -s '^QAPAQ_ENTRA_CLIENT_SECRET=.' "$SECRETS/services.env" | cut -d= -f2- || true)"
@@ -226,6 +230,29 @@ else
 fi
 unset qapaqzito_key
 
+# Reputación de IP (AbuseIPDB) para el Analista IA y Qapaqzito: clave ABUSEIPDB_API_KEY de
+# secrets/services.env (nunca en el repo), copiada en cada despliegue (una rotación se aplica).
+# Sin clave el enriquecimiento queda apagado y los expedientes lo declaran como vacío.
+sed -i '/^QAPAQ_ABUSEIPDB_/d' "$SECRETS/api.env"
+abuseipdb_key="$(grep -s '^ABUSEIPDB_API_KEY=.\+' "$SECRETS/services.env" | tail -1 | cut -d= -f2- || true)"
+if ! grep -q "'QAPAQ_ABUSEIPDB_API_KEY'" "$SRC/platform/configuration/src/schema/environment.schema.ts"; then
+  log 'AbuseIPDB: el código aún no admite QAPAQ_ABUSEIPDB_API_KEY; reputación de IP apagada'
+elif [[ -n $abuseipdb_key ]]; then
+  printf 'QAPAQ_ABUSEIPDB_API_KEY=%s\n' "$abuseipdb_key" >>"$SECRETS/api.env"; chmod 600 "$SECRETS/api.env"
+  log 'AbuseIPDB: clave presente, reputación de IP activada'
+else
+  log 'AbuseIPDB: sin ABUSEIPDB_API_KEY en secrets/services.env, reputación de IP apagada'
+fi
+unset abuseipdb_key
+# VirusTotal como proveedor alternativo de reputación de IP (se usa solo si no hay AbuseIPDB).
+sed -i '/^QAPAQ_VIRUSTOTAL_/d' "$SECRETS/api.env"
+vt_key="$(grep -sE '^(VIRUS_TOTAL_API_KEY|VIRUSTOTAL_API_KEY)=.+' "$SECRETS/services.env" | tail -1 | cut -d= -f2- || true)"
+if [[ -n $vt_key ]] && grep -q "'QAPAQ_VIRUSTOTAL_API_KEY'" "$SRC/platform/configuration/src/schema/environment.schema.ts"; then
+  printf 'QAPAQ_VIRUSTOTAL_API_KEY=%s\n' "$vt_key" >>"$SECRETS/api.env"; chmod 600 "$SECRETS/api.env"
+  log 'VirusTotal: clave presente, reputación de IP por VirusTotal disponible'
+fi
+unset vt_key
+
 # Analista IA (24/7): el proceso vive dentro del API y lo enciende QAPAQ_ANALYST_ENABLED. Por decisión
 # del dueño queda ENCENDIDO por defecto; services.env puede apagarlo (QAPAQ_ANALYST_ENABLED=false) o
 # cambiar el techo diario de gasto estimado (QAPAQ_ANALYST_DAILY_CEILING_USD, por defecto 9 USD).
@@ -262,6 +289,23 @@ else
   fi
   unset analyst_enabled analyst_ceiling
 fi
+
+# MFA relajado temporal para Entra (decisión del dueño, 2026-11-17): Entra no emite `amr` en el
+# id_token v2, así que el MFA queda a cargo del Acceso condicional del tenant hasta la fecha que
+# fije services.env (QAPAQ_ENTRA_MFA_RELAXED_UNTIL=AAAA-MM-DD, como máximo 90 días). Sin la línea,
+# o con una fecha vencida, QAPAQ vuelve a exigir el `amr` de MFA en el token.
+mfa_relaxed="$(grep -s '^QAPAQ_ENTRA_MFA_RELAXED_UNTIL=.' "$SECRETS/services.env" | tail -1 | cut -d= -f2- || true)"
+if [[ -n $mfa_relaxed ]]; then
+  if ! grep -q "'QAPAQ_ENTRA_MFA_RELAXED_UNTIL'" "$SRC/platform/configuration/src/schema/environment.schema.ts"; then
+    log 'Entra: el código aún no admite QAPAQ_ENTRA_MFA_RELAXED_UNTIL; se exige MFA en el token'
+  elif [[ $mfa_relaxed =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then
+    printf 'QAPAQ_ENTRA_MFA_RELAXED_UNTIL=%s\n' "$mfa_relaxed" >>"$ROOT/config/api.env"
+    log "Entra: MFA relajado hasta $mfa_relaxed (identidades con rol; el MFA lo exige Entra)"
+  else
+    echo 'QAPAQ_ENTRA_MFA_RELAXED_UNTIL inválido en secrets/services.env (AAAA-MM-DD)' >&2; exit 1
+  fi
+fi
+unset mfa_relaxed
 
 # Teams Workflow: el webhook firmado es una credencial y solo vive en services.env (0600).
 # Se copia al env privado del API para activar el transporte SOC ya implementado; si no existe,
@@ -362,6 +406,8 @@ log 'instalando localfile y reglas AWS en Wazuh'
 QAPAQ_RESTART=true bash "$SRC/wazuh/aws-events/install-aws-events.sh"
 log 'arrancando poller AWS (SQS) después de preparar el localfile'
 "${COMPOSE[@]}" up -d --wait aws-events
+# Retiro del receptor de Cloudflare Logpush de despliegues anteriores (servicio ya no definido).
+docker ps -aq --filter label=com.docker.compose.service=cloudflare-logpush | xargs -r docker rm -f >/dev/null
 
 log 'roles de base de datos'
 # Las contraseñas viajan por variables de entorno del exec (\getenv), no por argumentos.

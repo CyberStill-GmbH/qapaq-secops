@@ -30,6 +30,18 @@ import type { Alert } from '@qapaq/soc';
 
 import type { AnalystBacklog, AnalystHostStatus } from '../runtime/analyst-host.js';
 
+/**
+ * Texto para la consola del SOC: enmascara correos (personas) pero deja las IPs completas. El
+ * analista necesita la IP exacta para investigar y bloquear (decisión del dueño, 2026-11-18); los
+ * avisos a Teams y correo siguen enmascarando con `maskText`.
+ */
+const EMAIL_IN_TEXT = /([A-Za-z0-9._%+-]+)@([A-Za-z0-9.-]+\.[A-Za-z]{2,})/gu;
+export function consoleText(text: string): string {
+  return text.replace(EMAIL_IN_TEXT, (_all, local: string, domain: string) =>
+    `${local.length <= 2 ? `${local[0] ?? ''}***` : `${local.slice(0, 2)}***`}@${domain}`,
+  );
+}
+
 const UUID_LIKE = /^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/iu;
 
 /** Identificador de persona enmascarado para la consola; servicios y sistema se muestran tal cual. */
@@ -127,7 +139,7 @@ export function runSummaryView(job: InvestigationJob, extras: RunExtras) {
     trigger: job.trigger,
     source: job.source,
     initiatedBy: maskActorRef(job.initiatedBy),
-    subject: { kind: job.subject.kind, id: job.subject.id, title: maskText(job.subject.title) },
+    subject: { kind: job.subject.kind, id: job.subject.id, title: consoleText(job.subject.title) },
     alertCount: job.alertIds.length,
     inference: job.inference,
     verdict: job.result?.verdict ?? null,
@@ -206,6 +218,21 @@ export function runDetailView(
               : []),
             ...evidence.gaps,
           ],
+          // Reputación de IP (AbuseIPDB): solo referencia opaca y atributos del proveedor.
+          ipReputation: (evidence.ipReputation ?? []).map((entry) => ({
+            entityRef: entry.entityRef,
+            provider: entry.provider,
+            abuseConfidenceScore: entry.abuseConfidenceScore,
+            totalReports: entry.totalReports,
+            distinctUsers: entry.distinctUsers,
+            lastReportedAt: entry.lastReportedAt,
+            countryCode: entry.countryCode,
+            usageType: entry.usageType,
+            isp: entry.isp,
+            isTor: entry.isTor,
+            isWhitelisted: entry.isWhitelisted,
+            checkedAt: entry.checkedAt,
+          })),
         }
       : null,
     result: result
@@ -225,7 +252,7 @@ export function runDetailView(
           citations: result.citations.map((citation) => ({
             kind: citation.kind,
             id: citation.id,
-            label: maskText(citation.label),
+            label: consoleText(citation.label),
           })),
           verified: result.verified,
           deterministic: { reasons: result.deterministic.reasons },
@@ -267,20 +294,28 @@ export function budgetView(input: {
   readonly settings: AnalystSettings;
   readonly deploymentEnabled: boolean;
   readonly limitMicroUsd: number | null;
+  readonly estimatedRunMicroUsd: number;
   readonly rateCardVersion: string;
 }) {
   const { snapshot, settings } = input;
   const runs = snapshot.runsToday;
+  const usedMicroUsd = snapshot.reservedMicroUsd + snapshot.unknownMicroUsd + snapshot.settledMicroUsd;
+  const budgetOverrideRequired =
+    input.limitMicroUsd !== null && usedMicroUsd + input.estimatedRunMicroUsd > input.limitMicroUsd;
   return {
     enabled: input.deploymentEnabled && settings.enabled,
     mode: settings.mode,
     inferenceEnabled: input.deploymentEnabled && input.limitMicroUsd !== null,
+    overBudgetEnabled: settings.budget.overBudgetEnabled,
     day: {
       date: snapshot.day,
       limitMicroUsd: input.limitMicroUsd,
       reservedMicroUsd: snapshot.reservedMicroUsd + snapshot.unknownMicroUsd,
       settledMicroUsd: snapshot.settledMicroUsd,
       unknownInvocations: snapshot.unknownCount,
+      usedMicroUsd,
+      estimatedRunMicroUsd: input.estimatedRunMicroUsd,
+      budgetOverrideRequired,
     },
     tokens: snapshot.tokens,
     runs: {
@@ -378,7 +413,7 @@ export function activityFeed(input: Pick<ActivityInput, 'actions' | 'escalations
   const base = (job: InvestigationJob) => ({
     jobId: job.id,
     priority: job.priority,
-    subjectTitle: maskText(job.subject.title).slice(0, 300),
+    subjectTitle: consoleText(job.subject.title).slice(0, 300),
   });
   for (const job of input.jobs.values()) {
     if (job.startedAt && job.startedAt.getTime() >= since) {

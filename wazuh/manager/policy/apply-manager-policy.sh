@@ -4,8 +4,9 @@
 #   1. Reglas: comprueba que los IDs QAPAQ no colisionan entre sí ni con lo instalado
 #      (check_rule_ids.py) y prepara wazuh/office365/rules + infra/wazuh/*/rules.
 #      Incluye las reglas del programa de detección (detections/*/*/rule.xml → qapaq_soc_*.xml).
-#      Las listas etc/lists/qapaq-break-glass y qapaq-internet-facing-projects se crean con un
-#      centinela .invalid si faltan o están vacías (nunca se pisa una con contenido).
+#      La lista etc/lists/qapaq-break-glass se crea con un centinela .invalid si falta o está
+#      vacía (nunca se pisa una con contenido). Retiro: se borran del manager las reglas y la lista
+#      qapaq-internet-facing-projects de Cloudflare, Snyk y Bitdefender (QAPAQ ya no las monitorea).
 #   2. ossec.conf: render_ossec_policy.py (VD + indexer, umbral de alertas, correo apagado,
 #      lista QAPAQ en <ruleset>, bloque QAPAQ:policy con Active Response opt-in).
 #   3. Si algo cambió: respaldo en etc/qapaq-backup-<ts>-policy/, instala, valida con
@@ -45,6 +46,7 @@ qapaq_mexec bash -c '
   cd /var/ossec
   for f in ruleset/rules/*.xml etc/rules/*.xml; do
     case " $* " in *" $(basename "$f") "*) continue ;; esac
+    case "$(basename "$f")" in qapaq_soc_cloudflare_*|qapaq_soc_snyk_*|qapaq_soc_bitdefender_*|qapaq_cloudflare_rules.xml|qapaq_snyk_rules.xml|qapaq_bitdefender_rules.xml) continue ;; esac
     grep -oE "<rule[^>]* id=\"[0-9]+\"" "$f" | grep -oE "[0-9]+\"$" | tr -d "\"" | sed "s#\$# $f#"
   done' _ $names >"$QAPAQ_WORK/installed-ids.txt"
 if ! qapaq_python "$here/check_rule_ids.py" --installed "$QAPAQ_WORK/installed-ids.txt" "$stage"/rules/*.xml \
@@ -69,7 +71,10 @@ qapaq_mexec bash -euo pipefail -c '
   same() { [ -f "$2" ] && [ "$(sha256sum <"$1")" = "$(sha256sum <"$2")" ]; }
   for f in $S/rules/*.xml; do same "$f" "$O/etc/rules/$(basename "$f")" || changed=1; done
   [ -s $O/etc/lists/qapaq-break-glass ] || changed=1
-  [ -s $O/etc/lists/qapaq-internet-facing-projects ] || changed=1
+  legacy="$(ls $O/etc/rules/qapaq_soc_cloudflare_*.xml $O/etc/rules/qapaq_soc_snyk_*.xml $O/etc/rules/qapaq_soc_bitdefender_*.xml \
+    $O/etc/rules/qapaq_cloudflare_rules.xml $O/etc/rules/qapaq_snyk_rules.xml $O/etc/rules/qapaq_bitdefender_rules.xml \
+    $O/etc/lists/qapaq-internet-facing-projects $O/etc/lists/qapaq-internet-facing-projects.cdb 2>/dev/null || true)"
+  [ -z "$legacy" ] || changed=1
   [ "$1" = changed ] && changed=1
   if [ $changed = 0 ]; then echo "[qapaq-policy] manager ya cumple la política: sin cambios ni reinicio"; exit 0; fi
 
@@ -85,9 +90,8 @@ qapaq_mexec bash -euo pipefail -c '
   # Vacía rompe GET /lists de la API («Bad format in CDB list»): centinela que nunca coincide.
   [ -s $O/etc/lists/qapaq-break-glass ] || { echo qapaq-sin-cuentas-break-glass@qapaq.invalid:placeholder >$O/etc/lists/qapaq-break-glass
     chown wazuh:wazuh $O/etc/lists/qapaq-break-glass; chmod 0660 $O/etc/lists/qapaq-break-glass; }
-  # Proyectos Snyk expuestos por Cloudflare (detections/snyk/exposed-critical-exploit): mismo centinela.
-  [ -s $O/etc/lists/qapaq-internet-facing-projects ] || { echo qapaq-sin-proyectos-expuestos.invalid:placeholder >$O/etc/lists/qapaq-internet-facing-projects
-    chown wazuh:wazuh $O/etc/lists/qapaq-internet-facing-projects; chmod 0660 $O/etc/lists/qapaq-internet-facing-projects; }
+  # Retiro de Cloudflare, Snyk y Bitdefender: reglas y lista heredadas (el render ya quitó su <list>).
+  [ -z "$legacy" ] || rm -f $legacy
   install -o root -g wazuh -m 0660 $S/ossec.conf $O/etc/ossec.conf
   for t in wazuh-analysisd wazuh-modulesd wazuh-remoted wazuh-execd; do
     if ! $O/bin/$t -t >/tmp/qapaq-policy-test.log 2>&1; then

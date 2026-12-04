@@ -334,9 +334,20 @@ describe('navegación del SIEM', () => {
     }
   });
 
-  it('Ankay aparece con su nombre de producto, no como «SOAR»', () => {
-    expect(NAV_PLACEMENT['ankay'].title).toBe('Ankay');
-    expect(NAV_PLACEMENT['ankay'].category).toBe('response');
+  it('Ankay se nombra por lo que hace y conserva el producto en el tooltip', () => {
+    expect(NAV_PLACEMENT['ankay'].title).toBe('Respuesta automática (SOAR)');
+    expect(NAV_PLACEMENT['ankay'].tooltip).toContain('Ankay');
+    expect(NAV_PLACEMENT['ankay'].category).toBe('investigation');
+  });
+
+  it('no repite títulos visibles en el menú', () => {
+    const titles = Object.entries(NAV_PLACEMENT)
+      .filter(([id]) => id !== 'discover')
+      .map(([, placement]) => placement.title);
+    expect(new Set(titles).size).toBe(titles.length);
+    expect(NAV_PLACEMENT['qapaq-overview'].title).not.toBe(NAV_PLACEMENT['wz-home'].title);
+    expect(NAV_PLACEMENT['qapaq-overview'].tooltip).toBeTruthy();
+    expect(NAV_PLACEMENT['wz-home'].tooltip).toBeTruthy();
   });
 
   it('oculta los módulos sin servicio en este despliegue', () => {

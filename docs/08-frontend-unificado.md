@@ -131,7 +131,7 @@ por entidad). Rutas del servidor del plugin, siempre `asCurrentUser` (proxy auth
 | Ruta | Qué hace |
 | --- | --- |
 | `GET /api/qapaq_ops/investigation/source?ruleId&at&description` | Documento de origen en `wazuh-alerts-*` (regla + descripción ±5 min; la API de alertas no guarda el `_id`) |
-| `GET /api/qapaq_ops/investigation/related?e=<tipo:valor>&at&window=1h\|24h\|7d&exclude` | Línea de tiempo de la misma entidad (equipo, usuario, IP, proyecto Snyk, zona Cloudflare, cuenta) y conteo por entidad |
+| `GET /api/qapaq_ops/investigation/related?e=<tipo:valor>&at&window=1h\|24h\|7d&exclude` | Línea de tiempo de la misma entidad (equipo, usuario, IP, cuenta) y conteo por entidad |
 | `GET /api/qapaq_ops/investigation/event?id` | JSON del documento fuente para el visor, saneado y limitado a 64 KiB UTF-8; elimina recursivamente `full_log` y `previous_output`, además de los campos M365 sensibles |
 
 La vista muestra el logotipo del origen, chips MITRE (enlazan a attack.mitre.org), entidades con
@@ -218,7 +218,7 @@ Security plugin y la API QAPAQ). Recorrido con lider@qapaq.pe en dev.security.qa
 | Investigación | **Analista IA** (`qapaq-ai-analyst`, tras Incidentes) | Nueva [sin verificar] | Pestañas Actividad (por defecto: mascota `qapaq-ai-analyst-qapaqzito-160.webp`/2x, estado Activo/Detenido/Apagado del proceso que responde, KPI del día de Lima, cola y atraso sin expediente, feed de 24 h con enlaces al expediente y al incidente/alerta; sondeo de 5 s solo con la pestaña visible), Operación (investigaciones, expediente `?id=`, presupuesto del día), Informes (resumen por periodo e informe por investigación en `.md`) y Configuración (modo sombra/asistido/autónomo, acciones y límites; edición solo con `investigations.configure`). `?alertId=` precarga «Investigar alerta» desde el detalle de una alerta |
 | Detección | Vulnerabilidades, Malware y rootcheck, FIM, SCA, Inventario, Reglas, Decodificadores, Listas CDB, Probar reglas | Se mantienen | SCA pide elegir agente (estado vacío propio de Wazuh) |
 | Cumplimiento | Políticas, Auditoría e integridad, PCI DSS, GDPR, HIPAA, NIST 800-53, TSC | Se mantienen | ~4 000 eventos etiquetados en 30 días |
-| Integraciones | Integraciones + accesos QAPAQ por proveedor con su logotipo (Microsoft 365 / Entra ID, Bitdefender, Snyk, Cloudflare, AWS → paneles QAPAQ), Docker | Se mantienen / nuevos | Los accesos abren los paneles QAPAQ |
+| Integraciones | Integraciones + accesos QAPAQ por proveedor con su logotipo (Microsoft 365 / Entra ID, Sophos, Cato, AWS → paneles QAPAQ), Docker | Se mantienen / nuevos | Los accesos abren los paneles QAPAQ |
 | Integraciones | Office 365 (módulo Wazuh) | Se mantiene, renombrada | `ActivityFeed.Read` y suscripciones están activos desde 2026-11-10. Confirma la salud y frescura en Salud de fuentes: muestra última lectura correcta, último evento y conteo/último evento por flujo M365. El permiso concedido no garantiza que cada flujo siga recibiendo eventos. |
 | — | Módulo AWS de Wazuh (`amazon-web-services`) | Oculta; «AWS» abre el panel QAPAQ | Filtra `rule.groups: amazon` y el receptor QAPAQ usa `aws`: salía siempre vacío |
 | Respuesta | **Ankay** (`ankay`, antes «SOAR») | Renombrado | «SOAR» queda como descripción |

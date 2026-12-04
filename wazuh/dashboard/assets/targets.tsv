@@ -51,6 +51,7 @@ svg/qapaq-sources.svg	dashboard	src/core/server/core_app/assets/qapaq/qapaq-sour
 svg/qapaq-session.svg	dashboard	src/core/server/core_app/assets/qapaq/qapaq-session.svg
 svg/ankay.svg	dashboard	src/core/server/core_app/assets/qapaq/ankay.svg
 images/qapaq_app_icon_256.png	dashboard	src/core/server/core_app/assets/qapaq/qapaq-mark-gradient.png
+images/rabbitdlp-mark.png	dashboard	src/core/server/core_app/assets/qapaq/rabbitdlp.png
 svg/qapaq_wordmark_on_dark.svg	plugins	plugins/main/public/assets/images/themes/dark/logo.svg
 svg/qapaq_wordmark_on_light.svg	plugins	plugins/main/public/assets/images/themes/light/logo.svg
 svg/qapaq_mark_on_dark.svg	plugins	plugins/main/public/assets/images/themes/dark/icon.svg

@@ -130,8 +130,8 @@ if code != 200:
 sys.exit(1 if failed else 0)
 PY
 
-# Dashboards QAPAQ de los proveedores sin mÃ³dulo nativo en la app de Wazuh (Bitdefender GravityZone,
-# Snyk, Cloudflare, AWS) y de Microsoft 365 (wazuh/dashboard/saved-objects). Tenant global, misma
+# Dashboards QAPAQ de los proveedores sin mÃ³dulo nativo en la app de Wazuh (Sophos,
+# Cato, AWS) y de Microsoft 365 (wazuh/dashboard/saved-objects). Tenant global, misma
 # identidad de servicio. Idempotente: IDs estables `qapaq-*` + overwrite.
 SO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)/wazuh/dashboard/saved-objects"
 for NDJSON in "${QAPAQ_PROVIDER_DASHBOARDS:-$SO_DIR/qapaq-provider-dashboards.ndjson}" "$SO_DIR/qapaq-aws.ndjson"; do

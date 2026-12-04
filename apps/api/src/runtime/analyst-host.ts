@@ -23,10 +23,12 @@ import { randomUUID } from 'node:crypto';
 
 import {
   buildDigest,
+  ADMIN_OVER_BUDGET_ALLOWANCE_MICRO_USD,
   DEFAULT_ANALYST_SETTINGS,
   fingerprintOf,
   InvestigationRunner,
   POLICY_VERSION,
+  worstCaseMicroUsd,
   utcDayStart,
   type AnalystSettings,
   type AnalystSettingsStore,
@@ -312,8 +314,20 @@ export class AnalystHost {
   /** Techo diario efectivo (ajustes recortados al despliegue); `null` = sin inferencia. */
   public effectiveCeiling(settings: AnalystSettings): number | null {
     if (!settings.enabled) return null;
-    return clampSettings(settings, this.options.config.dailyCeilingMicroUsd).budget
+    const standard = clampSettings(settings, this.options.config.dailyCeilingMicroUsd).budget
       .dailyCeilingMicroUsd;
+    return standard === null || !settings.budget.overBudgetEnabled
+      ? standard
+      : standard + ADMIN_OVER_BUDGET_ALLOWANCE_MICRO_USD;
+  }
+
+  /** Peor caso por una sola invocación, limitado por los topes del despliegue y los ajustes. */
+  public estimatedRunCostMicroUsd(settings: AnalystSettings): number {
+    const outputTokens = Math.min(ANALYST_RUNNER_LIMITS.maxOutputTokens, settings.budget.maxOutputTokens);
+    return Math.max(
+      worstCaseMicroUsd(ANALYST_RUNNER_LIMITS.maxInputTokens, outputTokens, 'economy', this.options.config.rateCard),
+      worstCaseMicroUsd(ANALYST_RUNNER_LIMITS.maxInputTokens, outputTokens, 'advanced', this.options.config.rateCard),
+    );
   }
 
   /** Encola (idempotente) una investigación para una alerta del tenant. */
@@ -322,6 +336,8 @@ export class AnalystHost {
     input: {
       readonly source: InvestigationSource;
       readonly initiatedBy?: string;
+      /** Excepción de presupuesto aprobada por una persona administradora. */
+      readonly allowBudgetOverrun?: boolean;
       /** Clave propia (p. ej. `incident:<id>` del barrido de incidentes). */
       readonly idempotencyKey?: string;
     },
@@ -344,7 +360,11 @@ export class AnalystHost {
       // misma alerta sin cambios reutiliza el trabajo).
       idempotencyKey:
         input.idempotencyKey ??
-        (manual ? `manual:${alert.id}:${alert.revision}` : `alert:${alert.id}:${POLICY_VERSION}`),
+        (manual
+          ? input.allowBudgetOverrun === true
+            ? `manual:budget-override:${alert.id}:${alert.revision}`
+            : `manual:${alert.id}:${alert.revision}`
+          : `alert:${alert.id}:${POLICY_VERSION}`),
       fingerprint: fingerprintOf(
         alert.tenantId,
         [alert.id],

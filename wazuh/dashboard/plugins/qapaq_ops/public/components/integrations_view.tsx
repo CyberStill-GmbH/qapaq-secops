@@ -16,8 +16,9 @@ import {
 } from './overview_parts';
 import { STATUS_LABEL } from './service_status';
 import { ServiceMark } from './vendor_logo';
+import { QapaqPage } from './console_context';
 import { ErrorCallout } from './primitives';
-import { ProviderSeverity, ServiceModel, serviceModels } from './service_cards';
+import { linkedMetrics, ProviderSeverity, ServiceModel, serviceModels } from './service_cards';
 
 /**
  * «Integraciones»: cada servicio con su estado, qué recoge, cada cuánto, con qué reglas, la
@@ -29,17 +30,14 @@ export function IntegrationsView({ basePath }: { basePath: string }) {
   // Solo lo que hoy reporta un error de permisos (monitor, collector o override explícito).
   const blocked = models.filter((model) => model.status.label === STATUS_LABEL.permission);
   return (
-    <main className="qapaqPage qapaqOverview">
-      <header className="qapaqHero">
-        <div className="qapaqHero__text">
-          <span className="qapaqHero__eyebrow">QAPAQ SecOps</span>
-          <h1>Integraciones</h1>
-          <p>
-            Servicios conectados al SIEM, qué recoge cada uno, la política que se les aplica y los
-            permisos pendientes.
-          </p>
-        </div>
-        <div className="qapaqHero__actions">
+    <QapaqPage
+      title="Integraciones"
+      description="Qué recoge cada servicio, con qué permisos y qué falta para conectarlo. El estado en vivo de cada fuente está en «Salud de fuentes»."
+      actions={
+        <>
+          <EuiButtonEmpty size="s" href={`${basePath}/app/qapaq-sources`}>
+            Ver salud de fuentes
+          </EuiButtonEmpty>
           <EuiButtonEmpty size="s" href={`${basePath}/app/qapaq-policies`}>
             Ver políticas
           </EuiButtonEmpty>
@@ -51,8 +49,10 @@ export function IntegrationsView({ basePath }: { basePath: string }) {
           >
             Actualizar
           </EuiButtonEmpty>
-        </div>
-      </header>
+        </>
+      }
+    >
+      <div className="qapaqOverview" lang="es-PE" translate="no">
       {data.overview.error != null && !data.overview.data && (
         <ErrorCallout error={data.overview.error} onRetry={data.overview.reload} />
       )}
@@ -75,7 +75,7 @@ export function IntegrationsView({ basePath }: { basePath: string }) {
               key={model.spec.id}
               model={model}
               basePath={basePath}
-              severity={<ProviderSeverity model={model} data={data} />}
+              severity={<ProviderSeverity model={model} data={data} basePath={basePath} />}
               missing={
                 model.status.label === STATUS_LABEL.permission
                   ? (data.overview.data?.integrations[model.spec.id]?.missingPermissions ?? [])
@@ -85,7 +85,8 @@ export function IntegrationsView({ basePath }: { basePath: string }) {
           ),
         )}
       </div>
-    </main>
+      </div>
+    </QapaqPage>
   );
 }
 
@@ -124,7 +125,7 @@ function IntegrationRow({
           </div>
         )}
         {severity}
-        <MetricList metrics={model.metrics} />
+        <MetricList metrics={linkedMetrics(model.metrics, basePath)} />
         {model.lastEventAt !== undefined && <LastEvent iso={model.lastEventAt} />}
       </div>
       <dl className="qapaqIntegration__facts">
@@ -142,30 +143,9 @@ function IntegrationRow({
           <dt>Intervalo</dt>
           <dd>{spec.interval}</dd>
         </div>
-        {spec.ruleRange && (
-          <div>
-            <dt>Reglas Wazuh</dt>
-            <dd className="qapaqTabular">{spec.ruleRange}</dd>
-          </div>
-        )}
         <div>
           <dt>Política aplicada</dt>
           <dd>{spec.policy}</dd>
-        </div>
-        <div>
-          <dt>Permisos</dt>
-          <dd>
-            <ul>
-              {spec.permissions.map((permission) => (
-                <li key={permission}>{permission}</li>
-              ))}
-              {missing.map((permission) => (
-                <li key={`missing-${permission}`} className="qapaqIntegration__missing">
-                  Falta: {permission}
-                </li>
-              ))}
-            </ul>
-          </dd>
         </div>
         {(status.tone !== 'ok' || missing.length > 0) && spec.nextSteps.length > 0 && (
           <div>
@@ -180,6 +160,43 @@ function IntegrationRow({
           </div>
         )}
       </dl>
+      <details className="qapaqIntegration__technical">
+        <summary>Detalles técnicos para soporte</summary>
+        {spec.flow && (
+          <section className="qapaqIntegration__flow" aria-labelledby={`${id}-flow`}>
+            <h3 id={`${id}-flow`}>Cómo llegan los eventos a QAPAQ</h3>
+            <ol>
+              {spec.flow.steps.map((step) => (
+                <li key={step}>{step}</li>
+              ))}
+            </ol>
+            <p>{spec.flow.coverageNote}</p>
+          </section>
+        )}
+        <dl className="qapaqIntegration__facts">
+          {spec.ruleRange && (
+            <div>
+              <dt>Reglas Wazuh</dt>
+              <dd className="qapaqTabular">{spec.ruleRange}</dd>
+            </div>
+          )}
+          <div>
+            <dt>Permisos requeridos</dt>
+            <dd>
+              <ul>
+                {spec.permissions.map((permission) => (
+                  <li key={permission}>{permission}</li>
+                ))}
+                {missing.map((permission) => (
+                  <li key={`missing-${permission}`} className="qapaqIntegration__missing">
+                    Falta: {permission}
+                  </li>
+                ))}
+              </ul>
+            </dd>
+          </div>
+        </dl>
+      </details>
       <footer className="qapaqIntegration__links">
         {integrationLinks(spec, basePath).map((link) => (
           <EuiButtonEmpty key={link.href} size="xs" href={link.href} flush="left">

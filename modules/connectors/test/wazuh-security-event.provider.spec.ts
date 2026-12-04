@@ -505,14 +505,14 @@ describe('WazuhSecurityEventProvider', () => {
       cursorSecret: SECRET,
       client,
       activityField: 'data.office365.Subscription',
-      activityGroups: ['snyk', 'bitdefender', 'cloudflare'],
+      activityGroups: ['sophos', 'cato', 'aws'],
     });
     client.search.mockResolvedValueOnce({
       hits: { hits: [] },
       aggregations: {
         streams: { buckets: [] },
         providers: {
-          buckets: [{ key: 'snyk', doc_count: 121, last: { value: Date.parse(QUERY.to) } }],
+          buckets: [{ key: 'sophos', doc_count: 121, last: { value: Date.parse(QUERY.to) } }],
         },
       },
     });
@@ -523,14 +523,14 @@ describe('WazuhSecurityEventProvider', () => {
         from: QUERY.from,
         to: QUERY.to,
       }),
-    ).resolves.toEqual([{ stream: 'provider.snyk', count: 121, lastEventAt: QUERY.to }]);
+    ).resolves.toEqual([{ stream: 'provider.sophos', count: 121, lastEventAt: QUERY.to }]);
     expect(client.search).toHaveBeenLastCalledWith(
       expect.objectContaining({
         aggs: expect.objectContaining({
           providers: {
             terms: {
               field: 'rule.groups',
-              include: ['snyk', 'bitdefender', 'cloudflare'],
+              include: ['sophos', 'cato', 'aws'],
               size: 3,
             },
             aggs: { last: { max: { field: 'timestamp' } } },
@@ -557,5 +557,72 @@ describe('WazuhSecurityEventProvider', () => {
         to: QUERY.to,
       }),
     ).rejects.toMatchObject({ code: 'PROVIDER_QUERY_REJECTED' });
+  });
+
+  it('agrega la actividad completa de una IP en OpenSearch sin devolver documentos', async () => {
+    client.search.mockResolvedValueOnce({
+      hits: { total: { value: 2, relation: 'eq' }, hits: [] },
+      aggregations: {
+        first_seen: { value: Date.parse(QUERY.from) },
+        last_seen: { value: Date.parse(QUERY.to) },
+        rules: { buckets: [{ key: '101574', doc_count: 2 }], sum_other_doc_count: 0 },
+        categories: { buckets: [{ key: 'qapaq_network', doc_count: 2 }], sum_other_doc_count: 0 },
+        hosts: { buckets: [{ key: 'agent-lima-01', doc_count: 2 }], sum_other_doc_count: 0 },
+        actions: { buckets: [{ key: 'block', doc_count: 2 }], sum_other_doc_count: 0 },
+        countries: { buckets: [{ key: 'PE', doc_count: 2 }], sum_other_doc_count: 0 },
+        paths: { buckets: [{ key: '/api/login', doc_count: 2 }], sum_other_doc_count: 0 },
+      },
+    });
+    await expect(
+      instance.readIpActivity({
+        sourceId: 'lab',
+        dataset: 'wazuh-alerts',
+        ip: '203.0.113.10',
+        from: QUERY.from,
+        to: QUERY.to,
+      }),
+    ).resolves.toEqual({
+      from: QUERY.from,
+      to: QUERY.to,
+      total: 2,
+      totalIsExact: true,
+      firstSeenAt: QUERY.from,
+      lastSeenAt: QUERY.to,
+      byRule: { buckets: [{ key: '101574', count: 2 }], omittedCount: 0 },
+      byCategory: { buckets: [{ key: 'qapaq_network', count: 2 }], omittedCount: 0 },
+      byHost: { buckets: [{ key: 'agent-lima-01', count: 2 }], omittedCount: 0 },
+      byAction: { buckets: [{ key: 'block', count: 2 }], omittedCount: 0 },
+      byCountry: { buckets: [{ key: 'PE', count: 2 }], omittedCount: 0 },
+      byPath: { buckets: [{ key: '/api/login', count: 2 }], omittedCount: 0 },
+    });
+    expect(client.search).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        size: 0,
+        track_total_hits: true,
+        query: expect.objectContaining({
+          bool: expect.objectContaining({ minimum_should_match: 1 }),
+        }),
+        aggs: expect.objectContaining({
+          rules: { terms: { field: 'rule.id', size: 20 } },
+          categories: { terms: { field: 'rule.groups', size: 20 } },
+        }),
+      }),
+      undefined,
+    );
+    expect(client.search.mock.calls.at(-1)?.[0]).not.toHaveProperty('script');
+  });
+
+  it('rechaza filtros de IP no válidos antes de consultar OpenSearch', async () => {
+    const calls = client.search.mock.calls.length;
+    await expect(
+      instance.readIpActivity({
+        sourceId: 'lab',
+        dataset: 'wazuh-alerts',
+        ip: 'not-an-ip',
+        from: QUERY.from,
+        to: QUERY.to,
+      }),
+    ).rejects.toMatchObject({ code: 'PROVIDER_QUERY_REJECTED' });
+    expect(client.search).toHaveBeenCalledTimes(calls);
   });
 });

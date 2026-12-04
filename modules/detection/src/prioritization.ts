@@ -23,6 +23,11 @@
  *   sola vez. Nuevos códigos `SENSITIVE_WORKSTATION` y `OFF_HOURS`, que solo conoce el SIEM,
  *   y `PROVIDER_TUNED_DOWN`: si el SIEM rebajó una regla por ruido conocido, el contexto ya se
  *   evaluó allí y el núcleo no la vuelve a subir.
+ * - 1.3.0 (docs/detection-engineering/07): una alerta del proveedor de severidad
+ *   media o menor solo se promueve con contexto de negocio o de ataque
+ *   (`PROMOTION_CONTEXT_REASONS`). Antes, todo nivel de origen 4–7 (medium = 40 ≥ 35) abría una
+ *   alerta P3 por sí solo, y la repetición del mismo ruido sumaba puntos en vez de agrupar.
+ *   Los puntajes y prioridades no cambian; cambia qué se promueve (`isPromotable`).
  */
 
 import type { SecurityEvent } from '@qapaq/contracts';
@@ -30,7 +35,7 @@ import type { SecurityEvent } from '@qapaq/contracts';
 import type { CorrelationSignal } from './correlation.js';
 
 export const PRIORITIZATION_RULESET_ID = 'qapaq.detection.prioritization' as const;
-export const PRIORITIZATION_RULESET_VERSION = '1.2.0' as const;
+export const PRIORITIZATION_RULESET_VERSION = '1.3.0' as const;
 
 export const PRIORITIES = ['P1', 'P2', 'P3', 'P4'] as const;
 export type Priority = (typeof PRIORITIES)[number];
@@ -123,6 +128,39 @@ export const PROVIDER_CONTEXT_GROUPS = Object.freeze({
   offHours: 'qapaq_ctx_off_hours',
   tunedDown: 'qapaq_priority_lowered',
 });
+/** Severidades que se promueven por sí solas al superar el umbral (nivel de origen ≥ 8). */
+const SELF_PROMOTING_SEVERITIES: ReadonlySet<SecurityEvent['severity']['normalized']> = new Set([
+  'high',
+  'critical',
+]);
+
+/**
+ * Ajustes que cuentan como contexto para promover una alerta media o menor (1.3.0). No incluye
+ * `REPEATED_ACTIVITY` (repetir el mismo ruido no lo vuelve incidente) ni `EXTERNAL_EXPOSURE`
+ * (en las fuentes del borde todo activo está expuesto: no distingue nada).
+ */
+export const PROMOTION_CONTEXT_REASONS: ReadonlySet<ReasonCode> = new Set<ReasonCode>([
+  'BREAK_GLASS_IDENTITY',
+  'PRIVILEGED_IDENTITY',
+  'CRITICAL_ASSET',
+  'SENSITIVE_WORKSTATION',
+  'SUCCESSFUL_INTRUSION',
+  'CORRELATED_ENTITY',
+  'ATTACK_CHAIN',
+]);
+
+/**
+ * ¿Abre alerta? Supera el umbral, no está suprimida y, si su severidad es media o menor, trae
+ * al menos un ajuste de contexto. Lo que no se promueve sigue consultable como evento.
+ */
+export function isPromotable(
+  severity: SecurityEvent['severity']['normalized'],
+  outcome: PrioritizationOutcome,
+): boolean {
+  if (outcome.suppressed || outcome.score < PROMOTION_THRESHOLD) return false;
+  if (SELF_PROMOTING_SEVERITIES.has(severity)) return true;
+  return outcome.reasons.some((reason) => PROMOTION_CONTEXT_REASONS.has(reason.code));
+}
 
 const REPEAT_THRESHOLD = 5;
 /** Alertas distintas sobre la misma entidad que justifican subir la atención. */

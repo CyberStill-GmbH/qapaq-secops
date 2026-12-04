@@ -129,23 +129,66 @@ $qapaqInvAccent: linear-gradient(#c49a5a, #c49a5a);
   }
 }
 
+.qapaqInvestigation__leadText {
+  min-width: 0;
+}
+
 .qapaqInvestigation__facts {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 14px;
-  margin-top: $ouiSizeS;
-  color: $ouiTextSubduedColor;
+  gap: 6px 16px;
+  margin: $ouiSizeS 0 0;
+  padding: 0;
+  color: $ouiTextColor;
   font-size: $ouiFontSizeS;
+  list-style: none;
+
+  > li {
+    margin: 0;
+  }
+
+  &--compact {
+    margin-top: 4px;
+    gap: 4px 12px;
+  }
+}
+
+.qapaqInvestigation__factLabel {
+  color: $ouiTextSubduedColor;
+}
+
+.qapaqInvestigation__tech {
+  margin-top: $ouiSizeS;
+}
+
+.qapaqInvestigation__techBody {
+  margin: 0;
+  color: $ouiTextSubduedColor;
+  font-size: $ouiFontSizeXS;
+  overflow-wrap: anywhere;
+}
+
+.qapaqInvestigation__note {
+  margin: $ouiSizeS 0;
+  color: $ouiTextSubduedColor;
+  font-size: $ouiFontSizeXS;
+}
+
+.qapaqInvestigation__incidentTitle {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .qapaqInvestigation__actions {
   display: flex;
   flex-shrink: 0;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
   gap: $ouiSizeS;
-  max-width: 460px;
+  max-width: 560px;
 
   @media (max-width: $qapaqInvTablet) {
     max-width: none;
@@ -153,10 +196,110 @@ $qapaqInvAccent: linear-gradient(#c49a5a, #c49a5a);
   }
 
   @media (max-width: $qapaqInvMobile) {
-    .euiButton {
+    > .euiButton,
+    > .euiPopover,
+    > .euiPopover .euiButton {
       flex: 1 1 100%;
+      width: 100%;
     }
   }
+}
+
+// Exportar / Buscar en el SIEM: nota bajo el menú y estado de la exportación.
+.qapaqExportMenu__hint {
+  margin: 0;
+  padding: $ouiSizeS $ouiSizeM;
+  border-top: 1px solid $ouiBorderColor;
+  color: $ouiTextSubduedColor;
+  font-size: $ouiFontSizeXS;
+  max-width: 320px;
+}
+
+.qapaqExportStatus {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px $ouiSizeS;
+  color: $ouiTextSubduedColor;
+  font-size: $ouiFontSizeXS;
+  text-align: right;
+
+  progress {
+    width: 120px;
+    height: 8px;
+    accent-color: #c49a5a;
+  }
+
+  // Vacío: fuera del flujo pero presente para el lector de pantalla.
+  &:empty {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  @media (max-width: $qapaqInvTablet) {
+    justify-content: flex-start;
+    text-align: left;
+  }
+}
+
+// Quiénes están involucrados: una fila de tarjetas por entidad.
+.qapaqEntityCards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: $ouiSizeS;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.qapaqEntityCard {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+  padding: $ouiSizeS $ouiSizeM;
+  border: 1px solid $ouiBorderColor;
+  border-radius: 12px;
+  background: $ouiColorEmptyShade;
+
+  &--on {
+    border-color: rgba(#c49a5a, 0.7);
+  }
+
+  .euiSwitch {
+    margin-top: 2px;
+  }
+}
+
+.qapaqEntity__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 $ouiSizeS;
+}
+
+// Controles de la línea de tiempo (ventana · vista · orden).
+.qapaqTimelineControls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $ouiSizeS $ouiSize;
+}
+
+.qapaqTimelineControls__group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.qapaqTimelineControls__label {
+  color: $ouiTextSubduedColor;
+  font-size: $ouiFontSizeXS;
+  font-weight: 600;
 }
 
 .qapaqInvestigation__main,
@@ -287,8 +430,12 @@ $qapaqInvAccent: linear-gradient(#c49a5a, #c49a5a);
 
   .qapaqInvestigation__back,
   .qapaqInvestigation__actions,
-  .qapaqChip,
-  .qapaqTimeline__title button {
+  .qapaqInvestigation__tech,
+  .qapaqTimelineControls,
+  .qapaqEntity__actions,
+  .qapaqEntityCard .euiSwitch,
+  .qapaqTimeline__body > .euiButtonEmpty,
+  .qapaqInvestigation__pagination {
     display: none !important;
   }
 
@@ -334,7 +481,7 @@ $qapaqInvAccent: linear-gradient(#c49a5a, #c49a5a);
   }
 
   .qapaqTimeline__item,
-  .qapaqEntity,
+  .qapaqEntityCard,
   .qapaqCard li {
     break-inside: avoid;
   }
@@ -363,6 +510,7 @@ $qapaqInvAccent: linear-gradient(#c49a5a, #c49a5a);
   max-width: 100%;
   align-items: center;
   gap: 6px;
+  min-height: 28px;
   padding: 3px 10px;
   border: 1px solid $ouiBorderColor;
   border-radius: 999px;
@@ -384,6 +532,7 @@ $qapaqInvAccent: linear-gradient(#c49a5a, #c49a5a);
   }
 
   &--static {
+    min-height: 0;
     cursor: default;
     padding: 1px 8px;
   }
@@ -400,9 +549,9 @@ $qapaqInvAccent: linear-gradient(#c49a5a, #c49a5a);
 .qapaqMitre {
   display: inline-block;
   padding: 1px 8px;
-  border: 1px solid rgba(#c49a5a, 0.55);
+  border: 1px solid rgba(#119cff, 0.55);
   border-radius: 6px;
-  background: rgba(#c49a5a, 0.12);
+  background: rgba(#119cff, 0.12);
   color: $ouiTextColor;
   font-family: $ouiCodeFontFamily;
   font-size: 11px;
@@ -412,7 +561,7 @@ $qapaqInvAccent: linear-gradient(#c49a5a, #c49a5a);
 
     &:hover,
     &:focus {
-      background: rgba(#c49a5a, 0.24);
+      background: rgba(#119cff, 0.24);
       text-decoration: underline;
     }
   }
@@ -442,15 +591,15 @@ $qapaqInvAccent: linear-gradient(#c49a5a, #c49a5a);
   gap: $ouiSize;
   padding: 0 0 $ouiSize;
 
-  &[data-level='Crítica'] .qapaqTimeline__dot {
+  &[data-tone='very-high'] .qapaqTimeline__dot {
     background: #c49a5a;
   }
 
-  &[data-level='Alta'] .qapaqTimeline__dot {
+  &[data-tone='high'] .qapaqTimeline__dot {
     background: #f5a35c;
   }
 
-  &[data-level='Media'] .qapaqTimeline__dot {
+  &[data-tone='medium'] .qapaqTimeline__dot {
     background: #e0bd80;
   }
 }
@@ -482,39 +631,68 @@ $qapaqInvAccent: linear-gradient(#c49a5a, #c49a5a);
 }
 
 .qapaqTimeline__title {
-  display: block;
-  margin: 4px 0;
-  padding: 0;
-  border: 0;
-  background: none;
+  margin: 4px 0 2px;
   color: $ouiTitleColor;
-  cursor: pointer;
   font-size: $ouiFontSizeS;
   font-weight: 500;
   overflow-wrap: anywhere;
-  text-align: left;
+}
 
-  &:hover,
-  &:focus-visible {
-    text-decoration: underline;
+.qapaqTimeline__clock {
+  color: $ouiTextColor;
+  font-weight: 700;
+}
+
+// Nivel de la regla de Wazuh: palabra + número, el color solo acompaña.
+.qapaqLevel {
+  padding: 0 6px;
+  border: 1px solid $ouiBorderColor;
+  border-radius: 4px;
+  color: $ouiTextColor;
+
+  &[data-tone='very-high'] {
+    border-color: #c49a5a;
   }
 
-  &::after {
-    margin-left: 6px;
-    color: $ouiTextSubduedColor;
-    content: '▸';
+  &[data-tone='high'] {
+    border-color: #f5a35c;
   }
 
-  &[aria-expanded='true']::after {
-    content: '▾';
+  &[data-tone='medium'] {
+    border-color: #e0bd80;
   }
 }
 
-.qapaqTimeline__matched {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin-bottom: 4px;
+// «Coincide con: IP 10.0.0.4»: texto, no un chip (no parece un filtro).
+.qapaqMatch {
+  margin: 0;
+  color: $ouiTextSubduedColor;
+  font-size: $ouiFontSizeXS;
+  overflow-wrap: anywhere;
+}
+
+.qapaqEventDetail {
+  margin-top: 4px;
+  padding: $ouiSizeS $ouiSizeM;
+  border: 1px solid $ouiBorderColor;
+  border-radius: 8px;
+}
+
+// Separador de día dentro de la línea de tiempo.
+.qapaqTimeline__day {
+  position: relative;
+  margin: 0 0 $ouiSizeS;
+  padding-left: 30px;
+
+  span {
+    display: inline-block;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: $ouiColorLightShade;
+    color: $ouiTextColor;
+    font-size: $ouiFontSizeXS;
+    font-weight: 700;
+  }
 }
 
 .qapaqTimeline__anchor {
@@ -568,21 +746,6 @@ $qapaqInvAccent: linear-gradient(#c49a5a, #c49a5a);
 }
 
 // Entidades con pivotes.
-.qapaqEntities {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.qapaqEntity {
-  padding: 10px 0;
-  border-bottom: 1px solid $ouiBorderColor;
-
-  &:last-child {
-    border-bottom: 0;
-  }
-}
-
 .qapaqEntity__head {
   display: flex;
   align-items: center;
@@ -600,26 +763,11 @@ $qapaqInvAccent: linear-gradient(#c49a5a, #c49a5a);
 
 .qapaqEntity__value {
   display: block;
-  margin-top: 2px;
   font-family: $ouiCodeFontFamily;
   font-size: $ouiFontSizeS;
   overflow-wrap: anywhere;
 }
 
-.qapaqEntity__field {
-  display: block;
-  color: $ouiTextSubduedColor;
-  font-family: $ouiCodeFontFamily;
-  font-size: 10px;
-}
-
-.qapaqEntity__links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  margin-top: 4px;
-  font-size: $ouiFontSizeXS;
-}
 
 // Chip «Riesgo» (motor de correlación).
 .qapaqRisk {
@@ -628,7 +776,13 @@ $qapaqInvAccent: linear-gradient(#c49a5a, #c49a5a);
   gap: 4px;
   padding: 1px 8px;
   border-radius: 999px;
+  color: $ouiTextColor;
   font-size: 11px;
+
+  &:focus-visible {
+    outline: 2px solid #c49a5a;
+    outline-offset: 2px;
+  }
 
   &--low {
     background: rgba(#7f95aa, 0.2);
@@ -860,4 +1014,31 @@ $qapaqInvAccent: linear-gradient(#c49a5a, #c49a5a);
   flex-wrap: wrap;
   gap: $ouiSizeS;
   margin-top: $ouiSizeM;
+}
+
+// Resumen en lenguaje llano de una alerta (alert_guide_panel.tsx): qué pasó, ¿es real?, qué hacer.
+.qapaqGuide__list {
+  ul,
+  ol {
+    margin: 0;
+    padding-left: $ouiSizeL;
+  }
+
+  li + li {
+    margin-top: $ouiSizeXS;
+  }
+}
+
+// Detalle plegable (motivos técnicos, actividad agrupada, tablas de análisis, gráficos).
+.qapaqGuide__details {
+  > summary {
+    cursor: pointer;
+    color: $ouiLinkColor;
+    font-size: $ouiFontSizeS;
+    font-weight: $ouiFontWeightMedium;
+  }
+
+  &[open] > summary {
+    margin-bottom: $ouiSizeS;
+  }
 }

@@ -2,8 +2,13 @@
  * Copyright QAPAQ. SPDX-License-Identifier: Apache-2.0
  */
 
-import React from 'react';
-import { attentionQuery, ServiceAttentionList } from './service_attention';
+import React, { useRef, useState } from 'react';
+import {
+  AttentionFocus,
+  attentionQuery,
+  levelBandHref,
+  ServiceAttentionList,
+} from './service_attention';
 import { EuiButtonEmpty, EuiText } from '@elastic/eui';
 import {
   INTEGRATIONS,
@@ -15,6 +20,7 @@ import {
   SOURCE_STATE_LABEL,
   SOURCE_TONE,
   ServiceAttention,
+  LevelCounts,
 } from '../../common';
 import {
   formatNumber,
@@ -32,6 +38,8 @@ import { declaredStatus, providerStatus, ServiceStatus, wazuhStatus } from './se
 
 export interface ServiceModel {
   readonly attention?: ServiceAttention;
+  /** Eventos de nivel 12 o más en 24 h, para el resumen de la lista cuando solo se ven esos. */
+  readonly critical24h?: number;
   readonly spec: IntegrationSpec;
   readonly status: ServiceStatus;
   readonly metrics: readonly Metric[];
@@ -52,21 +60,42 @@ export function linkedMetrics(metrics: readonly Metric[], basePath: string): Met
           ...metric,
           href: discoverUrlForQuery(basePath, metric.drill.kql, metric.drill.from, 'now'),
         }
-      : metric,
+      : metric.path
+        ? { ...metric, href: `${basePath}${metric.path}` }
+        : metric,
   );
+}
+
+/**
+ * «Nivel 12+ · 24 h» y «Nivel 8+ · 24 h»: cada cifra muestra exactamente lo que cuenta (con la
+ * lista «Atención prioritaria» la filtra; sin lista, abre Discover filtrado). Son niveles del
+ * SIEM: nunca «Crítica/Alta», que son palabras de la prioridad de las alertas.
+ */
+export function severityMetrics(service: ServiceId, levels: LevelCounts): Metric[] {
+  return [
+    {
+      label: 'Nivel 12+ · 24 h',
+      value: formatNumber(levels.critical),
+      hint: 'Eventos de nivel 12 o más en 24 h',
+      drill: { kql: attentionQuery(service, true), from: 'now-24h' },
+      focus: 'critical',
+      emphasis: levels.critical > 0 ? 'danger' : undefined,
+    },
+    {
+      label: 'Nivel 8+ · 24 h',
+      value: formatNumber(levels.high + levels.critical),
+      hint: 'Eventos de nivel 8 o más en 24 h',
+      drill: { kql: attentionQuery(service, false), from: 'now-24h' },
+      focus: 'all',
+    },
+  ];
 }
 
 function providerMetrics(id: ProviderId, data: PlatformData): Metric[] {
   const stats = data.overview.data?.providers?.[id];
   if (!stats) return [];
-  return [
-    { label: 'Eventos 24 h', value: formatNumber(stats.events24h) },
-    {
-      label: 'Altas y críticas 24 h',
-      value: formatNumber(stats.levels24h.high + stats.levels24h.critical),
-      drill: { kql: attentionQuery(id, false), from: 'now-24h' },
-    },
-  ];
+  const events: Metric = { label: 'Eventos 24 h', value: formatNumber(stats.events24h) };
+  return [events, ...severityMetrics(id, stats.levels24h)];
 }
 
 function serviceModel(spec: IntegrationSpec, data: PlatformData): ServiceModel {
@@ -94,15 +123,11 @@ function serviceModel(spec: IntegrationSpec, data: PlatformData): ServiceModel {
         emphasis: agents.disconnected > 0 ? 'warning' : undefined,
       });
     } else if (overview && overview.monitoringAccess !== 'ok') {
-      metrics.push({ label: 'Agentes', value: 'Sin permiso', hint: 'wazuh-monitoring-*' });
+      metrics.push({ label: 'Agentes', value: 'Sin permiso', hint: 'Tu rol no puede ver los agentes' });
     }
     if (overview?.siem) {
       metrics.push({ label: 'Alertas 24 h', value: formatNumber(overview.siem.total24h) });
-      metrics.push({
-        label: 'Altas y críticas',
-        value: formatNumber(overview.siem.levels24h.high + overview.siem.levels24h.critical),
-        drill: { kql: attentionQuery('wazuh', false), from: 'now-24h' },
-      });
+      metrics.push(...severityMetrics('wazuh', overview.siem.levels24h));
     }
     if (source) {
       metrics.push({
@@ -184,7 +209,7 @@ function serviceModel(spec: IntegrationSpec, data: PlatformData): ServiceModel {
         ? { tone: 'warn', label: 'Con fallos de entrega', detail: null }
         : { tone: 'ok', label: 'Configurado', detail: null }),
     metrics: [
-      { label: 'Umbral', value: 'Nivel ≥ 8' },
+      { label: 'Umbral', value: 'Nivel 8 o más' },
       ...(failed === null ? [] : [{ label: 'Fallidas', value: formatNumber(failed) } as Metric]),
     ],
     lastEventAt: undefined,
@@ -202,9 +227,16 @@ function errorStatus(): ServiceStatus {
 }
 
 export function serviceModels(data: PlatformData): ServiceModel[] {
+  const overview = data.overview.data;
   return INTEGRATIONS.map((spec) => ({
     ...serviceModel(spec, data),
-    attention: data.overview.data?.attention?.[spec.id],
+    attention: overview?.attention?.[spec.id],
+    critical24h:
+      spec.id === 'wazuh'
+        ? overview?.siem?.levels24h.critical
+        : isProvider(spec.id)
+          ? overview?.providers?.[spec.id]?.levels24h.critical
+          : undefined,
   }));
 }
 
@@ -217,8 +249,26 @@ export function ServiceCard({
   basePath: string;
   compact?: boolean;
 }) {
+  const [focus, setFocus] = useState<AttentionFocus>({ band: 'all', seq: 0 });
+  const attentionRef = useRef<HTMLDivElement>(null);
   if (model.loading) return <SkeletonCard />;
   const { spec, status } = model;
+  // En el inicio (`compact`) la tarjeta no trae su propia lista: la única lista de trabajo es
+  // «Alertas que requieren atención», y cada cifra abre directamente los eventos que cuenta.
+  const hasAttention = !compact && (spec.id === 'wazuh' || isProvider(spec.id));
+  // «Nivel 12+» deja solo ese nivel en la lista de la propia tarjeta; «Nivel 8+», ambos.
+  // En los dos casos se limpia la búsqueda y el filtro activo queda a la vista.
+  const metrics = linkedMetrics(model.metrics, basePath).map((metric) => {
+    const band = metric.focus;
+    if (!band || !hasAttention || model.attention?.access !== 'ok') return metric;
+    return {
+      ...metric,
+      onSelect: () => {
+        setFocus((current) => ({ band, seq: current.seq + 1 }));
+        attentionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      },
+    };
+  });
   const links = integrationLinks(spec, basePath).slice(0, compact ? 2 : 6);
   return (
     <article className="qapaqService" data-tone={status.tone} aria-label={spec.name}>
@@ -237,14 +287,30 @@ export function ServiceCard({
           </EuiText>
         )}
       </div>
-      <MetricList metrics={linkedMetrics(model.metrics, basePath)} />
-      {(spec.id === 'wazuh' || isProvider(spec.id)) && (
-        <ServiceAttentionList
-          service={spec.id}
-          name={spec.name}
-          data={model.attention}
-          basePath={basePath}
-        />
+      {compact && model.critical24h !== undefined && (spec.id === 'wazuh' || isProvider(spec.id)) && (
+        <a
+          className="qapaqService__critical"
+          data-zero={model.critical24h === 0}
+          href={levelBandHref(basePath, 'critical', spec.id === 'wazuh' ? undefined : spec.id)}
+          aria-label={`${spec.name}: ${model.critical24h} eventos críticos (nivel 12 o más) en 24 horas. Ver los eventos`}
+        >
+          {model.critical24h === 0
+            ? 'Sin eventos críticos en 24 h'
+            : `${formatNumber(model.critical24h)} ${model.critical24h === 1 ? 'evento crítico' : 'eventos críticos'} en 24 h →`}
+        </a>
+      )}
+      <MetricList metrics={metrics} />
+      {hasAttention && (
+        <div ref={attentionRef}>
+          <ServiceAttentionList
+            service={spec.id}
+            name={spec.name}
+            data={model.attention}
+            basePath={basePath}
+            focus={focus}
+            criticalTotal={model.critical24h}
+          />
+        </div>
       )}
       <footer className="qapaqService__footer">
         {model.lastEventAt !== undefined ? <LastEvent iso={model.lastEventAt} /> : <span />}
@@ -260,9 +326,24 @@ export function ServiceCard({
   );
 }
 
-export function ProviderSeverity({ model, data }: { model: ServiceModel; data: PlatformData }) {
+export function ProviderSeverity({
+  model,
+  data,
+  basePath,
+}: {
+  model: ServiceModel;
+  data: PlatformData;
+  basePath: string;
+}) {
   if (!isProvider(model.spec.id)) return null;
   const stats = data.overview.data?.providers?.[model.spec.id];
   if (!stats || stats.events24h === 0) return null;
-  return <SeverityBar levels={stats.levels24h} label={`${model.spec.name}, eventos 24 h`} />;
+  const service = model.spec.id;
+  return (
+    <SeverityBar
+      levels={stats.levels24h}
+      label={`${model.spec.name}, eventos 24 h`}
+      hrefFor={(band) => levelBandHref(basePath, band, service)}
+    />
+  );
 }

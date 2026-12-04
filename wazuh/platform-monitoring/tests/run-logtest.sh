@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Valida las reglas de wazuh/platform-monitoring (101800-101879) con wazuh-logtest.
+# Valida las reglas de wazuh/platform-monitoring (102100-102179) con wazuh-logtest.
 #   bash wazuh/platform-monitoring/tests/run-logtest.sh                # manager desechable 4.14.8
 #   bash wazuh/platform-monitoring/tests/run-logtest.sh <contenedor>   # manager existente (solo lectura de
 #                                                                      # reglas ya instaladas)
@@ -26,11 +26,6 @@ if [[ -z $container ]]; then
   stage="$(mktemp -d)"
   cp "${repo}"/wazuh/provider-ingestion/rules/*.xml "${repo}"/wazuh/aws-events/rules/qapaq_aws_rules.xml \
      "${repo}"/wazuh/platform-monitoring/rules/*.xml "$stage/"
-  # Reglas Snyk del equipo de detección (cargan antes, qapaq_soc_*), como en producción.
-  for d in "${repo}"/detections/snyk/*/; do
-    [[ -f $d/rule.xml ]] && cp "$d/rule.xml" "$stage/qapaq_soc_snyk_$(basename "$d" | tr - _).xml"
-  done
-  printf 'web/portal.example:portal.example\n' >"$stage/qapaq-internet-facing-projects"
   printf 'CVE-2021-44228:kev\n' >"$stage/qapaq-vuln-kev"
   printf 'CVE-2020-0001:p4\n' >"$stage/qapaq-vuln-noise"
   # Git Bash en Windows: docker.exe necesita la ruta nativa del directorio temporal.
@@ -40,8 +35,8 @@ if [[ -z $container ]]; then
     O=/var/ossec
     sed -i "s/\r$//" /tmp/qapaq-rules/*
     install -o wazuh -g wazuh -m 0660 /tmp/qapaq-rules/*.xml $O/etc/rules/
-    install -o wazuh -g wazuh -m 0660 /tmp/qapaq-rules/qapaq-vuln-kev /tmp/qapaq-rules/qapaq-vuln-noise /tmp/qapaq-rules/qapaq-internet-facing-projects $O/etc/lists/
-    sed -i "0,/<ruleset>/s||<ruleset><list>etc/lists/qapaq-internet-facing-projects</list><list>etc/lists/qapaq-vuln-kev</list><list>etc/lists/qapaq-vuln-noise</list>|" $O/etc/ossec.conf
+    install -o wazuh -g wazuh -m 0660 /tmp/qapaq-rules/qapaq-vuln-kev /tmp/qapaq-rules/qapaq-vuln-noise $O/etc/lists/
+    sed -i "0,/<ruleset>/s||<ruleset><list>etc/lists/qapaq-vuln-kev</list><list>etc/lists/qapaq-vuln-noise</list>|" $O/etc/ossec.conf
     $O/bin/wazuh-analysisd -t
     $O/bin/wazuh-control restart >/dev/null 2>&1
   '

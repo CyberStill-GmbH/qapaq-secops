@@ -41,7 +41,11 @@ const PROVIDER_AWARE: Readonly<Record<string, string>> = {
   'modules/connectors/src/infrastructure/': 'Adapter del proveedor: su lugar natural.',
   'modules/connectors/src/public/index.ts': 'Expone la fábrica del adapter existente.',
   'modules/telemetry/src/wazuh-normalization.ts': 'Mapping versionado hacia el contrato.',
+  'modules/detection/src/rule-sources.generated.ts':
+    'Generado desde detections/catalog.yaml#id_ranges: nombra la fuente de cada rango.',
   'modules/telemetry/src/wazuh-office365.ts': 'Sub-mapping Office 365 del mapping versionado.',
+  'modules/telemetry/src/wazuh-observables.ts':
+    'Sub-mapping de observables (qapaq.observables) del mapping versionado.',
   'modules/telemetry/src/index.ts': 'Reexporta el mapping versionado.',
   'modules/telemetry/src/quarantine-reprocess.ts': 'Linaje de cuarentena del mapping.',
   'modules/telemetry/src/event-projection.ts': 'Proyección al índice de consulta elegido.',
@@ -69,6 +73,8 @@ const PROVIDER_AWARE: Readonly<Record<string, string>> = {
 
 /** Excepciones puntuales dentro del dominio; no convierten un modulo completo en provider-aware. */
 const DOMAIN_PROVIDER_AWARE: Readonly<Record<string, string>> = {
+  'modules/detection/src/rule-sources.generated.ts':
+    'Generado desde detections/catalog.yaml#id_ranges: nombra la fuente de cada rango.',
   'modules/soc/src/wazuh-push-inbox.ts':
     'Port de receipt Wazuh aprobado por B13; almacena solo manager, id y timestamp.',
   'modules/soc/src/index.ts':

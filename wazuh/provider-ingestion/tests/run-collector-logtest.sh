@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Valida las reglas QAPAQ de Bitdefender/Snyk/Cloudflare contra un manager Wazuh real.
+# Valida las reglas QAPAQ de Sophos/Cato contra un manager Wazuh real.
 #   bash wazuh/provider-ingestion/tests/run-collector-logtest.sh <contenedor-manager>
 # El contenedor debe tener instaladas las reglas de wazuh/provider-ingestion/rules/.
 set -Eeuo pipefail

@@ -5,7 +5,7 @@ import { subjectFromRaw } from '../src/assistant/analyst-subject.js';
 describe('detalles del evento de la alerta (lista blanca por dominio)', () => {
   it('vulnerabilidad priorizada: toma data.qapaq.vuln y nada más', () => {
     const subject = subjectFromRaw({
-      rule: { level: 13, id: '101862' },
+      rule: { level: 13, id: '102162' },
       full_log: 'NO DEBE SALIR',
       data: { qapaq: { vuln: { cve: 'CVE-2026-125350', kev: 'true', epss: '', asset: 'repo:Dockerfile' } } },
     });
@@ -28,7 +28,7 @@ describe('detalles del evento de la alerta (lista blanca por dominio)', () => {
       event: 'modified',
     });
     expect(subjectFromRaw(null, ['ossec', 'rootcheck']).domain).toBe('rootcheck');
-    expect(subjectFromRaw(null, ['snyk', 'qapaq_vulnerability']).domain).toBe('vulnerability');
+    expect(subjectFromRaw(null, ['vulnerability-detector', 'qapaq_vulnerability']).domain).toBe('vulnerability');
     expect(subjectFromRaw(null, []).domain).toBe('generic');
   });
 

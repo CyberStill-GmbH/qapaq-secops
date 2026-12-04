@@ -28,12 +28,11 @@ detección, quién opera las alertas y con qué tiempos, y qué falta para cerra
 - **Reglas:** 14 archivos instalados con `detections/tools/deploy-detections.sh` (respaldo
   `etc/qapaq-backup-20261104T201808Z-detections`, `wazuh-analysisd -t` OK, manager reiniciado, agente 001
   `Active`). 10 archivos nuevos `qapaq_soc_*.xml` (24 reglas, 101700–101760) y las descripciones normalizadas de
-  O365, AD, lanzamiento y endpoint (mismos IDs). Lista CDB `qapaq-internet-facing-projects` creada con un
-  centinela `.invalid` y declarada en `<ruleset>` (también en el `ossec.conf` montado de wazuh-docker).
+  O365, AD, lanzamiento y endpoint (mismos IDs). (La lista CDB `qapaq-internet-facing-projects`, ligada a
+  Snyk, se retiró el 2026-12-04.)
 - **Pruebas:** 317 casos de `wazuh-logtest` en un manager desechable 4.14.8 (185 de suites existentes + 132
   nuevos), todos correctos; 7 casos de suites existentes quedan **refinados** a una regla hija más específica
-  (declarado en `detections/catalog.yaml`). En el manager productivo, los 8 casos de uso nuevos con logtest pasan
-  salvo Snyk expuesto, que depende de poblar la lista (comportamiento esperado). **Prueba en vivo FIM** en el
+  (declarado en `detections/catalog.yaml`). En el manager productivo, los casos de uso nuevos con logtest pasan. **Prueba en vivo FIM** en el
   agente 001: `authorized_keys2`, `cron.d` y unidad systemd disparan 101755, 101757 y 101756 en el mismo segundo.
 - **Vistas:** 73 objetos guardados (6 dashboards `QAPAQ · …`, 10 cazas) importados en el tenant global con
   `infra/aws-poweruser/scripts/bootstrap-detection-content.sh` (proxy auth desde el contenedor del dashboard).
@@ -114,8 +113,8 @@ de comparación, por lo que no se afirma reducción real de falsos positivos.
 3. **Wazuh detecta, QAPAQ prioriza, una persona decide:** las reglas no ejecutan nada (Active Response apagado,
    docs/16); toda acción con efectos pasa por Ankay con aprobación del Líder SOC (N5, A13).
 4. **Los IDs no se reutilizan** y cada fuente tiene un rango (`detections/catalog.yaml`).
-5. **Toda descripción empieza por `QAPAQ <Fuente>:`** (M365, Entra, AWS, Linux, Windows, AD, Bitdefender, Snyk,
-   Cloudflare, Sophos, Cato). El lint lo exige en las reglas del SOC.
+5. **Toda descripción empieza por `QAPAQ <Fuente>:`** (M365, Entra, AWS, Linux, Windows, AD, Sophos,
+   Cato). El lint lo exige en las reglas del SOC.
 
 ## Ajuste y reducción de falsos positivos
 
@@ -128,7 +127,7 @@ Resumen (detalle, técnicas y registro con fixtures en [detection-engineering/07
   altas desde los veredictos `false_positive`; un humano aprueba.
 - **Severidad con corroboración:** correo (≥ 8) y Ankay (≥ 12) solo con activo crítico, exposición, exploit
   maduro, horario o segunda señal.
-- **Anomalías:** detectores RCF `qapaq-logins-per-user` y `qapaq-waf-blocks-per-zone` con monitores de Alerting
+- **Anomalías:** detector RCF `qapaq-logins-per-user` con monitores de Alerting
   (`detections/tools/apply-anomaly-monitors.sh`).
 - **Histórico:** las 328 alertas QAPAQ de la regla 521 se cerraron como `false_positive` con el script de servicio
   `detections/tools/close-false-positives.mjs` (984 eventos de auditoría con cadena hash, correlación `close-fp-521-*`).

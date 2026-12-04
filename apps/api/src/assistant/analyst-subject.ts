@@ -65,17 +65,13 @@ export function subjectFromRaw(
   const vuln = object(qapaq?.['vuln']);
   const health = object(qapaq?.['health']);
   const syscheck = object(raw?.['syscheck']);
-  const snyk = object(data?.['snyk']);
   let domain: EvidenceDomain = 'generic';
 
   if (vuln) {
     domain = 'vulnerability';
     pick(details, vuln, '');
-  } else if (snyk || groups.includes('qapaq_vulnerability') || groups.includes('vulnerability-detector')) {
+  } else if (groups.includes('qapaq_vulnerability') || groups.includes('vulnerability-detector')) {
     domain = 'vulnerability';
-    const issue = object(snyk?.['issue']);
-    pick(details, issue, '', ['severity', 'title', 'type', 'status', 'isFixable', 'isUpgradable', 'isPatchable', 'exploitMaturity', 'priorityScore', 'cve', 'cvssScore']);
-    pick(details, object(snyk?.['project']), 'project_', ['name', 'type']);
     pick(details, object(data?.['vulnerability']), '', ['cve', 'severity', 'title']);
   } else if (health || groups.includes('qapaq_platform')) {
     domain = 'platform';

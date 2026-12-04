@@ -18,10 +18,9 @@ stage=$(mktemp -d); trap 'rm -rf "$stage"' EXIT
 
 mkdir -p "$stage/rules" "$stage/lists" "$stage/integrations" "$stage/groups"
 cp "$SRC"/wazuh/office365/rules/*.xml "$SRC"/infra/wazuh/{active-directory,endpoint,launch-detections}/rules/*.xml "$stage/rules/"
-# Estas reglas calibran la severidad Snyk (101732-101734), de la que dependen las reglas
-# qapaq_watch_vulnprio_rules.xml instaladas por platform-monitoring. Sin ellas, Wazuh las ignora.
-cp "$SRC/detections/snyk/severity-calibration/rule.xml" \
-  "$stage/rules/qapaq_soc_snyk_severity_calibration.xml"
+# El nombre del catálogo carga el latido después de las raíces qapaq_provider de Office 365 y launch.
+cp "$SRC/detections/platform/collector-heartbeat/rule.xml" \
+  "$stage/rules/qapaq_soc_platform_collector_heartbeat.xml"
 # La lista de break-glass se instala sin identidades (el ejemplo trae cuentas ficticias), con un
 # centinela que nunca coincide (TLD .invalid): una lista CDB vacía rompe GET /lists de la API del
 # manager («Bad format in CDB list») y la vista CDB lists de la app de Wazuh.
@@ -41,12 +40,22 @@ if [[ ! -s /opt/qapaq/secrets/wazuh-authd.pass ]]; then
 fi
 cp /opt/qapaq/secrets/wazuh-authd.pass "$stage/authd.pass"
 
+# Retiro de la contención nocturna de Cloudflare: quita su <integration> (entre marcadores) del
+# ossec.conf persistente del host, si alguna vez se activó.
+HOSTCONF="$(docker inspect "$M" --format '{{range .Mounts}}{{if eq .Destination "/wazuh-config-mount/etc/ossec.conf"}}{{.Source}}{{end}}{{end}}')"
+if [[ -n $HOSTCONF && -f $HOSTCONF ]]; then
+  sed -i '/<!-- QAPAQ:wazuh-night-containment:begin -->/,/<!-- QAPAQ:wazuh-night-containment:end -->/d' "$HOSTCONF"
+fi
 docker cp "$stage/." "$M:/tmp/qapaq-content"
 docker exec -u 0 "$M" bash -euo pipefail -c '
   O=/var/ossec; S=/tmp/qapaq-content
   bak=$O/etc/qapaq-backup-$(date -u +%Y%m%dT%H%M%SZ); mkdir -p "$bak"
   cp -a $O/etc/rules "$bak/rules"; cp -a $O/etc/lists "$bak/lists"; cp -a $O/etc/ossec.conf "$bak/"
   install -o wazuh -g wazuh -m 0660 $S/rules/*.xml $O/etc/rules/
+  # Retiro de Snyk y de la contención nocturna de Cloudflare (ya no forman parte de QAPAQ).
+  rm -f $O/etc/rules/qapaq_soc_snyk_severity_calibration.xml \
+    $O/integrations/custom-qapaq-night-containment $O/integrations/custom-qapaq-night-containment.py
+  sed -i "/<!-- QAPAQ:wazuh-night-containment:begin -->/,/<!-- QAPAQ:wazuh-night-containment:end -->/d" $O/etc/ossec.conf
   [ -s $O/etc/lists/qapaq-break-glass ] || install -o wazuh -g wazuh -m 0660 $S/lists/qapaq-break-glass $O/etc/lists/
   # Declarar la lista en <ruleset> si falta (las reglas de Office 365 la referencian).
   grep -q "etc/lists/qapaq-break-glass" $O/etc/ossec.conf || \
