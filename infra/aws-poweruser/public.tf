@@ -351,6 +351,28 @@ resource "aws_wafv2_web_acl" "soc" {
     allow {}
   }
 
+  # Contención aprobada (waf-logging.tf, docs/28): IP set vacío por defecto; solo con enable_waf_ip_blocklist.
+  dynamic "rule" {
+    for_each = var.enable_waf_ip_blocklist ? [aws_wafv2_ip_set.blocklist[0].arn] : []
+    content {
+      name     = "qapaq-contained-ips"
+      priority = 0
+      action {
+        block {}
+      }
+      statement {
+        ip_set_reference_statement {
+          arn = rule.value
+        }
+      }
+      visibility_config {
+        cloudwatch_metrics_enabled = true
+        metric_name                = "qapaq-contained-ips"
+        sampled_requests_enabled   = true
+      }
+    }
+  }
+
   dynamic "rule" {
     for_each = {
       AWSManagedRulesAmazonIpReputationList = 1

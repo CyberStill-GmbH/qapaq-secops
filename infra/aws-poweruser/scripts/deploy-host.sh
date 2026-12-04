@@ -362,6 +362,11 @@ log 'instalando localfile y reglas AWS en Wazuh'
 QAPAQ_RESTART=true bash "$SRC/wazuh/aws-events/install-aws-events.sh"
 log 'arrancando poller AWS (SQS) después de preparar el localfile'
 "${COMPOSE[@]}" up -d --wait aws-events
+# Logs del WAF (docs/28): solo si host/aws-waf.env trae la cola (enable_waf_logs aplicado); el localfile ya existe.
+if grep -Eq '^QAPAQ_AWS_WAF_SQS_QUEUE_URL=https://' "$SRC/infra/aws-poweruser/host/aws-waf.env" 2>/dev/null; then
+  log 'arrancando poller de logs del WAF (S3 → SQS)'
+  "${COMPOSE[@]}" --profile aws-waf up -d --wait aws-waf
+fi
 
 log 'roles de base de datos'
 # Las contraseñas viajan por variables de entorno del exec (\getenv), no por argumentos.

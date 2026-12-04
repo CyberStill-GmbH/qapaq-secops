@@ -1,0 +1,90 @@
+<!--
+  QAPAQ SecOps · detección como código · detections/aws-waf/scan-waves (metadata.yaml, docs/28-aws-waf-y-dns.md).
+  Agregaciones por IP y por host sobre las señales de detections/aws-waf/attack-signals (equivalente AWS de las
+  oleadas de Cloudflare 101513/101517/101740). Se enlazan por GRUPO (qapaq_waf_attack, qapaq_waf_probe,
+  qapaq_waf_enforced, qapaq_waf_rate). Wazuh resuelve if_group AL CARGAR: este archivo
+  (qapaq_soc_aws_waf_scan_waves.xml) debe cargar después de qapaq_soc_aws_waf_attack_signals.xml (orden alfabético);
+  por eso el caso de uso se llama attack-signals. Renombrar con cuidado (wazuh-analysisd avisa 7610 y descarta la regla).
+
+  Noche = awswaf.night, calculado por el poller con la hora del EVENTO en America/Lima (UTC-5) en [20:00, 08:00);
+  no depende de la zona horaria del manager. 102222 (escaneo nocturno de rutas sensibles) es el disparador principal
+  del playbook de contención qapaq.waf-ip-containment (aprobación humana, docs/28).
+  Rango QAPAQ AWS WAF: 102220-102229. Se instala como qapaq_soc_aws_waf_scan_waves.xml.
+-->
+<group name="qapaq_provider,aws,aws_waf,">
+  <!-- Campaña: 5+ ataques web (detenidos o no) de la misma IP en 10 min. -->
+  <rule id="102220" level="8" frequency="5" timeframe="600">
+    <if_group>qapaq_waf_attack</if_group>
+    <if_matched_group>qapaq_waf_attack</if_matched_group>
+    <same_field>awswaf.client_ip</same_field>
+    <description>QAPAQ AWS WAF: campaña de ataques web desde $(awswaf.client_ip) contra $(awswaf.host): 5+ intentos (último $(awswaf.attack_class), $(awswaf.outcome)) en 10 min.</description>
+    <options>no_full_log</options>
+    <mitre><id>T1190</id><id>T1595.002</id></mitre>
+    <group>qapaq_waf_wave,qapaq_attack,</group>
+  </rule>
+
+  <!-- Escaneo de rutas sensibles o con herramienta: 15+ sondeos de la misma IP en 2 min (101517 de Cloudflare). -->
+  <rule id="102221" level="10" frequency="15" timeframe="120">
+    <if_group>qapaq_waf_probe</if_group>
+    <if_matched_group>qapaq_waf_probe</if_matched_group>
+    <same_field>awswaf.client_ip</same_field>
+    <description>QAPAQ AWS WAF: escaneo de rutas sensibles desde $(awswaf.client_ip) contra $(awswaf.host): 15+ sondeos en 2 min (último $(awswaf.uri), $(awswaf.action)).</description>
+    <options>no_full_log</options>
+    <mitre><id>T1595.003</id><id>T1595.002</id></mitre>
+    <group>qapaq_waf_wave,qapaq_waf_scan,qapaq_attack,</group>
+  </rule>
+
+  <!-- El mismo escaneo en horario nocturno de Lima: disparador del playbook de contención con aprobación. -->
+  <rule id="102222" level="12">
+    <if_sid>102221</if_sid>
+    <field name="awswaf.night">^true$</field>
+    <description>QAPAQ AWS WAF: escaneo NOCTURNO de rutas sensibles desde $(awswaf.client_ip) contra $(awswaf.host) ($(awswaf.lima_time), hora de Lima): 15+ sondeos en 2 min. Candidato a contención en el IP set del WAF (aprobación del Líder SOC).</description>
+    <options>no_full_log</options>
+    <mitre><id>T1595.003</id></mitre>
+    <group>qapaq_waf_wave,qapaq_waf_scan,qapaq_waf_night_scan,qapaq_attack,</group>
+  </rule>
+
+  <!-- Campaña de ataques web en horario nocturno. -->
+  <rule id="102223" level="10">
+    <if_sid>102220</if_sid>
+    <field name="awswaf.night">^true$</field>
+    <description>QAPAQ AWS WAF: campaña NOCTURNA de ataques web desde $(awswaf.client_ip) contra $(awswaf.host) ($(awswaf.lima_time), hora de Lima): 5+ intentos en 10 min.</description>
+    <options>no_full_log</options>
+    <mitre><id>T1190</id></mitre>
+    <group>qapaq_waf_wave,qapaq_attack,</group>
+  </rule>
+
+  <!-- Una IP insistente: 20+ bloqueos del WAF en 5 min (101513 de Cloudflare). -->
+  <rule id="102224" level="10" frequency="20" timeframe="300">
+    <if_group>qapaq_waf_enforced</if_group>
+    <if_matched_group>qapaq_waf_enforced</if_matched_group>
+    <same_field>awswaf.client_ip</same_field>
+    <description>QAPAQ AWS WAF: 20+ bloqueos para $(awswaf.client_ip) en 5 min contra $(awswaf.host); ataque sostenido contra el perímetro (última regla $(awswaf.terminating_rule)).</description>
+    <options>no_full_log</options>
+    <mitre><id>T1190</id><id>T1595</id></mitre>
+    <group>qapaq_waf_wave,qapaq_attack,</group>
+  </rule>
+
+  <!-- El límite de tasa por IP se activó (2000 peticiones/5 min): inundación o fuerza bruta. -->
+  <rule id="102225" level="8" frequency="10" timeframe="300">
+    <if_group>qapaq_waf_rate</if_group>
+    <if_matched_group>qapaq_waf_rate</if_matched_group>
+    <same_field>awswaf.client_ip</same_field>
+    <description>QAPAQ AWS WAF: el límite de tasa bloquea a $(awswaf.client_ip) en $(awswaf.host) (10+ peticiones rechazadas en 5 min); posible inundación, fuerza bruta o scraping.</description>
+    <options>no_full_log</options>
+    <mitre><id>T1498</id><id>T1110.001</id></mitre>
+    <group>qapaq_waf_wave,qapaq_attack,</group>
+  </rule>
+
+  <!-- Oleada distribuida: 50+ bloqueos desde IPs distintas contra el mismo host en 10 min (101740 de Cloudflare). -->
+  <rule id="102226" level="8" frequency="50" timeframe="600" ignore="600">
+    <if_group>qapaq_waf_enforced</if_group>
+    <if_matched_group>qapaq_waf_enforced</if_matched_group>
+    <same_field>awswaf.host</same_field>
+    <different_field>awswaf.client_ip</different_field>
+    <description>QAPAQ AWS WAF: oleada distribuida contra $(awswaf.host): 50+ bloqueos desde IPs distintas en 10 min.</description>
+    <options>no_full_log</options>
+    <mitre><id>T1595.002</id><id>T1190</id></mitre>
+    <group>qapaq_waf_wave,qapaq_attack,</group>
+  </rule>
+</group>

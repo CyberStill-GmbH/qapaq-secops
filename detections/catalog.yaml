@@ -20,6 +20,7 @@ sources:
   ad:          {name: "Active Directory", prefix: "QAPAQ AD:"}
   linux:       {name: "Servidores Linux", prefix: "QAPAQ Linux:"}
   aws:         {name: "AWS (CloudTrail vía EventBridge)", prefix: "QAPAQ AWS:"}
+  aws-waf:     {name: "AWS WAF (logs de la Web ACL del ALB vía S3 → SQS)", prefix: "QAPAQ AWS WAF:"}
   bitdefender: {name: "Bitdefender GravityZone", prefix: "QAPAQ Bitdefender:"}
   snyk:        {name: "Snyk", prefix: "QAPAQ Snyk:"}
   cloudflare:  {name: "Cloudflare", prefix: "QAPAQ Cloudflare:"}
@@ -52,6 +53,10 @@ id_ranges:
   - {from: 101770, to: 101799, source: reserved,    owner: soc-detection-engineering, note: "Reservado: correlación Windows/AD cuando haya agentes"}
   - {from: 101800, to: 101899, source: network,     owner: network-visibility,        note: "Visibilidad de red (docs/18): conexiones Linux, auditd, SSH, Docker, edge, reputación, correlación y red Windows"}
   - {from: 101900, to: 101979, source: sharepoint, owner: provider-ingestion,        note: "SharePoint y OneDrive: auditoría, postura y exfiltración"}
+  # 101980-102199 los usa el fork de referencia (latido de collectors, OWASP de Cloudflare, plataforma, KEV/EPSS):
+  # se dejan libres para portarlos sin renumerar.
+  - {from: 102200, to: 102229, source: aws-waf,     owner: soc-detection-engineering, note: "AWS WAF: inyecciones, sondeos y escáneres (102200-102219) y oleadas/escaneo nocturno (102220-102229) sobre los logs de la Web ACL (docs/28)"}
+  - {from: 102240, to: 102249, source: aws,         owner: soc-detection-engineering, note: "Cambios de WAFv2 y Route 53 por CloudTrail (docs/28)"}
 
 # Archivos de reglas QAPAQ existentes (ruta canónica, no se mueven) y su suite de wazuh-logtest.
 rule_files:
@@ -152,8 +157,8 @@ lists:
   - name: qapaq-authorized-scanners
     path: etc/lists/qapaq-authorized-scanners
     source: detections/lists/qapaq-authorized-scanners
-    used_by: [101743]
-    purpose: "Escáneres/pentest autorizados en el WAF (con vencimiento en el valor)"
+    used_by: [101743, 102201, 102202, 102203, 102204, 102205, 102206, 102207, 102208, 102209, 102210, 102211, 102212]
+    purpose: "Escáneres/pentest autorizados en el WAF de Cloudflare y en el de AWS (con vencimiento en el valor)"
   - name: qapaq-critical-zones
     path: etc/lists/qapaq-critical-zones
     source: detections/lists/qapaq-critical-zones
@@ -162,7 +167,7 @@ lists:
   - name: qapaq-aws-trusted-principals
     path: etc/lists/qapaq-aws-trusted-principals
     source: detections/lists/qapaq-aws-trusted-principals
-    used_by: [101714, 101715, 101716]
+    used_by: [101714, 101715, 101716, 102242, 102243, 102247]
     purpose: "Principales AWS del SOC y automatización (degradación de 101616/101615, nunca supresión)"
   - name: qapaq-break-glass
     path: etc/lists/qapaq-break-glass

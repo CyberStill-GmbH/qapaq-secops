@@ -115,6 +115,12 @@ locals {
         }]
       }
     }
+    # WAFv2 regional (Web ACL del ALB, IP sets, logging): toda escritura. Route 53 y el WAF de CloudFront
+    # emiten en us-east-1 y ya llegan por el centinela (regla «forwarded»). Reglas: detections/aws/waf-dns-changes.
+    waf = {
+      "detail-type" = local.ct_api
+      detail        = { eventSource = ["wafv2.amazonaws.com"] }
+    }
     # Antimanipulación del propio pipeline (EventBridge, SQS; SNS por compatibilidad), sin publicaciones.
     # SendMessage/ReceiveMessage/DeleteMessage de SQS son eventos de datos: no llegan aquí.
     pipeline = {

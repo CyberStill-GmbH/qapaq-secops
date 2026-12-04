@@ -1,0 +1,671 @@
+{
+  "id": "073c05f4-e8b6-5ff2-871d-7960ee55ceaf",
+  "name": "QAPAQ · Contención de IP en el WAF con aprobación (AWS)",
+  "description": "Propone añadir la IP de origen de un escaneo nocturno de rutas sensibles (102222) u otra agregación de scan-waves (102220-102224) al IP set de bloqueo del WAF del ALB. Equivalente gobernado de la contención nocturna de Cloudflare del fork de referencia: aquí SIEMPRE con aprobación del Líder SOC (SoD) y qapaq_contencion_habilitada (false por defecto). Estado: autorizado-con-compuerta, no desplegado (docs/28): requiere enable_waf_ip_blocklist, una identidad AWS limitada a wafv2:GetIPSet/UpdateIPSet y la decisión del dueño en docs/10.",
+  "start": "3195f644-ab18-59b2-b4a6-a7ba5ac6f136",
+  "actions": [
+    {
+      "id": "3195f644-ab18-59b2-b4a6-a7ba5ac6f136",
+      "label": "validar_solicitud",
+      "name": "execute_python",
+      "app_name": "Shuffle Tools",
+      "app_version": "1.2.0",
+      "app_id": "",
+      "environment": "Shuffle",
+      "is_valid": true,
+      "isStartNode": true,
+      "description": "Valida referencias, IP pública única, regla disparadora y exclusiones.",
+      "authentication_id": "",
+      "errors": [],
+      "sharing": false,
+      "private_id": "",
+      "public": false,
+      "parameters": [
+        {
+          "name": "code",
+          "value": "import ipaddress, json\n# QAPAQ · valida la solicitud de contención WAF (docs/28): referencias opacas, regla disparadora, IP pública única\n# y exclusiones (escáneres autorizados, IPs administrativas, egress de proveedores). Falla cerrado.\nreq = json.loads(r\"\"\"$exec\"\"\") if isinstance(r\"\"\"$exec\"\"\", str) else $exec\nrequired = [\"incidentRef\", \"executionKey\", \"requestedBy\", \"sourceIp\", \"ruleId\", \"actionId\"]\nmissing = [k for k in required if not req.get(k)]\nreason = \"ok\"\nip = str(req.get(\"sourceIp\", \"\")).strip()\ntry:\n    addr = ipaddress.ip_address(ip)\n    if addr.version != 4 or not addr.is_global:\n        reason = \"IP no pública o no IPv4 (no se bloquean rangos ni direcciones privadas)\"\nexcept ValueError:\n    reason = \"sourceIp no es una IP única\"\nallowed_rules = {\"102222\", \"102221\", \"102220\", \"102223\", \"102224\"}\nif str(req.get(\"ruleId\")) not in allowed_rules:\n    reason = \"regla disparadora fuera del catálogo de contención WAF\"\nif req.get(\"actionId\") != \"aws.waf-block-ip\":\n    reason = \"actionId distinto de aws.waf-block-ip\"\nexcluded = [p.strip() for p in \"$qapaq_waf_exclusiones\".split(\",\") if p.strip()]\nif any(ip == p or (p.endswith(\".\") and ip.startswith(p)) for p in excluded):\n    reason = \"IP en una lista de exclusión (escáner autorizado, admin o proveedor)\"\nvalid = not missing and reason == \"ok\"\nprint(json.dumps({\"valid\": \"true\" if valid else \"false\", \"reason\": reason if not missing else f\"faltan {missing}\",\n                  **{k: str(req.get(k, \"\")) for k in required}}))\n",
+          "required": false,
+          "multiline": true,
+          "id_": "",
+          "variant": "STATIC_VALUE",
+          "action_field": "",
+          "example": "",
+          "description": ""
+        }
+      ],
+      "position": {
+        "x": 200,
+        "y": 0
+      },
+      "priority": 0,
+      "execution_delay": 0
+    },
+    {
+      "id": "a2093ef5-c718-5f70-b58b-2fba0139270a",
+      "label": "leer_ip_set_waf",
+      "name": "POST",
+      "app_name": "http",
+      "app_version": "1.4.0",
+      "app_id": "",
+      "environment": "Shuffle",
+      "is_valid": true,
+      "isStartNode": false,
+      "description": "Lectura (sin efectos): GetIPSet para conocer direcciones vigentes y LockToken.",
+      "authentication_id": "",
+      "errors": [],
+      "sharing": false,
+      "private_id": "",
+      "public": false,
+      "parameters": [
+        {
+          "name": "url",
+          "value": "https://wafv2.us-east-2.amazonaws.com/",
+          "required": false,
+          "multiline": false,
+          "id_": "",
+          "variant": "STATIC_VALUE",
+          "action_field": "",
+          "example": "",
+          "description": ""
+        },
+        {
+          "name": "body",
+          "value": "{\"Name\": \"$qapaq_waf_ip_set_name\", \"Scope\": \"REGIONAL\", \"Id\": \"$qapaq_waf_ip_set_id\"}",
+          "required": false,
+          "multiline": false,
+          "id_": "",
+          "variant": "STATIC_VALUE",
+          "action_field": "",
+          "example": "",
+          "description": ""
+        },
+        {
+          "name": "headers",
+          "value": "Content-Type: application/x-amz-json-1.1\nX-Amz-Target: AWSWAF_20190729.GetIPSet\nAuthorization: <autenticación Shuffle «qapaq-aws-waf-contencion» (SigV4 wafv2, us-east-2; solo wafv2:GetIPSet/UpdateIPSet sobre el IP set qapaq-*-waf-blocklist), solo tras aprobación de docs/10>",
+          "required": false,
+          "multiline": true,
+          "id_": "",
+          "variant": "STATIC_VALUE",
+          "action_field": "",
+          "example": "",
+          "description": ""
+        },
+        {
+          "name": "verify",
+          "value": "true",
+          "required": false,
+          "multiline": false,
+          "id_": "",
+          "variant": "STATIC_VALUE",
+          "action_field": "",
+          "example": "",
+          "description": ""
+        },
+        {
+          "name": "timeout",
+          "value": "15",
+          "required": false,
+          "multiline": false,
+          "id_": "",
+          "variant": "STATIC_VALUE",
+          "action_field": "",
+          "example": "",
+          "description": ""
+        },
+        {
+          "name": "to_file",
+          "value": "false",
+          "required": false,
+          "multiline": false,
+          "id_": "",
+          "variant": "STATIC_VALUE",
+          "action_field": "",
+          "example": "",
+          "description": ""
+        }
+      ],
+      "position": {
+        "x": 400,
+        "y": 0
+      },
+      "priority": 0,
+      "execution_delay": 0
+    },
+    {
+      "id": "a0feeb5e-8b81-512a-8590-eddc1558f0ee",
+      "label": "contexto_para_aprobar",
+      "name": "execute_python",
+      "app_name": "Shuffle Tools",
+      "app_version": "1.2.0",
+      "app_id": "",
+      "environment": "Shuffle",
+      "is_valid": true,
+      "isStartNode": false,
+      "description": "Prepara el texto de aprobación y el cuerpo de UpdateIPSet (sin datos personales).",
+      "authentication_id": "",
+      "errors": [],
+      "sharing": false,
+      "private_id": "",
+      "public": false,
+      "parameters": [
+        {
+          "name": "code",
+          "value": "import json\n# QAPAQ · texto para el aprobador y cuerpo de UpdateIPSet: direcciones vigentes + la IP /32, con el LockToken leído.\n# Si el IP set cambió entre la lectura y la aprobación, AWS rechaza con WAFOptimisticLockException: no se reintenta.\ns = $validar_solicitud.message\ncur = $leer_ip_set_waf.message\nbody = cur.get(\"body\", cur) if isinstance(cur, dict) else json.loads(cur)\nipset = body.get(\"IPSet\", {})\naddresses = sorted(set(ipset.get(\"Addresses\", [])) | {s[\"sourceIp\"] + \"/32\"})\nupdate = {\"Name\": \"$qapaq_waf_ip_set_name\", \"Scope\": \"REGIONAL\", \"Id\": \"$qapaq_waf_ip_set_id\",\n          \"Addresses\": addresses, \"LockToken\": body.get(\"LockToken\", \"\"),\n          \"Description\": f\"QAPAQ contencion {s['incidentRef']} {s['executionKey']}\"[:256]}\nprint(json.dumps({\"summary\": f\"Bloquear {s['sourceIp']}/32 en el IP set del WAF del ALB por la regla {s['ruleId']} (incidente {s['incidentRef']}), pedido por {s['requestedBy']}. Vigencia propuesta: $qapaq_waf_vigencia_horas h; el retiro se registra en el incidente.\",\n                  \"requestedBy\": s[\"requestedBy\"], \"update\": update, \"entries\": len(addresses)}))\n",
+          "required": false,
+          "multiline": true,
+          "id_": "",
+          "variant": "STATIC_VALUE",
+          "action_field": "",
+          "example": "",
+          "description": ""
+        }
+      ],
+      "position": {
+        "x": 600,
+        "y": 0
+      },
+      "priority": 0,
+      "execution_delay": 0
+    },
+    {
+      "id": "f2ce9aaf-1e10-550e-9338-dac2d1f746b1",
+      "label": "verificar_compuerta",
+      "name": "execute_python",
+      "app_name": "Shuffle Tools",
+      "app_version": "1.2.0",
+      "app_id": "",
+      "environment": "Shuffle",
+      "is_valid": true,
+      "isStartNode": false,
+      "description": "Compuerta: qapaq_contencion_habilitada = true, aprobador distinto del solicitante y LockToken presente.",
+      "authentication_id": "",
+      "errors": [],
+      "sharing": false,
+      "private_id": "",
+      "public": false,
+      "parameters": [
+        {
+          "name": "code",
+          "value": "import json\n# QAPAQ · compuerta doble: aprobación humana + habilitación registrada en docs/10. SoD: aprobador ≠ solicitante.\nenabled = \"$qapaq_contencion_habilitada\".strip().lower() == \"true\"\napprover = \"$aprobacion_lider_soc.approver\" if \"$aprobacion_lider_soc.approver\" != \"\" else \"\"\nrequester = $validar_solicitud.message[\"requestedBy\"]\ntoken = $contexto_para_aprobar.message[\"update\"].get(\"LockToken\", \"\")\nok = enabled and approver != \"\" and approver != requester and token != \"\"\nprint(json.dumps({\"proceed\": \"true\" if ok else \"false\",\n                  \"reason\": \"ok\" if ok else (\"contención deshabilitada (docs/10)\" if not enabled else (\"sin LockToken del IP set\" if not token else \"SoD: aprobador inválido o igual al solicitante\"))}))\n",
+          "required": false,
+          "multiline": true,
+          "id_": "",
+          "variant": "STATIC_VALUE",
+          "action_field": "",
+          "example": "",
+          "description": ""
+        }
+      ],
+      "position": {
+        "x": 1000,
+        "y": 0
+      },
+      "priority": 0,
+      "execution_delay": 0
+    },
+    {
+      "id": "a8a192e9-6933-5ef2-82fe-11ee45418459",
+      "label": "aws_waf_bloquear_ip",
+      "name": "POST",
+      "app_name": "http",
+      "app_version": "1.4.0",
+      "app_id": "",
+      "environment": "Shuffle",
+      "is_valid": true,
+      "isStartNode": false,
+      "description": "UpdateIPSet: añade la IP /32 al IP set de contención (acción aws.waf-block-ip, riesgo medio, reversible).",
+      "authentication_id": "",
+      "errors": [],
+      "sharing": false,
+      "private_id": "",
+      "public": false,
+      "parameters": [
+        {
+          "name": "url",
+          "value": "https://wafv2.us-east-2.amazonaws.com/",
+          "required": false,
+          "multiline": false,
+          "id_": "",
+          "variant": "STATIC_VALUE",
+          "action_field": "",
+          "example": "",
+          "description": ""
+        },
+        {
+          "name": "body",
+          "value": "$contexto_para_aprobar.message.update",
+          "required": false,
+          "multiline": false,
+          "id_": "",
+          "variant": "STATIC_VALUE",
+          "action_field": "",
+          "example": "",
+          "description": ""
+        },
+        {
+          "name": "headers",
+          "value": "Content-Type: application/x-amz-json-1.1\nX-Amz-Target: AWSWAF_20190729.UpdateIPSet\nAuthorization: <autenticación Shuffle «qapaq-aws-waf-contencion» (SigV4 wafv2, us-east-2; solo wafv2:GetIPSet/UpdateIPSet sobre el IP set qapaq-*-waf-blocklist), solo tras aprobación de docs/10>",
+          "required": false,
+          "multiline": true,
+          "id_": "",
+          "variant": "STATIC_VALUE",
+          "action_field": "",
+          "example": "",
+          "description": ""
+        },
+        {
+          "name": "verify",
+          "value": "true",
+          "required": false,
+          "multiline": false,
+          "id_": "",
+          "variant": "STATIC_VALUE",
+          "action_field": "",
+          "example": "",
+          "description": ""
+        },
+        {
+          "name": "timeout",
+          "value": "15",
+          "required": false,
+          "multiline": false,
+          "id_": "",
+          "variant": "STATIC_VALUE",
+          "action_field": "",
+          "example": "",
+          "description": ""
+        },
+        {
+          "name": "to_file",
+          "value": "false",
+          "required": false,
+          "multiline": false,
+          "id_": "",
+          "variant": "STATIC_VALUE",
+          "action_field": "",
+          "example": "",
+          "description": ""
+        }
+      ],
+      "position": {
+        "x": 1200,
+        "y": 0
+      },
+      "priority": 0,
+      "execution_delay": 0
+    },
+    {
+      "id": "ee93174d-7deb-5172-8dc2-c95f73569e7f",
+      "label": "resultado_en_incidente_qapaq",
+      "name": "POST",
+      "app_name": "http",
+      "app_version": "1.4.0",
+      "app_id": "",
+      "environment": "Shuffle",
+      "is_valid": true,
+      "isStartNode": false,
+      "description": "Resultado (ejecutada, rechazada o bloqueada por compuerta) en el timeline del incidente; nunca reintento ciego.",
+      "authentication_id": "",
+      "errors": [],
+      "sharing": false,
+      "private_id": "",
+      "public": false,
+      "parameters": [
+        {
+          "name": "url",
+          "value": "$qapaq_api/api/incidents/$validar_solicitud.message.incidentRef/notes",
+          "required": false,
+          "multiline": false,
+          "id_": "",
+          "variant": "STATIC_VALUE",
+          "action_field": "",
+          "example": "",
+          "description": ""
+        },
+        {
+          "name": "body",
+          "value": "{\"body\":\"Ankay · aws.waf-block-ip · $validar_solicitud.message.sourceIp · regla $validar_solicitud.message.ruleId · compuerta: $verificar_compuerta.message.reason · retiro manual tras $qapaq_waf_vigencia_horas h (runbook oleada-waf-aws)\"}",
+          "required": false,
+          "multiline": false,
+          "id_": "",
+          "variant": "STATIC_VALUE",
+          "action_field": "",
+          "example": "",
+          "description": ""
+        },
+        {
+          "name": "headers",
+          "value": "Content-Type: application/json\nAuthorization: <autenticación Shuffle «qapaq-api-notas»>",
+          "required": false,
+          "multiline": true,
+          "id_": "",
+          "variant": "STATIC_VALUE",
+          "action_field": "",
+          "example": "",
+          "description": ""
+        },
+        {
+          "name": "verify",
+          "value": "true",
+          "required": false,
+          "multiline": false,
+          "id_": "",
+          "variant": "STATIC_VALUE",
+          "action_field": "",
+          "example": "",
+          "description": ""
+        },
+        {
+          "name": "timeout",
+          "value": "15",
+          "required": false,
+          "multiline": false,
+          "id_": "",
+          "variant": "STATIC_VALUE",
+          "action_field": "",
+          "example": "",
+          "description": ""
+        },
+        {
+          "name": "to_file",
+          "value": "false",
+          "required": false,
+          "multiline": false,
+          "id_": "",
+          "variant": "STATIC_VALUE",
+          "action_field": "",
+          "example": "",
+          "description": ""
+        }
+      ],
+      "position": {
+        "x": 1400,
+        "y": 0
+      },
+      "priority": 0,
+      "execution_delay": 0
+    }
+  ],
+  "triggers": [
+    {
+      "id": "97e04ff6-34bf-53a2-9a44-b3dea40cf555",
+      "label": "solicitud_desde_qapaq",
+      "name": "Webhook",
+      "app_name": "Webhook",
+      "app_version": "1.0.0",
+      "trigger_type": "WEBHOOK",
+      "status": "stopped",
+      "environment": "Shuffle",
+      "is_valid": true,
+      "description": "Solicitud aws.waf-block-ip emitida por la API QAPAQ desde la alerta 102222 (u otra de scan-waves): incidentRef, executionKey, solicitante, sourceIp y ruleId.",
+      "parameters": [
+        {
+          "name": "url",
+          "value": ""
+        },
+        {
+          "name": "tmp",
+          "value": ""
+        },
+        {
+          "name": "auth_headers",
+          "value": "X-Qapaq-Integration=<referencia, no el secreto>"
+        }
+      ],
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "large_image": ""
+    },
+    {
+      "id": "ec35ff18-c628-57c8-914c-9ccd7a492dbb",
+      "label": "aprobacion_lider_soc",
+      "name": "User Input",
+      "app_name": "User Input",
+      "app_version": "1.0.0",
+      "trigger_type": "USERINPUT",
+      "status": "running",
+      "environment": "Shuffle",
+      "is_valid": true,
+      "description": "Aprobación humana del Líder SOC (SoD: distinto del solicitante).",
+      "parameters": [
+        {
+          "name": "alertinfo",
+          "value": "Ankay propone contención en el WAF: $contexto_para_aprobar.message.summary ¿Aprueba añadir la IP al IP set de bloqueo? Solo el Líder SOC, distinto del solicitante."
+        },
+        {
+          "name": "type",
+          "value": "subflow"
+        },
+        {
+          "name": "email",
+          "value": ""
+        },
+        {
+          "name": "sms",
+          "value": ""
+        },
+        {
+          "name": "subflow",
+          "value": ""
+        }
+      ],
+      "position": {
+        "x": 800,
+        "y": 0
+      },
+      "large_image": ""
+    }
+  ],
+  "branches": [
+    {
+      "id": "e03bb29c-90d3-5fb2-91ed-4e92c275360c",
+      "source_id": "97e04ff6-34bf-53a2-9a44-b3dea40cf555",
+      "destination_id": "3195f644-ab18-59b2-b4a6-a7ba5ac6f136",
+      "label": "",
+      "has_errors": false,
+      "conditions": []
+    },
+    {
+      "id": "e2ebc4e8-6096-572f-9547-624a3fbc0d2d",
+      "source_id": "3195f644-ab18-59b2-b4a6-a7ba5ac6f136",
+      "destination_id": "a2093ef5-c718-5f70-b58b-2fba0139270a",
+      "label": "",
+      "has_errors": false,
+      "conditions": [
+        {
+          "source": {
+            "name": "source",
+            "value": "$validar_solicitud.message.valid",
+            "variant": "STATIC_VALUE"
+          },
+          "condition": {
+            "name": "condition",
+            "value": "equals"
+          },
+          "destination": {
+            "name": "destination",
+            "value": "true",
+            "variant": "STATIC_VALUE"
+          }
+        }
+      ]
+    },
+    {
+      "id": "60baf4a5-c93b-5b89-8018-c041b8f66050",
+      "source_id": "3195f644-ab18-59b2-b4a6-a7ba5ac6f136",
+      "destination_id": "ee93174d-7deb-5172-8dc2-c95f73569e7f",
+      "label": "",
+      "has_errors": false,
+      "conditions": [
+        {
+          "source": {
+            "name": "source",
+            "value": "$validar_solicitud.message.valid",
+            "variant": "STATIC_VALUE"
+          },
+          "condition": {
+            "name": "condition",
+            "value": "equals"
+          },
+          "destination": {
+            "name": "destination",
+            "value": "false",
+            "variant": "STATIC_VALUE"
+          }
+        }
+      ]
+    },
+    {
+      "id": "68cc544b-2ee1-5967-b6db-2174071e7ad6",
+      "source_id": "a2093ef5-c718-5f70-b58b-2fba0139270a",
+      "destination_id": "a0feeb5e-8b81-512a-8590-eddc1558f0ee",
+      "label": "",
+      "has_errors": false,
+      "conditions": []
+    },
+    {
+      "id": "ed57d7a7-e856-5d57-b2a3-e4a3c572389d",
+      "source_id": "a0feeb5e-8b81-512a-8590-eddc1558f0ee",
+      "destination_id": "ec35ff18-c628-57c8-914c-9ccd7a492dbb",
+      "label": "",
+      "has_errors": false,
+      "conditions": []
+    },
+    {
+      "id": "ce9fe716-8df3-54b4-88e1-09e3788e8a38",
+      "source_id": "ec35ff18-c628-57c8-914c-9ccd7a492dbb",
+      "destination_id": "f2ce9aaf-1e10-550e-9338-dac2d1f746b1",
+      "label": "",
+      "has_errors": false,
+      "conditions": []
+    },
+    {
+      "id": "0c39a58a-8fbf-5940-8616-6a3cefee7263",
+      "source_id": "f2ce9aaf-1e10-550e-9338-dac2d1f746b1",
+      "destination_id": "a8a192e9-6933-5ef2-82fe-11ee45418459",
+      "label": "",
+      "has_errors": false,
+      "conditions": [
+        {
+          "source": {
+            "name": "source",
+            "value": "$verificar_compuerta.message.proceed",
+            "variant": "STATIC_VALUE"
+          },
+          "condition": {
+            "name": "condition",
+            "value": "equals"
+          },
+          "destination": {
+            "name": "destination",
+            "value": "true",
+            "variant": "STATIC_VALUE"
+          }
+        }
+      ]
+    },
+    {
+      "id": "e4032d19-21d7-5792-9aad-24fd39529023",
+      "source_id": "f2ce9aaf-1e10-550e-9338-dac2d1f746b1",
+      "destination_id": "ee93174d-7deb-5172-8dc2-c95f73569e7f",
+      "label": "",
+      "has_errors": false,
+      "conditions": []
+    },
+    {
+      "id": "ff11e6b4-eb0b-5745-9d96-16a0a8ce9097",
+      "source_id": "a8a192e9-6933-5ef2-82fe-11ee45418459",
+      "destination_id": "ee93174d-7deb-5172-8dc2-c95f73569e7f",
+      "label": "",
+      "has_errors": false,
+      "conditions": []
+    }
+  ],
+  "workflow_variables": [
+    {
+      "id": "f43f6aad-d004-5814-a36c-7dc7dc08322b",
+      "name": "qapaq_api",
+      "value": "https://app.jappi.net.pe",
+      "description": "Base de la API QAPAQ (misma sesión de servicio de solo lectura)"
+    },
+    {
+      "id": "b1d5266f-1142-501d-88ba-d034c4b7f491",
+      "name": "qapaq_waf_ip_set_name",
+      "value": "qapaq-soc-dev-waf-blocklist",
+      "description": "IP set de contención (terraform output waf_ip_blocklist_arn)"
+    },
+    {
+      "id": "2401a965-41df-53ee-b13f-3b613f3a5dbf",
+      "name": "qapaq_waf_ip_set_id",
+      "value": "<Id del IP set (último segmento del ARN)>",
+      "description": "Id del IP set"
+    },
+    {
+      "id": "6c907f36-766b-504f-ae97-5a65ed268b23",
+      "name": "qapaq_waf_exclusiones",
+      "value": "<IPs o prefijos separados por coma: qapaq-authorized-scanners, qapaq-admin-ips, egress de proveedores>",
+      "description": "Nunca se bloquean; si la lista está vacía o desactualizada no aprobar"
+    },
+    {
+      "id": "3acfa8fa-5cd0-51d3-8695-b2c93d4ef093",
+      "name": "qapaq_waf_vigencia_horas",
+      "value": "4",
+      "description": "Vigencia propuesta del bloqueo (retiro manual registrado en el incidente; 1 h inicial y hasta 4 h en la referencia)"
+    },
+    {
+      "id": "eebf6144-5324-5ef6-981d-59e9f850e11e",
+      "name": "qapaq_contencion_habilitada",
+      "value": "false",
+      "description": "Contención con aprobación: requiere (1) aprobación del Líder SOC distinta del solicitante y (2) qapaq_contencion_habilitada = true, que solo cambia una decisión registrada en docs/10. Valor por defecto: false."
+    }
+  ],
+  "execution_variables": [],
+  "tags": [
+    "qapaq",
+    "ankay",
+    "contencion",
+    "requiere-aprobacion",
+    "aws-waf"
+  ],
+  "configuration": {
+    "exit_on_error": false,
+    "start_from_top": false,
+    "skip_notifications": true
+  },
+  "sharing": "private",
+  "status": "test",
+  "is_valid": true,
+  "previously_saved": true,
+  "org_id": "",
+  "workflow_type": "",
+  "qapaq": {
+    "catalog_id": "qapaq.waf-ip-containment",
+    "version": "1.0.0",
+    "risk": "medium",
+    "approval": "lead",
+    "trigger_rules": [
+      102222,
+      102221,
+      102220,
+      102223,
+      102224
+    ],
+    "external_effects": [
+      "añadir una IP /32 al IP set de bloqueo del WAF del ALB (reversible)"
+    ],
+    "containment": true,
+    "enabled_by_default": false,
+    "status": "exportable-no-importado",
+    "deployment": "authorized-gated-not-deployed",
+    "deploymentGates": [
+      "decisión del dueño registrada en docs/10 (habilita qapaq_contencion_habilitada)",
+      "enable_waf_ip_blocklist = true (IP set vacío + regla de bloqueo de prioridad 0)",
+      "identidad AWS para Shuffle limitada a wafv2:GetIPSet/UpdateIPSet sobre ese IP set (hoy no existe)",
+      "listas de exclusión completas (escáneres, admins, proveedores) cargadas en qapaq_waf_exclusiones",
+      "retiro al vencer: manual por runbook hasta tener un playbook de retiro"
+    ],
+    "docs": "docs/28-aws-waf-y-dns.md"
+  }
+}

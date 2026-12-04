@@ -41,6 +41,7 @@ automatizadas), **sin verificar** (existe en el repositorio, no probado contra e
 | 20 | [Guía de usuario](20-guia-de-usuario.md) | Entrar, páginas de la consola, Qapaqzito, Ankay y módulos de Wazuh |
 | 21 | [Postura de seguridad](21-postura-de-seguridad.md) | Controles vigentes, límites sin IAM, servicios apagados y riesgos aceptados |
 | 22 | [Registro de cambios](22-registro-de-cambios.md) | Qué se hizo en el esfuerzo de despliegue, por commit |
+| 28 | [AWS WAF y Route 53](28-aws-waf-y-dns.md) | Zonas DNS, qué protege el WAF, brechas y detección de inyecciones, escaneos y oleadas sobre sus logs |
 
 Otros documentos de apoyo: [infra/aws-poweruser](../infra/aws-poweruser/README.md) (Terraform del
 nodo), [AGENTS.md](../infra/aws-poweruser/AGENTS.md) (enrolar agentes), [infra/local](../infra/local/README.md)
