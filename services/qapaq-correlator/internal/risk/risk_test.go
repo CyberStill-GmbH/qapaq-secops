@@ -133,7 +133,7 @@ func TestThresholdCandidateOncePerEpisode(t *testing.T) {
 func TestEdgeToSSHPattern(t *testing.T) {
 	e := newEngine()
 	ip := "ip:203.0.113.77"
-	if c := e.Process(obs("1", 0, "101501", 6, "cloudflare", nil, []model.Stage{model.StageEdgeWAFBlock}, ip)); len(c) != 0 {
+	if c := e.Process(obs("1", 0, "101501", 6, "edge", nil, []model.Stage{model.StageEdgeWAFBlock}, ip)); len(c) != 0 {
 		t.Fatal("one stage is not a pattern")
 	}
 	if c := e.Process(obs("2", 20*time.Minute, "31151", 10, "web", nil, []model.Stage{model.StageEdgeScan}, ip)); len(c) != 0 {
@@ -233,14 +233,14 @@ func TestNewerEvidenceChainBreaksEqualLengthPartialTieByTimeVector(t *testing.T)
 func TestUnorderedPatternAndWindow(t *testing.T) {
 	e := newEngine()
 	h := "host:pc-ep-a"
-	e.Process(obs("1", 0, "m", 12, "bitdefender", nil, []model.Stage{model.StageEndpointMalware}, h))
-	c := e.Process(obs("2", 80*time.Hour, "off", 10, "bitdefender", nil, []model.Stage{model.StageProtectionOff}, h))
+	e.Process(obs("1", 0, "m", 12, "sophos", nil, []model.Stage{model.StageEndpointMalware}, h))
+	c := e.Process(obs("2", 80*time.Hour, "off", 10, "sophos", nil, []model.Stage{model.StageProtectionOff}, h))
 	for _, x := range c {
 		if x.PatternID == "endpoint-protection-and-malware" {
 			t.Fatal("outside the 72h window")
 		}
 	}
-	c = e.Process(obs("3", 81*time.Hour, "m", 12, "bitdefender", nil, []model.Stage{model.StageEndpointMalware}, h))
+	c = e.Process(obs("3", 81*time.Hour, "m", 12, "sophos", nil, []model.Stage{model.StageEndpointMalware}, h))
 	found := false
 	for _, x := range c {
 		found = found || x.PatternID == "endpoint-protection-and-malware"
@@ -259,7 +259,7 @@ func (f fixedSuppressor) Suppressed(rule, key string, _ time.Time) bool {
 func TestSuppressionZeroesContribution(t *testing.T) {
 	e := newEngine()
 	e.SetSuppressor(fixedSuppressor{"r1", "ip:192.0.2.200"})
-	e.Process(obs("1", 0, "r1", 12, "cloudflare", nil, []model.Stage{model.StageEdgeWAFBlock}, "ip:192.0.2.200"))
+	e.Process(obs("1", 0, "r1", 12, "edge", nil, []model.Stage{model.StageEdgeWAFBlock}, "ip:192.0.2.200"))
 	st := e.states["ip:192.0.2.200"]
 	if st.Base(t0, e.P) != 0 || st.Suppressed != 1 || !st.Contributors[0].Suppressed {
 		t.Fatalf("suppressed contribution: %+v", st.Contributors)
@@ -281,14 +281,13 @@ func TestDuplicateObservationIgnored(t *testing.T) {
 func TestAliasMergeFoldsState(t *testing.T) {
 	r := resolve.New(nil, "")
 	e := NewEngine(DefaultPolicy(), nil, r, nil, 7)
-	e.Process(obs("1", 0, "a", 10, "bitdefender", nil, nil, "host:pc-ep-a-laptop"))
+	e.Process(obs("1", 0, "a", 10, "sophos", nil, nil, "host:pc-ep-a-laptop"))
 	// A later document links both names through a shared private IP.
 	o1, _ := r.Observe(resolve.Doc{"timestamp": "2026-11-04T10:01:00Z", "id": "2", "rule": map[string]any{"id": "b", "level": 10.0},
 		"agent": map[string]any{"id": "003", "name": "pc-ep-a", "ip": "10.89.0.30"}})
 	e.Process(o1)
 	o2, _ := r.Observe(resolve.Doc{"timestamp": "2026-11-04T10:02:00Z", "id": "3", "rule": map[string]any{"id": "c", "level": 10.0},
-		"data":  map[string]any{"qapaq": map[string]any{"vendor": "bitdefender"}, "bitdefender": map[string]any{"endpoint": map[string]any{"name": "PC-EP-A-LAPTOP", "ip": "10.89.0.30"}}},
-		"agent": map[string]any{"id": "000", "name": "mgr"}})
+		"agent": map[string]any{"id": "005", "name": "PC-EP-A-LAPTOP", "ip": "10.89.0.30"}})
 	e.Process(o2)
 	counts := e.EntityCounts()
 	if counts["host"] != 1 {
@@ -354,7 +353,7 @@ func TestCriticalityLookupDemotesAdminActivityWithoutBlinding(t *testing.T) {
 	// Demoted: the same activity scores a quarter; a multi-stage pattern still fires.
 	e := NewEngine(DefaultPolicy(), DefaultPatterns(), nil, look, 7)
 	ip := "ip:38.250.148.107"
-	e.Process(obs("1", 0, "101501", 6, "cloudflare", nil, []model.Stage{model.StageEdgeWAFBlock}, ip))
+	e.Process(obs("1", 0, "101501", 6, "edge", nil, []model.Stage{model.StageEdgeWAFBlock}, ip))
 	e.Process(obs("2", 10*time.Minute, "31151", 10, "web", nil, []model.Stage{model.StageEdgeScan}, ip))
 	created := e.Process(obs("3", 20*time.Minute, "5712", 10, "linux-ssh", nil, []model.Stage{model.StageSSHBruteForce}, ip))
 	found := false

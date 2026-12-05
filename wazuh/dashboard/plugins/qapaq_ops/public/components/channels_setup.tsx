@@ -40,7 +40,12 @@ export function TeamsSetupGuide({
   };
   const action = actions[step];
   return (
-    <section className="qapaqChannel" aria-labelledby="qapaqTeamsSetupTitle" lang="es-PE" translate="no">
+    <section
+      className="qapaqChannel"
+      aria-labelledby="qapaqTeamsSetupTitle"
+      lang="es-PE"
+      translate="no"
+    >
       <div className="qapaqChannel__head">
         <h3 id="qapaqTeamsSetupTitle">Puesta en marcha de Microsoft Teams</h3>
       </div>
@@ -69,16 +74,24 @@ export function TeamsSetupGuide({
           </li>
           <li aria-current={step === 'verify' ? 'step' : undefined}>
             <strong>Verificar en Teams.</strong> Abre el canal y comprueba que aparece la tarjeta.
-            La aceptación de Microsoft no confirma la publicación ni la lectura de una persona.
-            Si no aparece, revisa el historial de ejecuciones del Workflow.
+            Que Microsoft acepte el envío no confirma que la tarjeta se publicó ni que alguien la
+            leyó. Si no aparece, revisa el historial de ejecuciones del Workflow.
           </li>
         </ol>
-        {!canManage && <p>Un administrador de la plataforma debe configurar, activar y probar el canal.</p>}
+        {!canManage && (
+          <p>Pide a un Administrador de plataforma que configure, active y pruebe el canal.</p>
+        )}
       </EuiText>
       <EuiSpacer size="m" />
       <div className="qapaqChannel__actions">
-        {canManage && <EuiButton fill size="s" isDisabled={busy} onClick={action.run}>{action.label}</EuiButton>}
-        <EuiButtonEmpty size="s" isDisabled={busy} onClick={onRefresh}>Actualizar estado</EuiButtonEmpty>
+        {canManage && (
+          <EuiButton fill size="s" isDisabled={busy} onClick={action.run}>
+            {action.label}
+          </EuiButton>
+        )}
+        <EuiButtonEmpty size="s" isDisabled={busy} onClick={onRefresh}>
+          Actualizar estado
+        </EuiButtonEmpty>
       </div>
     </section>
   );

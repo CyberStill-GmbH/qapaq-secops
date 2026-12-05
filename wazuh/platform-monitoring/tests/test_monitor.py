@@ -19,24 +19,24 @@ def units(states):
 
 
 def collector_config(tmp_path, last_success):
-    state = tmp_path / "snyk.json"
+    state = tmp_path / "sophos.json"
     if last_success is not None:
         state.write_text(json.dumps({"last_success": iso(last_success)}))
-    return {"collectors": {"snyk": {"unit": "qapaq-collector-snyk", "state_file": str(state), "interval_minutes": 15,
+    return {"collectors": {"sophos": {"unit": "qapaq-collector-sophos", "state_file": str(state), "interval_minutes": 15,
                                     "fail_after_intervals": 3}}}
 
 
 def test_collector_ok_and_heartbeat(tmp_path):
     findings, beats = mon.check_collectors(collector_config(tmp_path, NOW - timedelta(minutes=10)), NOW, units({}))
     assert [f.problem for f in findings] == [False]
-    assert beats["snyk"] == NOW - timedelta(minutes=10)
+    assert beats["sophos"] == NOW - timedelta(minutes=10)
 
 
 def test_collector_stale_failed_and_timer_off(tmp_path):
     config = collector_config(tmp_path, NOW - timedelta(minutes=50))
     findings, _ = mon.check_collectors(config, NOW, units({
-        "qapaq-collector-snyk.service": {"LoadState": "loaded", "Result": "exit-code", "ExecMainStatus": "1"},
-        "qapaq-collector-snyk.timer": {"ActiveState": "inactive"},
+        "qapaq-collector-sophos.service": {"LoadState": "loaded", "Result": "exit-code", "ExecMainStatus": "1"},
+        "qapaq-collector-sophos.timer": {"ActiveState": "inactive"},
     }))
     (finding,) = findings
     assert finding.problem and finding.check == "collector_failing" and finding.severity == "warning"
@@ -50,14 +50,14 @@ def test_collector_never_succeeded_is_critical(tmp_path):
 
 def test_collector_not_installed(tmp_path):
     (finding,), _ = mon.check_collectors(collector_config(tmp_path, NOW), NOW,
-                                         units({"qapaq-collector-snyk.service": {"LoadState": "not-found"}}))
+                                         units({"qapaq-collector-sophos.service": {"LoadState": "not-found"}}))
     assert finding.problem and "no está instalado" in finding.summary
 
 
 SOURCES = {"sources": {
-    "cloudflare": {"mode": "events", "max_silence_minutes": 30, "query": {"term": {"rule.groups": "cloudflare"}}},
-    "snyk": {"mode": "heartbeat", "heartbeat": {"collector": "snyk"}, "max_silence_minutes": 45, "event_window_hours": 168,
-             "query": {"term": {"rule.groups": "snyk"}}},
+    "cato": {"mode": "events", "max_silence_minutes": 30, "query": {"term": {"rule.groups": "cato"}}},
+    "sophos": {"mode": "heartbeat", "heartbeat": {"collector": "sophos"}, "max_silence_minutes": 45, "event_window_hours": 168,
+             "query": {"term": {"rule.groups": "sophos"}}},
     "aws": {"mode": "heartbeat", "heartbeat": {"container": "qapaq-aws-events-1"}, "max_silence_minutes": 15,
             "event_window_hours": 72, "query": {}},
     "office365": {"enabled": False, "query": {}},
@@ -65,20 +65,40 @@ SOURCES = {"sources": {
 
 
 def test_sources_events_and_heartbeat_logic():
-    last = {"cloudflare": NOW - timedelta(minutes=45), "snyk": NOW - timedelta(days=3), "aws": None}
-    beats = {"snyk": NOW - timedelta(minutes=5)}
+    last = {"cato": NOW - timedelta(minutes=45), "sophos": NOW - timedelta(days=3), "aws": None}
+    beats = {"sophos": NOW - timedelta(minutes=5)}
     containers = {"qapaq-aws-events-1": {"running": True, "health": "healthy"}}
     found = {f.source: f for f in mon.check_sources(SOURCES, NOW, last, beats, containers)}
-    assert found["cloudflare"].problem and "silenciosa" in found["cloudflare"].summary
-    assert not found["snyk"].problem          # quiet for 3 days but the collector beats; window is 7 d
+    assert found["cato"].problem and "silenciosa" in found["cato"].summary
+    assert not found["sophos"].problem          # quiet for 3 days but the collector beats; window is 7 d
     assert found["aws"].problem and found["aws"].severity == "warning"  # alive but no events in 72 h
     assert "office365" not in found
 
 
+def test_collector_heartbeat_quiet_beyond_window_is_no_activity_not_alarm():
+    spec = {"sources": {
+        "cato": {"mode": "heartbeat", "heartbeat": {"collector": "cato"}, "max_silence_minutes": 20,
+                       "event_window_hours": 72, "query": {}},
+        "strict": {"mode": "heartbeat", "heartbeat": {"collector": "strict"}, "max_silence_minutes": 20,
+                   "event_window_hours": 72, "alert_on_quiet": True, "query": {}},
+    }}
+    last = {"cato": NOW - timedelta(days=4), "strict": NOW - timedelta(days=4)}
+    beats = {"cato": NOW - timedelta(minutes=2), "strict": NOW - timedelta(minutes=2)}
+    found = {f.source: f for f in mon.check_sources(spec, NOW, last, beats, {})}
+    # Collector healthy and the provider reported nothing: «sin actividad», not a silent source.
+    assert not found["cato"].problem
+    assert "sin actividad nueva" in found["cato"].summary
+    # Opt-in keeps the old behavior for a source that must never be quiet.
+    assert found["strict"].problem and "silenciosa" in found["strict"].summary
+    # A dead collector is still critical.
+    dead = {f.source: f for f in mon.check_sources(spec, NOW, last, {"cato": NOW - timedelta(hours=2)}, {})}
+    assert dead["cato"].problem and dead["cato"].severity == "critical"
+
+
 def test_heartbeat_dead_is_critical():
-    found = {f.source: f for f in mon.check_sources(SOURCES, NOW, {"snyk": NOW}, {"snyk": NOW - timedelta(hours=2)},
+    found = {f.source: f for f in mon.check_sources(SOURCES, NOW, {"sophos": NOW}, {"sophos": NOW - timedelta(hours=2)},
                                                      {"qapaq-aws-events-1": {"running": False, "health": "unhealthy"}})}
-    assert found["snyk"].problem and found["snyk"].severity == "critical"
+    assert found["sophos"].problem and found["sophos"].severity == "critical"
     assert found["aws"].problem and "sin latido" in found["aws"].summary
 
 
@@ -118,21 +138,21 @@ def test_wazuh_agent_alert_quiet_is_not_source_silence_when_manager_is_alive():
 
 def test_event_query_has_one_filter_per_source():
     query = mon.source_event_query({k: v for k, v in SOURCES["sources"].items() if v.get("enabled") is not False}, NOW)
-    assert set(query["aggs"]) == {"cloudflare", "snyk", "aws"} and query["size"] == 0
+    assert set(query["aggs"]) == {"cato", "sophos", "aws"} and query["size"] == 0
 
 
 def test_reconcile_transitions_renotify_and_recovery():
-    problem = mon.Finding("source_silent", "snyk", True, "silencio", "warning")
+    problem = mon.Finding("source_silent", "sophos", True, "silencio", "warning")
     events, state = mon.reconcile([problem], {}, NOW, 6)
     assert len(events) == 1 and events[0]["qapaq"]["health"]["status"] == "problem"
     events, state = mon.reconcile([problem], state, NOW + timedelta(hours=1), 6)
     assert events == []
-    worse = mon.Finding("source_silent", "snyk", True, "silencio largo", "critical")
+    worse = mon.Finding("source_silent", "sophos", True, "silencio largo", "critical")
     events, state = mon.reconcile([worse], state, NOW + timedelta(hours=2), 6)
     assert events[0]["qapaq"]["health"]["renotify"] == "true" and events[0]["qapaq"]["health"]["severity"] == "critical"
     events, state = mon.reconcile([worse], state, NOW + timedelta(hours=9), 6)
     assert len(events) == 1
-    ok = mon.Finding("source_silent", "snyk", False, "con eventos")
+    ok = mon.Finding("source_silent", "sophos", False, "con eventos")
     events, state = mon.reconcile([ok], state, NOW + timedelta(hours=10), 6)
     assert events[0]["qapaq"]["health"]["status"] == "ok" and events[0]["qapaq"]["health"]["summary"].startswith("Recuperado")
     assert state["problems"] == {}
@@ -156,12 +176,12 @@ def test_health_event_contract():
 
 
 def test_snapshots_hourly_per_source():
-    findings = [mon.Finding("source_silent", "snyk", False, "ok", last_seen="2026-11-09T10:00:00Z"),
-                mon.Finding("collector_failing", "cloudflare", True, "falla")]
+    findings = [mon.Finding("source_silent", "sophos", False, "ok", last_seen="2026-11-09T10:00:00Z"),
+                mon.Finding("collector_failing", "cato", True, "falla")]
     events, state = mon.source_snapshots(findings, SOURCES, {}, NOW)
     by = {e["qapaq"]["health"]["source"]: e["qapaq"]["health"] for e in events}
-    assert by["snyk"]["source_state"] == "ok" and by["snyk"]["last_seen"] == "2026-11-09T10:00:00Z"
-    assert by["cloudflare"]["source_state"] == "failing" and by["office365"]["source_state"] == "disabled"
+    assert by["sophos"]["source_state"] == "ok" and by["sophos"]["last_seen"] == "2026-11-09T10:00:00Z"
+    assert by["cato"]["source_state"] == "failing" and by["office365"]["source_state"] == "disabled"
     assert all(h["check"] == "source_status" for h in by.values())
     again, _ = mon.source_snapshots(findings, SOURCES, state, NOW + timedelta(minutes=30))
     assert again == []
@@ -278,11 +298,11 @@ def test_vuln_intel_freshness(cache_dir):
 def test_canary_verdicts(tmp_path):
     path = tmp_path / "canary.json"
     path.write_text(json.dumps({"verdicts": {
-        "snyk": {"result": "ok", "verified_at": iso(NOW)},
+        "sophos": {"result": "ok", "verified_at": iso(NOW)},
         "aws": {"result": "missing", "stage": "wazuh", "detail": "no llegó", "verified_at": iso(NOW)},
-        "cloudflare": {"result": "ok", "verified_at": iso(NOW - timedelta(days=3))}}}))
+        "cato": {"result": "ok", "verified_at": iso(NOW - timedelta(days=3))}}}))
     found = {f.source: f for f in mon.check_canaries({"canary": {"state_file": str(path)}}, NOW)}
-    assert not found["snyk"].problem and found["aws"].problem and found["cloudflare"].problem
+    assert not found["sophos"].problem and found["aws"].problem and found["cato"].problem
 
 
 def test_run_once_dry_run_survives_failing_checks(tmp_path, monkeypatch):
@@ -293,7 +313,7 @@ def test_run_once_dry_run_survives_failing_checks(tmp_path, monkeypatch):
             raise ProviderError("Wazuh API authentication failed", 401)
 
     config = {"state_file": str(tmp_path / "state.json"), "output_file": str(tmp_path / "out.jsonl"),
-              "sources": {"snyk": SOURCES["sources"]["snyk"]}, "host": {"disk_paths": [str(tmp_path)]},
+              "sources": {"sophos": SOURCES["sources"]["sophos"]}, "host": {"disk_paths": [str(tmp_path)]},
               "disabled_checks": ["ingestion", "edge", "sns"]}
     result = mon.run_once(config, NOW, indexer=FakeIndexer("green", "50"), api=BrokenApi(), dry_run=True)
     keys = result["open_problems"]
@@ -303,3 +323,28 @@ def test_run_once_dry_run_survives_failing_checks(tmp_path, monkeypatch):
     lines = (tmp_path / "out.jsonl").read_text(encoding="utf-8").splitlines()
     assert real["events"] == len(lines) > 0
     assert all(json.loads(l)["qapaq"]["vendor"] == "qapaq-platform" for l in lines)
+
+
+def test_learning_engine_dead_mans_switch():
+    fresh = (NOW - timedelta(minutes=1)).isoformat()
+    healthy = [["shadow", fresh, "0", "", "0", "0", "0"]]
+    found = {f.check: f for f in mon.check_learning_engine({}, NOW, lambda *a: healthy)}
+    assert not any(f.problem for f in found.values())
+    stale = [["shadow", (NOW - timedelta(minutes=9)).isoformat(), "4", (NOW - timedelta(minutes=40)).isoformat(), "12", "1", "0"]]
+    found = {f.check: f for f in mon.check_learning_engine({}, NOW, lambda *a: stale)}
+    assert found["learning_heartbeat"].problem and found["learning_heartbeat"].severity == "critical"
+    assert found["learning_backlog"].problem and found["learning_backlog"].severity == "critical"
+    assert found["learning_dead_letters"].severity == "critical"
+    assert found["learning_pattern_paused"].problem
+    never = [["shadow", "", "0", "", "0", "0", "0"]]
+    (_config, beat, *_rest) = mon.check_learning_engine({}, NOW, lambda *a: never)
+    assert beat.problem and "nunca" in beat.summary
+
+
+def test_learning_engine_off_or_absent():
+    assert mon.check_learning_engine({}, NOW, lambda *a: []) == []
+    assert mon.check_learning_engine({}, NOW, lambda *a: [["", "", "", "", "", "", ""]]) == []
+    (config,) = mon.check_learning_engine({}, NOW, lambda *a: [["off", "", "0", "", "0", "0", "1"]])
+    assert config.check == "learning_config_changed" and config.problem and config.severity == "warning"
+    (raised, *_rest) = mon.check_learning_engine({}, NOW, lambda *a: [["active", NOW.isoformat(), "0", "", "0", "0", "1"]])
+    assert raised.problem and raised.severity == "critical"

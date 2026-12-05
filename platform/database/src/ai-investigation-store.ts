@@ -143,7 +143,7 @@ export interface AiInvocationReservationInput {
   readonly reservedOutputTokens: number;
   readonly reservedMicroUsd: number;
   readonly rateCardVersion: string;
-  readonly dailyCeilingMicroUsd: number;
+  readonly dailyCeilingMicroUsd: number | null;
   readonly maxCallsPerRun: number;
 }
 
@@ -687,7 +687,10 @@ export class PrismaAiInvestigationStore {
          WHERE "tenant_id" = ${job.tenantId}
            AND "created_at" >= ${dayStart}
            AND "created_at" < ${new Date(dayStart.getTime() + DAY_MS)}`;
-      if (Number(totals[0]?.committed ?? 0) + input.reservedMicroUsd > input.dailyCeilingMicroUsd) {
+      if (
+        input.dailyCeilingMicroUsd !== null &&
+        Number(totals[0]?.committed ?? 0) + input.reservedMicroUsd > input.dailyCeilingMicroUsd
+      ) {
         return { ok: false, reason: 'DAILY_CAP' } as const;
       }
 
@@ -981,7 +984,11 @@ export class PrismaAiInvestigationStore {
    * Panel de actividad: cola actual (índice de estado), terminados en `[from, to)` (índice
    * `tenant_finished`) y estimado de invocaciones `settled` creadas en la ventana.
    */
-  public async activityCounts(tenantId: string, from: Date, to: Date): Promise<AiActivityCountsRow> {
+  public async activityCounts(
+    tenantId: string,
+    from: Date,
+    to: Date,
+  ): Promise<AiActivityCountsRow> {
     const queue = await this.client.$queryRaw<
       { status: string; priority: string; total: bigint | number; oldest: Date | null }[]
     >`

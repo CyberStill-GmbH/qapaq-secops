@@ -24,15 +24,13 @@ signifiquen "accionable hoy"** sin perder verdaderos positivos ni auditoría.
 
 | Técnica | Dónde |
 | --- | --- |
-| Allowlist CDB con hijas `if_sid` de nivel 0 o menor | 101714–101716, 101743, 101744, 101766, 101767 |
-| `not_match_key` / `not_address_match_key` para elevar lo desconocido | 101761 (IP no administrativa), 101733/101734 (proyecto no expuesto) |
+| Allowlist CDB con hijas `if_sid` de nivel 0 o menor | 101714–101716, 101766, 101767 |
+| `not_match_key` / `not_address_match_key` para elevar lo desconocido | 101761 (IP no administrativa) |
 | Contexto de negocio: `<time>` y `<weekday>` (horario QAPAQ en UTC) | 101762, 101763 |
-| Criticidad de activo por lista | 101741/101742 (zonas críticas de Cloudflare), 101730/101731 (proyectos expuestos) |
-| Reglas compuestas (dos señales) | 101700–101703, 101710–101713, 101720–101723, 101750 |
-| Umbral `frequency`/`timeframe` con `same_*`/`different_*` | 101513, 101740, 100503/100504 |
-| Ventana de supresión `ignore` | 101740 (600 s), 100503/100504 |
-| Calibración de severidad (hermanas por nivel) | 101732–101734, 101742 |
-| Línea base / anomalías (OpenSearch Anomaly Detection, RCF) | `qapaq-logins-per-user`, `qapaq-waf-blocks-per-zone` (+ `qapaq-m365-login-failures`), con monitores de Alerting |
+| Reglas compuestas (dos señales) | 101700–101703, 101710–101713, 101750 |
+| Umbral `frequency`/`timeframe` con `same_*`/`different_*` | 100503/100504 |
+| Ventana de supresión `ignore` | 100503/100504 |
+| Línea base / anomalías (OpenSearch Anomaly Detection, RCF) | `qapaq-logins-per-user` (+ `qapaq-m365-login-failures`), con monitores de Alerting |
 | Exclusión en el agente | rootcheck `ignore` de `/var/lib/docker` y `/var/lib/containerd` en `linux-servers` y `linux-pilot` |
 | Cierre auditado de FP históricos | `detections/tools/close-false-positives.mjs` (principal de servicio, assign → triage `false_positive` → close) |
 
@@ -42,12 +40,9 @@ signifiquen "accionable hoy"** sin perder verdaderos positivos ni auditoría.
 | --- | --- | --- |
 | `qapaq-admin-ips` | SSH desde fuera de la lista se eleva | Prefijo del operador `38.250.148.` |
 | `qapaq-admin-accounts` | Sesiones PAM redundantes | `ubuntu`, `root` |
-| `qapaq-service-accounts` | Automatización DNS de Cloudflare | `qapaqservice@qapaq.pe` |
-| `qapaq-authorized-scanners` | Escáneres autorizados en el WAF | Entrada sintética RFC 5737 de prueba |
-| `qapaq-critical-zones` | Corroboración de 101513 | `qapaq.pe` |
 | `qapaq-aws-trusted-principals` | Cambios del SOC en el pipeline AWS | Rol SSO `AWSReservedSSO_SOC-PowerUser_…/soc@qapaq.pe` + entrada sintética |
 
-De entorno (no van a git): `qapaq-break-glass`, `qapaq-internet-facing-projects` (centinela `.invalid` hasta poblarlas).
+De entorno (no va a git): `qapaq-break-glass` (centinela `.invalid` hasta poblarla).
 
 ## Registro de ajustes
 
@@ -57,11 +52,10 @@ De entorno (no van a git): `qapaq-break-glass`, `qapaq-internet-facing-projects`
 | 2026-11-08 | 5501/5502 → 101766/101767 | Sesiones PAM de cuentas admin a nivel 0 | 1119 + 1119; duplican 5402 (sudo) y 5715 (SSH), que se conservan | `linux/noise-tuning` casos 3–4 (cuenta `eve`) | casos 1–2 |
 | 2026-11-08 | 5715 → 101761/101762/101763 | SSH desde IP no administrativa a 8; 11 fuera de horario o fin de semana | 367 éxitos, 365 desde el operador | caso 6 (198.51.100.77) | caso 5 (38.250.148.107 queda en 5715 nivel 3) |
 | 2026-11-08 | 101616/101615/101640 → 101714/101715/101716 | Principal SSO del SOC: 3 / 9 / 5 | 101616 nivel 6 y 101640 nivel 8 por `soc@qapaq.pe` | `aws/trusted-principals` casos 2, 4, 7 | casos 1, 3, 5, 6 |
-| 2026-11-08 | 101503 → 101744 | DNS por `qapaqservice@qapaq.pe` a 3 | 32 cambios DNS, la mayoría de la automatización | `cloudflare/noise-tuning` caso 2 | caso 1 |
-| 2026-11-08 | 101510 → 101743 | Escáneres autorizados a 2 (no cuentan para 101513/101740) | Pentest/escaneos previstos | casos 28–47 | casos 3–27 (25 bloqueos sin 101513) |
-| 2026-11-08 | 101513 → 101741/101742 | 11 en zona crítica, 7 en zona no crítica | Una IP ya bloqueada no es un incidente | caso 47 (qapaq.pe → 101741) | caso 67 (example.test → 101742) |
-| 2026-11-08 | 101453/101455/101456 → 101732/101733/101734 | Baja sin exploit → 2; alta/crítica sin exposición ni exploit → 7/10 | 600 bajas, 224 altas (nivel 10 = correo) | `snyk/severity-calibration` casos 2, 4, 5, 7, 8 | casos 1, 3, 6 |
 | 2026-11-09 | 521 (328 alertas QAPAQ) | Cerradas como `false_positive` con auditoría (3 eventos por alerta, cadena hash) | Correlación `close-fp-521-*`, actor `svc:qapaq-detection-engineering` | — | 328/328 cerradas |
+| 2026-11-25 | 91578 → 100531–100535 | MailItemsAccessed: dueño 5 → 3; dueño con app no reconocida → 6; delegado/admin 5; buzón compartido declarado → 3; acceso a 10+ buzones ajenos en 15 min → 10 (nueva) | Pendiente de `measure-noise.sh` (≈99 % del volumen es sincronización del dueño, según el caso de uso estándar) | `m365/mailbox-access-noise` casos 3, 4, 6–15 | casos 1, 2, 5 |
+| 2026-11-25 | 100510 → 100536 | Regla de bandeja que SOLO mueve a carpeta: 12 → 7; con reenvío, borrado o marcar como leído sigue en 12; 101702 la eleva tras compromiso | Volumen bajo; error de calibración | `office365` caso 50 (mover + marcar como leído → 100510) | caso 49 |
+| 2026-11-25 | 100528 | Ya no alerta al ACTIVAR la auditoría (`AuditEnabled=True`) | Error de lógica (la regex aceptaba False o True) | `office365` casos 4 y 52 | caso 51 (`!100528`) |
 
 Volúmenes antes/después: ver [§ Medición](#medición).
 
@@ -72,4 +66,66 @@ Evaluación reproducible del correlador en Docker, 2026-11-13:
 candidato: 83; ambas sin fallos con `-race`. Los controles sintéticos de ruido pasan en ambas.
 No se demostró reducción adicional de FP; falta corpus real adjudicado y predicciones comparables.
 
-Se completa después de cada despliegue con la consulta de volumen por regla (24 h comparables).
+Se completa después de cada despliegue con la consulta de volumen por regla (24 h comparables):
+`detections/tools/measure-noise.sh`.
+
+
+## Ruido de noviembre de 2026 (+64 000 alertas): diagnóstico y plan
+
+**Causa estructural (verificada en el código).** La severidad QAPAQ sale del nivel Wazuh
+(`modules/telemetry/src/wazuh-normalization.ts`): 4–7 = `medium` (40 puntos) y el umbral de promoción es
+P3 = 35 (`modules/detection/src/prioritization.ts`). Por eso **toda** regla de nivel 4–7 abre una alerta QAPAQ,
+aunque su documentación diga «informativa» o «P4». Los ajustes de esta fecha bajan a 3 lo que es auditoría
+(3 = `low`, 20 puntos: indexado y consultable, sin promoción salvo contexto: identidad privilegiada o activo
+crítico +15, correlación con otras alertas +10).
+
+**Hecho en la rama `fix/detection-noise` (no desplegado):** filas del 2026-11-25 del registro y la
+priorización 1.2.0 (aprobada por el dueño el 2026-11-25):
+
+- Nivel Wazuh ≥ 8 (`high`/`critical`) se promueve como antes.
+- Nivel 1–7 (`low`/`medium`) solo se promueve si supera el umbral **y** trae contexto: cuenta break-glass,
+  identidad privilegiada, activo crítico, intrusión exitosa, correlación con 3+ alertas de la misma entidad
+  o cadena de compromiso (`PROMOTION_CONTEXT_REASONS` en `modules/detection/src/prioritization.ts`).
+- No cuentan como contexto la repetición (el mismo ruido repetido no es un incidente) ni la exposición a
+  Internet (en el borde todo está expuesto).
+- Puntajes y prioridades no cambian; lo no promovido sigue consultable como evento. Las alertas ya creadas
+  no se tocan (el runtime es idempotente por evento aunque cambie la versión).
+- Pruebas: `modules/detection/test/promotion.spec.ts` («promoción 1.2.0»).
+
+**Siguiente nivel (propuesto):**
+
+1. Agrupar la repetición del mismo `fuente:regla` + entidad en la alerta abierta (hoy suma puntos y, con
+   contexto, puede abrir varias alertas parecidas).
+2. Colisión de IDs 101800–101835: `detections/linux/network-connections/rule.xml` (y el resto del programa
+   de red) y `wazuh/platform-monitoring/rules/qapaq_watch_platform_rules.xml` usan los mismos IDs. Wazuh
+   conserva la primera definición; verificar en el manager con
+   `grep -E "7612|duplicat" /var/ossec/logs/ossec.log` y renumerar el monitor de plataforma.
+3. Otras reglas con riesgo de ruido según la revisión estática del 2026-11-25 (sin medir): correlación
+   edge/SSH (101873), borde de la consola (101831–101837), FIM de persistencia (101756–101759) y PIM en
+   100520/101704. Cada una se ajusta con su medición y fixtures, como las de arriba.
+
+**Antes de desplegar (máquina del dueño):**
+
+```bash
+bash detections/tools/measure-noise.sh 7 > measure-antes.jsonl     # evidencia "antes"; solo lectura
+bash detections/tools/test-in-container.sh                         # logtest de todas las suites en Docker
+python3 -m pytest wazuh/provider-ingestion/tests -q
+```
+
+Con el top de `ClientAppId` de `measure-antes.jsonl`, completar `detections/lists/qapaq-m365-mail-apps` (solo
+apps revisadas) y `qapaq-m365-shared-mailboxes` con los buzones compartidos reales.
+
+**Backlog existente (cierre auditado, lo ejecuta el dueño):** las reglas nuevas no cambian alertas ya
+abiertas. `close-false-positives.mjs` cierra con motivo `FP_REGLA_MAL_AFINADA`, actor de servicio y cadena
+hash; lista hasta 2000 alertas por corrida (tope del adaptador), así que se repite hasta que `matching`
+sea 0. Siempre primero sin `--apply` y con una muestra revisada por un analista:
+
+```bash
+# 1. Muestra: 30 alertas al azar de la regla, revisadas a mano (dueño, app, IP). Si alguna es real, NO cerrar en bloque.
+# 2. Plan (sin --apply) y luego cierre, regla por regla:
+docker run --rm --network qapaq_default --env-file <env de qapaq-api-1> \
+  -v "$PWD/detections/tools/close-false-positives.mjs:/app/dist/qapaq-close-fp.mjs:ro" \
+  qapaq/api:local dist/qapaq-close-fp.mjs --rule 91578 \
+  --reason "falso positivo: MailItemsAccessed del dueño (sincronización); regla ajustada 2026-11-25" \
+  --evidence "<PR del ajuste>" [--apply]
+```

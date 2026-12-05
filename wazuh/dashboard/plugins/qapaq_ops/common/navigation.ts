@@ -21,24 +21,51 @@ export interface NavCategory {
 }
 
 export const NAV_CATEGORIES = {
-  summary: { id: 'qapaq-nav-summary', label: 'Resumen', order: -1000, icon: 'qapaq-observability.svg' },
-  monitoring: { id: 'qapaq-nav-monitoring', label: 'Monitoreo', order: -990, icon: 'qapaq-alerts.svg' },
+  summary: {
+    id: 'qapaq-nav-summary',
+    label: 'Resumen',
+    order: -1000,
+    icon: 'qapaq-observability.svg',
+  },
+  monitoring: {
+    id: 'qapaq-nav-monitoring',
+    label: 'Monitoreo',
+    order: -990,
+    icon: 'qapaq-alerts.svg',
+  },
   investigation: {
     id: 'qapaq-nav-investigation',
-    label: 'Investigación',
+    label: 'Investigación y respuesta',
     order: -980,
     icon: 'qapaq-incidents.svg',
   },
-  detection: { id: 'qapaq-nav-detection', label: 'Detección', order: -970, icon: 'qapaq-sources.svg' },
-  compliance: { id: 'qapaq-nav-compliance', label: 'Cumplimiento', order: -960, icon: 'qapaq-audit.svg' },
+  detection: {
+    id: 'qapaq-nav-detection',
+    label: 'Detección',
+    order: -970,
+    icon: 'qapaq-ai-analyst.svg',
+  },
+  compliance: {
+    id: 'qapaq-nav-compliance',
+    label: 'Cumplimiento',
+    order: -960,
+    icon: 'qapaq-audit.svg',
+  },
   integrations: {
     id: 'qapaq-nav-integrations',
     label: 'Integraciones',
     order: -950,
     icon: 'qapaq-sources.svg',
   },
+  /** Sin entradas propias: Ankay vive en «Investigación y respuesta». Se conserva la clave. */
   response: { id: 'qapaq-nav-response', label: 'Respuesta', order: -940, icon: 'ankay.svg' },
-  admin: { id: 'qapaq-nav-admin', label: 'Administración', order: -930, icon: 'qapaq-access.svg' },
+  admin: { id: 'qapaq-nav-admin', label: 'Accesos', order: -930, icon: 'qapaq-access.svg' },
+  platform: {
+    id: 'qapaq-nav-platform',
+    label: 'Plataforma (avanzado)',
+    order: -920,
+    icon: 'qapaq-session.svg',
+  },
 } as const;
 
 export type NavCategoryKey = keyof typeof NAV_CATEGORIES;
@@ -54,17 +81,33 @@ export interface NavPlacement {
 /** Apps visibles: categoría, orden y título. Lo que no está aquí ni en `NAV_HIDDEN` no se toca. */
 export const NAV_PLACEMENT: Readonly<Record<string, NavPlacement>> = {
   // Resumen
-  'qapaq-overview': { category: 'summary', order: 10, title: 'Resumen del SOC' },
-  'wz-home': { category: 'summary', order: 20, title: 'Resumen del SIEM' },
+  'qapaq-overview': {
+    category: 'summary',
+    order: 10,
+    title: 'Resumen del SOC',
+    tooltip: 'Portada de QAPAQ: alertas por atender, incidentes y estado de las fuentes',
+  },
+  'wz-home': {
+    category: 'summary',
+    order: 20,
+    title: 'Resumen de Wazuh (agentes y módulos)',
+    tooltip: 'Portada de Wazuh: agentes, módulos y eventos del SIEM',
+  },
   dashboards: { category: 'summary', order: 30, title: 'Paneles' },
+  visualize: { category: 'summary', order: 35, title: 'Editor de visualizaciones' },
   reporting: { category: 'summary', order: 40, title: 'Informes PDF del SIEM' },
   'reports-dashboards': { category: 'summary', order: 50, title: 'Informes programados' },
   // Monitoreo
   'qapaq-alerts': { category: 'monitoring', order: 10, title: 'Cola de alertas' },
   'qapaq-notifications': { category: 'monitoring', order: 20, title: 'Notificaciones' },
   'endpoints-summary': { category: 'monitoring', order: 30, title: 'Agentes' },
-  'qapaq-sources': { category: 'monitoring', order: 40, title: 'Salud de fuentes' },
-  // Investigación
+  'qapaq-sources': {
+    category: 'monitoring',
+    order: 40,
+    title: 'Salud de fuentes',
+    tooltip: '¿Llegan los datos de cada fuente? Estado en vivo y qué falla',
+  },
+  // Investigación y respuesta
   'qapaq-incidents': { category: 'investigation', order: 10, title: 'Incidentes' },
   'qapaq-ai-analyst': {
     category: 'investigation',
@@ -72,10 +115,18 @@ export const NAV_PLACEMENT: Readonly<Record<string, NavPlacement>> = {
     title: 'Analista IA',
     tooltip: 'Investigación automática de alertas, con evidencia y costo estimado',
   },
-  'threat-hunting': { category: 'investigation', order: 20, title: 'Threat Hunting' },
-  'data-explorer': { category: 'investigation', order: 30, title: 'Discover' },
-  discover: { category: 'investigation', order: 30, title: 'Discover' },
+  'threat-hunting': { category: 'investigation', order: 20, title: 'Búsqueda de amenazas' },
+  // OSD 2.19 registra `data-explorer` oculto y `discover` visible (redirige al primero): solo se
+  // ve una entrada. Ambas llevan el mismo título por si un despliegue muestra la otra.
+  'data-explorer': { category: 'investigation', order: 30, title: 'Explorar eventos' },
+  discover: { category: 'investigation', order: 30, title: 'Explorar eventos' },
   'mitre-attack': { category: 'investigation', order: 40, title: 'MITRE ATT&CK' },
+  ankay: {
+    category: 'investigation',
+    order: 50,
+    title: 'Respuesta automática (SOAR)',
+    tooltip: 'Ankay: playbooks y respuesta',
+  },
   // Detección
   'vulnerability-detection': {
     category: 'detection',
@@ -107,43 +158,46 @@ export const NAV_PLACEMENT: Readonly<Record<string, NavPlacement>> = {
   'nist-800-53': { category: 'compliance', order: 60, title: 'NIST 800-53' },
   tsc: { category: 'compliance', order: 70, title: 'TSC (SOC 2)' },
   // Integraciones
-  'qapaq-integrations': { category: 'integrations', order: 10, title: 'Integraciones' },
-  office365: { category: 'integrations', order: 70, title: 'Office 365 (módulo Wazuh)' },
+  'qapaq-integrations': {
+    category: 'integrations',
+    order: 10,
+    title: 'Integraciones',
+    tooltip: 'Conexión y permisos de cada proveedor (el estado en vivo está en «Salud de fuentes»)',
+  },
+  office365: {
+    category: 'integrations',
+    order: 70,
+    title: 'Microsoft 365: vista del módulo Wazuh',
+  },
   sharepoint: { category: 'integrations', order: 75, title: 'SharePoint y OneDrive' },
   docker: { category: 'integrations', order: 80, title: 'Docker' },
-  // Respuesta
-  'ankay': {
-    category: 'response',
-    order: 10,
-    title: 'Ankay',
-    tooltip: 'SOAR: playbooks y respuesta',
-  },
-  // Administración
+  // Accesos (personas y control de datos)
   'qapaq-access': { category: 'admin', order: 10, title: 'Usuarios y sesiones' },
   'qapaq-session': { category: 'admin', order: 20, title: 'Mi sesión' },
+  'qapaq-dlp': { category: 'admin', order: 25, title: 'DLP en equipos' },
   'endpoint-groups': { category: 'admin', order: 30, title: 'Grupos de agentes' },
-  'server-status': { category: 'admin', order: 40, title: 'Estado del manager' },
-  statistics: { category: 'admin', order: 50, title: 'Estadísticas del manager' },
-  logs: { category: 'admin', order: 60, title: 'Logs del manager' },
-  settings: { category: 'admin', order: 70, title: 'Configuración del manager' },
-  'dashboards-settings': { category: 'admin', order: 70, title: 'Configuración del manager' },
-  'app-settings': { category: 'admin', order: 80, title: 'Ajustes de la app SIEM' },
-  'server-apis': { category: 'admin', order: 90, title: 'APIs del manager' },
-  'dev-tools': { category: 'admin', order: 100, title: 'Consola API del manager' },
-  security: { category: 'admin', order: 110, title: 'Roles del manager' },
+  // Plataforma (avanzado): servidor Wazuh, SIEM y dashboard
+  'server-status': { category: 'platform', order: 40, title: 'Estado del servidor Wazuh' },
+  statistics: { category: 'platform', order: 50, title: 'Estadísticas del servidor Wazuh' },
+  logs: { category: 'platform', order: 60, title: 'Registros del servidor Wazuh' },
+  settings: { category: 'platform', order: 70, title: 'Configuración del servidor Wazuh' },
+  'dashboards-settings': { category: 'platform', order: 75, title: 'Ajustes del dashboard' },
+  'app-settings': { category: 'platform', order: 80, title: 'Ajustes de la app Wazuh' },
+  'server-apis': { category: 'platform', order: 90, title: 'Conexión API del servidor Wazuh' },
+  'dev-tools': { category: 'platform', order: 100, title: 'Consola API del servidor Wazuh' },
+  security: { category: 'platform', order: 110, title: 'Roles del servidor Wazuh' },
   opensearch_index_management_dashboards: {
-    category: 'admin',
+    category: 'platform',
     order: 120,
-    title: 'Índices',
+    title: 'Índices del SIEM',
   },
   opensearch_snapshot_management_dashboards: {
-    category: 'admin',
+    category: 'platform',
     order: 130,
-    title: 'Instantáneas',
+    title: 'Copias del SIEM (instantáneas)',
   },
-  dev_tools: { category: 'admin', order: 140, title: 'Consola del Indexer' },
-  visualize: { category: 'admin', order: 150, title: 'Editor de visualizaciones' },
-  management: { category: 'admin', order: 160, title: 'Administración del dashboard' },
+  dev_tools: { category: 'platform', order: 140, title: 'Consola del SIEM' },
+  management: { category: 'platform', order: 160, title: 'Administración del dashboard' },
 };
 
 /**
@@ -164,13 +218,13 @@ export const NAV_HIDDEN: Readonly<Record<string, string>> = {
   'notifications-dashboards':
     'Canales de OSD no usados; las notificaciones del SOC están en «Notificaciones» (QAPAQ).',
   'sample-data': 'Datos de ejemplo: no se cargan en un SOC real.',
-  about: 'Versión del SIEM visible en «Ajustes de la app SIEM».',
+  about: 'Versión del SIEM visible en «Ajustes de la app Wazuh».',
   'observability-logs': 'Observability de OSD no se usa.',
   'observability-notebooks': 'Observability de OSD no se usa.',
   'observability-dashboards': 'Observability de OSD no se usa.',
   'observability-traces': 'Observability de OSD no se usa.',
   'observability-metrics': 'Observability de OSD no se usa.',
   'search-relevance': 'Herramienta de relevancia de búsqueda: no aplica a un SOC.',
-  'query-workbench': 'Usar Discover o Threat Hunting.',
-  'opensearch-query-workbench': 'Usar Discover o Threat Hunting.',
+  'query-workbench': 'Usar «Explorar eventos» o «Búsqueda de amenazas».',
+  'opensearch-query-workbench': 'Usar «Explorar eventos» o «Búsqueda de amenazas».',
 };

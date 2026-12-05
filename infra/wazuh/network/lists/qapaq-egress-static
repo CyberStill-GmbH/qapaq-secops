@@ -9,7 +9,7 @@
 185.199.108.0/22:github-content
 # Let's Encrypt (certbot)
 23.178.112.0/24:letsencrypt
-# Cloudflare (API de los collectors y DNS)
+# Cloudflare (CDN/DNS público delante de muchos servicios SaaS; egress genérico, no monitoreo del proveedor)
 104.16.0.0/13:cloudflare
 104.24.0.0/14:cloudflare
 172.64.0.0/13:cloudflare

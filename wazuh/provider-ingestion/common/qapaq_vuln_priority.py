@@ -1,15 +1,14 @@
 #!/usr/bin/env python3
 """QAPAQ vulnerability prioritization core (CISA KEV + FIRST EPSS + exposure). Stdlib only.
 
-Shared by the Snyk collector (inline enrichment at ingest time) and by
-``wazuh/platform-monitoring/qapaq_vulnprio.py`` (feed refresh, Wazuh vulnerability-detection
+Used by ``wazuh/platform-monitoring/qapaq_vulnprio.py`` (feed refresh, Wazuh vulnerability-detection
 findings, re-prioritization and the before/after report). docs/20-monitoreo-de-plataforma-y-priorizacion.md.
 
 Cache directory written daily by ``qapaq_vulnprio.py refresh`` (read-only here):
 
 - ``kev.json``      ``{"generated_at", "catalog_version", "date_released", "cves": {CVE: {...}}}``
 - ``epss.csv.gz``   FIRST EPSS bulk CSV as published (``cve,epss,percentile`` + a ``#model_version`` line)
-- ``exposure.json`` ``{"generated_at", "snyk_projects": [...], "snyk_project_patterns": [...], "agents": [...]}``
+- ``exposure.json`` ``{"generated_at", "agents": [...]}`` (Internet-exposed Wazuh agents)
 - ``policy.json``   thresholds (optional; defaults below)
 
 Priority model (P1 highest). The same function decides the Wazuh field ``qapaq.vuln.priority``
@@ -52,8 +51,6 @@ SEVERITY_ORDER = {"low": 1, "medium": 2, "high": 3, "critical": 4}
 class Intel:
     kev: dict = field(default_factory=dict)
     epss: dict = field(default_factory=dict)  # CVE -> (score, percentile)
-    exposure_projects: set = field(default_factory=set)
-    exposure_patterns: list = field(default_factory=list)
     exposure_agents: set = field(default_factory=set)
     policy: dict = field(default_factory=lambda: dict(DEFAULT_POLICY))
     epss_model: str = ""
@@ -71,7 +68,7 @@ def normalize_cve(value: object) -> str | None:
 
 
 def extract_cves(values) -> list[str]:
-    """CVE ids from a list (Snyk ``problems``) or a comma-joined string, de-duplicated, ordered."""
+    """CVE ids from a list or a comma-joined string, de-duplicated, ordered."""
     if isinstance(values, str):
         values = re.split(r"[,\s]+", values)
     out: list[str] = []
@@ -134,8 +131,6 @@ def load_intel(cache_dir: pathlib.Path | str, max_age_hours: float | None = None
     exposure_path = base / "exposure.json"
     if exposure_path.is_file():
         exposure = json.loads(exposure_path.read_text(encoding="utf-8"))
-        intel.exposure_projects = {str(p).strip().lower() for p in exposure.get("snyk_projects") or [] if str(p).strip()}
-        intel.exposure_patterns = [re.compile(p, re.I) for p in exposure.get("snyk_project_patterns") or []]
         intel.exposure_agents = {str(a).strip().lower() for a in exposure.get("agents") or [] if str(a).strip()}
     if not intel.loaded:
         raise ValueError("vulnerability intel cache is empty")
@@ -146,13 +141,6 @@ def _parse_time(value: str) -> datetime:
     text = str(value).strip().replace("Z", "+00:00")
     parsed = datetime.fromisoformat(text)
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
-
-
-def project_exposed(name: str, intel: Intel) -> bool:
-    key = (name or "").strip().lower()
-    if not key:
-        return False
-    return key in intel.exposure_projects or any(p.search(key) for p in intel.exposure_patterns)
 
 
 def agent_exposed(name: str, intel: Intel) -> bool:
@@ -231,43 +219,6 @@ def prioritize(
 
 
 # --------------------------------------------------------------------------- levels
-# Mirror of the production rule chain so the report and the tests can compute "before" and "after"
-# without a manager: qapaq_snyk_rules.xml, the detection team's calibration
-# (detections/snyk/severity-calibration 101732-101734, exposed-critical-exploit 101730-101731) and
-# qapaq_watch_vulnprio_rules.xml. "before" = what production does today without KEV/EPSS.
-
-SNYK_P1_LEVEL = {"low": 12, "medium": 12, "high": 13, "critical": 14}
-SNYK_P2_LEVEL = {"medium": 10, "high": 11, "critical": 12}
-SNYK_P4_LEVEL = {"high": 6, "critical": 6}
-
-
-def snyk_level_before(severity: str, mature: bool, exposed: bool = False) -> int:
-    sev = (severity or "").lower()
-    if mature:
-        if sev == "critical":
-            return 14 if exposed else 13
-        if sev == "high":
-            return 12 if exposed else 11
-    return {
-        "low": 3 if mature else 2,
-        "medium": 5,
-        "high": 10 if exposed else 7,
-        "critical": 12 if exposed else 10,
-    }.get(sev, 0)
-
-
-def snyk_level_after(severity: str, mature: bool, priority: str, exposed: bool = False) -> int:
-    sev = (severity or "").lower()
-    before = snyk_level_before(sev, mature, exposed)
-    if priority == "P1" and sev in SNYK_P1_LEVEL:
-        return max(before, SNYK_P1_LEVEL[sev])
-    if priority == "P2" and sev in SNYK_P2_LEVEL:
-        return max(before, SNYK_P2_LEVEL[sev])
-    if priority == "P4" and sev in SNYK_P4_LEVEL and not mature:
-        return min(before, SNYK_P4_LEVEL[sev])
-    return before
-
-
 # Wazuh vulnerability detection (0520-vulnerability-detector_rules.xml): native alerts stay as they
 # are; the QAPAQ view of a finding is the qapaq-vulnprio event level.
 WAZUH_VD_LEVEL = {"low": 5, "medium": 7, "untriaged": 7, "high": 10, "critical": 13}

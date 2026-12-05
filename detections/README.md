@@ -24,18 +24,17 @@ Las reglas que ya existían **no se mueven** (las instalan scripts de otros owne
 su `metadata.yaml` las referencia (`rules.file`) junto con su suite de prueba. Así el árbol es el índice único
 de casos de uso sin romper despliegues.
 
-| Fuente | Casos de uso | Reglas |
-| --- | --- | --- |
-| m365 | credential-attacks, bec-mailbox-persistence, audit-tampering, data-exfiltration, **compromise-chain** | 100502–100530, **101700–101703** |
-| entra | **privileged-role-assignment**, app-consent-and-credentials, auth-methods-and-federation | 100520–100526, **101704** |
-| aws | **cloudtrail-tampering**, **console-bruteforce-success** | **101710–101713** (+ paquete 101600–101699) |
-| bitdefender | malware-and-protection, **protection-disabled-malware** | 101401–101411, **101720–101723** |
-| snyk | vulnerabilities, **exposed-critical-exploit** | 101451–101458, **101730–101731** |
-| cloudflare | audit-and-waf, **waf-attack-surge** | 101501–101513, **101740** |
-| linux | **ssh-bruteforce-success**, **privileged-group-membership**, **persistence-fim** | **101750–101760** |
-| windows / ad / launch | outlook-child-process, privileged-groups-and-policy, kerberos-attacks, normalized-provider-pack | 101100, 101300–101307, 101201–101215 |
+| Fuente                | Casos de uso                                                                                            | Reglas                                                         |
+| --------------------- | ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| m365                  | credential-attacks, bec-mailbox-persistence, audit-tampering, data-exfiltration, **compromise-chain**   | 100502–100530, **101700–101703**                               |
+| entra                 | **privileged-role-assignment**, app-consent-and-credentials, auth-methods-and-federation                | 100520–100526, **101704**                                      |
+| aws                   | **cloudtrail-tampering**, **console-bruteforce-success**, **waf-dns-changes**                           | **101710–101713**, **102240–102248** (+ paquete 101600–101699) |
+| aws-waf               | **attack-signals**, **scan-waves** (logs de la Web ACL del ALB, [docs/28](../docs/28-aws-waf-y-dns.md)) | **102200–102226**                                              |
+| linux                 | **ssh-bruteforce-success**, **privileged-group-membership**, **persistence-fim**                        | **101750–101760**                                              |
+| windows / ad / launch | outlook-child-process, privileged-groups-and-policy, kerberos-attacks, normalized-provider-pack         | 101100, 101300–101307, 101201–101215                           |
 
-En negrita, lo nuevo del programa (24 reglas). Todas las descripciones empiezan por `QAPAQ <Fuente>:`.
+En negrita, lo nuevo del programa. Todas las descripciones empiezan por `QAPAQ <Fuente>:`. Las fuentes Cloudflare,
+Bitdefender y Snyk se retiraron en 2026-12: sus rangos de IDs quedan reservados en `catalog.yaml` (no reutilizar).
 
 ```bash
 python3 detections/tools/qapaq_detections.py lint

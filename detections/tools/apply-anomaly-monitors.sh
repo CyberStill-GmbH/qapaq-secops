@@ -4,10 +4,10 @@
 #   sudo bash wazuh/indexer/anomaly-detection/apply-detectors.sh     # crea y arranca los detectores qapaq-*
 #   sudo bash detections/tools/apply-anomaly-monitors.sh             # crea/actualiza un monitor por detector
 #
-# Cada monitor corre cada 10 min sobre .opendistro-anomaly-results* y dispara cuando el detector reporta
-# anomaly_grade > 0.7 con confidence > 0.7 en los últimos 20 min. Las alertas quedan en Alerting (OSD) y
-# en el índice de resultados que lee la API QAPAQ (docs/07: señal ANOMALY_CORROBORATED). Idempotente por nombre.
+# Monitores de diagnostico: sin acciones ni entrega de avisos. El lector QAPAQ API es el unico camino de notificacion.
 set -euo pipefail
+# Monitores tecnicos de referencia: sin acciones de entrega. El lector QAPAQ API, cada 5 s,
+# es el unico responsable de convertir hallazgos cualificados en alertas y notificaciones SOC.
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=../../wazuh/manager/policy/lib.sh
 source "$here/../../wazuh/manager/policy/lib.sh"
@@ -15,7 +15,7 @@ log() { printf '[qapaq-anomaly] %s\n' "$*"; }
 AD=/_plugins/_anomaly_detection/detectors
 AL=/_plugins/_alerting/monitors
 
-for detector in ${QAPAQ_AD_MONITORS:-qapaq-logins-per-user qapaq-waf-blocks-per-zone qapaq-m365-login-failures}; do
+for detector in ${QAPAQ_AD_MONITORS:-qapaq-agent-alert-volume qapaq-logins-per-user qapaq-m365-file-downloads qapaq-m365-login-failures qapaq-provider-aws-activity}; do
   printf '{"query":{"term":{"name.keyword":"%s"}}}' "$detector" >"$QAPAQ_WORK/q.json"
   qapaq_indexer POST "$AD/_search" "$QAPAQ_WORK/q.json"
   id="$(qapaq_json "$INDEXER_BODY" "(d.get('hits',{}).get('hits') or [{}])[0].get('_id','')")"
@@ -28,19 +28,21 @@ grade = "ctx.results[0].aggregations.max_grade.value"
 conf = "ctx.results[0].aggregations.max_confidence.value"
 print(json.dumps({
     "type": "monitor", "monitor_type": "query_level_monitor", "name": name, "enabled": True,
-    "schedule": {"period": {"interval": 10, "unit": "MINUTES"}},
+    "schedule": {"period": {"interval": 1, "unit": "MINUTES"}},
     "inputs": [{"search": {"indices": [".opendistro-anomaly-results*"], "query": {
         "size": 0,
         "query": {"bool": {"filter": [
-            {"range": {"execution_end_time": {"from": "{{period_end}}||-20m", "to": "{{period_end}}",
+            {"range": {"execution_end_time": {"from": "{{period_end}}||-5m", "to": "{{period_end}}",
                                               "include_lower": True, "include_upper": True}}},
-            {"term": {"detector_id": {"value": detector_id}}}]}},
+            {"term": {"detector_id": {"value": detector_id}}},
+            {"range": {"anomaly_grade": {"gte": 0.80}}},
+            {"range": {"confidence": {"gte": 0.90}}}]}},
         "aggregations": {"max_grade": {"max": {"field": "anomaly_grade"}},
                          "max_confidence": {"max": {"field": "confidence"}}}}}}],
-    "triggers": [{"name": "Anomalía QAPAQ (grado > 0.7)", "severity": "2", "actions": [],
+    "triggers": [{"name": "Hallazgo ML cualificado (grado >= 0.80; confianza >= 0.90)", "severity": "2", "actions": [],
                   "condition": {"script": {"lang": "painless", "source":
-                      f"return ctx.results != null && ctx.results.length > 0 && {grade} != null && {grade} > 0.7 "
-                      f"&& {conf} != null && {conf} > 0.7"}}}],
+                      f"return ctx.results != null && ctx.results.length > 0 && {grade} != null && {grade} >= 0.80 "
+                      f"&& {conf} != null && {conf} >= 0.90"}}}],
     "ui_metadata": {"monitor_type": "query_level_monitor", "search": {"searchType": "ad"}},
 }))
 PY

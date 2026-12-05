@@ -546,7 +546,10 @@ export class InMemoryInvestigationStore implements InvestigationStore {
         total + (row.state === 'settled' ? (row.estimatedMicroUsd ?? 0) : row.reservedMicroUsd)
       );
     }, 0);
-    if (committedToday + request.reservedMicroUsd > request.dailyCeilingMicroUsd) {
+    if (
+      request.dailyCeilingMicroUsd !== null &&
+      committedToday + request.reservedMicroUsd > request.dailyCeilingMicroUsd
+    ) {
       return { ok: false, reason: 'DAILY_CAP' };
     }
 
@@ -698,7 +701,12 @@ export class InMemoryInvestigationStore implements InvestigationStore {
       } else if (job.status === 'running') {
         running += 1;
       }
-      if (isTerminalStatus(job.status) && job.finishedAt && job.finishedAt >= from && job.finishedAt < to) {
+      if (
+        isTerminalStatus(job.status) &&
+        job.finishedAt &&
+        job.finishedAt >= from &&
+        job.finishedAt < to
+      ) {
         total += 1;
         byStatus[job.status] = (byStatus[job.status] ?? 0) + 1;
         if (job.inference !== null) byInference[job.inference] += 1;
@@ -706,7 +714,12 @@ export class InMemoryInvestigationStore implements InvestigationStore {
     }
     let settledMicroUsd = 0;
     for (const row of this.ledger.values()) {
-      if (row.tenantId === tenantId && row.state === 'settled' && row.createdAt >= from && row.createdAt < to) {
+      if (
+        row.tenantId === tenantId &&
+        row.state === 'settled' &&
+        row.createdAt >= from &&
+        row.createdAt < to
+      ) {
         settledMicroUsd += row.estimatedMicroUsd ?? 0;
       }
     }
@@ -762,11 +775,15 @@ export class InMemoryInvestigationStore implements InvestigationStore {
       .slice(0, ACTIVITY_LIMITS.escalationOutcomes);
   }
 
-  public async existingKeys(tenantId: string, keys: readonly string[]): Promise<ReadonlySet<string>> {
+  public async existingKeys(
+    tenantId: string,
+    keys: readonly string[],
+  ): Promise<ReadonlySet<string>> {
     const wanted = new Set(keys.slice(0, ACTIVITY_LIMITS.existingKeys));
     const found = new Set<string>();
     for (const job of this.jobs.values()) {
-      if (job.tenantId === tenantId && wanted.has(job.idempotencyKey)) found.add(job.idempotencyKey);
+      if (job.tenantId === tenantId && wanted.has(job.idempotencyKey))
+        found.add(job.idempotencyKey);
     }
     return found;
   }

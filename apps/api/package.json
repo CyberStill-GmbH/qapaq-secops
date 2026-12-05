@@ -17,6 +17,7 @@
     "@qapaq/configuration": "workspace:*",
     "@qapaq/connectors": "workspace:*",
     "@qapaq/contracts": "workspace:*",
+    "@qapaq/database": "workspace:*",
     "@qapaq/detection": "workspace:*",
     "@qapaq/soar": "workspace:*",
     "@qapaq/soc": "workspace:*",

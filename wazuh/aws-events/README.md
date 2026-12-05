@@ -17,13 +17,13 @@ CloudTrail (trail de organización, ya existente)
   → reglas 101600–101699 → wazuh-alerts-* → dashboard «QAPAQ · AWS»
 ```
 
-| Pieza                     | Dónde                                                                                                                                                    |
-| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Pieza                     | Dónde                                                                                                                                                      |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Terraform                 | `infra/aws-poweruser/aws-monitoring.tf` (cola + DLQ, reglas, rol del nodo, rol de reenvío), `modules/aws-events-sentinel` (regla regional → bus principal) |
-| Poller                    | `receiver/sqs-poller.mjs` + `receiver/aws-events-core.mjs` (normalización, JSONL, dedupe); pruebas `node --test wazuh/aws-events/receiver/*.test.mjs`    |
+| Poller                    | `receiver/sqs-poller.mjs` + `receiver/aws-events-core.mjs` (normalización, JSONL, dedupe); pruebas `node --test wazuh/aws-events/receiver/*.test.mjs`      |
 | Servicio                  | `infra/aws-poweruser/host/compose.qapaq.yaml` (`aws-events`), `host/aws-events.env` (`QAPAQ_AWS_SQS_QUEUE_URL`)                                            |
 | Reglas y logtest          | `rules/qapaq_aws_rules.xml`, `tests/make-cases.mjs` → `aws-cases.jsonl`, `tests/run-aws-logtest.sh`                                                        |
-| Instalación en el manager | `sudo bash wazuh/aws-events/install-aws-events.sh` (crea el directorio de salida, reglas, `<localfile>`, `wazuh-analysisd -t`, reinicia solo el manager) |
+| Instalación en el manager | `sudo bash wazuh/aws-events/install-aws-events.sh` (crea el directorio de salida, reglas, `<localfile>`, `wazuh-analysisd -t`, reinicia solo el manager)   |
 | Dashboard                 | `wazuh/dashboard/saved-objects/build_aws_dashboard.py` → `qapaq-aws.ndjson`                                                                                |
 
 ## Poller
@@ -50,7 +50,7 @@ CloudTrail (trail de organización, ya existente)
 | Nivel | Regla                                                                                                                                                                                                                                                                                                                                                                |
 | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 13    | 101605 login de consola root · 101620 CloudTrail StopLogging/DeleteTrail · 101664/101673 hallazgo crítico                                                                                                                                                                                                                                                            |
-| 12    | 101606 API de root · 101612 cómputo/VPC en región no habitual · 101615 manipulación del pipeline QAPAQ · 101622–101624 GuardDuty/Security Hub/Config deshabilitados · 101632 admin concedido · 101636 Organizations/SCP · 101657 KMS ScheduleKeyDeletion · 101663/101672 hallazgo alto                                                                                 |
+| 12    | 101606 API de root · 101612 cómputo/VPC en región no habitual · 101615 manipulación del pipeline QAPAQ · 101622–101624 GuardDuty/Security Hub/Config deshabilitados · 101632 admin concedido · 101636 Organizations/SCP · 101657 KMS ScheduleKeyDeletion · 101663/101672 hallazgo alto                                                                               |
 | 10    | 101608 fuerza bruta (5 fallos/5 min por IP) · 101611 actividad en región no habitual · 101621 CloudTrail modificado · 101625 Access Analyzer · 101631 IAM alto riesgo · 101634 permission sets · 101635 Organizations · 101641 SG abierto a Internet · 101644 flow logs borrados · 101645 snapshot/AMI compartido · 101651/101652 S3 público · 101656 KMS DisableKey |
 | 8     | 101609 login IAM sin MFA · 101630 IAM · 101633 Identity Center · 101640 SG · 101642 NACL · 101643 rutas/gateways · 101650 S3 · 101655 KMS política · hallazgos medios                                                                                                                                                                                                |
 | 3–6   | 101601/101602/101610 actividad, 101607 login fallido (5), 101613 servicio AWS en otra región (4), 101616 cambio del pipeline (6), 101646 EC2 RunInstances                                                                                                                                                                                                            |
@@ -93,6 +93,14 @@ push puede elevar mucho la tasa y `integratord` lanza el script por alerta. El e
 no reintenta, y la API aplica límites de entrada; ante picos, errores o duplicados, el pull de Indexer
 continúa siendo la reconciliación obligatoria. No declarar p95 ni completitud a partir de tests
 sintéticos o del hecho de arrancar los servicios.
+
+## Logs del WAF (S3 → SQS → poller aws-waf)
+
+Segundo consumidor con el mismo patrón: `receiver/waf-s3-poller.mjs` + `receiver/waf-logs-core.mjs` leen las
+notificaciones S3 de la cola `<name>-waf-logs`, descargan los `.log.gz` del WAF del ALB y escriben
+`qapaq-collectors/aws/aws-waf.jsonl` (el `<localfile>` lo instala `install-aws-events.sh`). Reglas 102200–102229 en
+`detections/aws-waf`; casos con `node wazuh/aws-events/tests/make-waf-cases.mjs`. Diseño, costos y aprobaciones:
+[docs/28](../../docs/28-aws-waf-y-dns.md).
 
 ## Límites
 

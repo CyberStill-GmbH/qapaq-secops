@@ -33,6 +33,13 @@ $qapaqIsDark: lightness($euiColorEmptyShade) < 50%;
   --qapaq-brand-ink: #{$qapaqText};
   --qapaq-brand-black: #{$qapaqBg};
   --qapaq-font-sans: 'Segoe UI', Inter, 'Helvetica Neue', Arial, sans-serif;
+  // Tonos de salud (HealthMark): el tema oscuro usa estos; el claro los oscurece abajo.
+  --qapaq-tone-ok: #5fb98a;
+  --qapaq-tone-warn: #d8c35c;
+  --qapaq-tone-fail: #ff5f57;
+  --qapaq-tone-neutral: #8f8f95;
+  --qapaq-tone-info: #8fb3d9;
+  --qapaq-focus-ring: #{$qapaqText};
 }
 
 ::selection {
@@ -114,6 +121,13 @@ $qapaqIsDark: lightness($euiColorEmptyShade) < 50%;
 } @else {
   :root {
     color-scheme: light;
+    // ≥ 3:1 sobre blanco para glifos, bordes y el anillo de foco (WCAG 1.4.11).
+    --qapaq-tone-ok: #1f7a4d;
+    --qapaq-tone-warn: #8a6d00;
+    --qapaq-tone-fail: #c4302b;
+    --qapaq-tone-neutral: #6b6b72;
+    --qapaq-tone-info: #2f6ca3;
+    --qapaq-focus-ring: #{$qapaqBg};
   }
 
   .euiHeader,
@@ -130,7 +144,7 @@ $qapaqIsDark: lightness($euiColorEmptyShade) < 50%;
 
 // Foco visible: 2 px con separación (doc 07, accesibilidad); claro en oscuro, negro en claro.
 :focus-visible {
-  outline: 2px solid if($qapaqIsDark, $qapaqText, $qapaqBg);
+  outline: 2px solid var(--qapaq-focus-ring, #{if($qapaqIsDark, $qapaqText, $qapaqBg)});
   outline-offset: 2px;
 }
 
@@ -153,6 +167,15 @@ $qapaqIsDark: lightness($euiColorEmptyShade) < 50%;
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .qapaqApp,
+  .qapaqApp *,
+  .qapaqApp *::before,
+  .qapaqApp *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
   .qapaqApp {
     animation: none;
   }

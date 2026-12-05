@@ -9,8 +9,8 @@ name: AWS PowerUser Node Ops
 #            here and runs deploy-respond.sh there. Needs a prior ship; later ships keep Ankay up.
 # - integrations: Microsoft 365 (Entra app WAZUH_O365_CLIENT_ID + ENTRA_CLIENT_SECRET) and the Sophos
 #            Central / Cato Networks secrets (QAPAQ_SOPHOS_*, QAPAQ_CATO_*) into the node's services.env,
-#            provider collectors from this commit (Sophos and Cato when their secrets exist; Bitdefender,
-#            Snyk and Cloudflare off) and the Wazuh office365 module. Secrets travel over SSH stdin only.
+#            provider collectors from this commit (Sophos and Cato when their secrets exist) and the
+#            Wazuh office365 module. Secrets travel over SSH stdin only.
 
 on:
   workflow_dispatch:

@@ -6,7 +6,7 @@
 #
 #   1. Crea <volumen de logs del manager>/qapaq-collectors/aws (uid 1000 = usuario del poller) y el
 #      JSONL vacío ANTES de reiniciar (si no existe al arrancar, logcollector lo abre desde el final).
-#   2. Instala reglas 101600-101699 y un bloque <localfile> entre marcadores QAPAQ:aws-events en el
+#   2. Instala reglas 101600-101699 y los bloques <localfile> (aws-events y aws-waf) entre marcadores QAPAQ:aws-events en el
 #      ossec.conf del contenedor; valida con wazuh-analysisd -t (revierte si falla); persiste el
 #      ossec.conf en el montaje del host; reinicia SOLO el manager (QAPAQ_RESTART=false lo omite).
 # Idempotente. No toca otros servicios ni bloques (QAPAQ:collectors, office365, …).
@@ -28,9 +28,11 @@ LOGVOL="$(docker inspect "$M" --format '{{range .Mounts}}{{if eq .Destination "/
 [[ -d $LOGVOL ]] || fail 'no se encontró el volumen de /var/ossec/logs del manager'
 install -d -m 0750 -o root -g root "$LOGVOL/qapaq-collectors"
 install -d -m 0750 -o "$RECEIVER_UID" -g root "$LOGVOL/qapaq-collectors/aws"
-[[ -e $LOGVOL/qapaq-collectors/aws/aws-events.jsonl ]] ||
-  install -m 0640 -o "$RECEIVER_UID" -g root /dev/null "$LOGVOL/qapaq-collectors/aws/aws-events.jsonl"
-log "salida: $LOGVOL/qapaq-collectors/aws/aws-events.jsonl"
+for out in aws-events.jsonl aws-waf.jsonl; do # aws-waf: logs del WAF (waf-s3-poller.mjs, docs/28)
+  [[ -e $LOGVOL/qapaq-collectors/aws/$out ]] ||
+    install -m 0640 -o "$RECEIVER_UID" -g root /dev/null "$LOGVOL/qapaq-collectors/aws/$out"
+done
+log "salida: $LOGVOL/qapaq-collectors/aws/{aws-events,aws-waf}.jsonl"
 
 stage="$(mktemp -d)"
 hostbak=''
@@ -62,6 +64,11 @@ block = (
     "    <location>/var/ossec/logs/qapaq-collectors/aws/aws-events.jsonl</location>\n"
     "    <log_format>json</log_format>\n"
     "    <label key=\"qapaq.channel\">aws-eventbridge</label>\n"
+    "  </localfile>\n"
+    "  <localfile>\n"
+    "    <location>/var/ossec/logs/qapaq-collectors/aws/aws-waf.jsonl</location>\n"
+    "    <log_format>json</log_format>\n"
+    "    <label key=\"qapaq.channel\">aws-waf</label>\n"
     "  </localfile>\n</ossec_config>"
 )
 text = open(path, encoding="utf-8").read()

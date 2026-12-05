@@ -19,7 +19,10 @@ describe('configuración de Qapaqzito', () => {
   });
 
   it('en Bedrock antepone el prefijo anthropic. al modelo y exige región', () => {
-    const config = loadAssistantConfig({ QAPAQ_QAPAQZITO_ENABLED: 'true', AWS_REGION: 'us-east-1' });
+    const config = loadAssistantConfig({
+      QAPAQ_QAPAQZITO_ENABLED: 'true',
+      AWS_REGION: 'us-east-1',
+    });
     expect(config).toMatchObject({
       enabled: true,
       provider: 'bedrock',
@@ -27,12 +30,17 @@ describe('configuración de Qapaqzito', () => {
       effort: 'medium',
       redactPii: true,
     });
-    expect(() => loadAssistantConfig({ QAPAQ_QAPAQZITO_ENABLED: 'true' })).toThrow(AssistantConfigError);
+    expect(() => loadAssistantConfig({ QAPAQ_QAPAQZITO_ENABLED: 'true' })).toThrow(
+      AssistantConfigError,
+    );
   });
 
   it('el proveedor anthropic exige clave y respeta el modelo y el esfuerzo', () => {
     expect(() =>
-      loadAssistantConfig({ QAPAQ_QAPAQZITO_ENABLED: 'true', QAPAQ_QAPAQZITO_PROVIDER: 'anthropic' }),
+      loadAssistantConfig({
+        QAPAQ_QAPAQZITO_ENABLED: 'true',
+        QAPAQ_QAPAQZITO_PROVIDER: 'anthropic',
+      }),
     ).toThrow(AssistantConfigError);
     expect(
       loadAssistantConfig({
@@ -347,9 +355,22 @@ describe('herramientas del SOC', () => {
         status: 200,
         body: {
           items: [
-            alert('a-3', 'QAPAQ Cloudflare: oleada distribuida contra pagos', '2026-11-05T14:12:00Z'),
-            alert('a-2', 'QAPAQ Snyk: vulnerabilidad crítica', '2026-11-04T10:00:00Z'),
-            alert('a-1', 'QAPAQ Cloudflare: auditoría', '2026-10-01T10:00:00Z', '10.0.0.7'),
+            alert(
+              'a-3',
+              'QAPAQ Sophos: detectó una amenaza alta/crítica activa en endpoint EP-7',
+              '2026-11-05T14:12:00Z',
+            ),
+            alert(
+              'a-2',
+              'QAPAQ Cato: bloqueó un evento de amenaza; correlacionar antes de elevar prioridad.',
+              '2026-11-04T10:00:00Z',
+            ),
+            alert(
+              'a-1',
+              'QAPAQ Sophos: alerta Event::Endpoint::Threat::Detected en EP-1',
+              '2026-10-01T10:00:00Z',
+              '10.0.0.7',
+            ),
           ],
           nextCursor: null,
         },
@@ -358,7 +379,7 @@ describe('herramientas del SOC', () => {
     const result = await tools
       .find((t) => t.name === 'find_alerts')
       ?.run({
-        provider: 'cloudflare',
+        provider: 'sophos',
         entity: '10.0.0.9',
         from: '2026-11-01T00:00:00Z',
         status: 'open',
@@ -369,18 +390,64 @@ describe('herramientas del SOC', () => {
       data: {
         matched: 1,
         complete: true,
-        byProvider: { cloudflare: 1 },
+        byProvider: { sophos: 1 },
         items: [
           {
             id: 'a-3',
-            provider: 'cloudflare',
+            provider: 'sophos',
             occurredAtLima: '2026-11-05 09:12 Lima (14:12 UTC)',
-            ruleId: '101740',
-            mitre: ['T1595.002', 'T1190'],
+            ruleId: '101201',
+            mitre: ['T1204', 'T1059'],
           },
         ],
       },
       citations: [{ kind: 'alert', id: 'a-3' }],
+    });
+  });
+
+  it('entity_activity agrega en el Indexer los eventos de una IP y no pagina filas crudas', async () => {
+    const urls: string[] = [];
+    const actor = { roles: ['qapaq.soc.analyst'], capabilities: ['alerts.read', 'events.read'] };
+    const tools = buildSocTools(async (url) => {
+      urls.push(url);
+      if (url.startsWith('/api/alerts?'))
+        return { status: 200, body: { items: [], nextCursor: null } };
+      return {
+        status: 200,
+        body: {
+          status: 'ok',
+          summary: {
+            total: 250_000,
+            totalIsExact: true,
+            firstSeenAt: '2026-11-01T00:00:00.000Z',
+            lastSeenAt: '2026-11-02T00:00:00.000Z',
+            byRule: { buckets: [{ key: '101510', count: 250_000 }], omittedCount: 0 },
+            byCategory: { buckets: [{ key: 'qapaq_waf', count: 250_000 }], omittedCount: 0 },
+            byHost: { buckets: [{ key: 'api.qapaq.pe', count: 250_000 }], omittedCount: 0 },
+            byAction: { buckets: [{ key: 'block', count: 250_000 }], omittedCount: 0 },
+            byCountry: { buckets: [{ key: 'PE', count: 250_000 }], omittedCount: 0 },
+            byPath: { buckets: [{ key: '/login', count: 250_000 }], omittedCount: 0 },
+          },
+        },
+      };
+    }, actor);
+    const result = await tools
+      .find((tool) => tool.name === 'entity_activity')
+      ?.run({ entity: '203.0.113.10', from: '2026-11-01T00:00:00Z', to: '2026-11-02T00:00:00Z' });
+    expect(urls).toHaveLength(2);
+    expect(urls[1]).toContain('/api/events/ip-summary?');
+    expect(urls[1]).toContain('ip=203.0.113.10');
+    expect(result).toMatchObject({
+      ok: true,
+      data: {
+        events: {
+          total: 250_000,
+          totalIsExact: true,
+          byAction: { buckets: [{ key: 'block', count: 250_000 }] },
+          byCountry: { buckets: [{ key: 'PE', count: 250_000 }] },
+          byPath: { buckets: [{ key: '/login', count: 250_000 }] },
+        },
+      },
     });
   });
 
@@ -396,7 +463,7 @@ describe('herramientas del SOC', () => {
           body: {
             alert: {
               id: 'a-3',
-              title: 'QAPAQ Cloudflare: oleada distribuida contra pagos.qapaq.pe: 50+ bloqueos',
+              title: 'QAPAQ Windows: Outlook inició un proceso que requiere revisión: cmd.exe',
               priority: 'P1',
               occurredAt: '2026-11-05T14:12:00Z',
               rawRef: 'raw:rec-1',
@@ -417,9 +484,9 @@ describe('herramientas del SOC', () => {
       ok: true,
       data: {
         rule: {
-          ruleId: '101740',
-          mitre: [{ id: 'T1595.002' }, { id: 'T1190' }],
-          runbooks: [{ id: 'oleada-waf' }],
+          ruleId: '101100',
+          mitre: [{ id: 'T1204.002' }],
+          runbooks: [{ id: 'malware-edr' }],
         },
         sourceEvent: { recordId: 'rec-1', raw: { data: 1 } },
       },
@@ -483,9 +550,9 @@ describe('herramientas del SOC', () => {
   it('el conocimiento de docs/17 responde mapeo MITRE y runbooks', async () => {
     const tools = buildSocTools(async () => ({ status: 200, body: {} }), analyst);
     const mitre = tools.find((t) => t.name === 'get_rule_mitre');
-    expect(await mitre?.run({ ruleId: '101740' })).toMatchObject({
+    expect(await mitre?.run({ ruleId: '101100' })).toMatchObject({
       ok: true,
-      data: { found: true, ruleId: '101740', runbooks: [{ id: 'oleada-waf' }] },
+      data: { found: true, ruleId: '101100', runbooks: [{ id: 'malware-edr' }] },
     });
     expect(await mitre?.run({ ruleId: '999999' })).toMatchObject({
       ok: true,
@@ -496,13 +563,13 @@ describe('herramientas del SOC', () => {
       data: { found: true },
     });
     const runbook = tools.find((t) => t.name === 'lookup_runbook');
-    expect(await runbook?.run({ query: 'malware bitdefender' })).toMatchObject({
+    expect(await runbook?.run({ query: 'malware sophos' })).toMatchObject({
       ok: true,
       data: { found: true, runbook: { id: 'malware-edr' } },
     });
-    expect(await runbook?.run({ ruleId: '101740', includePlaybooks: true })).toMatchObject({
+    expect(await runbook?.run({ ruleId: '101100', includePlaybooks: true })).toMatchObject({
       ok: true,
-      data: { runbook: { id: 'oleada-waf' }, playbooks: expect.stringContaining('Ankay') },
+      data: { runbook: { id: 'malware-edr' }, playbooks: expect.stringContaining('Ankay') },
     });
   });
 

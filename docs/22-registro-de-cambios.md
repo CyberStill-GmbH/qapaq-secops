@@ -607,3 +607,65 @@ Se corrigió el HELP de Prometheus: `reviewCoverage` enumera también `duplicate
   `qapaq-ai-analyst-qapaqzito.webp` (2x), KPI del día, cola, atraso y feed con sondeo de 5 s.
 - Validación local: specs API/assistant/arquitectura, plugin, typecheck (incluido el del plugin con
   TS 4.0.2), lint, boundaries e integración PostgreSQL 18.6 efímera del store. Sin deploy.
+
+## 2026-11-18 · Correlador: secuencias, identidad tipada, evidencia tardía y cobertura (local)
+
+- Nueva secuencia `identity-change-new-location-endpoint`, en modo sombra. Las reglas admiten
+  `MinDistinctRules` y `Mode`, que se pueden ajustar por configuración. Cada etapa registra el
+  criterio que la satisfizo. Detalle en `docs/detection-engineering/15-correlacion-secuencias-y-cobertura.md`.
+- Procedencia y confianza por entidad. Solo una confianza `medium` o mayor puede conectar etapas.
+- Hora del proveedor separada de la hora de ingesta. La reevaluación con evidencia tardía actualiza
+  el candidato del mismo episodio (`revision`, `additionalStageEvidence`). Probado con orden
+  invertido, replay y reinicio.
+- Explicación con umbrales, contradicciones, datos faltantes y alcance «candidato, no incidente».
+  La API los guarda como razones de la alerta.
+- Cobertura por fuente a partir de los latidos de los colectores (`complete|incomplete|unknown`).
+  Nuevas métricas de duplicados, eventos tardíos, candidatos abiertos y actualizados, y ventana
+  pendiente.
+- `evaluate-corpus`: cortes por fuente y prioridad, y duplicados contados aparte.
+- Corrección: `QAPAQ_CORRELATOR_PATTERNS_JSON` y `QAPAQ_CORRELATOR_MEMBERS_DIR` se agregan al allowlist
+  de `config.Load`. El compose ya las definía y el correlador no habría arrancado.
+- Validación: `go vet` y `go test -race ./...` (golang:1.23.12) más `apps/api/test/correlator.spec.ts`
+  y `tsc`. Sin despliegue ni datos reales.
+- Consola y API (misma fecha): cobertura por fuente en Operaciones («Cobertura incompleta», nunca
+  «sin actividad»); candidatos en sombra separados en el expediente de la entidad; razones de
+  alerta agrupadas (secuencia, umbrales, contradicciones, datos faltantes). Nueva regla Wazuh de
+  latidos de collectors (101980/101981). La API acepta el estado `catching_up` del correlador.
+
+## 2026-11-18 · Reputación de IP con AbuseIPDB (local, sin commit ni despliegue)
+
+- API: cliente `apps/api/src/runtime/abuseipdb.ts`. Solo consulta IP públicas, con caché de 6 h,
+  enfriamiento ante 429 y errores `ABUSEIPDB_*`. Variable secreta `QAPAQ_ABUSEIPDB_API_KEY`, que se
+  agrega a `KNOWN_QAPAQ_VARIABLES`.
+- Analista IA: `EvidenceContext.ipReputation` y `InvestigationEvidenceSummary.ipReputation`
+  (JSONB opcional, sin migración). La política sube a `qapaq-analyst-2026-11-18.1` con el motivo
+  `IP_REPUTATION_MALICIOUS`, y el prompt incluye una guía para ponderar la reputación.
+- Qapaqzito/MCP: herramienta `ip_reputation`.
+- Consola: sección «Reputación de IP (AbuseIPDB)» en el expediente y rótulo del motivo nuevo.
+- Despliegue: `deploy-host.sh` copia `ABUSEIPDB_API_KEY` de `services.env`. Detalle en
+  [18](18-integraciones.md#abuseipdb--reputación-de-ip).
+
+
+
+## 2026-11-26 - Inventario de IPs de pagos Cloudflare y estado SOC
+
+- Qapaqzito: consulta por IP/host/ruta, informe Cloudflare, filtros para movimientos de dinero y trafico sin coincidencia con la allowlist, con hora de evento/ingesta y advertencia de muestreo.
+- API/DB: registro versionado por tenant para clasificar IP como legitima, en investigacion o sospechosa; motivo requerido, expiracion max. 90 dias, CAS y auditoria. No altera allowlist ni alertas.
+- Plugin: Admin y Analista SOC ven titular coincidente, actividad, estado revisable, busqueda y CSV; agregacion de IPs ampliada a 1.000 con aviso si se trunca.
+- Instantanea real de solo lectura: 88.416 registros observados y 173 IPs unicas en 31 dias; 31 coincidencias con allowlist de produccion, 142 sin coincidencia exacta/CIDR. Ultima ingesta 2026-11-26T15:55:20Z, 8 minutos antes de la captura. 90.116 registros marcados como muestreados, por lo que el total no equivale a transacciones. Archivos en output/cloudflare-payment-ip-inventory-20261126.csv y output/cloudflare-payment-ip-inventory-20261126-summary.json.
+- Verificacion local: typecheck API y assistant aprobados; falta ejecutar el typecheck/build de qapaq_ops dentro del entorno OSD 2.19.6. Sin cambios de estado en IPs ni alertas durante la consulta.
+
+## 2026-12-04 · Port del trabajo del fork y retiro de Cloudflare, Bitdefender y Snyk
+
+- Port con la marca QAPAQ del trabajo del fork entre el 2026-11-16 y el 2026-11-30 (rebrand inverso:
+  Qapaqzito, Ankay, Ayni Qapaq, dominio `qapaq.pe`). La contención nocturna automática de Cloudflare
+  **no se porta**.
+- Retiro de Cloudflare, Bitdefender y Snyk del código, las detecciones, los collectors, el dashboard y
+  la documentación, por decisión del dueño sobre el alcance (docs/10, B15). QAPAQ monitorea Active
+  Directory, SharePoint, Microsoft 365 / Entra ID, Sophos, Cato y AWS (CloudTrail y GuardDuty), además
+  del DLP de endpoint Ferrispector/RabbitDLP. La priorización KEV/EPSS sigue sobre Wazuh VD, sin Snyk.
+- Documentación: se eliminan las guías de Cloudflare (bloqueos SOAR, detección, Logpush, backfill,
+  contención nocturna, precisión OWASP), su evidencia de logtest y el runbook de oleada en el WAF; los
+  runbooks de malware y de vulnerabilidad expuesta pasan a Sophos y a Wazuh VD con KEV/EPSS. Los rangos de
+  IDs de las fuentes retiradas no se reutilizan. Las entradas anteriores de este registro se conservan
+  como historia.

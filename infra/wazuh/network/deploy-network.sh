@@ -10,9 +10,9 @@
 #   - etc/decoders/qapaq_network_decoders.xml
 #   - las reglas de los casos de uso con owner network-visibility (detections/<fuente>/<caso>/rule.xml →
 #     etc/rules/qapaq_soc_<fuente>_<caso>.xml, mismo nombre que usa deploy-detections.sh)
-#   - listas: qapaq-expected-listeners (versionada), qapaq-ti-blocklist, qapaq-ti-tor, qapaq-egress-known (fuentes
-#     públicas, qapaq_threat_intel.py) y qapaq-cf-waf-attackers (consulta al indexer), con claves canario TEST-NET
-#     para las pruebas de wazuh-logtest en productivo; y su <list> en <ruleset>
+#   - listas: qapaq-expected-listeners (versionada), qapaq-ti-blocklist, qapaq-ti-tor y qapaq-egress-known (fuentes
+#     públicas, qapaq_threat_intel.py), con claves canario TEST-NET para las pruebas de wazuh-logtest en
+#     productivo; y su <list> en <ruleset>
 #   - <localfile> json del edge (qapaq-collectors/edge/access.json) y syslog del error.log, entre marcadores
 # Seguridad: check_rule_ids.py contra lo instalado, respaldo en etc/qapaq-backup-<ts>-network/, wazuh-analysisd -t
 # antes de reiniciar, verificación de analysisd/remoted y del agente 001 después; cualquier fallo restaura el
@@ -36,31 +36,16 @@ mkdir -p "$stage/rules" "$stage/decoders" "$stage/lists"
 # ---------------------------------------------------------------- listas
 qapaq_python "$here/threat-intel/qapaq_threat_intel.py" fetch --out "$stage/lists" --cache "$cache" \
   --egress-static "$here/lists/qapaq-egress-static" ${QAPAQ_TI_FIREHOL:+--firehol} >&2
-# IPs del WAF de Cloudflare (bloqueo/desafío) con 5+ eventos en 7 días.
-cat >"$QAPAQ_WORK/cf-query.json" <<'JSON'
-{"size":0,"query":{"bool":{"filter":[{"terms":{"rule.id":["101510","101513","101740","101741","101742"]}},
- {"range":{"timestamp":{"gte":"now-7d"}}}]}},
- "aggs":{"ips":{"terms":{"field":"data.cloudflare.firewall.client_ip","size":5000,"min_doc_count":5}}}}
-JSON
-qapaq_indexer POST '/wazuh-alerts-*/_search' "$QAPAQ_WORK/cf-query.json"
-if [[ "$INDEXER_STATUS" == 200 ]]; then
-  qapaq_python "$here/threat-intel/qapaq_threat_intel.py" cloudflare --in "$INDEXER_BODY" --out "$stage/lists/qapaq-cf-waf-attackers" >&2
-else
-  log "AVISO: consulta de Cloudflare al indexer devolvió $INDEXER_STATUS; se conserva la lista instalada"
-  qapaq_mexec cat /var/ossec/etc/lists/qapaq-cf-waf-attackers >"$stage/lists/qapaq-cf-waf-attackers" 2>/dev/null ||
-    echo 'qapaq-sin-datos-qapaq-cf-waf-attackers.invalid:placeholder' >"$stage/lists/qapaq-cf-waf-attackers"
-fi
 # Canarios TEST-NET (RFC 5737): nunca aparecen en tráfico real; los usan los fixtures en productivo.
 {
   echo '203.0.113.211:qapaq-canario-prueba'
   echo '203.0.113.212:qapaq-canario-prueba'
 } >>"$stage/lists/qapaq-ti-blocklist"
 echo '203.0.113.221:qapaq-canario-prueba' >>"$stage/lists/qapaq-ti-tor"
-echo '203.0.113.231:qapaq-canario-prueba' >>"$stage/lists/qapaq-cf-waf-attackers"
 echo '192.0.2.:qapaq-canario-prueba' >>"$stage/lists/qapaq-egress-known"
 sed -i '/^qapaq-sin-datos-.*\.invalid:placeholder$/d' "$stage"/lists/qapaq-*
 tr -d '\r' <"$here/lists/qapaq-expected-listeners" >"$stage/lists/qapaq-expected-listeners"
-lists="qapaq-ti-blocklist qapaq-ti-tor qapaq-cf-waf-attackers qapaq-egress-known qapaq-expected-listeners"
+lists="qapaq-ti-blocklist qapaq-ti-tor qapaq-egress-known qapaq-expected-listeners"
 
 # ---------------------------------------------------------------- reglas y decoders
 if [[ "$mode" != lists ]]; then

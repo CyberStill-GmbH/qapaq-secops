@@ -11,7 +11,7 @@ import {
 import type { EntityKind, RelatedWindow } from '../../common/investigation';
 import { groupInvestigationActivity } from './investigation_activity_grouping';
 
-export const REPORT_EVENT_LIMIT = 10_000;
+export const REPORT_EVENT_LIMIT = 10000;
 export const REPORT_ARTIFACT_LIMIT_BYTES = 50 * 1024 * 1024;
 
 export type ReportEmailMetadata = NonNullable<InvestigationEventSummary['email']>;
@@ -44,6 +44,16 @@ export interface InvestigationReportData {
     readonly id: string;
     readonly label: string;
   }[];
+  /** XDR IPs repeated in the authorized report window; not an external reputation verdict. */
+  readonly ipObservations?: readonly {
+    readonly ip: string;
+    readonly eventCount: number;
+    readonly firstAt: string;
+    readonly lastAt: string;
+    readonly sources: readonly string[];
+  }[];
+  /** Detail retrieval can be bounded or unavailable while summary evidence remains usable. */
+  readonly observationsNote?: string;
   /** Optional SVG created only from numeric values explicitly present in the answer. */
   readonly assistantChartSvg?: string;
   readonly assistantChartData?: {
@@ -126,7 +136,7 @@ export async function collectInvestigationReport(input: {
     completed: 0,
     total: 0,
     percent: 0,
-    message: 'Solicitando la primera página a Wazuh Indexer',
+    message: 'Buscando los primeros eventos en el SIEM',
   });
   do {
     if (input.signal.aborted) throw new DOMException('Informe cancelado', 'AbortError');
@@ -167,7 +177,7 @@ export async function collectInvestigationReport(input: {
         completed: events.size,
         total: Math.min(totalEvents, maximum),
         percent: totalEvents === 0 ? 0 : Math.min(65, Math.floor((events.size / totalEvents) * 65)),
-        message: `El Indexer no respondió; reintentando la página (${attempt + 1}/${REPORT_PAGE_RETRIES})`,
+        message: `El SIEM no respondió; reintentando (${attempt + 1}/${REPORT_PAGE_RETRIES})`,
       });
       await waitForReportRetry(input.signal, input.retryDelayMs ?? REPORT_RETRY_DELAY_MS);
     }
@@ -487,6 +497,7 @@ async function buildInvestigationSheets(
     })();
   const groups = groupInvestigationActivity(input.events);
   const exactEmailGroups = groupExactEmailMessages(input.events);
+  const ipObservations = input.ipObservations ?? [];
   const investigationSheets: Sheet[] = [
     {
       name: 'Resumen',
@@ -496,6 +507,10 @@ async function buildInvestigationSheets(
         ['Generado (UTC)', input.generatedAt.toISOString()],
         ['Eventos exportados', input.events.length],
         ['Eventos encontrados', input.totalEvents],
+        ['Direcciones IP observadas', ipObservations.length],
+        ...(input.observationsNote
+          ? [['Cobertura adicional', input.observationsNote] as const]
+          : []),
         ['Grupos con identificador de mensaje exacto', exactEmailGroups.length],
         [
           'Informe truncado por límite',
@@ -506,7 +521,7 @@ async function buildInvestigationSheets(
         ['Entidades', input.entities.join(' | ')],
         [
           'Criterio de actividad',
-          'Entidad coincidente y proximidad temporal; no confirma causalidad ni hilo de correo.',
+          'Misma entidad y cercanía en el tiempo; no prueba que un evento causara otro.',
         ],
         [
           'Criterio de mensaje',
@@ -528,7 +543,7 @@ async function buildInvestigationSheets(
         (function* () {
           yield [
             'Entidad coincidente',
-            'Primera actividad UTC',
+            'Desde (UTC)',
             '\u00daltima actividad UTC',
             'Eventos',
             'Or\u00edgenes',
@@ -545,7 +560,7 @@ async function buildInvestigationSheets(
               [...new Set(group.events.map((event) => event.vendor))].sort().join(' | '),
               [...new Set(group.events.map((event) => event.ruleId))].sort().join(' | '),
               group.events.map((event) => event.id).join(' | '),
-              'Proximidad temporal; no determina causalidad ni hilo de correo',
+              'Cercanía en el tiempo; no prueba que un evento causara otro',
             ];
           }
         })(),
@@ -591,6 +606,28 @@ async function buildInvestigationSheets(
       columnCount: 11,
     },
   ];
+  if (ipObservations.length > 0) {
+    investigationSheets.push({
+      name: 'IPs observadas',
+      autoFilter: true,
+      rows: [
+        [
+          'Dirección IP',
+          'Eventos en la ventana',
+          'Primera observación UTC',
+          'Última observación UTC',
+          'Orígenes XDR',
+        ],
+        ...ipObservations.map((item) => [
+          item.ip,
+          item.eventCount,
+          item.firstAt,
+          item.lastAt,
+          item.sources.join(' | '),
+        ]),
+      ],
+    });
+  }
   const sheets: Sheet[] =
     input.assistantAnalysis === undefined || input.events.length > 0 || input.alert !== null
       ? investigationSheets
@@ -801,6 +838,32 @@ function exactEmailPrintRow(group: ReturnType<typeof groupExactEmailMessages>[nu
   return `<tr><td>${html(group.idType)}</td><td class="mono">${html(group.id)}</td><td>${html(evidence.direction)}</td><td>${group.events.length}</td><td>${html(evidence.auditedMailboxes.join(', ') || 'No provisto')}</td><td>${html(recipients)}<br/><small>Lista truncada: ${html(truncation)}</small></td><td>${html(evidence.operations.join(', ') || 'No provista')}</td><td>${html(group.events.map((event) => event.id).join(' · '))}</td></tr>`;
 }
 
+function reportObservationsHtml(input: InvestigationReportData): string {
+  const ips = input.ipObservations ?? [];
+  const ipRows = ips.length
+    ? ips
+        .map(
+          (item) =>
+            `<tr><td class="mono">${html(item.ip)}</td><td>${item.eventCount}</td><td>${html(item.firstAt)}</td><td>${html(item.lastAt)}</td><td>${html(item.sources.join(' · '))}</td></tr>`,
+        )
+        .join('')
+    : '<tr><td colspan="5">No se identificaron IP en los eventos incluidos.</td></tr>';
+  const note = input.observationsNote
+    ? `<p class="notice">Cobertura adicional: ${html(input.observationsNote)}.</p>`
+    : '';
+  return `<h3>IP observadas en el XDR</h3><p class="notice">Resumen de direcciones presentes en los eventos autorizados. No es una consulta de reputación externa; una valoración de AbuseIPDB solo aparece si Qapaqzito la cita expresamente en su análisis.</p><table><thead><tr><th>IP</th><th>Eventos</th><th>Primera vez UTC</th><th>Última vez UTC</th><th>Fuentes</th></tr></thead><tbody>${ipRows}</tbody></table>${note}`;
+}
+
+function includeQapaqzitoObservations(markup: string, input: InvestigationReportData): string {
+  if (input.assistantAnalysis === undefined) return markup;
+  const hasInvestigation = Boolean(input.alert || input.sourceEvent || input.events.length > 0);
+  if (!hasInvestigation) return markup;
+  return markup.replace(
+    '<footer class="foot">',
+    `${reportObservationsHtml(input)}<footer class="foot">`,
+  );
+}
+
 interface InvestigationPrintRows {
   readonly events: string;
   readonly activity: string;
@@ -828,7 +891,7 @@ function investigationPrintHtmlWithRows(
       .join('');
     const investigation = !hasInvestigation
       ? ''
-      : `<h2>Evidencia de investigación</h2><div class="meta"><strong>Alerta QAPAQ:</strong> ${html(input.alert?.id ?? '—')}<br/><strong>Eventos:</strong> ${input.events.length.toLocaleString('es-PE')} de ${input.totalEvents.toLocaleString('es-PE')}${input.truncated ? ' (límite de exportación)' : ''}<br/><strong>Entidades:</strong> ${html(input.entities.join(' · '))}</div><p class="notice">La actividad agrupada muestra coincidencias y proximidad temporal; no prueba causalidad ni un hilo de correo. Solo las operaciones de envío documentadas permiten clasificar salida; el feed actual no acredita recepción.</p><h3>Actividad agrupada por entidad</h3><table><thead><tr><th>Entidad</th><th>Primera actividad UTC</th><th>Última actividad UTC</th><th>Eventos</th><th>Orígenes</th></tr></thead><tbody>${activityRows || '<tr><td colspan="5">Sin grupos</td></tr>'}</tbody></table><h3>Coincidencias por ID exacto de mensaje</h3><table><thead><tr><th>Tipo</th><th>ID exacto</th><th>Dirección según operaciones</th><th>Eventos</th><th>Buzones auditados</th><th>Destinatarios del DTO</th><th>Operaciones</th><th>IDs de evento</th></tr></thead><tbody>${exactEmailRows || '<tr><td colspan="8">Sin coincidencias</td></tr>'}</tbody></table><h3>Línea de tiempo (${input.events.length.toLocaleString('es-PE')} eventos)</h3><table><thead><tr><th>Tipo</th><th>Fecha UTC</th><th>Nivel</th><th>Origen</th><th>Regla</th><th>Descripción</th><th>Entidades</th><th>Metadatos M365</th><th>ID</th></tr></thead><tbody>${eventRows || '<tr><td colspan="9">Sin eventos autorizados en la ventana seleccionada.</td></tr>'}</tbody></table>`;
+      : `<h2>Evidencia de investigación</h2><div class="meta"><strong>Alerta QAPAQ:</strong> ${html(input.alert?.id ?? '—')}<br/><strong>Eventos:</strong> ${input.events.length.toLocaleString('es-PE')} de ${input.totalEvents.toLocaleString('es-PE')}${input.truncated ? ' (límite de exportación)' : ''}<br/><strong>Entidades:</strong> ${html(input.entities.join(' · '))}</div><p class="notice">La actividad agrupada muestra coincidencias y proximidad temporal; no prueba que un evento causara otro. Solo las operaciones de envío documentadas permiten clasificar salida; el feed actual no acredita recepción.</p><h3>Actividad agrupada por entidad</h3><table><thead><tr><th>Entidad</th><th>Desde (UTC)</th><th>Hasta (UTC)</th><th>Eventos</th><th>Fuentes</th></tr></thead><tbody data-qapaq-rows="activity">${activityRows || '<tr><td colspan="5">Sin grupos</td></tr>'}</tbody></table><h3>Coincidencias por ID exacto de mensaje</h3><table><thead><tr><th>Tipo</th><th>ID exacto</th><th>Dirección según operaciones</th><th>Eventos</th><th>Buzones auditados</th><th>Destinatarios del DTO</th><th>Operaciones</th><th>IDs de evento</th></tr></thead><tbody data-qapaq-rows="email">${exactEmailRows || '<tr><td colspan="8">Sin coincidencias</td></tr>'}</tbody></table><h3>Línea de tiempo (${input.events.length.toLocaleString('es-PE')} eventos)</h3><table><thead><tr><th>Tipo</th><th>Fecha UTC</th><th>Nivel</th><th>Origen</th><th>Regla</th><th>Descripción</th><th>Entidades</th><th>Metadatos M365</th><th>ID</th></tr></thead><tbody data-qapaq-rows="events">${eventRows || '<tr><td colspan="9">Sin eventos autorizados en la ventana seleccionada.</td></tr>'}</tbody></table>`;
     return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${html(input.title)} · QAPAQ SecOps</title><style>body{font:14px/1.55 Arial,sans-serif;color:#17212b;max-width:1100px;margin:36px auto;padding:0 24px}header{border-bottom:4px solid #df8b26;padding:0 0 18px;margin-bottom:22px}h1{font-size:25px;margin:0 0 8px;color:#263444}h2{font-size:17px;color:#263444;margin:24px 0 8px}h3{font-size:14px;color:#263444;margin:20px 0 8px}.meta,.notice{padding:12px 14px;background:#f2f5f8;border-left:4px solid #df8b26}.analysis{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.6 Arial,sans-serif}.chart{margin:20px 0}.chart svg{max-width:100%;height:auto}figcaption,small{color:#536477;font-size:11px}li{margin:6px 0}code{font:11px monospace}table{width:100%;border-collapse:collapse;margin-top:10px;table-layout:fixed;font-size:11px}th{background:#263444;color:white;text-align:left}th,td{padding:6px;border:1px solid #cbd2d9;vertical-align:top;overflow-wrap:anywhere}.foot{margin-top:32px;border-top:1px solid #cbd2d9;padding-top:10px;color:#536477;font-size:11px}@page{size:A4 landscape;margin:14mm}@media print{body{margin:0;max-width:none;padding:0}thead{display:table-header-group}tr{break-inside:avoid}}</style></head><body><header><h1>QAPAQ SecOps · ${hasInvestigation ? 'Informe profesional de investigación' : 'Informe de análisis Qapaqzito'}</h1><div>${html(input.title)}</div></header><div class="meta"><strong>Generado (UTC):</strong> ${html(input.generatedAt.toISOString())}</div><p class="notice">Respuesta asistida por IA. Revisa las fuentes y valida los hallazgos antes de compartir o tomar decisiones.</p>${input.assistantChartSvg ? `<figure class="chart">${input.assistantChartSvg}<figcaption>Gráfico derivado solo de los valores numéricos explícitos de la respuesta.</figcaption></figure>` : ''}<h2>Análisis de Qapaqzito</h2><pre class="analysis">${html(input.assistantAnalysis)}</pre><h2>Fuentes citadas</h2><ul>${citations || '<li>La respuesta no incluyó fuentes citadas.</li>'}</ul>${investigation}<footer class="foot">QAPAQ SecOps · Evidencia consultada con la identidad del analista; contiene solo campos autorizados del contrato de investigación.</footer><script>window.addEventListener('load',()=>window.print());</script></body></html>`;
   }
   const rows =
@@ -839,14 +902,17 @@ function investigationPrintHtmlWithRows(
     input.assistantAnalysis === undefined
       ? ''
       : `<h2>Análisis de Qapaqzito</h2><p class="note">Respuesta asistida por IA; debe revisarse antes de compartir o tomar decisiones.</p>${input.assistantChartSvg ? `<figure>${input.assistantChartSvg}<figcaption>Visualización derivada exclusivamente de la tabla numérica incluida en la respuesta.</figcaption></figure>` : ''}<pre class="analysis">${html(input.assistantAnalysis)}</pre><h3>Fuentes citadas</h3><ul>${(input.assistantCitations ?? []).map((citation) => `<li>${html(citation.kind)} · ${html(citation.label)} (ID ${html(citation.id)})</li>`).join('') || '<li>La respuesta no incluyó fuentes citadas.</li>'}</ul>`;
-  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${html(input.title)} · Informe QAPAQ SecOps</title><style>body{font:12px/1.45 Arial,sans-serif;color:#17212b;margin:32px}header{border-bottom:3px solid #df8b26;padding-bottom:16px;margin-bottom:24px}h1{font-size:24px;margin:0 0 8px}h2{font-size:16px;margin:28px 0 8px;color:#25384b}.meta{display:grid;grid-template-columns:180px 1fr;gap:5px 12px}.meta strong{color:#536477}table{width:100%;border-collapse:collapse;margin-top:10px;table-layout:fixed}th{background:#263444;color:white;text-align:left}th,td{padding:6px;border:1px solid #cbd2d9;vertical-align:top;overflow-wrap:anywhere}.mono{font-family:monospace;font-size:10px}.note{background:#f2f5f8;padding:10px;border-left:3px solid #df8b26}.analysis{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.55 Arial,sans-serif}.foot{margin-top:24px;color:#536477;font-size:10px}@page{size:A4 landscape;margin:12mm}@media print{body{margin:0}thead{display:table-header-group}tr{break-inside:avoid}h2{break-after:avoid}}</style></head><body><header><h1>QAPAQ SecOps · ${input.assistantAnalysis === undefined ? 'Informe de investigación' : 'Análisis asistido por Qapaqzito'}</h1><div>${html(input.title)}</div></header><section class="meta"><strong>Generado (UTC)</strong><span>${html(input.generatedAt.toISOString())}</span><strong>Alerta QAPAQ</strong><span>${html(input.alert?.id ?? '—')}</span><strong>Evento Wazuh de origen</strong><span>${html(input.sourceEvent?.id ?? '—')}</span><strong>Eventos incluidos</strong><span>${input.events.length.toLocaleString('es-PE')} de ${input.totalEvents.toLocaleString('es-PE')}${input.truncated ? ' · informe limitado a 10.000 eventos' : ''}</span><strong>Entidades analizadas</strong><span>${html(input.entities.join(' · '))}</span></section>${qapaqzitoSection}<p class="note">La actividad por entidad y proximidad no establece causalidad. Los grupos por NetworkMessageId o InternetMessageId son coincidencias exactas; no prueban causalidad ni un hilo. Solo las operaciones de envío documentadas permiten clasificar salida; el feed actual no acredita recepción. Buzones y destinatarios proceden únicamente del DTO allowlisted; un buzón auditado no identifica necesariamente al actor humano. Los campos sensibles excluidos por contrato no se incorporan.</p><h2>Actividad agrupada por entidad y proximidad</h2><table><thead><tr><th>Entidad</th><th>Primera actividad UTC</th><th>Última actividad UTC</th><th>Eventos</th><th>Orígenes</th></tr></thead><tbody>${blocks || '<tr><td colspan="5">Sin bloques de actividad</td></tr>'}</tbody></table><h2>Coincidencias por identificador exacto de mensaje</h2><table><thead><tr><th>Campo</th><th>Identificador exacto</th><th>Dirección según operaciones</th><th>Eventos</th><th>Buzones auditados</th><th>Destinatarios del DTO</th><th>Operaciones auditadas</th><th>IDs de evento</th></tr></thead><tbody>${emailBlocks || '<tr><td colspan="8">Sin identificadores exactos compartidos</td></tr>'}</tbody></table><h2>Línea de tiempo · ${input.events.length.toLocaleString('es-PE')} eventos</h2><table><thead><tr><th>Tipo</th><th>Fecha y hora UTC</th><th>Nivel</th><th>Origen</th><th>Regla</th><th>Descripción</th><th>Entidades</th><th>Metadatos M365 de auditoría</th><th>ID</th></tr></thead><tbody>${rows || '<tr><td colspan="9">Sin eventos</td></tr>'}</tbody></table><footer class="foot">QAPAQ SecOps · Evidencia consultada con la identidad del analista. Exportación limitada a los campos visibles del contrato de investigación.</footer><script>window.addEventListener('load',()=>window.print());</script></body></html>`;
+  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${html(input.title)} · Informe QAPAQ SecOps</title><style>body{font:12px/1.45 Arial,sans-serif;color:#17212b;margin:32px}header{border-bottom:3px solid #df8b26;padding-bottom:16px;margin-bottom:24px}h1{font-size:24px;margin:0 0 8px}h2{font-size:16px;margin:28px 0 8px;color:#25384b}.meta{display:grid;grid-template-columns:180px 1fr;gap:5px 12px}.meta strong{color:#536477}table{width:100%;border-collapse:collapse;margin-top:10px;table-layout:fixed}th{background:#263444;color:white;text-align:left}th,td{padding:6px;border:1px solid #cbd2d9;vertical-align:top;overflow-wrap:anywhere}.mono{font-family:monospace;font-size:10px}.note{background:#f2f5f8;padding:10px;border-left:3px solid #df8b26}.analysis{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.55 Arial,sans-serif}.foot{margin-top:24px;color:#536477;font-size:10px}@page{size:A4 landscape;margin:12mm}@media print{body{margin:0}thead{display:table-header-group}tr{break-inside:avoid}h2{break-after:avoid}}</style></head><body><header><h1>QAPAQ SecOps · ${input.assistantAnalysis === undefined ? 'Informe de investigación' : 'Análisis asistido por Qapaqzito'}</h1><div>${html(input.title)}</div></header><section class="meta"><strong>Generado (UTC)</strong><span>${html(input.generatedAt.toISOString())}</span><strong>Alerta QAPAQ</strong><span>${html(input.alert?.id ?? '—')}</span><strong>Evento Wazuh de origen</strong><span>${html(input.sourceEvent?.id ?? '—')}</span><strong>Eventos incluidos</strong><span>${input.events.length.toLocaleString('es-PE')} de ${input.totalEvents.toLocaleString('es-PE')}${input.truncated ? ' · informe limitado a 10.000 eventos' : ''}</span><strong>Entidades analizadas</strong><span>${html(input.entities.join(' · '))}</span></section>${qapaqzitoSection}<p class="note">La actividad por entidad y proximidad no establece causalidad. Los grupos por NetworkMessageId o InternetMessageId son coincidencias exactas; no prueban causalidad ni un hilo. Solo las operaciones de envío documentadas permiten clasificar salida; el feed actual no acredita recepción. Buzones y destinatarios proceden únicamente del DTO allowlisted; un buzón auditado no identifica necesariamente al actor humano. Los campos sensibles excluidos por contrato no se incorporan.</p><h2>Actividad agrupada por entidad y proximidad</h2><table><thead><tr><th>Entidad</th><th>Desde (UTC)</th><th>Hasta (UTC)</th><th>Eventos</th><th>Fuentes</th></tr></thead><tbody data-qapaq-rows="activity">${blocks || '<tr><td colspan="5">Sin bloques de actividad</td></tr>'}</tbody></table><h2>Coincidencias por identificador exacto de mensaje</h2><table><thead><tr><th>Campo</th><th>Identificador exacto</th><th>Dirección según operaciones</th><th>Eventos</th><th>Buzones auditados</th><th>Destinatarios del DTO</th><th>Operaciones auditadas</th><th>IDs de evento</th></tr></thead><tbody data-qapaq-rows="email">${emailBlocks || '<tr><td colspan="8">Sin identificadores exactos compartidos</td></tr>'}</tbody></table><h2>Línea de tiempo · ${input.events.length.toLocaleString('es-PE')} eventos</h2><table><thead><tr><th>Tipo</th><th>Fecha y hora UTC</th><th>Nivel</th><th>Origen</th><th>Regla</th><th>Descripción</th><th>Entidades</th><th>Metadatos M365 de auditoría</th><th>ID</th></tr></thead><tbody data-qapaq-rows="events">${rows || '<tr><td colspan="9">Sin eventos</td></tr>'}</tbody></table><footer class="foot">QAPAQ SecOps · Evidencia consultada con la identidad del analista. Exportación limitada a los campos visibles del contrato de investigación.</footer><script>window.addEventListener('load',()=>window.print());</script></body></html>`;
 }
 
 export function investigationPrintHtml(input: InvestigationReportData): string {
-  return investigationPrintHtmlWithRows(
+  return includeQapaqzitoObservations(
+    investigationPrintHtmlWithRows(
+      input,
+      groupInvestigationActivity(input.events),
+      groupExactEmailMessages(input.events),
+    ),
     input,
-    groupInvestigationActivity(input.events),
-    groupExactEmailMessages(input.events),
   );
 }
 
@@ -886,7 +952,10 @@ export async function investigationPrintHtmlWithProgress(
     exactEmail: await render(exactEmailGroups, exactEmailPrintRow),
   };
   abortIfNeeded(signal);
-  return investigationPrintHtmlWithRows(input, groups, exactEmailGroups, rows);
+  return includeQapaqzitoObservations(
+    investigationPrintHtmlWithRows(input, groups, exactEmailGroups, rows),
+    input,
+  );
 }
 
 export function writeInvestigationPrintWindow(
@@ -907,21 +976,33 @@ export async function writeInvestigationPrintWindowWithProgress(
   const groups = groupInvestigationActivity(input.events);
   const exactEmailGroups = groupExactEmailMessages(input.events);
   const emptyRows: InvestigationPrintRows = { events: '', activity: '', exactEmail: '' };
-  const shell = investigationPrintHtmlWithRows(input, [], [], emptyRows).replace(
-    /<script>window\.addEventListener\('load',\(\)=>window\.print\(\)\);<\/script>/u,
-    '',
-  );
+  const shell = includeQapaqzitoObservations(
+    investigationPrintHtmlWithRows(input, [], [], emptyRows),
+    input,
+  ).replace(/<script>window\.addEventListener\('load',\(\)=>window\.print\(\)\);<\/script>/u, '');
   if (shell.includes('window.print')) throw new Error('No se pudo preparar la vista imprimible.');
   target.document.open();
   target.document.write(shell);
   target.document.close();
-  const bodies = target.document.querySelectorAll('tbody');
-  const expectedSections = (shell.match(/<tbody>/gu) ?? []).length;
-  if (bodies.length !== expectedSections)
+  // Only the three streamed tables are cleared and filled, by name: the shell also holds static
+  // tables (IPs observed, Qapaqzito citations) that must keep their rows.
+  const streamed = new Map<string, HTMLTableSectionElement>();
+  target.document
+    .querySelectorAll<HTMLTableSectionElement>('tbody[data-qapaq-rows]')
+    .forEach((body) => {
+      const name = body.getAttribute('data-qapaq-rows');
+      if (name) streamed.set(name, body);
+    });
+  const declared = (shell.match(/<tbody data-qapaq-rows="/gu) ?? []).length;
+  if (streamed.size !== declared)
     throw new Error('La vista imprimible no tiene las secciones esperadas.');
-  bodies.forEach((body) => {
-    body.textContent = '';
-  });
+  const activityBody = streamed.get('activity');
+  const emailBody = streamed.get('email');
+  const eventsBody = streamed.get('events');
+  // A Qapaqzito-only answer has no evidence tables: nothing to stream, print as is.
+  if (declared > 0 && (!activityBody || !emailBody || !eventsBody))
+    throw new Error('La vista imprimible no tiene las secciones esperadas.');
+  for (const body of streamed.values()) body.textContent = '';
 
   const total = input.events.length + groups.length + exactEmailGroups.length;
   let completed = 0;
@@ -948,9 +1029,11 @@ export async function writeInvestigationPrintWindowWithProgress(
     }
   };
 
-  await render(groups, bodies[0]!, activityPrintRow);
-  await render(exactEmailGroups, bodies[1]!, exactEmailPrintRow);
-  await render(input.events, bodies[2]!, (event) => eventPrintRow(input, event));
+  if (activityBody && emailBody && eventsBody) {
+    await render(groups, activityBody, activityPrintRow);
+    await render(exactEmailGroups, emailBody, exactEmailPrintRow);
+    await render(input.events, eventsBody, (event) => eventPrintRow(input, event));
+  }
   abortIfNeeded(signal);
   onProgress?.({
     phase: 'package',

@@ -1,0 +1,26 @@
+<!--
+  QAPAQ SecOps · detección como código · detections/platform/collector-heartbeat (metadata.yaml).
+  Latido estructurado de cada corrida de los collectors de wazuh/provider-ingestion
+  (qapaq_collector.heartbeat_event: qapaq.event_type=source_heartbeat, solo campos de una allowlist).
+  Sin regla, el evento queda en nivel 0 bajo la raíz del proveedor y nunca llega a wazuh-alerts, así
+  que el correlador no puede distinguir «sin actividad» de «colector atrasado» (docs/detection-engineering/15).
+  Nivel 3: entra en wazuh-alerts y supera QAPAQ_CORRELATOR_MIN_LEVEL (3). No notifica.
+  - 101980: hijo de cualquier raíz qapaq_provider cargada antes que este archivo (p. ej. AWS).
+  - 101981: raíz para latidos sin regla de proveedor (p. ej. SharePoint, vendor=m365 sin integration).
+  Se instala como qapaq_soc_collector_heartbeat.xml.
+-->
+<group name="qapaq_source_health,qapaq_collector_heartbeat,">
+  <rule id="101980" level="3">
+    <if_group>qapaq_provider</if_group>
+    <field name="qapaq.event_type">^source_heartbeat$</field>
+    <description>QAPAQ Integración: latido del collector $(qapaq.heartbeat.source_id) ($(qapaq.heartbeat.outcome), atraso $(qapaq.heartbeat.provider_lag_seconds) s).</description>
+    <options>no_full_log</options>
+  </rule>
+
+  <rule id="101981" level="3">
+    <decoded_as>json</decoded_as>
+    <field name="qapaq.event_type">^source_heartbeat$</field>
+    <description>QAPAQ Integración: latido del collector $(qapaq.heartbeat.source_id) ($(qapaq.heartbeat.outcome), atraso $(qapaq.heartbeat.provider_lag_seconds) s).</description>
+    <options>no_full_log</options>
+  </rule>
+</group>

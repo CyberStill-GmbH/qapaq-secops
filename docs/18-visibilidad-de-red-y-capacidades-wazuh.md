@@ -23,7 +23,7 @@ Código: [`infra/wazuh/network/`](../infra/wazuh/network/), políticas de grupo 
 | Contenedores del SOC (start, exec, pull, create) | Docker daemon | wodle docker-listener | 101850–101852 (+ oficiales 87900–87999) |
 | Tráfico HTTP a la consola del SOC (IP real, ruta, estado, UA, login) | nginx del edge | JSON en el volumen de logs del manager | 101830–101846 |
 | Reputación de IP (Spamhaus DROP, abuse.ch Feodo, Tor) | listas públicas | CDB diaria + reglas que suben el nivel | 101860–101868 |
-| Misma IP en Cloudflare WAF, edge y SSH | Cloudflare (lista diaria), edge y sshd en tiempo real | CDB + `if_matched_group`/`same_source_ip` | 101870–101875 |
+| Misma IP en edge y SSH | edge y sshd en tiempo real | `if_matched_group`/`same_source_ip` | 101873–101876 |
 | Endpoints Windows: Sysmon 3/22, WFP 5156/5157, pfirewall.log | agente Windows (grupo opt-in) | eventchannel y archivo | 101880–101888 |
 
 ## Conexiones y puertos
@@ -112,7 +112,7 @@ bruta en 30 min) y 101761–101763 (IP no administrativa, fuera de horario). Est
 | 101820 | 10 | La misma cuenta entra desde 3+ IPs no administrativas distintas en 1 h |
 | 101821 | 12 | SSH directo como root |
 | 101865 / 101868 | 13 | SSH exitoso desde IP en listas de reputación / nodo Tor |
-| 101871 / 101874 | 13 / 14 | SSH exitoso desde IP que atacó el WAF (7 días) / la consola web (1 h) |
+| 101874 | 14 | SSH exitoso desde IP que atacó la consola web (1 h) |
 
 ## Docker
 
@@ -177,7 +177,6 @@ historial. Por eso las bases 4xx/5xx son nivel 1 (bajo el umbral de alerta 3: no
 | `qapaq-ti-blocklist` | abuse.ch **Feodo Tracker** (lista recomendada) | CC0 (términos de abuse.ch §3.4) | C2 de botnets activos |
 | `qapaq-ti-tor` | Tor Project, *bulk exit list* | Datos públicos del Tor Project | Nodos de salida de Tor |
 | `qapaq-egress-known` | AWS `ip-ranges.json` (us-east-1 + GLOBAL) + `qapaq-egress-static` | Publicación oficial de AWS | Destinos de salida conocidos |
-| `qapaq-cf-waf-attackers` | Alertas del WAF de Cloudflare en el indexer (5+ en 7 días) | Datos propios | Correlación Cloudflare → SOC |
 | (opcional) | FireHOL **level1** (`QAPAQ_TI_FIREHOL=1`) | Agregado de dshield, feodo, fullbogons y spamhaus_drop; los términos de DShield no son explícitos para uso comercial | Apagado por defecto |
 
 URLhaus y ThreatFox (abuse.ch) no se usan: su uso comercial requiere suscripción. La lista de ejemplo
@@ -206,15 +205,10 @@ si su padre fue la regla que ganó): 101865, por ejemplo, es hija de 5715, 10175
 
 ## Correlación
 
-Cloudflare guarda la IP en `cloudflare.firewall.client_ip`; analysisd solo correlaciona campos con el mismo
-nombre, así que el puente es la lista diaria `qapaq-cf-waf-attackers`. Edge y SSH comparten `srcip` y se
-correlacionan en tiempo real.
+Edge y SSH comparten `srcip` y se correlacionan en tiempo real.
 
 | Regla | Nivel | Cadena |
 | --- | ---: | --- |
-| 101870 | 12 | IP bloqueada por el WAF ataca la consola |
-| 101871 | 13 | IP bloqueada por el WAF inicia sesión (SSH o consola) |
-| 101872 | 8 | IP bloqueada por el WAF falla autenticación |
 | 101873 | 10 | Ataque web a la consola → intento SSH (1 h) |
 | 101874 | 14 | Ataque web a la consola → SSH exitoso (1 h) |
 | 101875 / 101876 | 12 | SSH con usuario inexistente (5710) / contraseña fallida (5760) → login en la consola (1 h) |
@@ -290,8 +284,8 @@ táctica/técnica y Threat Hunting permite pivotar por `data.srcip`, `data.dstip
 **GeoIP.** No es un módulo del manager: lo aplica el pipeline de ingesta del indexer sobre `data.srcip` (y otros
 campos de IP) con la base GeoLite2 que trae `ingest-geoip`. Se aprovecha tal cual.
 
-**Active response.** Sigue **opt-in**: ningún bloqueo automático. La contención la decide un analista en QAPAQ
-Respond con aprobación (docs/13); estas reglas y listas dan el contexto para decidir.
+**Active response.** Sigue **opt-in**: ningún bloqueo automático. La contención la decide un analista en Ankay
+ con aprobación (docs/13); estas reglas y listas dan el contexto para decidir.
 
 **Archives.** `logall`/`logall_json` siguen en `no`: solo se indexan alertas (nivel ≥ 3). Activarlos duplicaría
 el volumen del indexer con eventos de nivel 0 y 1 (cada línea del edge, cada flujo interno). Para una

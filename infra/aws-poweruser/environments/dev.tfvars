@@ -9,3 +9,4 @@ instance_type       = "r6a.large"             # x86 16 GB: mínimo de diseño (a
 node_ami_id         = ""                      # Ubuntu 24.04 oficial (SSM); la AMI restaurada era de la cuenta anterior
 tls_self_signed     = false                   # ACM público validado por DNS en la zona jappi.net.pe
 enable_aws_events   = true                    # EventBridge -> SQS -> long polling desde el nodo (aws-monitoring.tf)
+enable_waf_logs     = true                    # logs de la Web ACL del ALB -> S3 -> SQS -> poller aws-waf (docs/28, < 2 USD/mes)

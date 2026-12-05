@@ -14,12 +14,12 @@
 | Agentes Wazuh | Agente → manager (TCP 1514/1515) | Tiempo real | Ruleset oficial + QAPAQ (AD 101300–101307, endpoint, Linux 101750–101769) | Activo: solo el agente del propio nodo |
 | Microsoft 365 / Entra ID | Módulo `office365` de Wazuh | 1 min | 100502–100530 (+ cadenas 101700–101709) | **Activo** (2026-11-10): `ActivityFeed.Read` concedido; 4 suscripciones (Entra ID, Exchange, SharePoint, General) |
 | Microsoft 365 · SharePoint/OneDrive | Módulo `office365` (Audit.SharePoint) o collector Purview `sharepoint.py audit` + postura `sharepoint.py posture` | 5 min · 60 min | 101900–101979 (+ 100515) | **Activo** (auditoría por el módulo office365); postura **bloqueada**: faltan `SharePointTenantSettings.Read.All` y `Sites.Read.All` |
-| Bitdefender GravityZone | Collector `gravityzone.py` (systemd) | 10 min | 101400–101411 (+ 101720–101729) | Activo |
-| Snyk | Collector `issues.py` (systemd) | 15 min | 101450–101458 (+ 101730–101739) | Activo |
-| Cloudflare | Collector `security.py` (systemd) | 5 min | 101500–101513 (+ 101740–101749) | Activo |
+| Sophos Central | Collector Sophos SIEM (`qapaq-collector-sophos`, systemd) | 5 min | 101550–101599 (compartido con Cato) | Se activa con secretos `QAPAQ_SOPHOS_*` **[por verificar]** |
+| Cato Networks | Collector `events_feed.py` (`qapaq-collector-cato`, systemd) | 1 min | 101550–101599 (compartido con Sophos) | Se activa con secretos `QAPAQ_CATO_*` **[por verificar]** |
 | AWS (cuenta QAPAQ) | EventBridge → SNS → webhook → receptor `aws-events` | Push, casi tiempo real | 101600–101699 (+ 101710–101719) | Activo (17 suscripciones) |
 | Correo de alertas | `qapaq_alert_mail.py` → Microsoft Graph `sendMail` | `ALERT_INTERVAL_MIN` | Nivel ≥ 8 | **Bloqueado**: falta `Mail.Send` |
 | Qapaqzito | API de Anthropic (Claude) | Bajo demanda | — | Activo si hay clave ([15](15-qapaqzito-asistente.md)) |
+| AbuseIPDB (reputación de IP) | `GET /api/v2/check` desde el API | Bajo demanda, caché 6 h | — | Activo si hay clave ([abajo](#abuseipdb--reputación-de-ip)) |
 | Ankay | Embebido por SSO | Bajo demanda | — | Activo ([20](20-guia-de-usuario.md#ankay)) |
 
 Escala de severidad QAPAQ sobre `rule.level` (`modules/telemetry`): baja 0–3, media 4–7, **alta
@@ -28,19 +28,35 @@ Escala de severidad QAPAQ sobre `rule.level` (`modules/telemetry`): baja 0–3, 
 Los collectors leen secretos de archivos 0600 en `/opt/qapaq/secrets/collectors/` (separados de
 `services.env` por el instalador), escriben JSONL con `fsync` y checkpoint dentro del volumen de logs
 del manager (`/var/ossec/logs/qapaq-collectors/`) y el manager los lee con
-`<localfile log_format="json">`. Instalación de los tres collectors y del correo:
+`<localfile log_format="json">`. Instalación de los collectors y del correo:
 
 ```bash
 sudo bash /opt/qapaq/src/wazuh/provider-ingestion/install-qapaq-collectors.sh
 ```
 
-`QAPAQ_ENABLE_{BITDEFENDER,SNYK,CLOUDFLARE,ALERT_MAIL}=true|false` fuerza cada uno; por defecto se
+`QAPAQ_ENABLE_{SOPHOS,CATO,SHAREPOINT,ALERT_MAIL}=true|false` fuerza cada uno; por defecto se
 activa el que tenga sus secretos. El instalador valida con `wazuh-analysisd -t`, revierte si falla y
 reinicia solo el manager. Estado: `systemctl list-timers 'qapaq-*'`.
 
 > Trabajo en curso de otro agente (sin fusionar): una variante de monitoreo de proveedores con
 > `deploy-provider-monitoring.sh`, timers `qapaq-provider-*` (incluida la salud de M365) y reglas
 > `qapaq_provider_service_rules.xml` (101216–101299). Cuando se fusione, esta página se actualiza.
+
+## Salud por fuente (latido, sonda de auth y veredicto)
+
+Cada collector emite **un latido por corrida** en su propio JSONL y prueba la credencial con una
+llamada de solo lectura antes de leer datos; la API combina latido, auth, volumen esperado, retraso y
+canario en un veredicto (Sana, Silenciosa, Degradada, Fallando, Desconocida). Modelo, umbrales y campos:
+[20 §4](20-monitoreo-de-plataforma-y-priorizacion.md#4-salud-por-fuente-multiseñal-api-qapaq).
+
+| Fuente | Latido | Sonda de auth (solo lectura) | Lo que sigue sin medirse |
+| --- | --- | --- | --- |
+| SharePoint | `sharepoint.py audit/posture` (`vendor: m365`) | token Graph nuevo; AADSTS7000222/700027 ⇒ `expired` | Una credencial rechazada ya no escribe los eventos `capability` de esa corrida: lo informa el latido |
+| Microsoft 365 / Entra | `third_party.py m365` (`qapaq-provider-m365-health.timer`, credenciales de `/opt/qapaq/secrets/provider-services`) | token `manage.office.com` + `subscriptions/list`; luego lista blobs (no los consume) de las últimas 3 h por tipo | Los datos los recoge el wodle `office365`: el latido prueba API y suscripciones, no el wodle en sí |
+| AWS | receptor `aws-events`, cada `QAPAQ_AWS_HEARTBEAT_SECONDS` (300) | `auth: ok` si alguna firma SNS se verificó desde el arranque; si no, `unknown` | Estado de suscripción en SNS (solo las confirmadas por este proceso) |
+| Agentes Wazuh | — | — | Solo el canario diario `qapaq-canary` (101835) |
+
+Sophos y Cato aún no emiten latido propio **[por verificar]**.
 
 ## Agentes Wazuh (endpoints y servidores)
 
@@ -121,39 +137,6 @@ reinicia solo el manager. Estado: `systemctl list-timers 'qapaq-*'`.
 - **Detalle:** [23](23-sharepoint-onedrive.md) · runbook
   [exfiltración desde SharePoint](detection-engineering/runbooks/exfiltracion-sharepoint.md).
 
-## Bitdefender GravityZone
-
-- **Recoge:** estado de endpoints administrados (infección, aislamiento, módulos apagados, firmas o
-  agente desactualizados, política no aplicada; cambios + snapshot diario) y cuarentena.
-- **Reglas:** 101400–101411. Infectado nivel 12; detección, aislado, antimalware apagado o
-  cuarentena nivel 10; 3+ cuarentenas en 1 h nivel 13.
-- **Permisos:** API key con Network y Quarantine (solo lectura). La key actual también tiene
-  Accounts, Companies, Policies y Reports; **no** tiene Push, Licensing, Packages ni Integrations, e
-  Incidents responde «sin EDR» (verificado 2026-11-03).
-- **Secretos:** `BITDEFENDER_API_KEY`, `BITDEFENDER_REGION`. Diagnóstico:
-  `journalctl -u qapaq-collector-bitdefender`.
-
-## Snyk
-
-- **Recoge:** issues REST (`version=2024-10-15`) por `updated_after`, con severidad, paquete, CVE y
-  madurez del exploit; sin `SNYK_ORG_ID` lee todas las organizaciones visibles.
-- **Reglas:** 101450–101458. Crítica 12 (13 con exploit maduro), alta 10 (11), media 5, baja 3;
-  resueltos e ignorados nivel 2. Exposición a Internet (101730–101731) con la lista
-  `qapaq-internet-facing-projects`.
-- **Permisos:** token de servicio con lectura de la organización. Secretos: `SNYK_TOKEN`,
-  `SNYK_ORG_ID`, `SNYK_API_URL`.
-- **Nota:** un evento por cambio de issue; sin cambios no hay eventos nuevos.
-
-## Cloudflare
-
-- **Recoge:** audit logs de la cuenta (DNS, reglas de seguridad, tokens, miembros) y
-  `firewallEventsAdaptive` (GraphQL) por zona.
-- **Reglas:** 101500–101513. Zona eliminada 12; control de seguridad eliminado o cambio de
-  tokens/miembros 10; 20 bloqueos de una IP en 5 min 10.
-- **Permisos:** API token con `Account Audit Logs:Read` y `Zone Analytics:Read`. Secreto:
-  `CLOUDFLARE_API_TOKEN`.
-- **Nota:** los bloqueos del WAF dependen del tráfico real; 0 eventos puede ser normal.
-
 ## AWS (cuenta 061098277310)
 
 - **Mecanismo (sin IAM):** trail de la cuenta → EventBridge (bus default; reglas por categoría en
@@ -175,6 +158,28 @@ reinicia solo el manager. Estado: `systemctl list-timers 'qapaq-*'`.
 - **Habilitar en un nodo nuevo:** `terraform apply`, copiar `terraform output -raw
   aws_events_receiver_env` a `infra/aws-poweruser/host/aws-events.env`, `sudo bash
   wazuh/aws-events/install-aws-events.sh` y recrear `aws-events`. Las suscripciones se confirman solas.
+
+## AbuseIPDB · reputación de IP
+
+Enriquecimiento externo, no una fuente de eventos. El API consulta AbuseIPDB (reportes de 90 días)
+para las IP **públicas** de una alerta. Las IP privadas, reservadas o de documentación nunca salen.
+
+- **Analista IA**: el lector de evidencia consulta hasta 3 IP públicas de la alerta principal y las
+  agrega a `context.ipReputation`. Viajan con la referencia opaca `ent_…`, nunca con la IP. El modelo
+  recibe el puntaje, los reportes, el país, el tipo de uso, Tor y la lista blanca. La política de
+  triaje (`qapaq-analyst-2026-11-18.1`) trata un puntaje de 75 o más, fuera de lista blanca, como
+  `IP_REPUTATION_MALICIOUS`: anula el atajo «patrón benigno conocido», lleva un P3/P4 aislado a
+  inferencia económica y sube un P2 a nivel avanzado. Nunca cierra ni rebaja una alerta.
+- **Consola**: el expediente del analista muestra la sección «Reputación de IP (AbuseIPDB)» con la
+  banda, el puntaje, los reportes, el país, el tipo de uso, el ISP, Tor y la fecha del último reporte.
+- **Qapaqzito/MCP**: la herramienta de solo lectura `ip_reputation` está disponible con `alerts.read` o
+  `events.read`.
+- **Fallas**: un 429 activa un enfriamiento hasta `Retry-After` (15 min si el proveedor no lo
+  indica). La falla queda como vacío del expediente, pero no vuelve parcial la evidencia interna.
+- **Secreto**: `ABUSEIPDB_API_KEY` va en `/opt/qapaq/secrets/services.env`. `deploy-host.sh` la copia
+  a `secrets/api.env` como `QAPAQ_ABUSEIPDB_API_KEY`. Sin clave, la integración queda apagada y el
+  expediente lo indica. El plan gratuito permite 1000 consultas al día; la caché en memoria (6 h,
+  2000 IP) las ahorra.
 
 ## Correo de alertas
 
@@ -241,5 +246,5 @@ Procedimiento paso a paso: [06 · Operación](06-operacion.md#inicialización-de
 - Sophos Central y Cato: el operativo `integrations` de `aws-poweruser-node-ops.yml` sube los secretos
   `QAPAQ_SOPHOS_*`/`QAPAQ_CATO_*` a `services.env` y `install-qapaq-collectors.sh` activa sus timers
   (`qapaq-collector-sophos`, `qapaq-collector-cato`) cuando están presentes; reglas 101550–101599 en
-  `wazuh/provider-ingestion/rules/qapaq_sophos_cato_rules.xml`. Bitdefender, Snyk y Cloudflare quedan
-  apagados salvo `QAPAQ_ENABLE_<X>=true`. Ver [provider-ingestion](../wazuh/provider-ingestion/README.md).
+  `wazuh/provider-ingestion/rules/qapaq_sophos_cato_rules.xml`. Bitdefender, Snyk y Cloudflare se
+  retiraron el 2026-12-04 (fuera del alcance de monitoreo). Ver [provider-ingestion](../wazuh/provider-ingestion/README.md).

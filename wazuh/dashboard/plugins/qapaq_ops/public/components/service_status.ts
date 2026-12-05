@@ -11,7 +11,12 @@ import {
   ProviderId,
   SERVICE_HEALTH_SOURCE,
   serviceSourceState,
+  serviceVerdict,
+  SOURCE_VERDICT_LABEL,
+  SOURCE_VERDICT_TONE,
   SourceHealth,
+  SourceVerdictView,
+  verdictHeadline,
 } from '../../common';
 
 /**
@@ -37,11 +42,11 @@ export interface ServiceStatus {
 }
 
 export const STATUS_LABEL = {
-  operational: 'Operativo',
+  operational: 'Funciona',
   receiving: 'Recibiendo datos',
-  silent: 'Silencioso',
-  failing: 'Fallando',
-  disabled: 'Deshabilitado',
+  silent: 'Sin eventos',
+  failing: 'Con problemas',
+  disabled: 'Desactivada',
   permission: 'Requiere permiso',
 } as const;
 
@@ -111,7 +116,7 @@ export function monitorStatus(
     return {
       tone: 'fail',
       label: STATUS_LABEL.failing,
-      detail: item.summary || `${who}: el collector falla.`,
+      detail: item.summary || `${who}: el conector falla.`,
     };
   }
   if (item.state === 'silent') {
@@ -127,19 +132,39 @@ export function monitorStatus(
   return { tone: 'ok', label: STATUS_LABEL.operational, detail: null };
 }
 
+/**
+ * Estado desde el veredicto multiseñal de la API (docs/20): el mismo que «Salud de fuentes».
+ * Rótulo = veredicto (Sana/Silenciosa/Degradada/Fallando/Desconocida); detalle = el motivo
+ * principal en una línea («Credencial vencida», «Sin eventos nuevos; colector OK»).
+ */
+export function verdictStatus(item: SourceVerdictView): ServiceStatus {
+  return {
+    tone: SOURCE_VERDICT_TONE[item.verdict],
+    label: SOURCE_VERDICT_LABEL[item.verdict],
+    detail: verdictHeadline(item),
+  };
+}
+
 export function providerStatus(
   id: ProviderId,
   overview: OverviewResponse | null,
   now: number = Date.now(),
+  verdicts?: readonly SourceVerdictView[] | null,
 ): ServiceStatus {
   const declared = declaredStatus(overview?.integrations[id]);
   if (declared) return declared;
+  // La API mide la fuente (o declara que no pudo leerla): ese veredicto manda en la tarjeta. Si el
+  // despliegue no mide la salud por fuente, sigue la lectura de eventos de abajo.
+  const measured = serviceVerdict(verdicts, id);
+  if (measured && !measured.reasons.includes('SIGNALS_NOT_CONFIGURED')) {
+    return verdictStatus(measured);
+  }
   if (!overview) return { tone: 'neutral', label: 'Consultando…', detail: null };
   if (overview.alertsAccess === 'forbidden') {
     return {
       tone: 'neutral',
       label: 'Sin permiso de lectura',
-      detail: 'Tu rol no puede leer wazuh-alerts-*.',
+      detail: 'Tu rol no tiene permiso para ver los eventos del SIEM.',
     };
   }
   const monitored = monitorStatus(id, overview, now);
@@ -158,7 +183,7 @@ export function providerStatus(
   }
   if (monitored) return monitored;
   if (!stats) {
-    return { tone: 'fail', label: 'Sin respuesta del Indexer', detail: null };
+    return { tone: 'fail', label: 'El SIEM no responde', detail: null };
   }
   if (!stats.lastEventAt) {
     const permission = permissionProblem(id, overview);
@@ -181,12 +206,17 @@ export function wazuhStatus(
   overview: OverviewResponse | null,
   source: SourceHealth | null,
   now: number = Date.now(),
+  verdicts?: readonly SourceVerdictView[] | null,
 ): ServiceStatus {
   const declared = declaredStatus(overview?.integrations.wazuh);
   if (declared) return declared;
+  const measured = serviceVerdict(verdicts, 'wazuh');
+  // Un veredicto medido (no «Desconocida») manda; si la ingesta está apagada se conserva la
+  // lectura de agentes e Indexer de abajo, que también es medida.
+  if (measured && measured.verdict !== 'unknown') return verdictStatus(measured);
   if (!overview) return { tone: 'neutral', label: 'Consultando…', detail: null };
   if (overview.alertsAccess === 'error') {
-    return { tone: 'fail', label: 'Indexer sin respuesta', detail: null };
+    return { tone: 'fail', label: 'El SIEM no responde', detail: null };
   }
   if (source && (source.state === 'failed' || source.state === 'degraded')) {
     return {

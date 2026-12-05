@@ -337,13 +337,12 @@ async function gatherAlerts(context: ToolContext, scope: Row): Promise<Gathered>
   ).length;
   const kpis: ReportKpi[] = [
     { label: 'Alertas', value: String(matched.length) },
-    ...(parsed.priorities.length > 0
-      ? parsed.priorities
-      : (['P1', 'P2', 'P3', 'P4'] as const)
-    ).map((priority) => ({
-      label: `Alertas ${priority}`,
-      value: String(byPriority.get(priority) ?? 0),
-    })),
+    ...(parsed.priorities.length > 0 ? parsed.priorities : (['P1', 'P2', 'P3', 'P4'] as const)).map(
+      (priority) => ({
+        label: `Alertas ${priority}`,
+        value: String(byPriority.get(priority) ?? 0),
+      }),
+    ),
     { label: 'Abiertas', value: String(open) },
     { label: 'Sin responsable', value: String(unassigned), hint: 'abiertas sin asignar' },
   ];
@@ -940,7 +939,7 @@ export function buildReportTool(deps: ReportToolDependencies): AssistantTool {
             status: { type: 'string', enum: ['open', 'all'] },
             source: {
               type: 'string',
-              description: 'Fuente: snyk, bitdefender, cloudflare, aws, m365 o wazuh.',
+              description: 'Fuente: sophos, cato, aws, m365 o wazuh.',
             },
             alertId: { type: 'string' },
             window: { type: 'string', enum: ['1h', '24h', '7d'] },

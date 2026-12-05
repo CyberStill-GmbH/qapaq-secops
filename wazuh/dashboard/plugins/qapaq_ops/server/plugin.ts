@@ -15,8 +15,15 @@ import type {
 import type { ConfigSchema } from './config';
 import { LEGACY_LOGIN_PATHS, LOGIN_PATH, LOGOUT_PATH } from '../common';
 import { OVERVIEW_ROUTE } from '../common/integrations';
-import { buildOverview, SearchClient } from './overview';
+import { buildOverview, readabilityOf, SearchClient } from './overview';
 import { findEvent, findRelated, findSource } from './investigation';
+import {
+  DLP_FINDINGS_ROUTE,
+  dlpFindingsQuery,
+  dlpWindow,
+  emptyDlpFindings,
+  parseDlpFindings,
+} from '../common/dlp_findings';
 import {
   INVESTIGATION_ROUTES,
   MAX_QUERY_ENTITIES,
@@ -171,6 +178,30 @@ export class QapaqOpsServerPlugin implements Plugin<void, void> {
           return response.badRequest({
             body: 'Cursor de investigacion no valido para estos filtros.',
           });
+        }
+      },
+    );
+
+    // «DLP de endpoints»: hallazgos de Ferrispector en el SIEM, con la identidad de quien mira.
+    // Sin permiso sobre los índices, responde «forbidden» y la pantalla lo dice (no es un error).
+    router.get(
+      {
+        path: DLP_FINDINGS_ROUTE,
+        validate: {
+          query: schema.object({ window: schema.maybe(schema.string({ maxLength: 8 })) }),
+        },
+      },
+      async (context, request, response) => {
+        const window = dlpWindow((request.query as { window?: string }).window);
+        try {
+          const result = await currentUser(context).search({
+            index: 'wazuh-alerts-*',
+            body: dlpFindingsQuery(window),
+          });
+          return response.ok({ body: parseDlpFindings(window, result.body), headers: json });
+        } catch (error) {
+          const readable = readabilityOf(error) === 'forbidden' ? 'forbidden' : 'error';
+          return response.ok({ body: emptyDlpFindings(window, readable), headers: json });
         }
       },
     );

@@ -2,7 +2,8 @@
 
 **QAPAQ SecOps** es la plataforma de operaciones de seguridad de la fintech QAPAQ: Wazuh 4.14.8 con marca
 QAPAQ, el motor QAPAQ (alertas, incidentes, auditoría), Ankay (SOAR), Qapaqzito (asistente de IA) y
-las integraciones con Microsoft 365, Bitdefender, Snyk, Cloudflare y AWS. Hoy corre en un nodo EC2
+las integraciones con Active Directory, Microsoft 365 / Entra ID y SharePoint, Sophos, Cato, AWS
+(CloudTrail y GuardDuty) y el DLP de endpoint Ferrispector/RabbitDLP. Hoy corre en un nodo EC2
 de la cuenta AWS de QAPAQ, sin recursos IAM ([02](02-arquitectura.md)).
 
 Leyenda usada en todos los documentos: **verificado** (probado en el nodo o con pruebas
@@ -36,11 +37,12 @@ automatizadas), **sin verificar** (existe en el repositorio, no probado contra e
 | 16 | [Políticas de seguridad](16-politicas.md) | Políticas como código: agentes, manager, reglas, retención y roles |
 | 17 | [Ingeniería de detección](17-ingenieria-de-deteccion.md) | Cómo nace, se prueba, se despliega y se mide una detección; cobertura MITRE, runbooks, Blue Team, playbooks, backlog y vistas de análisis |
 | 18 | [Integraciones](18-integraciones.md) | Por fuente: qué recoge, intervalo, reglas, permisos, bloqueos y cómo habilitarla |
-| 18 | [Visibilidad de red y capacidades de Wazuh](18-visibilidad-de-red-y-capacidades-wazuh.md) | Conexiones y puertos del host, auditd, SSH, Docker, bitácora del edge, reputación de IP gratuita, correlación Cloudflare/edge/SSH y qué aporta cada módulo de Wazuh |
+| 18 | [Visibilidad de red y capacidades de Wazuh](18-visibilidad-de-red-y-capacidades-wazuh.md) | Conexiones y puertos del host, auditd, SSH, Docker, bitácora del edge, reputación de IP gratuita, correlación edge/SSH y qué aporta cada módulo de Wazuh |
 | 19 | [Brechas y roadmap](19-brechas-y-roadmap.md) | Qué le falta al SOC y quién lo está construyendo |
 | 20 | [Guía de usuario](20-guia-de-usuario.md) | Entrar, páginas de la consola, Qapaqzito, Ankay y módulos de Wazuh |
 | 21 | [Postura de seguridad](21-postura-de-seguridad.md) | Controles vigentes, límites sin IAM, servicios apagados y riesgos aceptados |
 | 22 | [Registro de cambios](22-registro-de-cambios.md) | Qué se hizo en el esfuerzo de despliegue, por commit |
+| 28 | [AWS WAF y Route 53](28-aws-waf-y-dns.md) | Zonas DNS, qué protege el WAF, brechas y detección de inyecciones, escaneos y oleadas sobre sus logs |
 
 Otros documentos de apoyo: [infra/aws-poweruser](../infra/aws-poweruser/README.md) (Terraform del
 nodo), [AGENTS.md](../infra/aws-poweruser/AGENTS.md) (enrolar agentes), [infra/local](../infra/local/README.md)
@@ -53,7 +55,7 @@ nodo), [AGENTS.md](../infra/aws-poweruser/AGENTS.md) (enrolar agentes), [infra/l
 - [Modelo operativo: turnos, SLA P1–P4, escalamiento y métricas](detection-engineering/03-modelo-operativo.md)
 - [Ajuste y reducción de falsos positivos (registro)](detection-engineering/07-ajuste-falsos-positivos.md) · allowlists en [`detections/lists/`](../detections/lists/)
 - [Playbooks de Ankay](detection-engineering/04-playbooks-ankay.md) · [Backlog y hoja de ruta](detection-engineering/05-backlog.md) · [Vistas de análisis](detection-engineering/06-vistas-de-analisis.md)
-- [Runbooks](detection-engineering/runbooks/README.md): credenciales, escalada de privilegios, malware/EDR, vulnerabilidad expuesta, oleada WAF, CloudTrail y auditoría
+- [Runbooks](detection-engineering/runbooks/README.md): credenciales, escalada de privilegios, malware/EDR, vulnerabilidad expuesta, CloudTrail y auditoría, exfiltración desde SharePoint y DLP de endpoint
 
 ## Diseño objetivo (no desplegado; requiere IAM)
 
@@ -77,7 +79,7 @@ diseño, no la plataforma vigente:
   guía de extensión de proveedores, baseline de toolchain, gates de release) y decisiones heredadas.
   Si se mueven, hay que actualizar los tests que los referencian.
 - [`archive/`](archive/README.md): **legado**. Perfil Azure, diseño AWS anterior sobre ECS y
-  material de fuentes no contratadas (Sophos/Cato). No describe la plataforma vigente.
+  material heredado de fuentes. No describe la plataforma vigente.
 
 ## Reglas de esta documentación
 

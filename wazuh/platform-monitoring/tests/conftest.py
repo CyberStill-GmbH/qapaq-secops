@@ -49,8 +49,7 @@ def cache_dir(tmp_path):
     (cache / "kev.json").write_text(json.dumps({"generated_at": "2026-11-09T06:00:00Z", "catalog_version": "2026.11.08",
                                                 "cves": KEV}))
     (cache / "epss.csv.gz").write_bytes(epss_csv())
-    (cache / "exposure.json").write_text(json.dumps({"snyk_projects": ["web/portal.example"],
-                                                     "snyk_project_patterns": ["^public-"], "agents": ["qapaq-soc-dev-node"]}))
+    (cache / "exposure.json").write_text(json.dumps({"agents": ["qapaq-soc-dev-node"]}))
     return cache
 
 

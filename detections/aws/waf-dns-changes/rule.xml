@@ -1,0 +1,104 @@
+<!--
+  QAPAQ SecOps · detección como código · detections/aws/waf-dns-changes (metadata.yaml, docs/28-aws-waf-y-dns.md).
+  Cambios en el plano de control del perímetro: WAFv2 (Web ACL del ALB, IP sets, logging) y Route 53 (zona
+  jappi.net.pe, registros, DNSSEC, dominios). Llegan por CloudTrail → EventBridge → SQS (wazuh/aws-events):
+  wafv2 regional por la categoría «waf» de la región principal; Route 53, Route 53 Domains y el WAF de CloudFront se
+  emiten en us-east-1 y llegan por el centinela («forwarded»).
+  Se enlaza por GRUPO (qapaq_aws_api = 101602) y no por ID. Degradación (nunca supresión) para los principales de
+  confianza de detections/lists/qapaq-aws-trusted-principals (Terraform del SOC).
+  Rango QAPAQ AWS: 102240-102249. Se instala como qapaq_soc_aws_waf_dns_changes.xml.
+-->
+<group name="qapaq_provider,aws,">
+  <!-- Se quita protección o visibilidad del WAF: borrar o desasociar la Web ACL, apagar su logging. -->
+  <rule id="102240" level="12">
+    <if_group>qapaq_aws_api</if_group>
+    <field name="aws.event_source">^wafv2.amazonaws.com$</field>
+    <field name="aws.event_name" type="pcre2">^(?:DeleteWebACL|DisassociateWebACL|DeleteLoggingConfiguration|DeleteFirewallManagerRuleGroups)$</field>
+    <description>QAPAQ AWS: $(aws.principal) quitó protección o visibilidad del WAF ($(aws.event_name)) desde $(aws.source_ip).</description>
+    <options>no_full_log</options>
+    <mitre><id>T1562.007</id><id>T1562.008</id></mitre>
+    <group>qapaq_aws_waf_change,qapaq_aws_defense_disabled,qapaq_audit,</group>
+  </rule>
+
+  <!-- Cambio de configuración del WAF (reglas, IP sets, patrones, logging, asociación). -->
+  <rule id="102241" level="8">
+    <if_group>qapaq_aws_api</if_group>
+    <field name="aws.event_source">^wafv2.amazonaws.com$</field>
+    <field name="aws.event_name" type="pcre2">^(?:UpdateWebACL|CreateWebACL|AssociateWebACL|PutLoggingConfiguration|UpdateRuleGroup|DeleteRuleGroup|UpdateIPSet|DeleteIPSet|UpdateRegexPatternSet|DeleteRegexPatternSet|PutManagedRuleSetVersions|UpdateManagedRuleSetVersionExpiryDate|PutPermissionPolicy|DeletePermissionPolicy)$</field>
+    <description>QAPAQ AWS: cambio de configuración del WAF ($(aws.event_name)) por $(aws.principal) desde $(aws.source_ip).</description>
+    <options>no_full_log</options>
+    <mitre><id>T1562.007</id></mitre>
+    <group>qapaq_aws_waf_change,qapaq_audit,</group>
+  </rule>
+
+  <rule id="102242" level="3">
+    <if_sid>102241</if_sid>
+    <list field="aws.principal" lookup="match_key">etc/lists/qapaq-aws-trusted-principals</list>
+    <description>QAPAQ AWS: cambio de configuración del WAF ($(aws.event_name)) por el principal de confianza $(aws.principal).</description>
+    <options>no_full_log</options>
+    <group>qapaq_aws_waf_change,qapaq_audit,qapaq_trusted_principal,</group>
+  </rule>
+
+  <rule id="102243" level="9">
+    <if_sid>102240</if_sid>
+    <list field="aws.principal" lookup="match_key">etc/lists/qapaq-aws-trusted-principals</list>
+    <description>QAPAQ AWS: el principal de confianza $(aws.principal) quitó protección o visibilidad del WAF ($(aws.event_name)); confirmar el cambio aprobado.</description>
+    <options>no_full_log</options>
+    <mitre><id>T1562.007</id></mitre>
+    <group>qapaq_aws_waf_change,qapaq_audit,qapaq_trusted_principal,</group>
+  </rule>
+
+  <!-- Route 53: borrar la zona, apagar DNSSEC o mover el dominio (secuestro de DNS). -->
+  <rule id="102244" level="12">
+    <if_group>qapaq_aws_api</if_group>
+    <field name="aws.event_source" type="pcre2">^route53(?:domains)?\.amazonaws\.com$</field>
+    <field name="aws.event_name" type="pcre2">^(?:DeleteHostedZone|DisableHostedZoneDNSSEC|DeactivateKeySigningKey|DeleteKeySigningKey|TransferDomain|TransferDomainToAnotherAwsAccount|UpdateDomainNameservers|DisableDomainTransferLock|DeleteDomain)$</field>
+    <description>QAPAQ AWS: $(aws.principal) ejecutó $(aws.event_name) en Route 53 desde $(aws.source_ip): zona, DNSSEC o dominio del SOC en riesgo.</description>
+    <options>no_full_log</options>
+    <mitre><id>T1584.002</id></mitre>
+    <group>qapaq_aws_dns_change,qapaq_audit,</group>
+  </rule>
+
+  <!-- Delegación: cambio de registros NS o DS (redirige la zona o rompe DNSSEC). -->
+  <rule id="102245" level="10">
+    <if_group>qapaq_aws_api</if_group>
+    <field name="aws.event_source">^route53.amazonaws.com$</field>
+    <field name="aws.event_name">^ChangeResourceRecordSets$</field>
+    <field name="aws.request_parameters" type="pcre2">"type":"(?:NS|DS)"</field>
+    <description>QAPAQ AWS: $(aws.principal) cambió registros NS/DS (delegación) en Route 53 desde $(aws.source_ip).</description>
+    <options>no_full_log</options>
+    <mitre><id>T1584.002</id></mitre>
+    <group>qapaq_aws_dns_change,qapaq_audit,</group>
+  </rule>
+
+  <!-- Cambio de registros DNS (A/AAAA/CNAME/TXT/CAA…): rutina de Terraform, sospechoso fuera de ella. -->
+  <rule id="102246" level="7">
+    <if_group>qapaq_aws_api</if_group>
+    <field name="aws.event_source">^route53.amazonaws.com$</field>
+    <field name="aws.event_name">^ChangeResourceRecordSets$</field>
+    <field name="aws.request_parameters" type="pcre2" negate="yes">"type":"(?:NS|DS)"</field>
+    <description>QAPAQ AWS: cambio de registros DNS en Route 53 por $(aws.principal) desde $(aws.source_ip).</description>
+    <options>no_full_log</options>
+    <mitre><id>T1584.002</id></mitre>
+    <group>qapaq_aws_dns_change,qapaq_audit,</group>
+  </rule>
+
+  <rule id="102247" level="3">
+    <if_sid>102246</if_sid>
+    <list field="aws.principal" lookup="match_key">etc/lists/qapaq-aws-trusted-principals</list>
+    <description>QAPAQ AWS: cambio de registros DNS en Route 53 por el principal de confianza $(aws.principal).</description>
+    <options>no_full_log</options>
+    <group>qapaq_aws_dns_change,qapaq_audit,qapaq_trusted_principal,</group>
+  </rule>
+
+  <!-- Otras escrituras de Route 53 (zonas nuevas, DNSSEC activado, query logging, VPC asociadas). -->
+  <rule id="102248" level="6">
+    <if_group>qapaq_aws_api</if_group>
+    <field name="aws.event_source">^route53.amazonaws.com$</field>
+    <field name="aws.event_name" type="pcre2">^(?:CreateHostedZone|EnableHostedZoneDNSSEC|CreateKeySigningKey|ActivateKeySigningKey|CreateQueryLoggingConfig|DeleteQueryLoggingConfig|AssociateVPCWithHostedZone|DisassociateVPCFromHostedZone|UpdateHostedZoneComment)$</field>
+    <description>QAPAQ AWS: $(aws.event_name) en Route 53 por $(aws.principal) desde $(aws.source_ip).</description>
+    <options>no_full_log</options>
+    <mitre><id>T1584.002</id></mitre>
+    <group>qapaq_aws_dns_change,qapaq_audit,</group>
+  </rule>
+</group>

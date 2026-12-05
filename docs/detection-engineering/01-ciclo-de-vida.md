@@ -65,9 +65,10 @@ crítica. El correo QAPAQ sale desde 8 (alta) y el webhook de Ankay desde 12. Cr
 
 **Rangos de IDs** (fuente única: [`detections/catalog.yaml`](../../detections/catalog.yaml)): M365/Entra
 100500–100549 y 101700–101709 · Windows 101100–101199 · paquete de lanzamiento 101200–101215 · servicio de
-proveedores 101216–101299 · AD 101300–101399 · Bitdefender 101400–101449 y 101720–101729 · Snyk 101450–101499 y
-101730–101739 · Cloudflare 101500–101549 y 101740–101749 · reservado Sophos/Cato 101550–101599 · AWS 101600–101699
+proveedores 101216–101299 · AD 101300–101399 · Sophos/Cato 101550–101599 · AWS 101600–101699
 (paquete del receptor) y 101710–101719 (correlación) · Linux 101750–101769 · reservado Windows/AD 101770–101799.
+Los rangos de Bitdefender (101400–101449, 101720–101729), Snyk (101450–101499, 101730–101739) y Cloudflare
+(101500–101549, 101740–101749) quedaron retirados el 2026-12-04 y no se reutilizan.
 
 ## Herramientas
 

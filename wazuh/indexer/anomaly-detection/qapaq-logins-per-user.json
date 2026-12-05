@@ -8,7 +8,11 @@
       "filter": [
         {
           "terms": {
-            "rule.groups": ["authentication_success", "authentication_failed", "authentication_failures"]
+            "rule.groups": [
+              "authentication_success",
+              "authentication_failed",
+              "authentication_failures"
+            ]
           }
         },
         {
@@ -34,7 +38,7 @@
   ],
   "detection_interval": {
     "period": {
-      "interval": 10,
+      "interval": 5,
       "unit": "Minutes"
     }
   },

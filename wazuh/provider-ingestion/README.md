@@ -61,10 +61,10 @@ En el nodo PowerUser no se usan `configure.py` ni los units `qapaq-{sophos,cato}
 en el host); `install-qapaq-collectors.sh` los reemplaza siguiendo el patrón de los demás collectors y
 deshabilita esos timers heredados si existen.
 
-| Proveedor | Secretos en `services.env` | Config resultante | Timer | JSONL / reglas |
-| --- | --- | --- | --- | --- |
-| Sophos | `SOPHOS_ID_CLIENT`, `SOPHOS_SECRET` (obligatorios); `SOPHOS_TENANT_ID` (GUID; solo lo exigen credenciales de partner/organización); `SOPHOS_DATA_REGION` (informativo: el host regional sale de `/whoami`) | `etc/sophos-alerts.ini` y `etc/sophos-events.ini` (0600) para el cliente oficial `sophos/upstream/siem.py`, `SOPHOS_SIEM_HOME=state/sophos` | `qapaq-collector-sophos` 5 min (alertas y luego eventos; dos ejecuciones porque con `endpoint=all` el cliente duplica las alertas) | `sophos.jsonl` con etiqueta `qapaq.vendor=sophos`; 101550–101569 |
-| Cato | `CATO_ACCESS_KEY`/`CATO_SECRET_KEY` (la API key; si ambas, gana `CATO_SECRET_KEY`), ID numérico de cuenta (`CATO_ACCOUNT_ID`, o una de las dos claves si es numérica), `CATO_REGION` (vacío/`us` → `api.catonetworks.com`; `us1`, `jp1`… → `api.<r>.catonetworks.com`; o la URL GraphQL oficial) | `etc/cato.json` (0600) para `cato/events_feed.py` | `qapaq-collector-cato` 60 s | `cato.jsonl`; 101570–101599 |
+| Proveedor | Secretos en `services.env`                                                                                                                                                                                                                                                                       | Config resultante                                                                                                                           | Timer                                                                                                                              | JSONL / reglas                                                   |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| Sophos    | `SOPHOS_ID_CLIENT`, `SOPHOS_SECRET` (obligatorios); `SOPHOS_TENANT_ID` (GUID; solo lo exigen credenciales de partner/organización); `SOPHOS_DATA_REGION` (informativo: el host regional sale de `/whoami`)                                                                                       | `etc/sophos-alerts.ini` y `etc/sophos-events.ini` (0600) para el cliente oficial `sophos/upstream/siem.py`, `SOPHOS_SIEM_HOME=state/sophos` | `qapaq-collector-sophos` 5 min (alertas y luego eventos; dos ejecuciones porque con `endpoint=all` el cliente duplica las alertas) | `sophos.jsonl` con etiqueta `qapaq.vendor=sophos`; 101550–101569 |
+| Cato      | `CATO_ACCESS_KEY`/`CATO_SECRET_KEY` (la API key; si ambas, gana `CATO_SECRET_KEY`), ID numérico de cuenta (`CATO_ACCOUNT_ID`, o una de las dos claves si es numérica), `CATO_REGION` (vacío/`us` → `api.catonetworks.com`; `us1`, `jp1`… → `api.<r>.catonetworks.com`; o la URL GraphQL oficial) | `etc/cato.json` (0600) para `cato/events_feed.py`                                                                                           | `qapaq-collector-cato` 60 s                                                                                                        | `cato.jsonl`; 101570–101599                                      |
 
 - Se activan solos con sus secretos; `QAPAQ_ENABLE_SOPHOS=false` / `QAPAQ_ENABLE_CATO=false` los apagan. Si
   falta un dato obligatorio (p. ej. la cuenta Cato), el proveedor queda apagado con un mensaje y la
@@ -79,26 +79,16 @@ deshabilita esos timers heredados si existen.
 - Las reglas 101550–101574 son una base monitor-only por severidad (Sophos) y por tipo/acción (Cato,
   campos `event_type`, `event_sub_type`, `action` del fieldsMap); calibrarlas con datos reales del tenant.
 
-## Bitdefender GravityZone, Snyk y Cloudflare (QAPAQ AWS, Docker)
+## Collectors en el host (QAPAQ AWS, Docker)
 
-> Fuera del alcance actual del cliente: el instalador los deja **apagados** (y deshabilita sus timers)
-> salvo `QAPAQ_ENABLE_BITDEFENDER=true`, `QAPAQ_ENABLE_SNYK=true` o `QAPAQ_ENABLE_CLOUDFLARE=true`.
+> Bitdefender GravityZone, Snyk y Cloudflare quedaron fuera del alcance de QAPAQ (2026-12): sus
+> collectors, reglas (101400–101549, 102000–102029) y timers se retiraron. El instalador solo
+> deshabilita sus timers heredados y borra sus reglas antiguas del manager.
 
 Collectors de solo lectura con la librería común `common/qapaq_collector.py` (secretos en archivos
 0600, JSONL con `fsync`, checkpoint write-ahead como Cato, errores sin cuerpo de respuesta).
 Se ejecutan en el host con timers systemd y escriben dentro del volumen de logs del manager
 (`/var/ossec/logs/qapaq-collectors/*.jsonl`); Wazuh los lee con `<localfile log_format="json">`.
-
-| Proveedor | Script | Qué recoge (alcance verificado 2026-11-03) | Reglas | Timer |
-| --- | --- | --- | --- | --- |
-| Bitdefender | `bitdefender/gravityzone.py` | Estado de endpoints administrados (cambios + snapshot diario) y cuarentena. La key tiene Network, Quarantine, Accounts, Companies, Policies, Reports; **no** Push/Licensing/Packages/Integrations; Incidents responde "sin EDR". | 101400–101411 | 10 min |
-| Snyk | `snyk/issues.py` | Issues REST (`version=2024-10-15`) por `updated_after`, dedupe por id+updated_at; sin `SNYK_ORG_ID` lee todas las orgs visibles. | 101450–101458 | 15 min |
-| Cloudflare | `cloudflare/security.py` | Audit logs de cuenta y `firewallEventsAdaptive` (GraphQL) por zona. | 101500–101513 | 5 min |
-
-Niveles alineados con `modules/telemetry` (12+ crítica, 8–11 alta): Snyk critical 12 (13 con exploit
-maduro), high 10 (11); Bitdefender infectado 12, detección/aislado/antimalware off/cuarentena 10;
-Cloudflare zona eliminada 12, control de seguridad eliminado o cambio de tokens/miembros 10,
-20 bloqueos de una IP en 5 min 10.
 
 Instalación en el host (root):
 
@@ -106,16 +96,14 @@ Instalación en el host (root):
 sudo bash wazuh/provider-ingestion/install-qapaq-collectors.sh
 ```
 
-Secretos: `/opt/qapaq/secrets/services.env` (`BITDEFENDER_API_KEY`, `BITDEFENDER_REGION`, `SNYK_TOKEN`,
-`SNYK_ORG_ID`, `SNYK_API_URL`, `CLOUDFLARE_API_TOKEN`, `TENANT_ID`, `ID_APP` o `CLIENT_ID`, `ID_OBJETO`, `CLIENT_SECRET`,
+Secretos: `/opt/qapaq/secrets/services.env` (`TENANT_ID`, `ID_APP` o `CLIENT_ID`, `ID_OBJETO`, `CLIENT_SECRET`,
 `ALERT_EMAIL_TO`, `ALERT_EMAIL_FROM`, `ALERT_INTERVAL_MIN`) se separa en archivos 0600 de
-`/opt/qapaq/secrets/collectors/`: `bitdefender-api-key`, `bitdefender-region`, `snyk-token`,
-`snyk-org-id`, `snyk-api-url`, `cloudflare-api-token`, `entra-tenant-id`, `entra-client-id`,
+`/opt/qapaq/secrets/collectors/`: `entra-tenant-id`, `entra-client-id`,
 `entra-client-secret`, `entra-app-object-id`, `alert-email-to`, `alert-email-from`, `alert-interval-min`.
 `ID_APP` es el client ID de la app O365 y prevalece sobre el alias `CLIENT_ID`; `ID_OBJETO` se conserva
 como identificador del objeto de Entra, pero no interviene en OAuth client credentials. El instalador
 valida con `wazuh-analysisd -t` (revierte si falla), persiste `ossec.conf` en el montaje del host y
-reinicia solo el manager. Estado: `systemctl list-timers 'qapaq-*'`, `journalctl -u qapaq-collector-snyk`.
+reinicia solo el manager. Estado: `systemctl list-timers 'qapaq-*'`, `journalctl -u qapaq-collector-sharepoint-audit`.
 
 Pruebas: `python -m unittest tests/test_qapaq_collectors.py` y, con un manager 4.14.8,
 `bash tests/run-collector-logtest.sh <contenedor>` (casos sintéticos `tests/collector-cases.jsonl`).

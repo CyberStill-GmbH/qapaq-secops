@@ -16,7 +16,7 @@ def config(tmp_path, **extra):
     base = {
         "state_file": str(tmp_path / "canary.json"), "deadline_minutes": 30, "check_qapaq": True,
         "pipelines": {
-            "snyk": {"vendor": "snyk", "source": "issues", "file": str(out / "snyk-issues.jsonl"), "unit": "qapaq-collector-snyk"},
+            "vulnprio": {"vendor": "vulnprio", "source": "vulnprio", "file": str(out / "vulnprio.jsonl"), "unit": "qapaq-vulnprio"},
             "aws": {"vendor": "aws", "source": "eventbridge", "file": str(out / "aws" / "aws-events.jsonl")},
             "agent": {"type": "journald"},
             "off": {"vendor": "x", "file": str(out / "x.jsonl"), "enabled": False},
@@ -34,23 +34,23 @@ def test_inject_writes_labelled_canaries(tmp_path):
     calls = []
     cfg = config(tmp_path)
     result = canary.inject(cfg, NOW, unit_reader=idle, runner=lambda argv: (calls.append(argv), (0, ""))[1])
-    assert result["snyk"].startswith("qapaq-canary-snyk-20261109T120000Z-")
+    assert result["vulnprio"].startswith("qapaq-canary-vulnprio-20261109T120000Z-")
     assert result["aws"].startswith("error:")          # aws/ directory is missing → recorded, verified as missing
     assert calls and calls[0][:3] == ["logger", "-t", "qapaq-canary"] and result["agent"] in calls[0][-1]
-    line = json.loads((tmp_path / "logs" / "snyk-issues.jsonl").read_text(encoding="utf-8"))
-    assert line["qapaq"]["vendor"] == "snyk" and line["qapaq"]["event_type"] == "canary"
+    line = json.loads((tmp_path / "logs" / "vulnprio.jsonl").read_text(encoding="utf-8"))
+    assert line["qapaq"]["vendor"] == "vulnprio" and line["qapaq"]["event_type"] == "canary"
     assert line["qapaq"]["canary"]["label"].startswith("sintético/canary")
     state = json.loads((tmp_path / "canary.json").read_text(encoding="utf-8"))
-    assert set(state["inflight"]) == {"snyk", "aws", "agent"}
+    assert set(state["inflight"]) == {"vulnprio", "aws", "agent"}
 
 
 def test_inject_waits_for_busy_collector(tmp_path, monkeypatch):
     monkeypatch.setattr(canary.time, "sleep", lambda s: None)
     cfg = config(tmp_path)
-    cfg["_only"] = ["snyk"]
+    cfg["_only"] = ["vulnprio"]
     result = canary.inject(cfg, NOW, unit_reader=lambda n: {"ActiveState": "activating"})
-    assert result["snyk"] == "error: collector busy"
-    assert not (tmp_path / "logs" / "snyk-issues.jsonl").exists()
+    assert result["vulnprio"] == "error: collector busy"
+    assert not (tmp_path / "logs" / "vulnprio.jsonl").exists()
 
 
 class Indexer:
@@ -70,30 +70,30 @@ def seed(tmp_path, pending):
 def test_verify_ok_missing_and_pending(tmp_path):
     t0 = NOW - timedelta(minutes=40)
     seed(tmp_path, {
-        "snyk": {"id": "c-snyk", "injected_at": iso(t0)},
+        "vulnprio": {"id": "c-vp", "injected_at": iso(t0)},
         "aws": {"id": "c-aws", "injected_at": iso(t0)},
-        "cloudflare": {"id": "c-cf", "injected_at": iso(NOW - timedelta(minutes=5))},
-        "bitdefender": {"id": "c-bd", "injected_at": iso(t0)},
+        "platform": {"id": "c-pl", "injected_at": iso(NOW - timedelta(minutes=5))},
+        "sharepoint": {"id": "c-sp", "injected_at": iso(t0)},
         "agent": {"id": "c-ag", "injected_at": iso(t0), "inject_error": "logger failed"},
     })
-    found = {"c-snyk": {"timestamp": iso(t0 + timedelta(seconds=40)).replace("Z", "+0000"), "rule": {"id": "101831"}},
-             "c-bd": {"timestamp": iso(t0 + timedelta(seconds=20)), "rule": {"id": "101830"}}}
-    qapaq_newest = [[iso(t0 + timedelta(seconds=30))]]   # QAPAQ read up to t0+30 s: snyk (t0+40 s) not yet
+    found = {"c-vp": {"timestamp": iso(t0 + timedelta(seconds=40)).replace("Z", "+0000"), "rule": {"id": "102166"}},
+             "c-sp": {"timestamp": iso(t0 + timedelta(seconds=20)), "rule": {"id": "102134"}}}
+    qapaq_newest = [[iso(t0 + timedelta(seconds=30))]]   # QAPAQ read up to t0+30 s: vulnprio (t0+40 s) not yet
     result = canary.verify(config(tmp_path), NOW, indexer=Indexer(found), rows_reader=lambda *a: qapaq_newest)
     v = result["verdicts"]
-    assert v["bitdefender"]["result"] == "ok" and "101830" in v["bitdefender"]["detail"]
-    assert v["snyk"]["result"] == "missing" and v["snyk"]["stage"] == "qapaq"
+    assert v["sharepoint"]["result"] == "ok" and "102134" in v["sharepoint"]["detail"]
+    assert v["vulnprio"]["result"] == "missing" and v["vulnprio"]["stage"] == "qapaq"
     assert v["aws"]["result"] == "missing" and v["aws"]["stage"] == "wazuh"
     assert v["agent"]["stage"] == "inject"
-    assert result["pending"] == ["cloudflare"]
+    assert result["pending"] == ["platform"]
 
 
 def test_verify_without_qapaq_stage(tmp_path):
     t0 = NOW - timedelta(minutes=2)
-    seed(tmp_path, {"snyk": {"id": "c1", "injected_at": iso(t0)}})
-    found = {"c1": {"timestamp": iso(t0 + timedelta(seconds=10)), "rule": {"id": "101831"}}}
+    seed(tmp_path, {"vulnprio": {"id": "c1", "injected_at": iso(t0)}})
+    found = {"c1": {"timestamp": iso(t0 + timedelta(seconds=10)), "rule": {"id": "102166"}}}
     result = canary.verify(config(tmp_path, check_qapaq=False), NOW, indexer=Indexer(found), rows_reader=None)
-    assert result["verdicts"]["snyk"]["result"] == "ok" and result["verdicts"]["snyk"]["stage"] == "wazuh"
+    assert result["verdicts"]["vulnprio"]["result"] == "ok" and result["verdicts"]["vulnprio"]["stage"] == "wazuh"
 
 
 def test_monitor_watchdog(tmp_path):

@@ -7,7 +7,7 @@ Un SOC que no sabe cuándo está ciego genera una falsa sensación de seguridad.
 preguntas cada pocos minutos: **¿llegan los datos?** (fuentes, collectors, agentes, ingesta QAPAQ),
 **¿la plataforma está sana?** (contenedores, indexer, certificados, host) y **¿qué vulnerabilidades importan de
 verdad?** (CISA KEV + FIRST EPSS + exposición). Todo lo que detecta se convierte en una alerta Wazuh QAPAQ
-(reglas 101800–101879) que sigue el mismo camino que cualquier otra: indexer → QAPAQ → Resumen/Integraciones.
+(reglas 102100–102179) que sigue el mismo camino que cualquier otra: indexer → QAPAQ → Resumen/Integraciones.
 
 ## Piezas
 
@@ -15,7 +15,6 @@ verdad?** (CISA KEV + FIRST EPSS + exposición). Todo lo que detecta se conviert
 | --- | --- | --- | --- |
 | Monitor de salud | `qapaq_platform_monitor.py` | `qapaq-platform-monitor.timer` cada 5 min | `qapaq-collectors/platform-health.jsonl` |
 | Priorización KEV/EPSS | `qapaq_vulnprio.py run` | `qapaq-vulnprio.timer` cada 1 h (feeds cada 24 h) | `qapaq-collectors/vulnprio.jsonl`, listas CDB, `report.json` |
-| Enriquecimiento en línea de Snyk | `snyk/issues.py` + `common/qapaq_vuln_priority.py` | con el collector (15 min) | campos `qapaq.vuln.*` en cada issue |
 | Canarios | `qapaq_canary.py inject` / `verify` | inyección diaria 06:10 UTC; verificación cada 10 min | una línea sintética por pipeline |
 
 Python estándar (sin dependencias), igual que los collectors. Instalación idempotente en el host:
@@ -50,23 +49,23 @@ ISM y el estado de vulnerabilidades. Pendiente para docs/16 §5: agregar `qapaq_
 
 | Chequeo (`qapaq.health.check`) | Qué mira | Umbral por defecto | Regla · nivel |
 | --- | --- | --- | --- |
-| `source_silent` | Último evento por fuente en `wazuh-alerts-*` (una agregación por fuente) y latido del pipeline | ver tabla de cadencias | 101804 · 10 |
-| `collector_failing` | `last_success` del estado del collector, `Result` de la unit y timer activo | 3 intervalos sin éxito | 101805 · 8 |
-| `agent_disconnected` | `lastKeepAlive` y estado de cada agente (API, `readonly`) | > 15 min no activo | 101806 · 10 |
-| `host_disk` / `indexer_disk` | Disco del host (`/`, `/var/lib/docker`), `_cat/allocation` y bloqueos `read_only_allow_delete` | > 85 % (crítico > 95 % host, ≥ 90 % indexer o bloqueo) | 101807 · 12 / 101808 · 13 |
-| `container_unhealthy` | `docker ps`: estado, healthcheck y reinicios de los contenedores `qapaq-*` | esenciales críticos | 101809 · 10 / 101810 · 12 |
-| `indexer_cluster` | `_cluster/health` | amarillo / rojo | 101811 · 8 / 101812 · 12 |
-| `ism_error` | `_plugins/_ism/explain/wazuh-*` | cualquier acción fallida | 101814 · 7 |
-| `cert_expiry` | Let's Encrypt del edge, certificados del indexer/dashboard/manager/admin, CA, gateway, Postgres y API | < 30 días (< 7 crítico) | 101815 · 8 / 101816 · 12 |
-| `ingestion_lag` | Última pasada correcta de la ingesta QAPAQ y distancia entre el último evento de Wazuh y lo leído por QAPAQ | > 15 min | 101817 · 9 / 101818 · 11 |
-| `host_memory` / `host_load` | `/proc/meminfo`, `loadavg` por vCPU | > 92 % / > 2,0 | 101819 · 8 |
-| `edge_unreachable` | `https://dev.security.qapaq.pe/` vía ALB | distinto de 200/30x/401/403 | 101820 · 12 |
-| `vuln_intel_stale` | Edad de la caché KEV/EPSS | > 48 h | 101821 · 5 |
-| `canary_missing` | Veredicto de los canarios | falta o > 26 h sin veredicto | 101822 · 10 |
-| `sns_subscription` | Suscripciones SNS `PendingConfirmation` | opcional: requiere credenciales AWS en el host (apagado en modo PowerUser) | 101823 · 7 |
-| `monitor_error` | Un chequeo no pudo correr (credencial, API caída) o el monitor dejó de correr (lo vigila el canario) | — | 101824 · 5 / 101825 · 10 |
-| `source_status` | Instantánea por fuente, una por hora | — | 101801 · 3 |
-| Recuperación (`status=ok`) | Cierre de un problema abierto | — | 101802 · 3 |
+| `source_silent` | Último evento por fuente en `wazuh-alerts-*` (una agregación por fuente) y latido del pipeline | ver tabla de cadencias | 102104 · 10 |
+| `collector_failing` | `last_success` del estado del collector, `Result` de la unit y timer activo | 3 intervalos sin éxito | 102105 · 8 |
+| `agent_disconnected` | `lastKeepAlive` y estado de cada agente (API, `readonly`) | > 15 min no activo | 102106 · 10 |
+| `host_disk` / `indexer_disk` | Disco del host (`/`, `/var/lib/docker`), `_cat/allocation` y bloqueos `read_only_allow_delete` | > 85 % (crítico > 95 % host, ≥ 90 % indexer o bloqueo) | 102107 · 12 / 102108 · 13 |
+| `container_unhealthy` | `docker ps`: estado, healthcheck y reinicios de los contenedores `qapaq-*` | esenciales críticos | 102109 · 10 / 102110 · 12 |
+| `indexer_cluster` | `_cluster/health` | amarillo / rojo | 102111 · 8 / 102112 · 12 |
+| `ism_error` | `_plugins/_ism/explain/wazuh-*` | cualquier acción fallida | 102114 · 7 |
+| `cert_expiry` | Let's Encrypt del edge, certificados del indexer/dashboard/manager/admin, CA, gateway, Postgres y API | < 30 días (< 7 crítico) | 102115 · 8 / 102116 · 12 |
+| `ingestion_lag` | Última pasada correcta de la ingesta QAPAQ y distancia entre el último evento de Wazuh y lo leído por QAPAQ | > 15 min | 102117 · 9 / 102118 · 11 |
+| `host_memory` / `host_load` | `/proc/meminfo`, `loadavg` por vCPU | > 92 % / > 2,0 | 102119 · 8 |
+| `edge_unreachable` | `https://dev.security.qapaq.pe/` vía ALB | distinto de 200/30x/401/403 | 102120 · 12 |
+| `vuln_intel_stale` | Edad de la caché KEV/EPSS | > 48 h | 102121 · 5 |
+| `canary_missing` | Veredicto de los canarios | falta o > 26 h sin veredicto | 102122 · 10 |
+| `sns_subscription` | Suscripciones SNS `PendingConfirmation` | opcional: requiere credenciales AWS en el host (apagado en modo PowerUser) | 102123 · 7 |
+| `monitor_error` | Un chequeo no pudo correr (credencial, API caída) o el monitor dejó de correr (lo vigila el canario) | — | 102124 · 5 / 102125 · 10 |
+| `source_status` | Instantánea por fuente, una por hora | — | 102101 · 3 |
+| Recuperación (`status=ok`) | Cierre de un problema abierto | — | 102102 · 3 |
 
 **Solo transiciones:** un problema se emite al abrirse, se re-notifica cada 6 h (o al empeorar de severidad) y
 se cierra con un evento de recuperación. Con todo sano el monitor escribe unas 10 líneas por hora (las
@@ -76,14 +75,11 @@ instantáneas). Un chequeo que no pudo correr no cierra los problemas que ya ten
 
 Configurable en `/opt/qapaq/platform-monitoring/etc/monitor.json` (`sources`). En modo **heartbeat** (fuentes de
 bajo volumen) la fuente no está «silenciosa» por no tener eventos: se exige que el pipeline lata (éxito del
-collector o receptor sano) y solo se esperan eventos dentro de una ventana larga. Así un Snyk sin issues nuevos
-o una cuenta AWS tranquila no generan falsos positivos, pero un collector caído sí.
+collector o receptor sano) y solo se esperan eventos dentro de una ventana larga. Así una cuenta AWS tranquila
+no genera falsos positivos, pero un collector caído sí.
 
 | Fuente | Modo | Latido | Silencio máximo | Ventana de eventos |
 | --- | --- | --- | --- | --- |
-| Snyk | heartbeat | collector (15 min) | 45 min | 7 días |
-| Cloudflare | heartbeat | collector (5 min) | 20 min | 72 h |
-| Bitdefender | heartbeat | collector (10 min, instantánea diaria) | 30 min | 26 h |
 | AWS (EventBridge → SNS) | heartbeat | contenedor `qapaq-aws-events-1` sano | 15 min | 72 h + canario diario |
 | Agentes Wazuh (todo lo que no es proveedor) | heartbeat | contenedor del Manager (15 min) | 15 min | No aplica; cada agente se vigila por `lastKeepAlive` (> 15 min desconectado) |
 
@@ -102,7 +98,7 @@ data.qapaq.vendor = "qapaq-platform", data.qapaq.event_type = "health"
 data.qapaq.health.check      source_status | source_silent | collector_failing | agent_disconnected | ...
 data.qapaq.health.status     problem | ok
 data.qapaq.health.severity   info | warning | critical
-data.qapaq.health.source     snyk | cloudflare | bitdefender | aws | office365 | wazuh-agents | wazuh | qapaq | host | edge | vulnprio | canary
+data.qapaq.health.source     aws | office365 | wazuh-agents | wazuh | qapaq | host | edge | vulnprio | canary
 data.qapaq.health.source_state   (solo source_status) ok | silent | failing | disabled
 data.qapaq.health.key        "<check>:<source>[:<component>]"  (correlación problema ↔ recuperación)
 data.qapaq.health.summary    texto en español para el analista
@@ -129,74 +125,58 @@ host. Las descargas son atómicas; si fallan se conserva la caché anterior y a 
 
 | Prioridad | Condición (umbral EPSS configurable, por defecto 0,5 / 0,1) | Efecto |
 | --- | --- | --- |
-| **P1** | CVE en KEV, o EPSS ≥ 0,5 en un activo expuesto a Internet | Sube el nivel (Snyk crítica 14, alta 13, media/baja 12; hallazgo VD 13, 14 si expuesto) |
-| **P2** | EPSS ≥ 0,5, o severidad crítica en un activo expuesto | Alta → 11, media → 10; hallazgo VD 10 |
+| **P1** | CVE en KEV, o EPSS ≥ 0,5 en un activo expuesto a Internet | Sube el nivel (hallazgo VD 13, 14 si expuesto) |
+| **P2** | EPSS ≥ 0,5, o severidad crítica en un activo expuesto | Hallazgo VD 10 |
 | **P3** | Resto | Sin cambio |
-| **P4** (ruido) | Solo con evidencia positiva: no KEV, EPSS conocido < 0,1, la fuente dice **explícitamente** que no hay fix, no expuesto, sin exploit maduro | Alta/crítica bajan a 6 (Snyk) / 5–6 (alertas VD nativas): siguen visibles, no avisan |
+| **P4** (ruido) | Solo con evidencia positiva: no KEV, EPSS conocido < 0,1, la fuente dice **explícitamente** que no hay fix, no expuesto, sin exploit maduro | Alta/crítica bajan a 5–6 (alertas VD nativas): siguen visibles, no avisan |
 
-Falla segura: sin CVE (issues de licencia o código), sin EPSS para ese CVE, **con estado de fix desconocido**
+Falla segura: sin CVE, sin EPSS para ese CVE, **con estado de fix desconocido**
 o sin caché, el nivel original no cambia. Un SOC no degrada lo que no puede demostrar que es ruido: la detección
-de vulnerabilidades de Wazuh no informa si existe fix, así que sus hallazgos nunca bajan (solo suben por KEV/EPSS). Un exploit maduro nunca baja. **Exposición:** proyectos Snyk de la lista CDB
-`qapaq-internet-facing-projects` (la misma que usan las reglas 101730–101731) más patrones configurables, y
-agentes declarados en `QAPAQ_EXPOSED_AGENTS`. El nodo SOC **no** se declara expuesto: su security group solo
+de vulnerabilidades de Wazuh no informa si existe fix, así que sus hallazgos nunca bajan (solo suben por KEV/EPSS). Un exploit maduro nunca baja. **Exposición:** agentes
+declarados en `QAPAQ_EXPOSED_AGENTS`. El nodo SOC **no** se declara expuesto: su security group solo
 admite el ALB (80/443), SSH desde la IP de administración y los puertos de agentes, y el edge corre en un
 contenedor cuyo software no está en el inventario de paquetes del host.
 
-### Por qué campos en línea + listas CDB (la vía nativa de Wazuh)
+### Por qué listas CDB (la vía nativa de Wazuh)
 
-- **Snyk → campos en el evento.** El collector agrega `qapaq.vuln.{priority,reason,cve,kev,epss,epss_percentile,epss_band,exposed,fix}`
-  al ingerir, y las reglas 101850–101859 (hijas de 101453–101458) ajustan el nivel. Es la forma nativa: la
-  decisión está en el propio evento antes de que exista la alerta, sin reiniciar el manager y sin depender
-  del orden de llegada. Una lista CDB no sirve aquí: `snyk.issue.problems` es un arreglo (Wazuh lo aplana a
-  texto separado por comas) y `match_key` no busca dentro de él.
 - **Detección de vulnerabilidades de Wazuh → listas CDB.** Las alertas nativas (0520, 23503–23506) las
   genera el manager: no hay un collector donde enriquecerlas, pero su CVE es un campo único, así que una lista
   CDB por CVE es lo nativo. `qapaq_vulnprio.py run` regenera `etc/lists/qapaq-vuln-kev` (todo KEV) y
-  `qapaq-vuln-noise` (CVE que son P4 en **todos** los activos donde aparecen) y las reglas 101870–101875 las usan.
+  `qapaq-vuln-noise` (CVE que son P4 en **todos** los activos donde aparecen) y las reglas 102170–102175 las usan.
   Como Wazuh VD no informa fix, `qapaq-vuln-noise` queda con el centinela `.invalid` (vacía en la práctica) hasta que
   una fuente aporte ese dato; `qapaq-vuln-kev` sí rige. Límite: las listas CDB se cargan al arrancar analysisd, así que un cambio rige desde el siguiente reinicio
   del manager (el instalador reinicia una vez tras `analysisd -t`). Por eso los cambios a P1/P2 no esperan:
-  salen al momento como eventos `qapaq-vulnprio` (101861–101863).
-- **Convivencia con la calibración de detección.** `detections/snyk/severity-calibration` (101732–101734) baja
-  las altas/críticas no expuestas y sin exploit (7/10) y carga antes (`qapaq_soc_*`), así que gana el primer match
-  bajo 101453/101455/101456. Las hijas KEV/EPSS declaran **ambos padres** (`<if_sid>101455, 101733</if_sid>`,
-  etc.; 101867 eleva la crítica P2 desde 101734): una CVE en KEV sube aunque la calibración la haya bajado. Si el
-  archivo de calibración no está instalado, Wazuh ignora ese padre con un aviso y la regla sigue valiendo. Probado
-  con las reglas de detección cargadas (62 casos de logtest).
-- **Re-priorización.** Si un CVE entra en KEV después de ingerido el issue, el job horario lo detecta y emite
-  un evento `qapaq-vulnprio` (solo P1/P2, solo cuando la prioridad cambia). Un resumen diario (101865) registra
+  salen al momento como eventos `qapaq-vulnprio` (102161–102163).
+- **Re-priorización.** Si un CVE entra en KEV después de ingerido el hallazgo, el job horario lo detecta y emite
+  un evento `qapaq-vulnprio` (solo P1/P2, solo cuando la prioridad cambia). Un resumen diario (102165) registra
   los conteos antes/después.
 
 ### Impacto en AWS
 
 **Corrección (2026-11-09).** La primera medición (1.112 → 78, −93 %) trataba «fix desconocido» como «sin fix» y
 degradaba a P4 los 1.012 hallazgos altos/críticos de Wazuh VD. Eso escondía riesgo potencialmente real y se
-retiró: P4 exige ahora que la fuente diga explícitamente que no hay fix. Además, la línea base «antes» refleja
-los niveles vigentes en producción, que ya incluyen la calibración de detección (101732–101734).
+retiró: P4 exige ahora que la fuente diga explícitamente que no hay fix.
 
-Datos del 2026-11-09 (383 issues Snyk abiertos; 3.210 hallazgos VD del agente `qapaq-soc-dev-node`; 1.769 CVE en
+Datos del 2026-11-09 (3.210 hallazgos VD del agente `qapaq-soc-dev-node`; 1.769 CVE en
 KEV; 401.956 puntajes EPSS, modelo `v2026.06.15`):
 
 | Origen | Antes (altas+críticas, nivel ≥ 10) | Después | Qué cambia |
 | --- | --- | --- | --- |
 | Wazuh VD | 1.012 (105 críticas, 907 altas) | **1.012** | Nada: fix desconocido → sin degradación; ninguna CVE en KEV ni con EPSS ≥ 0,5 |
-| Snyk | **pendiente de re-medir** con la línea base calibrada | **pendiente** | 93 issues son P4 con evidencia (Snyk informa `fixable=false`, EPSS < 0,1, no expuestos) |
 
 Lectura honesta: hoy KEV/EPSS **no reduce** el volumen de VD y no eleva nada, porque ninguna CVE abierta está
-en KEV ni tiene EPSS ≥ 0,5. Su valor es el día en que una entre en KEV (alerta P1 en menos de 1 h, aunque la
-calibración la haya bajado) y la vista priorizada (`report.json`). La reducción de ruido de Snyk ya la hace en
-buena parte la calibración de detección; P4 agrega la degradación de las críticas internas sin fix (10 → 6).
+en KEV ni tiene EPSS ≥ 0,5. Su valor es el día en que una entre en KEV (alerta P1 en menos de 1 h) y la vista priorizada (`report.json`).
 
 **Falsos positivos de la primera instalación.** El nodo SOC se marcó por error como expuesto y se emitieron 105
-eventos `qapaq-vulnprio` P2 (regla 101863, nivel 10). Se cierran con el mismo mecanismo auditado que la regla 521
+eventos `qapaq-vulnprio` P2 (regla 102163, nivel 10). Se cierran con el mismo mecanismo auditado que la regla 521
 (`detections/tools/close-false-positives.mjs`: principal `svc:qapaq-detection-engineering`,
-assign → triage `false_positive` → close, auditoría con cadena hash). Hoy no puede haber otra 101863 legítima
+assign → triage `false_positive` → close, auditoría con cadena hash). Hoy no puede haber otra 102163 legítima
 (ningún hallazgo tiene EPSS ≥ 0,5 y no hay activos expuestos), pero la pasada en seco debe mostrar `matching: 105`
 antes de aplicar:
 
 ```bash
 cd /opt/qapaq/src
-docker run --rm --network qapaq_default --env-file /opt/qapaq/config/api.env --env-file /opt/qapaq/secrets/api.env   -v "$PWD/detections/tools/close-false-positives.mjs:/app/dist/qapaq-close-fp.mjs:ro"   qapaq/api:local dist/qapaq-close-fp.mjs --rule 101863   --reason "falso positivo: P2 por exposición mal declarada del nodo SOC en la primera instalación de qapaq-vulnprio (docs/20)"
+docker run --rm --network qapaq_default --env-file /opt/qapaq/config/api.env --env-file /opt/qapaq/secrets/api.env   -v "$PWD/detections/tools/close-false-positives.mjs:/app/dist/qapaq-close-fp.mjs:ro"   qapaq/api:local dist/qapaq-close-fp.mjs --rule 102163   --reason "falso positivo: P2 por exposición mal declarada del nodo SOC en la primera instalación de qapaq-vulnprio (docs/20)"
 # si matching = 105: repetir con --apply
 ```
 
@@ -213,49 +193,137 @@ canario son **nivel 3**: se indexan y llegan a QAPAQ, pero no paginan ni van al 
 
 | Pipeline | Entrada | Regla |
 | --- | --- | --- |
-| bitdefender / snyk / cloudflare | JSONL del collector | 101830 / 101831 / 101832 |
-| aws | JSONL del receptor SNS (`qapaq-collectors/aws/aws-events.jsonl`) | 101833 |
-| platform | `platform-health.jsonl` | 101834 |
-| vulnprio | `vulnprio.jsonl` | 101866 |
-| agent | `logger -t qapaq-canary` → journald → agente Wazuh 001 | 101835 |
+| aws | JSONL del receptor SNS (`qapaq-collectors/aws/aws-events.jsonl`) | 102133 |
+| platform | `platform-health.jsonl` | 102134 |
+| vulnprio | `vulnprio.jsonl` | 102166 |
+| agent | `logger -t qapaq-canary` → journald → agente Wazuh 001 | 102135 |
 
 La verificación busca el `id` del canario en `wazuh-alerts-*` y luego comprueba que una pasada correcta de la
 ingesta QAPAQ haya leído más allá de esa marca de tiempo. Si en 30 min no se cumplen ambas, el veredicto es
-`missing` con la etapa que falló (`inject`, `wazuh` o `qapaq`) y el monitor abre `canary_missing` (101822, nivel
+`missing` con la etapa que falló (`inject`, `wazuh` o `qapaq`) y el monitor abre `canary_missing` (102122, nivel
 10). El canario prueba archivo → logcollector → analysisd → indexer → QAPAQ. No prueba la API del proveedor (eso
 lo cubre `collector_failing`) ni SNS → receptor, cuya firma no se puede falsificar (eso lo cubre el latido del
 contenedor). El verificador vigila además al monitor: si este deja de correr 30 min, emite él mismo
-`monitor_error` crítico (101825) y su recuperación.
+`monitor_error` crítico (102125) y su recuperación.
 
 ```bash
 sudo /usr/bin/python3 -I /opt/qapaq/platform-monitoring/bin/qapaq_canary.py inject --config /opt/qapaq/platform-monitoring/etc/canary.json
 sudo /usr/bin/python3 -I /opt/qapaq/platform-monitoring/bin/qapaq_canary.py status --config /opt/qapaq/platform-monitoring/etc/canary.json
 ```
 
+## 4. Salud por fuente (multiseñal, API QAPAQ)
+
+> Local al 2026-11-18, sin despliegue. Código: `apps/api/src/runtime/source-signals.ts`,
+> `modules/connectors/src/infrastructure/wazuh/wazuh-source-signals.ts`, latido en
+> `wazuh/provider-ingestion/common/qapaq_collector.py`. Modelo versionado `qapaq-source-health-2026-11-18.1`.
+
+Antes, la salud de una fuente era «tiempo desde el último log»: una fuente callada y una rota se veían
+igual, y el Analista IA marcaba «no medida» a todo lo que no fuera el Indexer. Ahora cada fuente se juzga
+con cinco señales independientes, leídas por la API con **una** búsqueda `size: 0` acotada del lector de
+solo lectura (gateway `wazuh-alerts-*/_search`), con caché de 5 min compartida por las tres vistas.
+
+| Señal | De dónde sale | Qué prueba |
+| --- | --- | --- |
+| Latido del collector | Un evento `qapaq.event_type: source_heartbeat` por corrida, en el **mismo** JSONL que los datos (reglas 101980/101981, grupo `qapaq_source_health`) | Collector → logcollector → analysisd → indexer funcionan aunque el proveedor no tenga nada nuevo |
+| Autenticación activa | Sonda de solo lectura en cada corrida (`auth: ok/denied/expired/unknown`) | Credencial y permiso vigentes; vencida ≠ rechazada ≠ error de red |
+| Volumen esperado | Eventos de la ventana actual (3 h) contra la mediana de la misma ventana de las 4 semanas anteriores | Caída anómala con el collector sano ⇒ «sin eventos esperados» (posible cambio en el origen) |
+| Retraso de ingesta | `timestamp` del documento contra `finished_at` del latido | Retraso collector → análisis del manager. El Indexer no guarda una hora de ingesta propia: no se mide más allá |
+| Canario | Último canario por pipeline (101830–101835; agentes: `logger -t qapaq-canary`, 101835) | Extremo a extremo diario; para los agentes Wazuh es la única señal de pipeline |
+
+Campos del latido (allowlist; nunca URLs, tokens ni texto del proveedor): `source_id`, `run_id`,
+`started_at`, `finished_at`, `outcome` (`ok|partial|failed`), `auth`, `http_status_class`
+(`2xx…5xx|none`), `items_fetched`, `cursor_advanced`, `cursor_position`, `provider_lag_seconds`,
+`error_code` (enum saneado: `auth_denied`, `auth_expired`, `rate_limited`, `provider_server_error`,
+`provider_client_error`, `network`, `invalid_response`, `config_invalid`, `secret_unavailable`, `local_io`,
+`recovery_stalled`, `pagination_limit`, `unknown`), `collector_version`. M365 agrega `content.<aad|exchange|sharepoint|general>.{enabled,last_blob_at}`; AWS agrega `topics_configured`, `subscriptions_confirmed` (solo las de este proceso), `signature_failures`, `last_message_at`. El latido no se escribe si quedó un lote pendiente del checkpoint (rompería su recuperación).
+
+### Veredicto
+
+| Veredicto | Rótulo | Cuándo |
+| --- | --- | --- |
+| `healthy` | Sana | Latido al día, auth ok, sin señales degradadas y eventos dentro de la ventana de silencio de la fuente |
+| `quiet` | Silenciosa | Latido al día y auth ok, sin eventos nuevos y sin caída frente a lo esperado. **No es una falla** |
+| `degraded` | Degradada | Corrida fallida aislada o parcial, atraso del proveedor, retraso de ingesta, caída de volumen, canario viejo |
+| `failing` | Fallando | Credencial vencida o rechazada, 3 corridas fallidas seguidas, sin latido más de 2 ciclos + 5 min, suscripción M365 deshabilitada |
+| `unknown` | Desconocida | Nunca reportó latido (no desplegado o sin actualizar), sin canario (agentes) o el Indexer no respondió. **Nunca se muestra como sana** |
+
+Precedencia: `failing` > `degraded` > `healthy/quiet`. Códigos de motivo: `HEARTBEAT_MISSING`,
+`AUTH_DENIED`, `AUTH_EXPIRED`, `CONSECUTIVE_FAILURES`, `CONTENT_DISABLED`, `RUN_FAILED`, `RUN_PARTIAL`,
+`PROVIDER_LAG`, `INGEST_LAG`, `VOLUME_DROP`, `CANARY_STALE`, `HEARTBEAT_OK`, `CANARY_OK`,
+`EVENTS_RECENT`, `NO_RECENT_EVENTS`, `HEARTBEAT_NEVER_SEEN`, `EVENTS_WITHOUT_HEARTBEAT`,
+`CANARY_NEVER_SEEN`, `SIGNALS_NOT_CONFIGURED`, `SIGNALS_UNAVAILABLE` y los de la ingesta Wazuh → QAPAQ
+(`INGESTION_*`). Rótulos en español: `qapaq_ops/common/source_health.ts`.
+
+### Umbrales (`SOURCE_HEALTH_MODEL`)
+
+| Parámetro | Valor |
+| --- | --- |
+| Latido ausente | > 2 × cadencia + 5 min |
+| Corridas fallidas seguidas para `failing` | 3 |
+| Atraso del proveedor | > 2 h (M365/Entra: > 6 h, Microsoft publica blobs con demora) |
+| Retraso de ingesta (máximo de las 6 muestras) | > 15 min |
+| Volumen | ventana 3 h, 4 semanas; opina con ≥ 2 semanas con dato y mediana ≥ 20; caída si actual < 20 % de la mediana. Una semana sin **ningún** documento en el índice (retención, despliegue posterior) se excluye, no cuenta como cero |
+| Canario viejo | > 26 h |
+
+| Fuente | Latido (`source_id`, cadencia) | Datos | Canario | Silencio normal |
+| --- | --- | --- | --- | --- |
+| Microsoft 365 (Exchange, SharePoint, General) | `m365`, 5 min (`qapaq-provider-m365-health.timer`) | `data.office365.Subscription` | — | 24 h |
+| Entra ID | `m365` (`content.aad`) | `Audit.AzureActiveDirectory` | — | 24 h |
+| SharePoint · postura / auditoría Purview | `sharepoint-posture` 60 min / `sharepoint-audit` 5 min | `data.qapaq.source` | — | 26 h / 24 h |
+| AWS | `aws`, 5 min (receptor, `QAPAQ_AWS_HEARTBEAT_SECONDS`) | grupo `aws` | 101833 | 72 h |
+| Agentes Wazuh | — | `agent.id ≠ 000` | 101835 | 24 h |
+
+Cambiar un umbral exige subir `version` del modelo (viaja en cada respuesta).
+
+### Dónde se ve
+
+- `GET /api/sources/health` (aditivo): `verdicts[]` (la ingesta Wazuh → QAPAQ primero), `healthModel`,
+  y `verdict` en la entrada heredada de `sources`.
+- `GET /api/operations/health`: sección `sources` (solo si el despliegue mide) con conteos por veredicto
+  y `degradedReasons` `SOURCE_AUTH_FAILED`, `SOURCE_COLLECTOR_SILENT`, `SOURCE_RUNS_FAILING`,
+  `SOURCE_SUBSCRIPTION_DISABLED`, `SOURCE_VOLUME_DROP`, `SOURCE_LAGGING`, `SOURCE_CANARY_STALE`,
+  `SOURCE_SIGNALS_UNAVAILABLE`, `SOURCE_SIGNALS_STALE`. Una fuente `unknown` no genera problema.
+- Analista IA: la evidencia lleva veredicto y motivos de las fuentes **de las alertas** (más la ingesta);
+  `quiet` es fresca. Solo queda el vacío «no medida» si ninguna fuente del proveedor está medida.
+- Consola: «Salud de fuentes» (tarjeta por fuente con veredicto, motivos y línea de tiempo de señales;
+  «Sin dato» donde no hay medición), píldora de las tarjetas del Resumen/Integraciones, sección
+  «Salud por fuente» de Operaciones y cobertura del expediente del Analista IA.
+
+Sophos y Cato aún no están en el modelo de salud **[por verificar]**.
+
 ## Pruebas
 
 ```bash
 python -m pytest -q wazuh/platform-monitoring/tests        # 53 pruebas, sin red ni docker
-bash wazuh/platform-monitoring/tests/run-logtest.sh        # 62 casos wazuh-logtest en un manager 4.14.8 desechable (con la calibración Snyk de detections/)
-python wazuh/manager/policy/check_rule_ids.py <todas las reglas QAPAQ>   # 101800-101879 sin colisiones
+python -m pytest -q wazuh/provider-ingestion/tests wazuh/provider-ingestion/sharepoint/tests   # latido y sondas incluidos
+pnpm exec vitest run --config vitest.config.ts apps/api/test/source-signals.spec.ts modules/connectors/test/wazuh-source-signals.spec.ts
+bash wazuh/platform-monitoring/tests/run-logtest.sh        # 62 casos wazuh-logtest en un manager 4.14.8 desechable
+python wazuh/manager/policy/check_rule_ids.py <todas las reglas QAPAQ>   # 102100-102179 sin colisiones
 ```
 
 ## Rangos de IDs
 
 | Rango | Uso |
 | --- | --- |
-| 101800–101829 | Salud de plataforma (`qapaq_watch_platform_rules.xml`) |
-| 101830–101849 | Canarios |
-| 101850–101879 | Priorización de vulnerabilidades (`qapaq_watch_vulnprio_rules.xml`) |
+| 102100–102129 | Salud de plataforma (`qapaq_watch_platform_rules.xml`) |
+| 102130–102149 | Canarios |
+| 102150–102179 | Priorización de vulnerabilidades (`qapaq_watch_vulnprio_rules.xml`) |
 
 Los archivos se llaman `qapaq_watch_*` para cargar después de todos los `qapaq_*` y `qapaq_soc_*` de los que
-cuelgan (`if_sid` entre archivos exige ese orden). Falta registrar los rangos en `detections/catalog.yaml`
-(owner: provider-monitoring), que es del equipo de detección.
+cuelgan (`if_sid` entre archivos exige ese orden). Los rangos están registrados en
+`detections/catalog.yaml#id_ranges` (`platform` 102100–102149 y `vulnerability` 102150–102179, owner
+platform-monitoring).
+
+> **Renumeración 2026-11-25.** Hasta esa fecha el monitor usaba 101800–101879, que pertenece a las
+> detecciones de red (docs/18): 42 IDs colisionaban y Wazuh se quedaba con la primera definición cargada
+> (`qapaq_soc_*`), así que la salud, los canarios y la priorización KEV/EPSS no llegaban a dispararse con esos
+> IDs. Se renumeró +300 con los mismos offsets (101807 → 102107, 101866 → 102166…). Una alerta con ID
+> 1018xx se trata siempre como detección de red, nunca como salud de plataforma.
 
 ## Hallazgos del primer día
 
 - **Indexer en amarillo:** 6 réplicas sin asignar de `.opendistro-ism-managed-index-history-*` y
-  `.opendistro-job-scheduler-lock` en el nodo único (101811, nivel 8). docs/16 §4 pide dejar en 0 las réplicas del
+  `.opendistro-job-scheduler-lock` en el nodo único (102111, nivel 8). docs/16 §4 pide dejar en 0 las réplicas del
   índice interno de ISM. Hay que volver a aplicarlo y fijar
   `plugins.index_state_management.history.number_of_replicas: 0`.
 - Office 365 sigue sin eventos desde 2026-11-04 (permiso `ActivityFeed.Read`): queda como fuente deshabilitada

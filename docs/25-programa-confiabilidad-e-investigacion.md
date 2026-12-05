@@ -843,7 +843,7 @@ El servidor OSD realiza una b?squeda adicional agregada para todas las tarjetas 
 actual; solicita solo campos resumidos y hasta 100 eventos por servicio. El total independiente y el
 aviso de truncamiento evitan presentar esta vista como exhaustiva cuando supera 100. Wazuh incluye
 el conjunto SIEM y SharePoint puede estar tambi?n en M365: no deben sumarse las tarjetas como conjuntos
-excluyentes. Las cifras de Snyk conservan su sem?ntica de hallazgos; la lista nueva indica eventos 24 h.
+excluyentes. La lista nueva indica eventos 24 h.
 Un fallo parcial, timeout o falta de estructura no se muestra como cero. La ausencia de permiso y la
 indisponibilidad se distinguen. No se inventa estado de respuesta en eventos SIEM ni se equipara su
 severidad a la prioridad P1/P2 de la cola QAPAQ.

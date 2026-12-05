@@ -78,11 +78,11 @@ const alertsGet: InternalGet = async (url) => {
     // Como la API real: `priority` filtra en el servidor.
     const priority = new URLSearchParams(url.slice(url.indexOf('?') + 1)).get('priority');
     const items = [
-      alert('a-4', 'P1', 'QAPAQ Cloudflare: oleada', '2026-11-13T15:00:00Z'),
-      alert('a-3', 'P2', 'QAPAQ Snyk: vulnerabilidad', '2026-11-13T02:00:00Z', {
+      alert('a-4', 'P1', 'QAPAQ Sophos: alerta crítica', '2026-11-13T15:00:00Z'),
+      alert('a-3', 'P2', 'QAPAQ Cato: amenaza permitida', '2026-11-13T02:00:00Z', {
         status: 'closed',
       }),
-      alert('a-2', 'P1', 'QAPAQ Cloudflare: oleada', '2026-11-12T20:00:00Z'),
+      alert('a-2', 'P1', 'QAPAQ Sophos: alerta crítica', '2026-11-12T20:00:00Z'),
       alert('a-1', 'P3', 'QAPAQ AWS: CloudTrail', '2026-10-01T20:00:00Z'),
     ].filter((item) => !priority || item['priority'] === priority);
     return { status: 200, body: { items, nextCursor: null } };
@@ -105,7 +105,7 @@ describe('generate_report · kind=alerts', () => {
       scope: { from: '2026-11-06T00:00:00Z', to: '2026-11-13T17:00:00Z', priorities: ['P1', 'P2'] },
       narrative: {
         executiveSummary: 'Resumen de <script>alert(1)</script> ana@qapaq.pe con datos reales',
-        findings: 'Dos P1 de Cloudflare.',
+        findings: 'Dos P1 de Sophos.',
       },
     });
 

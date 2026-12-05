@@ -51,7 +51,15 @@ function pick(
 }
 
 const HEALTH_KEYS = ['check', 'status', 'severity', 'component', 'summary', 'source', 'last_seen'];
-const SYSCHECK_KEYS = ['path', 'event', 'changed_attributes', 'size_after', 'uname_after', 'gname_after', 'mtime_after'];
+const SYSCHECK_KEYS = [
+  'path',
+  'event',
+  'changed_attributes',
+  'size_after',
+  'uname_after',
+  'gname_after',
+  'mtime_after',
+];
 
 /** Dominio y detalles del evento de la alerta. `groups`: grupos de la regla (conocimiento SOC). */
 export function subjectFromRaw(
@@ -65,17 +73,13 @@ export function subjectFromRaw(
   const vuln = object(qapaq?.['vuln']);
   const health = object(qapaq?.['health']);
   const syscheck = object(raw?.['syscheck']);
-  const snyk = object(data?.['snyk']);
   let domain: EvidenceDomain = 'generic';
 
   if (vuln) {
     domain = 'vulnerability';
     pick(details, vuln, '');
-  } else if (snyk || groups.includes('qapaq_vulnerability') || groups.includes('vulnerability-detector')) {
+  } else if (groups.includes('qapaq_vulnerability') || groups.includes('vulnerability-detector')) {
     domain = 'vulnerability';
-    const issue = object(snyk?.['issue']);
-    pick(details, issue, '', ['severity', 'title', 'type', 'status', 'isFixable', 'isUpgradable', 'isPatchable', 'exploitMaturity', 'priorityScore', 'cve', 'cvssScore']);
-    pick(details, object(snyk?.['project']), 'project_', ['name', 'type']);
     pick(details, object(data?.['vulnerability']), '', ['cve', 'severity', 'title']);
   } else if (health || groups.includes('qapaq_platform')) {
     domain = 'platform';
@@ -92,7 +96,12 @@ export function subjectFromRaw(
     if (fullLog !== null) details['full_log'] = fullLog;
   } else if (hasIdentity) {
     domain = 'identity';
-    pick(details, object(data?.['office365']), '', ['Operation', 'Workload', 'ResultStatus', 'LogonType']);
+    pick(details, object(data?.['office365']), '', [
+      'Operation',
+      'Workload',
+      'ResultStatus',
+      'LogonType',
+    ]);
   }
   const rule = object(raw?.['rule']);
   if (rule && Object.keys(details).length < MAX_DETAILS) {

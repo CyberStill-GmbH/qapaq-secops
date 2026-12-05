@@ -237,6 +237,9 @@ beforeEach(() => {
   officeSequence += 1;
   officeIp = `10.20.${100 + Math.floor(officeSequence / 250)}.${(officeSequence % 250) + 1}`;
   memorySoc().alertRows.clear();
+  memorySoc().fingerprintRows.clear();
+  memorySoc().groupRows.clear();
+  memorySoc().groupMemberRows.clear();
   memorySoc().incidentRows.clear();
   memorySoc().outboxRows.clear();
   memorySoc().outboxState.clear();
@@ -579,6 +582,44 @@ describe('C-16/C-17 · recorrido operativo sobre HTTP', () => {
     expect(JSON.parse(ingested.body).outcome).toBe('promoted');
     expect(body.items).toHaveLength(1);
     expect(body.items[0]).toMatchObject({ priority: 'P1', status: 'new' });
+  });
+
+  it('aprendizaje SOC · etapa C: dos alertas con la misma huella comparten grupo', async () => {
+    await ingest('01890f47-7abc-7def-8abc-00000000a011');
+    await ingest('01890f47-7abc-7def-8abc-00000000a012');
+    const { cookie } = await signIn('analista@qapaq.pe');
+    const get = async (url: string) =>
+      JSON.parse(
+        (
+          await server().inject({
+            method: 'GET',
+            url,
+            headers: { cookie },
+            remoteAddress: OFFICE_IP,
+          })
+        ).body,
+      );
+    const list = await get('/api/alerts');
+    expect(list.items).toHaveLength(2);
+    const [first, second] = list.items;
+    // Las dos alertas siguen en el listado: agrupar nunca oculta filas. Son P1: no colapsables.
+    // Sin proceso, hash ni destino la huella es gruesa y el grupo lo declara.
+    expect(first.group).toMatchObject({ alertCount: 2, coarse: true, collapsible: false });
+    expect(second.group).toMatchObject({ id: first.group.id, collapsible: false });
+    // Agrupar no cambia estado ni prioridad.
+    expect(first).toMatchObject({ status: 'new', priority: 'P1' });
+
+    const detail = await get(`/api/alerts/${first.id}`);
+    expect(detail.alert.group).toMatchObject({
+      id: first.group.id,
+      coarse: true,
+      status: 'open',
+      alertCount: 2,
+      highestPriority: 'P1',
+    });
+    const group = await get(`/api/alerts/${first.id}/group`);
+    expect(group.group.id).toBe(first.group.id);
+    expect([...group.alertIds].sort()).toEqual([first.id, second.id].sort());
   });
 
   it('no promueve un evento por debajo del umbral', async () => {
@@ -2300,6 +2341,20 @@ describe('Sprint 5 · fase 2 · GET /api/sources/health', () => {
     ]);
     expect((await health((await signIn('auditor@qapaq.pe')).cookie)).status).toBe(200);
     expect((await health((await signIn('analista@qapaq.pe')).cookie)).status).toBe(404);
+  });
+
+  it('aditivo: veredicto multiseñal por fuente; sin ingesta todo es «desconocido», nunca sano', async () => {
+    const lead = await health((await signIn('lider@qapaq.pe')).cookie);
+    expect(lead.body.sources[0].verdict).toBe('unknown');
+    expect(lead.body.healthModel).toMatchObject({
+      version: expect.stringMatching(/^qapaq-source-health-/),
+    });
+    expect(lead.body.verdicts[0]).toMatchObject({
+      id: 'wazuh-indexer',
+      verdict: 'unknown',
+      reasons: ['INGESTION_DISABLED'],
+    });
+    for (const item of lead.body.verdicts) expect(item.verdict).not.toBe('healthy');
   });
 
   it('expone el desglose del último sondeo y conserva null en métricas históricas', async () => {

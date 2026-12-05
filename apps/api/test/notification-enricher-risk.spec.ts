@@ -1,6 +1,9 @@
 /**
  * El aviso de Teams/correo incluye el contexto del correlador en «Por qué importa» cuando está
  * disponible y sale igual (sin ese contexto) cuando el correlador falla.
+ *
+ * La explicación «salud de la plataforma» (que sugiere cerrar como benigna) solo aplica al rango
+ * del monitor de plataforma 102100–102149; los IDs 1018xx son detecciones de red reales.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -10,7 +13,12 @@ import { notificationEnricher } from '../src/runtime/notification-enricher.js';
 import { parseEntityRisk, NO_ENTITY_RISK } from '../src/runtime/entity-risk.js';
 import type { SocKnowledge } from '../src/assistant/soc-knowledge.js';
 
-const knowledge = { rules: {}, useCases: [], runbooks: [], techniques: {} } as unknown as SocKnowledge;
+const knowledge = {
+  rules: {},
+  useCases: [],
+  runbooks: [],
+  techniques: {},
+} as unknown as SocKnowledge;
 
 const alert = {
   id: 'al_1',
@@ -86,4 +94,45 @@ describe('contexto del correlador en los avisos', () => {
       expect(context.title).toContain('inicio de sesión sospechoso');
     }
   });
+});
+
+describe('explicación de salud de plataforma solo para el rango del monitor', () => {
+  const contextForRule = async (ruleId: string, title: string) => {
+    const enricher = notificationEnricher({
+      alertById: async () => ({ ...alert, ruleId, title }) as Alert,
+      knowledge,
+    });
+    return (await enricher.contextFor(message)).context;
+  };
+
+  it.each([
+    ['102100', 'QAPAQ Plataforma: evento del monitor de salud.'],
+    ['102107', 'QAPAQ Plataforma: disco por encima del umbral (/).'],
+    ['102122', 'QAPAQ Canario: el evento sintético de aws no completó el recorrido.'],
+    ['102149', 'QAPAQ Canario: límite superior del rango.'],
+  ])('%s (monitor de plataforma) se explica como salud de la plataforma', async (ruleId, title) => {
+    const context = await contextForRule(ruleId, title);
+    expect(context.whyItMatters).toContain('Salud de la plataforma SOC');
+    expect(context.nextStep).toContain('Salud de fuentes');
+  });
+
+  it.each([
+    // Detecciones de red que antes caían en 101800–101849 y se mandaban a cerrar como benignas.
+    ['101845', 'QAPAQ Edge: fuerza bruta contra el login del SOC.'],
+    ['101821', 'QAPAQ Linux: sesión SSH desde origen nuevo.'],
+    ['101800', 'QAPAQ Linux: puerto en escucha inesperado.'],
+    ['101830', 'QAPAQ Edge: ataque HTTP.'],
+    ['101849', 'QAPAQ Red: límite superior del rango antiguo.'],
+    // Bordes del nuevo rango y priorización de vulnerabilidades (no es salud de plataforma).
+    ['102099', 'QAPAQ Red: fuera de rango.'],
+    ['102150', 'QAPAQ Vulnerabilidad: CRÍTICA priorizada P1.'],
+    ['102162', 'QAPAQ Vulnerabilidad: P1 en activo.'],
+  ])(
+    '%s no se explica como salud de plataforma ni se sugiere cerrar como benigna',
+    async (ruleId, title) => {
+      const context = await contextForRule(ruleId, title);
+      expect(context.whyItMatters ?? '').not.toContain('Salud de la plataforma');
+      expect(context.nextStep ?? '').not.toContain('benigna');
+    },
+  );
 });

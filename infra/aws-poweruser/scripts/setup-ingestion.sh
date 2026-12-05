@@ -44,7 +44,7 @@ fi
 # --- 2. rol y usuario del lector -------------------------------------------------
 log 'rol qapaq_alerts_read y usuario qapaq_reader'
 expect "$(idx PUT /_plugins/_security/api/roles/qapaq_alerts_read \
-  '{"description":"QAPAQ: lectura de alertas Wazuh para la ingesta (S5-D3)","cluster_permissions":["cluster_monitor"],"index_permissions":[{"index_patterns":["wazuh-alerts-*"],"allowed_actions":["read"]}]}')" 'rol qapaq_alerts_read'
+  '{"description":"QAPAQ: lectura de alertas y resultados ML (solo lectura)","cluster_permissions":["cluster_monitor","cluster:admin/opendistro/ad/detector/info","cluster:admin/opendistro/ad/detectors/get","cluster:admin/opendistro/ad/detector/search"],"index_permissions":[{"index_patterns":["wazuh-alerts-*",".opendistro-anomaly-results*"],"allowed_actions":["read"]}]}')" 'rol qapaq_alerts_read'
 expect "$(python3 -c 'import json,os;print(json.dumps({"password":os.environ["QAPAQ_READER_PASSWORD"],"description":"QAPAQ: lector de alertas del gateway (solo lectura)"}))' \
   | curl -sk -o /dev/null -w '%{http_code}' -u "admin:$INDEXER_ADMIN_PASSWORD" -X PUT -H 'Content-Type: application/json' \
     --data-binary @- https://127.0.0.1:9200/_plugins/_security/api/internalusers/qapaq_reader)" 'usuario qapaq_reader'

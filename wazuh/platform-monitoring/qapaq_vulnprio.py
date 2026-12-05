@@ -1,21 +1,19 @@
 #!/usr/bin/env python3
-"""QAPAQ vulnerability prioritization: CISA KEV + FIRST EPSS + exposure for Snyk and Wazuh VD (docs/20).
+"""QAPAQ vulnerability prioritization: CISA KEV + FIRST EPSS + exposure for Wazuh VD (docs/20).
 
 Subcommands (systemd ``qapaq-vulnprio.timer`` runs ``run`` hourly; ``refresh`` is part of it):
 
 - ``refresh``  Download the CISA KEV JSON and the FIRST EPSS bulk CSV when the cache is older than
                ``refresh_hours`` (default 24). Atomic replace; on failure the previous cache stays.
-               Also rebuilds ``exposure.json`` (Snyk projects behind Cloudflare from the CDB list
-               ``qapaq-internet-facing-projects`` + configured patterns, exposed agents).
+               Also rebuilds ``exposure.json`` (configured Internet-exposed agents).
 - ``run``      ``refresh`` + prioritize open findings (Wazuh vulnerability detection state from
-               ``wazuh-states-vulnerabilities-*`` and the latest Snyk issues from the collector JSONL),
+               ``wazuh-states-vulnerabilities-*``),
                emit ``qapaq-vulnprio`` events for P1/P2 findings whose priority changed, write the CDB
                lists ``qapaq-vuln-kev`` / ``qapaq-vuln-noise`` for native VD alerts and a daily summary.
 - ``report``   Print before/after counts of high+critical (JSON) without emitting.
 
-Why both inline fields and CDB lists: Snyk events are enriched at ingest time by the collector
-(``qapaq.vuln.*``; no manager restart, decided before the alert exists). Native Wazuh VD alerts cannot
-be enriched in flight, and their CVE is a single field, so a CDB list keyed by CVE is the Wazuh-native
+Why CDB lists: native Wazuh VD alerts cannot be enriched in flight, and their CVE is a single
+field, so a CDB list keyed by CVE is the Wazuh-native
 way to re-level them; CDB lists load when analysisd starts, so list updates apply on the next manager
 restart (the installer restarts once after ``wazuh-analysisd -t``). P1/P2 changes never wait: they are
 emitted as ``qapaq-vulnprio`` events immediately.
@@ -32,7 +30,6 @@ import gzip
 import json
 import os
 import pathlib
-import re
 import sys
 import tempfile
 from collections import Counter
@@ -144,42 +141,14 @@ def refresh_feeds(config: dict, now: datetime, getter=https_get, force: bool = F
     return {"refreshed": True, "kev": kev["count"], "epss": count}
 
 
-def write_policy_and_exposure(config: dict, now: datetime, list_reader=None) -> dict:
+def write_policy_and_exposure(config: dict, now: datetime) -> dict:
     cache = pathlib.Path(config["cache_dir"])
     policy = {k: config.get("policy", {}).get(k, v) for k, v in vp.DEFAULT_POLICY.items()}
     _atomic_write(cache / "policy.json", json.dumps(policy, indent=1).encode())
     exposure_cfg = config.get("exposure") or {}
-    projects = set(exposure_cfg.get("snyk_projects") or [])
-    reader = list_reader or read_manager_list
-    list_name = exposure_cfg.get("cdb_list", "qapaq-internet-facing-projects")
-    if list_name:
-        for key in reader(config, list_name):
-            if not key.endswith(".invalid"):
-                projects.add(key)
-    exposure = {"generated_at": iso(now), "snyk_projects": sorted(projects),
-                "snyk_project_patterns": list(exposure_cfg.get("snyk_project_patterns") or []),
-                "agents": sorted(set(exposure_cfg.get("agents") or []))}
+    exposure = {"generated_at": iso(now), "agents": sorted(set(exposure_cfg.get("agents") or []))}
     _atomic_write(cache / "exposure.json", json.dumps(exposure, indent=1).encode())
     return exposure
-
-
-def read_manager_list(config: dict, name: str) -> list[str]:
-    """Keys of a CDB list in the manager container (read-only ``docker exec cat``)."""
-    container = (config.get("manager") or {}).get("container", "qapaq-wazuh.manager-1")
-    if not re.fullmatch(r"[A-Za-z0-9._-]+", name):
-        return []
-    code, out = run(["docker", "exec", container, "cat", f"/var/ossec/etc/lists/{name}"], timeout=15)
-    if code != 0:
-        return []
-    keys = []
-    for line in out.splitlines():
-        line = line.strip()
-        if not line or line.startswith("#"):
-            continue
-        key = line.split(":", 1)[0].strip().strip('"')
-        if key:
-            keys.append(key)
-    return keys
 
 
 # --------------------------------------------------------------------------- findings
@@ -219,61 +188,14 @@ def wazuh_findings(indexer: Indexer, page: int = 2000, limit: int = 200000) -> l
     return out
 
 
-def snyk_findings(paths: list[pathlib.Path]) -> list[dict]:
-    """Latest state per Snyk issue from the collector JSONL (current + rotated generation)."""
-    latest: dict[str, dict] = {}
-    for path in paths:
-        if not path.is_file():
-            continue
-        with path.open("r", encoding="utf-8", errors="replace") as stream:
-            for line in stream:
-                try:
-                    event = json.loads(line)
-                except json.JSONDecodeError:
-                    continue
-                if (event.get("qapaq") or {}).get("vendor") != "snyk" or (event.get("qapaq") or {}).get("event_type") == "canary":
-                    continue
-                issue = (event.get("snyk") or {}).get("issue") or {}
-                if not issue.get("id"):
-                    continue
-                previous = latest.get(issue["id"])
-                if previous is None or str(issue.get("updated_at", "")) >= str(previous["issue"].get("updated_at", "")):
-                    latest[issue["id"]] = {"issue": issue, "project": (event.get("snyk") or {}).get("project") or {},
-                                           "inline": ((event.get("qapaq") or {}).get("vuln") or {}).get("priority")}
-    out = []
-    for issue_id, item in latest.items():
-        issue = item["issue"]
-        if issue.get("status") != "open" or issue.get("ignored") == "true":
-            continue
-        out.append({
-            "kind": "snyk",
-            "id": issue_id,
-            "asset": str(item["project"].get("name") or ""),
-            "cves": vp.extract_cves(issue.get("problems") or []),
-            "severity": str(issue.get("severity") or ""),
-            "package": str((issue.get("package") or {}).get("name") or ""),
-            "package_version": str((issue.get("package") or {}).get("version") or ""),
-            "fixable": {"true": True, "false": False}.get(issue.get("fixable")),
-            "mature": str(issue.get("exploit_maturity") or "").lower() == "mature",
-            "title": str(issue.get("title") or "")[:300],
-            "inline_priority": item["inline"],
-        })
-    return out
-
-
 def evaluate(findings: list[dict], intel: vp.Intel) -> list[dict]:
     for finding in findings:
-        exposed = (vp.agent_exposed(finding["asset"], intel) if finding["kind"] == "wazuh-vd"
-                   else vp.project_exposed(finding["asset"], intel))
+        exposed = vp.agent_exposed(finding["asset"], intel)
         finding["vuln"] = vp.prioritize(finding["cves"], finding["severity"], intel, exposed=exposed,
                                         fixable=finding["fixable"], exploit_mature=finding["mature"])
         prio = finding["vuln"]["priority"]
-        if finding["kind"] == "snyk":
-            finding["level_before"] = vp.snyk_level_before(finding["severity"], finding["mature"], exposed)
-            finding["level_after"] = vp.snyk_level_after(finding["severity"], finding["mature"], prio, exposed)
-        else:
-            finding["level_before"] = vp.vd_level_before(finding["severity"])
-            finding["level_after"] = vp.vd_level_after(finding["severity"], prio, exposed)
+        finding["level_before"] = vp.vd_level_before(finding["severity"])
+        finding["level_after"] = vp.vd_level_after(finding["severity"], prio, exposed)
     return findings
 
 
@@ -282,7 +204,7 @@ def summarize(findings: list[dict]) -> dict:
         return "critical" if level >= 12 else ("high" if level >= 10 else ("medium" if level >= 7 else "low"))
 
     report = {}
-    for kind in sorted({f["kind"] for f in findings} | {"snyk", "wazuh-vd"}):
+    for kind in sorted({f["kind"] for f in findings} | {"wazuh-vd"}):
         items = [f for f in findings if f["kind"] == kind]
         before = Counter(bucket(f["level_before"]) for f in items)
         after = Counter(bucket(f["level_after"]) for f in items)
@@ -307,7 +229,7 @@ def summarize(findings: list[dict]) -> dict:
 def finding_event(finding: dict, now: datetime, previous: str | None, intel: vp.Intel) -> dict:
     vuln = dict(finding["vuln"])
     vuln.update({
-        "asset": finding["asset"], "asset_type": "agent" if finding["kind"] == "wazuh-vd" else "snyk_project",
+        "asset": finding["asset"], "asset_type": "agent",
         "finding_id": finding["id"][:300], "severity": finding["severity"], "package": finding["package"][:200],
         "package_version": finding["package_version"][:100], "title": finding["title"][:300],
         "previous_priority": previous or "none", "epss_model": intel.epss_model, "epss_date": intel.epss_date,
@@ -320,14 +242,14 @@ def finding_event(finding: dict, now: datetime, previous: str | None, intel: vp.
 
 
 def changed_events(findings: list[dict], state: dict, now: datetime, intel: vp.Intel, max_events: int = 500) -> tuple[list[dict], dict]:
-    """P1/P2 findings whose priority differs from the last one QAPAQ saw (inline or previous run)."""
+    """P1/P2 findings whose priority differs from the last one QAPAQ saw (previous run)."""
     known = dict(state.get("priorities") or {})
     events, current = [], {}
     for finding in findings:
         key = f"{finding['kind']}|{finding['id']}"
         prio = finding["vuln"]["priority"]
         current[key] = prio
-        previous = known.get(key) or finding.get("inline_priority")
+        previous = known.get(key)
         if prio in ("P1", "P2") and prio != previous and len(events) < max_events:
             events.append(finding_event(finding, now, previous, intel))
     new_state = dict(state)
@@ -340,7 +262,7 @@ def summary_event(report: dict, now: datetime, intel: vp.Intel) -> dict:
             "after_high_or_critical": report["total"]["after_high_or_critical"],
             "reduction_pct": report["total"]["reduction_pct"], "kev_catalog": intel.kev_version,
             "epss_model": intel.epss_model, "epss_date": intel.epss_date}
-    for kind in ("snyk", "wazuh-vd"):
+    for kind in ("wazuh-vd",):
         r = report.get(kind) or {}
         tag = kind.replace("-", "_")
         flat[f"{tag}_findings"] = r.get("findings", 0)
@@ -403,8 +325,6 @@ def sync_lists(config: dict, lists: dict[str, str], state: dict) -> tuple[list[s
 def gather(config: dict, intel: vp.Intel, indexer=None) -> tuple[list[dict], list[str]]:
     errors = []
     findings = []
-    out_dir = pathlib.Path(config.get("snyk_jsonl", "/var/ossec/logs/qapaq-collectors/snyk-issues.jsonl"))
-    findings.extend(snyk_findings([out_dir.with_name(out_dir.name + ".1"), out_dir]))
     if config.get("wazuh_vd", True):
         try:
             findings.extend(wazuh_findings(indexer or Indexer(config.get("indexer") or {})))
@@ -413,7 +333,7 @@ def gather(config: dict, intel: vp.Intel, indexer=None) -> tuple[list[dict], lis
     return evaluate(findings, intel), errors
 
 
-def cmd_run(config: dict, now: datetime, indexer=None, getter=https_get, list_reader=None, do_sync: bool = True) -> dict:
+def cmd_run(config: dict, now: datetime, indexer=None, getter=https_get, do_sync: bool = True) -> dict:
     state_path = pathlib.Path(config["state_file"])
     state = read_state(state_path)
     result = {}
@@ -421,7 +341,7 @@ def cmd_run(config: dict, now: datetime, indexer=None, getter=https_get, list_re
         result["refresh"] = refresh_feeds(config, now, getter)
     except ProviderError as error:
         result["refresh"] = {"refreshed": False, "error": str(error)}
-    write_policy_and_exposure(config, now, list_reader)
+    write_policy_and_exposure(config, now)
     intel = vp.load_intel(config["cache_dir"], now=now)
     findings, errors = gather(config, intel, indexer)
     report = summarize(findings)

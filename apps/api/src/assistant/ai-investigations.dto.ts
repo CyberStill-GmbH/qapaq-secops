@@ -30,6 +30,20 @@ import type { Alert } from '@qapaq/soc';
 
 import type { AnalystBacklog, AnalystHostStatus } from '../runtime/analyst-host.js';
 
+/**
+ * Texto para la consola del SOC: enmascara correos (personas) pero deja las IPs completas. El
+ * analista necesita la IP exacta para investigar y bloquear (decisión del dueño, 2026-11-18); los
+ * avisos a Teams y correo siguen enmascarando con `maskText`.
+ */
+const EMAIL_IN_TEXT = /([A-Za-z0-9._%+-]+)@([A-Za-z0-9.-]+\.[A-Za-z]{2,})/gu;
+export function consoleText(text: string): string {
+  return text.replace(
+    EMAIL_IN_TEXT,
+    (_all, local: string, domain: string) =>
+      `${local.length <= 2 ? `${local[0] ?? ''}***` : `${local.slice(0, 2)}***`}@${domain}`,
+  );
+}
+
 const UUID_LIKE = /^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/iu;
 
 /** Identificador de persona enmascarado para la consola; servicios y sistema se muestran tal cual. */
@@ -85,7 +99,9 @@ export interface RunAlertView {
 }
 
 /** Alerta única de la investigación (la que se revisa); `null` si no hay una sola. */
-export function primaryAlertIdOf(job: Pick<InvestigationJob, 'subject' | 'alertIds'>): string | null {
+export function primaryAlertIdOf(
+  job: Pick<InvestigationJob, 'subject' | 'alertIds'>,
+): string | null {
   if (job.subject.kind === 'alert' && job.subject.id) return job.subject.id;
   return job.alertIds.length === 1 ? job.alertIds[0]! : null;
 }
@@ -113,7 +129,8 @@ export function runAlertView(
 
 function estimatedCost(invocations: readonly InvestigationInvocation[]): number {
   return invocations.reduce(
-    (sum, row) => sum + (row.state === 'settled' && row.estimatedMicroUsd !== null ? row.estimatedMicroUsd : 0),
+    (sum, row) =>
+      sum + (row.state === 'settled' && row.estimatedMicroUsd !== null ? row.estimatedMicroUsd : 0),
     0,
   );
 }
@@ -127,7 +144,7 @@ export function runSummaryView(job: InvestigationJob, extras: RunExtras) {
     trigger: job.trigger,
     source: job.source,
     initiatedBy: maskActorRef(job.initiatedBy),
-    subject: { kind: job.subject.kind, id: job.subject.id, title: maskText(job.subject.title) },
+    subject: { kind: job.subject.kind, id: job.subject.id, title: consoleText(job.subject.title) },
     alertCount: job.alertIds.length,
     inference: job.inference,
     verdict: job.result?.verdict ?? null,
@@ -198,14 +215,36 @@ export function runDetailView(
           truncated: evidence.truncated || evidence.packTruncated,
           alertsScanned: evidence.alertCount + evidence.relatedAlertCount,
           eventsScanned: evidence.eventCount,
-          // La lista de fuentes no se persiste; el conteo de las no sanas va en los vacíos.
-          sources: [],
+          // Estado por fuente al leer; los expedientes anteriores no lo guardaron (lista vacía).
+          sources: (evidence.sources ?? []).map((source) => ({
+            id: source.id,
+            label: source.label,
+            state: source.state,
+            fresh: source.fresh,
+            verdict: source.verdict ?? null,
+            reasons: source.reasons ?? [],
+          })),
           gaps: [
             ...(evidence.unhealthySourceCount > 0
               ? [`${evidence.unhealthySourceCount} fuente(s) sin datos frescos o con falla al leer`]
               : []),
             ...evidence.gaps,
           ],
+          // Reputación de IP (AbuseIPDB): solo referencia opaca y atributos del proveedor.
+          ipReputation: (evidence.ipReputation ?? []).map((entry) => ({
+            entityRef: entry.entityRef,
+            provider: entry.provider,
+            abuseConfidenceScore: entry.abuseConfidenceScore,
+            totalReports: entry.totalReports,
+            distinctUsers: entry.distinctUsers,
+            lastReportedAt: entry.lastReportedAt,
+            countryCode: entry.countryCode,
+            usageType: entry.usageType,
+            isp: entry.isp,
+            isTor: entry.isTor,
+            isWhitelisted: entry.isWhitelisted,
+            checkedAt: entry.checkedAt,
+          })),
         }
       : null,
     result: result
@@ -225,7 +264,7 @@ export function runDetailView(
           citations: result.citations.map((citation) => ({
             kind: citation.kind,
             id: citation.id,
-            label: maskText(citation.label),
+            label: consoleText(citation.label),
           })),
           verified: result.verified,
           deterministic: { reasons: result.deterministic.reasons },
@@ -267,20 +306,29 @@ export function budgetView(input: {
   readonly settings: AnalystSettings;
   readonly deploymentEnabled: boolean;
   readonly limitMicroUsd: number | null;
+  readonly estimatedRunMicroUsd: number;
   readonly rateCardVersion: string;
 }) {
   const { snapshot, settings } = input;
   const runs = snapshot.runsToday;
+  const usedMicroUsd =
+    snapshot.reservedMicroUsd + snapshot.unknownMicroUsd + snapshot.settledMicroUsd;
+  const budgetOverrideRequired =
+    input.limitMicroUsd !== null && usedMicroUsd + input.estimatedRunMicroUsd > input.limitMicroUsd;
   return {
     enabled: input.deploymentEnabled && settings.enabled,
     mode: settings.mode,
     inferenceEnabled: input.deploymentEnabled && input.limitMicroUsd !== null,
+    overBudgetEnabled: settings.budget.overBudgetEnabled,
     day: {
       date: snapshot.day,
       limitMicroUsd: input.limitMicroUsd,
       reservedMicroUsd: snapshot.reservedMicroUsd + snapshot.unknownMicroUsd,
       settledMicroUsd: snapshot.settledMicroUsd,
       unknownInvocations: snapshot.unknownCount,
+      usedMicroUsd,
+      estimatedRunMicroUsd: input.estimatedRunMicroUsd,
+      budgetOverrideRequired,
     },
     tokens: snapshot.tokens,
     runs: {
@@ -308,7 +356,11 @@ export function digestView(digest: OperationsDigest) {
 }
 
 export function reportView(report: RunReport, generatedAt: Date) {
-  return { filename: report.filename, markdown: report.markdown, generatedAt: generatedAt.toISOString() };
+  return {
+    filename: report.filename,
+    markdown: report.markdown,
+    generatedAt: generatedAt.toISOString(),
+  };
 }
 
 // ── Panel de actividad (`GET /activity`) ───────────────────────────────────────────────────
@@ -367,18 +419,24 @@ export interface ActivityFeedItem {
   readonly ref?: { readonly kind: string; readonly id: string } | null;
 }
 
-const FEED_RANK: Readonly<Record<FeedKind, number>> = { run_finished: 0, action: 1, run_started: 2 };
+const FEED_RANK: Readonly<Record<FeedKind, number>> = {
+  run_finished: 0,
+  action: 1,
+  run_started: 2,
+};
 const actionOrder = (item: ActivityFeedItem): number =>
   item.actionKind ? (ACTION_KINDS as readonly string[]).indexOf(item.actionKind) : -1;
 
 /** Feed: inicios, cierres y acciones (no `planned`) desde `since`, más reciente primero. */
-export function activityFeed(input: Pick<ActivityInput, 'actions' | 'escalations' | 'jobs' | 'since'>) {
+export function activityFeed(
+  input: Pick<ActivityInput, 'actions' | 'escalations' | 'jobs' | 'since'>,
+) {
   const since = input.since.getTime();
   const entries: { readonly time: number; readonly item: ActivityFeedItem }[] = [];
   const base = (job: InvestigationJob) => ({
     jobId: job.id,
     priority: job.priority,
-    subjectTitle: maskText(job.subject.title).slice(0, 300),
+    subjectTitle: consoleText(job.subject.title).slice(0, 300),
   });
   for (const job of input.jobs.values()) {
     if (job.startedAt && job.startedAt.getTime() >= since) {
@@ -387,7 +445,12 @@ export function activityFeed(input: Pick<ActivityInput, 'actions' | 'escalations
         item: { at: job.startedAt.toISOString(), ...base(job), kind: 'run_started' },
       });
     }
-    if (job.finishedAt && job.finishedAt.getTime() >= since && job.status !== 'queued' && job.status !== 'running') {
+    if (
+      job.finishedAt &&
+      job.finishedAt.getTime() >= since &&
+      job.status !== 'queued' &&
+      job.status !== 'running'
+    ) {
       entries.push({
         time: job.finishedAt.getTime(),
         item: {
@@ -438,8 +501,11 @@ export function activityFeed(input: Pick<ActivityInput, 'actions' | 'escalations
 export function activityView(input: ActivityInput) {
   const { counts, status, today } = input;
   const inToday = (at: Date) => at >= today.from && at < today.to;
-  const executed = input.actions.filter((action) => action.state === 'executed' && inToday(action.at));
-  const ofKind = (kind: InvestigationAction['kind']) => executed.filter((action) => action.kind === kind);
+  const executed = input.actions.filter(
+    (action) => action.state === 'executed' && inToday(action.at),
+  );
+  const ofKind = (kind: InvestigationAction['kind']) =>
+    executed.filter((action) => action.kind === kind);
   const reviews = ofKind('request_review');
   const escalations = input.escalations.filter((row) => inToday(row.at));
   const settled = counts.settledMicroUsd;

@@ -23,10 +23,12 @@ import { randomUUID } from 'node:crypto';
 
 import {
   buildDigest,
+  ADMIN_OVER_BUDGET_ALLOWANCE_MICRO_USD,
   DEFAULT_ANALYST_SETTINGS,
   fingerprintOf,
   InvestigationRunner,
   POLICY_VERSION,
+  worstCaseMicroUsd,
   utcDayStart,
   type AnalystSettings,
   type AnalystSettingsStore,
@@ -147,7 +149,10 @@ export const ANALYST_BACKLOG_LIMITS = Object.freeze({
 const INCIDENT_SWEEP_STATUSES = ['open', 'contained', 'eradicated', 'resolved'] as const;
 
 /** Ajustes efectivos para el runner: el techo diario nunca supera el del despliegue. */
-export function clampSettings(settings: AnalystSettings, deploymentCeiling: number | null): AnalystSettings {
+export function clampSettings(
+  settings: AnalystSettings,
+  deploymentCeiling: number | null,
+): AnalystSettings {
   const ceiling = settings.budget.dailyCeilingMicroUsd;
   const effective =
     deploymentCeiling === null || ceiling === null ? null : Math.min(ceiling, deploymentCeiling);
@@ -164,7 +169,9 @@ class ClampedSettingsStore implements AnalystSettingsStore {
 
   public async get(tenantId: string): Promise<StoredAnalystSettings | undefined> {
     const stored = await this.inner.get(tenantId);
-    return stored ? { ...stored, settings: clampSettings(stored.settings, this.ceiling) } : undefined;
+    return stored
+      ? { ...stored, settings: clampSettings(stored.settings, this.ceiling) }
+      : undefined;
   }
 
   public put(
@@ -209,7 +216,8 @@ export class AnalystHost {
   private inFlight = 0;
   /** Fallo vigente por componente; el orden de inserción da el más reciente. */
   private readonly failures = new Map<'worker' | 'sweep' | 'digest', string>();
-  private backlogCache: { readonly at: number; readonly value: Promise<AnalystBacklog> } | undefined;
+  private backlogCache:
+    { readonly at: number; readonly value: Promise<AnalystBacklog> } | undefined;
 
   public constructor(private readonly options: AnalystHostOptions) {
     this.store = options.store;
@@ -235,7 +243,9 @@ export class AnalystHost {
             jobId: event.jobId,
             stage: event.stage,
             kind: event.kind,
-            ...(typeof event.detail['status'] === 'string' ? { status: event.detail['status'] } : {}),
+            ...(typeof event.detail['status'] === 'string'
+              ? { status: event.detail['status'] }
+              : {}),
             ...(typeof event.detail['code'] === 'string' ? { code: event.detail['code'] } : {}),
           });
         }
@@ -312,8 +322,33 @@ export class AnalystHost {
   /** Techo diario efectivo (ajustes recortados al despliegue); `null` = sin inferencia. */
   public effectiveCeiling(settings: AnalystSettings): number | null {
     if (!settings.enabled) return null;
-    return clampSettings(settings, this.options.config.dailyCeilingMicroUsd).budget
+    const standard = clampSettings(settings, this.options.config.dailyCeilingMicroUsd).budget
       .dailyCeilingMicroUsd;
+    return standard === null || !settings.budget.overBudgetEnabled
+      ? standard
+      : standard + ADMIN_OVER_BUDGET_ALLOWANCE_MICRO_USD;
+  }
+
+  /** Peor caso por una sola invocación, limitado por los topes del despliegue y los ajustes. */
+  public estimatedRunCostMicroUsd(settings: AnalystSettings): number {
+    const outputTokens = Math.min(
+      ANALYST_RUNNER_LIMITS.maxOutputTokens,
+      settings.budget.maxOutputTokens,
+    );
+    return Math.max(
+      worstCaseMicroUsd(
+        ANALYST_RUNNER_LIMITS.maxInputTokens,
+        outputTokens,
+        'economy',
+        this.options.config.rateCard,
+      ),
+      worstCaseMicroUsd(
+        ANALYST_RUNNER_LIMITS.maxInputTokens,
+        outputTokens,
+        'advanced',
+        this.options.config.rateCard,
+      ),
+    );
   }
 
   /** Encola (idempotente) una investigación para una alerta del tenant. */
@@ -322,6 +357,8 @@ export class AnalystHost {
     input: {
       readonly source: InvestigationSource;
       readonly initiatedBy?: string;
+      /** Excepción de presupuesto aprobada por una persona administradora. */
+      readonly allowBudgetOverrun?: boolean;
       /** Clave propia (p. ej. `incident:<id>` del barrido de incidentes). */
       readonly idempotencyKey?: string;
     },
@@ -344,7 +381,11 @@ export class AnalystHost {
       // misma alerta sin cambios reutiliza el trabajo).
       idempotencyKey:
         input.idempotencyKey ??
-        (manual ? `manual:${alert.id}:${alert.revision}` : `alert:${alert.id}:${POLICY_VERSION}`),
+        (manual
+          ? input.allowBudgetOverrun === true
+            ? `manual:budget-override:${alert.id}:${alert.revision}`
+            : `manual:${alert.id}:${alert.revision}`
+          : `alert:${alert.id}:${POLICY_VERSION}`),
       fingerprint: fingerprintOf(
         alert.tenantId,
         [alert.id],
@@ -408,24 +449,28 @@ export class AnalystHost {
       alert.relatedAlertIds.length > 0 &&
       alert.relatedAlertIds.length <= EVIDENCE_LIMITS.maxRelatedAlerts;
     // Within a priority, enqueue the Go case first. Its evidence reader includes the members.
-    const pending = eligible.sort((left, right) =>
-      PRIORITY_ORDER.indexOf(left.priority) - PRIORITY_ORDER.indexOf(right.priority) ||
-      Number(group(right)) - Number(group(left)) ||
-      left.createdAt.getTime() - right.createdAt.getTime(),
+    const pending = eligible.sort(
+      (left, right) =>
+        PRIORITY_ORDER.indexOf(left.priority) - PRIORITY_ORDER.indexOf(right.priority) ||
+        Number(group(right)) - Number(group(left)) ||
+        left.createdAt.getTime() - right.createdAt.getTime(),
     );
     const covered = new Map<string, InvestigationJob>();
     for (const alert of pending) {
-        if (this.abort.signal.aborted) return created;
-        const parent = covered.get(alert.id);
-        // New evidence or a P1 always gets its own immediate path. Never suppress source alerts.
-        if (parent && alert.priority !== 'P1' && alert.updatedAt <= parent.createdAt) continue;
-        if (this.known.has(alert.id) && !group(alert)) continue;
-        const result = await this.enqueueAlert(alert, { source: 'backlog' });
-        if (group(alert) && ['queued', 'running', 'completed', 'requires_review'].includes(result.job.status)) {
-          for (const memberId of alert.relatedAlertIds) covered.set(memberId, result.job);
-        }
-        if (result.created) created += 1;
-        if (created >= ANALYST_HOST_DEFAULTS.sweepBatch) return created;
+      if (this.abort.signal.aborted) return created;
+      const parent = covered.get(alert.id);
+      // New evidence or a P1 always gets its own immediate path. Never suppress source alerts.
+      if (parent && alert.priority !== 'P1' && alert.updatedAt <= parent.createdAt) continue;
+      if (this.known.has(alert.id) && !group(alert)) continue;
+      const result = await this.enqueueAlert(alert, { source: 'backlog' });
+      if (
+        group(alert) &&
+        ['queued', 'running', 'completed', 'requires_review'].includes(result.job.status)
+      ) {
+        for (const memberId of alert.relatedAlertIds) covered.set(memberId, result.job);
+      }
+      if (result.created) created += 1;
+      if (created >= ANALYST_HOST_DEFAULTS.sweepBatch) return created;
     }
     if (created > 0) this.log('analyst.sweep.completed', { created });
     return created;
@@ -445,7 +490,12 @@ export class AnalystHost {
     if (!soc.listIncidents || !soc.listIncidentAlerts || !soc.listIncidentNotes) return 0;
     const { settings } = await this.currentSettings();
     if (!settings.enabled) return 0;
-    const severityRank: Readonly<Record<string, number>> = { critical: 0, high: 1, medium: 2, low: 3 };
+    const severityRank: Readonly<Record<string, number>> = {
+      critical: 0,
+      high: 1,
+      medium: 2,
+      low: 3,
+    };
     const page = await soc.listIncidents({
       tenantId: this.options.tenantId,
       statuses: [...INCIDENT_SWEEP_STATUSES],
@@ -618,7 +668,10 @@ export class AnalystHost {
   }
 
   private async alertsWithoutCaseFile(): Promise<number | null> {
-    const page = await this.options.soc.listAlerts({ tenantId: this.options.tenantId, status: 'open' });
+    const page = await this.options.soc.listAlerts({
+      tenantId: this.options.tenantId,
+      status: 'open',
+    });
     const items = page.items.filter((alert) => alert.tenantId === this.options.tenantId);
     if (items.length < page.total || items.length > ANALYST_BACKLOG_LIMITS.maxAlerts) return null;
     if (items.length === 0) return 0;

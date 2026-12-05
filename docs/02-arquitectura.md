@@ -20,9 +20,8 @@ flowchart LR
   subgraph Fuentes
     AG[Agentes Wazuh<br/>endpoints y servidores]
     M365[Microsoft 365<br/>módulo office365]
-    BD[Bitdefender GravityZone]
-    SN[Snyk]
-    CF[Cloudflare]
+    SO[Sophos Central]
+    CA[Cato Networks]
     CT[CloudTrail<br/>trail de la cuenta]
   end
   subgraph AWS["AWS 061098277310 · us-east-1"]
@@ -34,7 +33,7 @@ flowchart LR
     subgraph EC2["EC2 r7i.xlarge · Ubuntu 24.04 · EBS gp3 cifrado (KMS)"]
       EDGE[edge nginx<br/>auth_request]
       AWSR[aws-events<br/>receptor SNS]
-      COL[Collectors systemd<br/>Bitdefender · Snyk · Cloudflare]
+      COL[Collectors systemd<br/>Sophos · Cato]
       MGR[Wazuh manager<br/>reglas QAPAQ]
       IDX[(Wazuh indexer<br/>wazuh-alerts-*)]
       DSB[Wazuh dashboard<br/>qapaq_ops + qapaq_i18n]
@@ -50,7 +49,7 @@ flowchart LR
   U((Analista)) -->|HTTPS| R53 --> ALB --> EDGE
   AG -->|TCP 1514/1515| MGR
   M365 -->|Audit.* activo; revisar frescura| MGR
-  BD & SN & CF --> COL -->|JSONL| MGR
+  SO & CA --> COL -->|JSONL| MGR
   CT --> EB --> SNS -->|HTTPS /hooks/aws-sns| ALB
   CT --> S3
   EDGE -->|/hooks/aws-sns| AWSR -->|JSONL| MGR
@@ -145,8 +144,8 @@ CloudWatch Logs del trail, el módulo AWS de Wazuh y Bedrock. Consecuencias y mi
 
 Si un administrador de la cuenta crea los roles y concede `iam:PassRole` acotado a `qapaq-*`, el
 destino es el diseño serverless de [`infra/aws-serverless`](../infra/aws-serverless/README.md):
-CloudFront + WAF, Cognito federado con Entra, API Gateway HTTP + Lambda, Step Functions para QAPAQ
-Respond, SQS/EventBridge y Aurora Serverless v2, con Wazuh como único nodo con servidor. Ese
+CloudFront + WAF, Cognito federado con Entra, API Gateway HTTP + Lambda, Step Functions para Ankay
+, SQS/EventBridge y Aurora Serverless v2, con Wazuh como único nodo con servidor. Ese
 Terraform pasó `fmt`/`validate` pero **no tiene plan ni apply**. Documentos de ese diseño:
 [cloud/aws/architecture.md](cloud/aws/architecture.md), [09](09-plan-de-lanzamiento.md),
 [11](11-cache-y-colas.md), [12](12-backend-en-el-siem.md) y [13](13-ankay-qapaq.md) §2–4.

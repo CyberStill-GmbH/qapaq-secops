@@ -14,6 +14,7 @@ import {
 } from '../../common';
 import { getAiDigest, isAnalystUnavailable } from '../api/ai_investigations';
 import { digestFilename, printAnalystReport } from './ai_analyst_download';
+import { ANALYST_UNAVAILABLE_TITLE } from './ai_analyst_model';
 import { AiTile } from './ai_analyst_parts';
 import { useConsole } from './console_context';
 import { ErrorCallout, Mono, PriorityMark } from './primitives';
@@ -40,7 +41,10 @@ export function AiDigestView({
   onDownload?: () => void;
 }) {
   const hasText = digest.markdown.trim().length > 0;
-  const priorityMax = Math.max(0, ...PRIORITIES.map((priority) => digest.byPriority[priority] ?? 0));
+  const priorityMax = Math.max(
+    0,
+    ...PRIORITIES.map((priority) => digest.byPriority[priority] ?? 0),
+  );
   return (
     <section className="qapaqAiDigest" aria-label="Resumen del periodo">
       <div className="qapaqAiDigest__head">
@@ -67,7 +71,7 @@ export function AiDigestView({
         <AiTile
           label="Costo del periodo"
           value={formatMicroUsd(digest.estimatedMicroUsd)}
-          hint="facturación no conectada"
+          hint="Costo aproximado; puede diferir de la factura."
         />
       </div>
       <div className="qapaqSplit">
@@ -153,7 +157,9 @@ export function AiReportsTab() {
       <section className="qapaqPanel" aria-labelledby="qapaqAiReportsTitle">
         <div className="qapaqPanel__header">
           <h2 id="qapaqAiReportsTitle">Resumen de un periodo</h2>
-          <span className="qapaqPanel__meta">Totales del analista para compartir con el equipo</span>
+          <span className="qapaqPanel__meta">
+            Totales del analista para compartir con el equipo
+          </span>
         </div>
         <div className="qapaqAiReports__presets" role="group" aria-label="Periodos rápidos">
           {PRESETS.map((item) => (
@@ -162,6 +168,9 @@ export function AiReportsTab() {
               type="button"
               className="qapaqAiChip"
               disabled={busy}
+              aria-pressed={
+                from === localDay(new Date(), -item.days) && to === localDay(new Date())
+              }
               onClick={() => preset(item.days)}
             >
               {item.label}
@@ -210,16 +219,22 @@ export function AiReportsTab() {
       </section>
       {error != null &&
         (isAnalystUnavailable(error) ? (
-          <EuiCallOut
-            size="s"
-            color="warning"
-            iconType="offline"
-            title="Los informes del analista no están publicados en este entorno"
-          />
+          <EuiCallOut size="s" color="warning" iconType="offline" title={ANALYST_UNAVAILABLE_TITLE}>
+            <p>
+              Sin el Analista IA no hay informes que generar. Pídele a quien administra la
+              plataforma que lo active.
+            </p>
+          </EuiCallOut>
         ) : (
           <ErrorCallout error={error} onRetry={() => void load()} />
         ))}
       {busy && !digest && <EuiLoadingContent lines={4} />}
+      {digest && loaded && (loaded.from !== from || loaded.to !== to) && (
+        <p className="qapaqAi__note" role="status">
+          Cambiaste el periodo: el resumen de abajo sigue siendo del {loaded.from} al {loaded.to}.
+          Pulsa «Generar resumen» para actualizarlo.
+        </p>
+      )}
       {digest && loaded && (
         <AiDigestView
           digest={digest}

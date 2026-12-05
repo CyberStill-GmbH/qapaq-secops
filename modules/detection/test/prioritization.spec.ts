@@ -254,7 +254,7 @@ describe('C-16 · priorización', () => {
     });
 
     it('publica la versión del ruleset que introduce el contexto del SIEM', () => {
-      expect(prioritize(securityEvent(), EMPTY_CONTEXT).rulesetVersion).toBe('1.2.0');
+      expect(prioritize(securityEvent(), EMPTY_CONTEXT).rulesetVersion).toBe('1.3.0');
     });
   });
 

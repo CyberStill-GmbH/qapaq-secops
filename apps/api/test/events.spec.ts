@@ -205,4 +205,53 @@ describe('GET /api/events', () => {
       reader.read({ from: new Date(0), to: new Date(1), filters: {}, pageSize: 1 }),
     ).rejects.toBeInstanceOf(SecurityEventProviderError);
   });
+
+  it('resumen por IP: exige sesión y el lector agrega en el Indexer solo si el proveedor sabe', async () => {
+    const response = await application.getHttpAdapter().getInstance().inject({
+      method: 'GET',
+      url: '/api/events/ip-summary?ip=203.0.113.24',
+      remoteAddress: OFFICE_IP,
+    });
+    expect(response.statusCode).toBe(401);
+
+    const { createEventsReader } = await import('../src/runtime/events-reader.js');
+    const unused = async () => {
+      throw new Error('no usado');
+    };
+    const base = { capabilities: unused, health: unused, readPage: unused };
+    const options = {
+      sourceId: 'wazuh-indexer',
+      dataset: 'wazuh-alerts',
+      toEvent: (record: Parameters<typeof wazuhRecordToEvent>[0]) =>
+        wazuhRecordToEvent(record, 'tenant-x', 'wazuh-indexer'),
+    };
+    expect(createEventsReader({ ...options, provider: base }).summarizeIp).toBeUndefined();
+
+    const queries: unknown[] = [];
+    const reader = createEventsReader({
+      ...options,
+      provider: {
+        ...base,
+        readIpActivity: async (query) => {
+          queries.push(query);
+          return { total: 3 } as never;
+        },
+      },
+    });
+    const summary = await reader.summarizeIp!(
+      '203.0.113.24',
+      new Date('2026-10-12T00:00:00.000Z'),
+      new Date('2026-10-12T18:00:00.000Z'),
+    );
+    expect(summary).toEqual({ total: 3 });
+    expect(queries).toEqual([
+      {
+        sourceId: 'wazuh-indexer',
+        dataset: 'wazuh-alerts',
+        ip: '203.0.113.24',
+        from: '2026-10-12T00:00:00.000Z',
+        to: '2026-10-12T18:00:00.000Z',
+      },
+    ]);
+  });
 });

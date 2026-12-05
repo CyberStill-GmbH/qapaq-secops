@@ -3,7 +3,7 @@
   Seguimiento de sesiones SSH por cuenta. Complementa (no repite) a 101750 (éxito tras fuerza bruta) y a
   101761-101763 (SSH desde IP no administrativa, noise-tuning). La IP y la geolocalización de cada sesión
   las ponen 5715 y el pipeline del indexer (GeoLocation.*); las listas de reputación están en
-  detections/network/threat-intel y la correlación con Cloudflare/edge en detections/network/cross-source-correlation.
+  detections/network/threat-intel y la correlación edge/SSH en detections/network/cross-source-correlation.
   El archivo carga después de qapaq_soc_linux_noise_tuning.xml y qapaq_soc_linux_ssh_bruteforce_success.xml:
   sus reglas hijas de 5715 tienen prioridad.
   Se instala como qapaq_soc_linux_ssh_session_tracking.xml.

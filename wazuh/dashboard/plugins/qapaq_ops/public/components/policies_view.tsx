@@ -12,7 +12,8 @@ import {
 } from '../../common';
 import { fetchOverview } from '../api/overview';
 import { formatNumber } from './overview_parts';
-import { useAsync } from './primitives';
+import { QapaqPage } from './console_context';
+import { ErrorCallout, useAsync } from './primitives';
 
 /**
  * «Políticas»: resumen de lo aplicado como código (docs/16-politicas.md). Los conteos de agentes
@@ -23,88 +24,101 @@ export function PoliciesView({ basePath }: { basePath: string }) {
   const agents = overview.data?.agents ?? null;
   const counted = overview.data?.monitoringAccess === 'ok';
   return (
-    <main className="qapaqPage qapaqOverview">
-      <header className="qapaqHero">
-        <div className="qapaqHero__text">
-          <span className="qapaqHero__eyebrow">QAPAQ SecOps</span>
-          <h1>Políticas</h1>
-          <p>
-            Políticas de seguridad aplicadas como código: grupos de agentes, manager y retención. Se
-            reaplican con <code>infra/wazuh/policies/apply-policies.sh</code>.
-          </p>
-        </div>
-        <div className="qapaqHero__actions">
-          <EuiButtonEmpty size="s" href={`${basePath}/app/qapaq-integrations`}>
-            Ver integraciones
-          </EuiButtonEmpty>
-        </div>
-      </header>
-
-      <section className="qapaqPanel" aria-labelledby="qapaq-policy-manager">
-        <div className="qapaqPanel__header">
-          <h2 id="qapaq-policy-manager">Manager y detección</h2>
-        </div>
-        <FactGrid facts={MANAGER_POLICIES} />
-      </section>
-
-      <section className="qapaqPanel" aria-labelledby="qapaq-policy-groups">
-        <div className="qapaqPanel__header">
-          <h2 id="qapaq-policy-groups">Grupos de agentes</h2>
-          <span className="qapaqPanel__meta">
-            {agents?.measuredAt
-              ? 'Agentes según el último muestreo'
-              : 'FIM · SCA · inventario · logs'}
-          </span>
-        </div>
-        {overview.loading && !overview.data ? (
-          <EuiLoadingContent lines={4} />
-        ) : (
-          <div className="qapaqTableScroll">
-            <table className="qapaqPolicyTable">
-              <thead>
-                <tr>
-                  <th scope="col">Grupo</th>
-                  <th scope="col">Agentes</th>
-                  <th scope="col">Integridad (FIM)</th>
-                  <th scope="col">SCA</th>
-                  <th scope="col">Inventario y vulnerabilidades</th>
-                  <th scope="col">Logs</th>
-                </tr>
-              </thead>
-              <tbody>
-                {AGENT_GROUP_POLICIES.map((group) => (
-                  <tr key={group.name}>
-                    <th scope="row">
-                      <code>{group.name}</code>
-                    </th>
-                    <td className="qapaqTabular">
-                      {counted ? formatNumber(agents?.groups[group.name] ?? 0) : '—'}
-                    </td>
-                    <td>{group.fim}</td>
-                    <td>{group.sca}</td>
-                    <td>{group.inventory}</td>
-                    <td>{group.logs}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+    <QapaqPage
+      title="Políticas"
+      description="Reglas de seguridad aplicadas a los agentes, al servidor Wazuh y a la retención de datos."
+      actions={
+        <EuiButtonEmpty size="s" href={`${basePath}/app/qapaq-integrations`}>
+          Ver integraciones
+        </EuiButtonEmpty>
+      }
+    >
+      <div className="qapaqOverview" lang="es-PE" translate="no">
+        {overview.error != null && (
+          <ErrorCallout error={overview.error} onRetry={overview.reload} />
+        )}
+        <section className="qapaqPanel" aria-labelledby="qapaq-policy-manager">
+          <div className="qapaqPanel__header">
+            <h2 id="qapaq-policy-manager">Servidor Wazuh y detección</h2>
           </div>
-        )}
-        {!counted && overview.data && (
-          <p className="qapaqPanel__empty">
-            Tu rol no puede leer wazuh-monitoring-*: no se muestran los agentes por grupo.
-          </p>
-        )}
-      </section>
+          <FactGrid facts={MANAGER_POLICIES} />
+        </section>
 
-      <section className="qapaqPanel" aria-labelledby="qapaq-policy-retention">
-        <div className="qapaqPanel__header">
-          <h2 id="qapaq-policy-retention">Retención del Indexer (ISM)</h2>
-          <span className="qapaqPanel__meta">Sin snapshots S3 en el nodo PowerUser</span>
-        </div>
-        <FactGrid facts={RETENTION_POLICIES} />
-      </section>
-    </main>
+        <section className="qapaqPanel" aria-labelledby="qapaq-policy-groups">
+          <div className="qapaqPanel__header">
+            <h2 id="qapaq-policy-groups">Grupos de agentes</h2>
+            <span className="qapaqPanel__meta">
+              {agents?.measuredAt
+                ? 'Agentes según el último muestreo'
+                : 'FIM · SCA · inventario · logs'}
+            </span>
+          </div>
+          {overview.loading && !overview.data ? (
+            <EuiLoadingContent lines={4} />
+          ) : (
+            <div className="qapaqTableScroll">
+              <table className="qapaqPolicyTable">
+                <thead>
+                  <tr>
+                    <th scope="col">Grupo</th>
+                    <th scope="col">Agentes</th>
+                    <th scope="col">Integridad (FIM)</th>
+                    <th scope="col">SCA</th>
+                    <th scope="col">Inventario y vulnerabilidades</th>
+                    <th scope="col">Logs</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {AGENT_GROUP_POLICIES.map((group) => (
+                    <tr key={group.name}>
+                      <th scope="row">
+                        <code>{group.name}</code>
+                      </th>
+                      <td className="qapaqTabular">
+                        {counted ? (
+                          formatNumber(agents?.groups[group.name] ?? 0)
+                        ) : (
+                          <span className="qapaqMuted" title="Sin dato">
+                            Sin dato
+                          </span>
+                        )}
+                      </td>
+                      <td>{group.fim}</td>
+                      <td>{group.sca}</td>
+                      <td>{group.inventory}</td>
+                      <td>{group.logs}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {!counted && overview.data && (
+            <p className="qapaqPanel__empty">
+              Tu rol no incluye el conteo de agentes por grupo. Pídelo a un Administrador de
+              plataforma si lo necesitas.
+            </p>
+          )}
+        </section>
+
+        <section className="qapaqPanel" aria-labelledby="qapaq-policy-retention">
+          <div className="qapaqPanel__header">
+            <h2 id="qapaq-policy-retention">Retención de datos del SIEM</h2>
+            <span className="qapaqPanel__meta">Sin copias externas: lo que vence se borra</span>
+          </div>
+          <FactGrid facts={RETENTION_POLICIES} />
+        </section>
+
+        <details className="qapaqGuide__details">
+          <summary>Cómo se aplican (para plataforma)</summary>
+          <p>
+            Las políticas viven como código y se vuelven a aplicar con{' '}
+            <code>infra/wazuh/policies/apply-policies.sh</code>. La retención la gestiona ISM en el
+            SIEM; este nodo no tiene copias en S3.
+          </p>
+        </details>
+      </div>
+    </QapaqPage>
   );
 }
 

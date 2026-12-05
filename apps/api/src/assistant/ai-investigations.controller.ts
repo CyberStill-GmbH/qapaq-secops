@@ -30,6 +30,7 @@ import type { Actor, Capability } from '@qapaq/access';
 import {
   ACTIVITY_LIMITS,
   buildRunReport,
+  escapeReportText,
   INVESTIGATION_STATUSES,
   isInvestigationId,
   parseAnalystSettings,
@@ -44,6 +45,8 @@ import type { IncomingRequest } from '../http/http-contracts.js';
 import type { AnalystHost } from '../runtime/analyst-host.js';
 import { limaClock, limaDayStart } from '../runtime/analyst-host.js';
 import type { SecOpsRuntime } from '../runtime/secops-runtime.js';
+import { correlatorGet } from '../runtime/correlator-link.js';
+import { readCandidateMembers } from './candidate-members.js';
 import { needsRecentAuth } from '../soc/notification-channels.controller.js';
 import { mutatingActor, readingActor } from '../soc/session-actor.js';
 import { SECOPS_RUNTIME } from '../soc/tokens.js';
@@ -187,7 +190,11 @@ export class AiInvestigationsController {
     return runDetailView(job, events, extras);
   }
 
-  private async job(host: AnalystHost, id: string, correlationId: string): Promise<InvestigationJob> {
+  private async job(
+    host: AnalystHost,
+    id: string,
+    correlationId: string,
+  ): Promise<InvestigationJob> {
     if (!isInvestigationId(id)) throw new ApiError('RESOURCE_UNAVAILABLE', correlationId);
     const job = await host.store.byId(this.runtime.tenantId, id);
     if (!job) throw new ApiError('RESOURCE_UNAVAILABLE', correlationId);
@@ -206,7 +213,8 @@ export class AiInvestigationsController {
     if (status !== undefined && !(INVESTIGATION_STATUSES as readonly string[]).includes(status)) {
       throw new ApiError('VALIDATION_FAILED', correlationId, ['status']);
     }
-    const pageSize = query.pageSize === undefined || query.pageSize === '' ? 25 : Number(query.pageSize);
+    const pageSize =
+      query.pageSize === undefined || query.pageSize === '' ? 25 : Number(query.pageSize);
     if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > 100) {
       throw new ApiError('VALIDATION_FAILED', correlationId, ['pageSize']);
     }
@@ -218,7 +226,9 @@ export class AiInvestigationsController {
       pageSize,
     });
     const items = await Promise.all(
-      page.items.map(async (job) => runSummaryView(job, await this.extrasWithAlert(actor, host, job))),
+      page.items.map(async (job) =>
+        runSummaryView(job, await this.extrasWithAlert(actor, host, job)),
+      ),
     );
     return { correlationId, items, nextCursor: encodeCursor(page.next) };
   }
@@ -240,6 +250,7 @@ export class AiInvestigationsController {
         settings,
         deploymentEnabled: host.enabled,
         limitMicroUsd,
+        estimatedRunMicroUsd: host.estimatedRunCostMicroUsd(settings),
         rateCardVersion: host.config.rateCard.version,
       }),
       deploymentCeilingMicroUsd: host.config.dailyCeilingMicroUsd,
@@ -274,7 +285,10 @@ export class AiInvestigationsController {
     const missing = [
       ...new Set(
         [...actions]
-          .sort((left, right) => (right.executedAt ?? right.at).getTime() - (left.executedAt ?? left.at).getTime())
+          .sort(
+            (left, right) =>
+              (right.executedAt ?? right.at).getTime() - (left.executedAt ?? left.at).getTime(),
+          )
           .slice(0, ACTIVITY_FEED_LIMIT)
           .map((action) => action.jobId)
           .filter((id) => !jobs.has(id)),
@@ -309,6 +323,7 @@ export class AiInvestigationsController {
       settings: settingsView(stored, settings),
       canConfigure: actor.capabilities.has('investigations.configure'),
       deploymentEnabled: host.enabled,
+      deploymentCeilingMicroUsd: host.config.dailyCeilingMicroUsd,
     };
   }
 
@@ -327,15 +342,26 @@ export class AiInvestigationsController {
     // La consola no edita `review.maxImmediatePerHour`: se conserva el valor vigente.
     const candidate =
       isRecord(raw) && isRecord(raw['review']) && !('maxImmediatePerHour' in raw['review'])
-        ? { ...raw, review: { ...raw['review'], maxImmediatePerHour: current.review.maxImmediatePerHour } }
+        ? {
+            ...raw,
+            review: { ...raw['review'], maxImmediatePerHour: current.review.maxImmediatePerHour },
+          }
         : raw;
     const parsed = parseAnalystSettings(candidate);
     const resource = { type: 'ai_analyst_settings', id: this.runtime.tenantId };
     if (!parsed.ok) {
-      await this.audit(actor, correlationId, 'ai.analyst.settings.update_rejected', resource, 'failed', {
-        code: 'VALIDATION_FAILED',
-        field: parsed.field,
-      }, 'VALIDATION_FAILED');
+      await this.audit(
+        actor,
+        correlationId,
+        'ai.analyst.settings.update_rejected',
+        resource,
+        'failed',
+        {
+          code: 'VALIDATION_FAILED',
+          field: parsed.field,
+        },
+        'VALIDATION_FAILED',
+      );
       throw new ApiError('VALIDATION_FAILED', correlationId, [parsed.field]);
     }
     const next = parsed.settings;
@@ -343,10 +369,18 @@ export class AiInvestigationsController {
     const deployment = host.config.dailyCeilingMicroUsd;
     const ceiling = next.budget.dailyCeilingMicroUsd;
     if (ceiling !== null && (deployment === null || ceiling > deployment)) {
-      await this.audit(actor, correlationId, 'ai.analyst.settings.update_rejected', resource, 'failed', {
-        code: 'ABOVE_DEPLOYMENT_CEILING',
-        field: 'budget.dailyCeilingMicroUsd',
-      }, 'VALIDATION_FAILED');
+      await this.audit(
+        actor,
+        correlationId,
+        'ai.analyst.settings.update_rejected',
+        resource,
+        'failed',
+        {
+          code: 'ABOVE_DEPLOYMENT_CEILING',
+          field: 'budget.dailyCeilingMicroUsd',
+        },
+        'VALIDATION_FAILED',
+      );
       throw new ApiError('VALIDATION_FAILED', correlationId, ['budget.dailyCeilingMicroUsd']);
     }
     const changed = changedSettingKeys(current, next);
@@ -358,11 +392,19 @@ export class AiInvestigationsController {
       this.runtime.now(),
     );
     if (outcome === 'conflict') {
-      await this.audit(actor, correlationId, 'ai.analyst.settings.update_rejected', resource, 'failed', {
-        code: 'STATE_CONFLICT',
-        expectedRevision,
-        revision: stored?.revision ?? 0,
-      }, 'STATE_CONFLICT');
+      await this.audit(
+        actor,
+        correlationId,
+        'ai.analyst.settings.update_rejected',
+        resource,
+        'failed',
+        {
+          code: 'STATE_CONFLICT',
+          expectedRevision,
+          revision: stored?.revision ?? 0,
+        },
+        'STATE_CONFLICT',
+      );
       throw new ApiError('STATE_CONFLICT', correlationId);
     }
     await this.audit(actor, correlationId, 'ai.analyst.settings.updated', resource, 'succeeded', {
@@ -378,11 +420,15 @@ export class AiInvestigationsController {
       settings: settingsView(saved.stored, saved.settings),
       canConfigure: true,
       deploymentEnabled: host.enabled,
+      deploymentCeilingMicroUsd: host.config.dailyCeilingMicroUsd,
     };
   }
 
   @Get('digest')
-  public async digest(@Req() request: IncomingRequest, @Query() query: { from?: string; to?: string }) {
+  public async digest(
+    @Req() request: IncomingRequest,
+    @Query() query: { from?: string; to?: string },
+  ) {
     const { correlationId, host } = await this.reader(request);
     const valid = (day: string | undefined): day is string =>
       typeof day === 'string' && DAY.test(day) && !Number.isNaN(limaDayStart(day).getTime());
@@ -398,10 +444,17 @@ export class AiInvestigationsController {
 
   @Post()
   public async start(@Req() request: IncomingRequest, @Body() body: unknown) {
-    const { actor, correlationId, host } = await this.mutator(request, 'investigations.run');
+    const { actor, correlationId, host, session } = await this.mutator(
+      request,
+      'investigations.run',
+    );
     const alertId = isRecord(body) ? body['alertId'] : undefined;
+    const allowBudgetOverrun = isRecord(body) ? body['allowBudgetOverrun'] : undefined;
     if (typeof alertId !== 'string' || !ALERT_ID.test(alertId)) {
       throw new ApiError('VALIDATION_FAILED', correlationId, ['alertId']);
+    }
+    if (allowBudgetOverrun !== undefined && typeof allowBudgetOverrun !== 'boolean') {
+      throw new ApiError('VALIDATION_FAILED', correlationId, ['allowBudgetOverrun']);
     }
     // La alerta debe existir en el tenant de quien pide; otra cosa no se distingue de «no existe».
     const alert = await this.runtime.soc.alertById(this.runtime.tenantId, alertId);
@@ -409,20 +462,155 @@ export class AiInvestigationsController {
       throw new ApiError('RESOURCE_UNAVAILABLE', correlationId);
     }
     if (!host.enabled) {
-      await this.audit(actor, correlationId, 'ai.analyst.investigation.request_rejected', {
-        type: 'alert',
-        id: alert.id,
-      }, 'failed', { code: 'ANALYST_DISABLED' }, 'ANALYST_DISABLED');
+      await this.audit(
+        actor,
+        correlationId,
+        'ai.analyst.investigation.request_rejected',
+        {
+          type: 'alert',
+          id: alert.id,
+        },
+        'failed',
+        { code: 'ANALYST_DISABLED' },
+        'ANALYST_DISABLED',
+      );
       throw new ApiError('STATE_CONFLICT', correlationId, ['analyst']);
+    }
+    const { settings } = await host.currentSettings();
+    const limitMicroUsd = host.effectiveCeiling(settings);
+    let estimatedRunMicroUsd: number | null = null;
+    let usedMicroUsd: number | null = null;
+    let budgetOverrideRequired = false;
+    if (settings.enabled && limitMicroUsd !== null && host.config.dailyCeilingMicroUsd !== null) {
+      const snapshot = await host.store.budgetSnapshot(
+        this.runtime.tenantId,
+        this.runtime.now(),
+        limitMicroUsd,
+      );
+      estimatedRunMicroUsd = host.estimatedRunCostMicroUsd(settings);
+      usedMicroUsd =
+        snapshot.reservedMicroUsd + snapshot.unknownMicroUsd + snapshot.settledMicroUsd;
+      budgetOverrideRequired = usedMicroUsd + estimatedRunMicroUsd > limitMicroUsd;
+    }
+    if (budgetOverrideRequired && allowBudgetOverrun !== true) {
+      await this.audit(
+        actor,
+        correlationId,
+        'ai.analyst.investigation.request_rejected',
+        {
+          type: 'alert',
+          id: alert.id,
+        },
+        'failed',
+        {
+          code: 'BUDGET_OVERRIDE_REQUIRED',
+          usedMicroUsd,
+          limitMicroUsd,
+          estimatedRunMicroUsd,
+          rateCardVersion: host.config.rateCard.version,
+        },
+        'BUDGET_OVERRIDE_REQUIRED',
+      );
+      throw new ApiError('STATE_CONFLICT', correlationId, ['budget']);
+    }
+    if (allowBudgetOverrun === true) {
+      if (!actor.capabilities.has('investigations.configure')) {
+        await this.audit(
+          actor,
+          correlationId,
+          'ai.analyst.investigation.budget_override_rejected',
+          {
+            type: 'alert',
+            id: alert.id,
+          },
+          'failed',
+          { code: 'CAPABILITY_REQUIRED' },
+          'CAPABILITY_REQUIRED',
+        );
+        throw new ApiError('RESOURCE_UNAVAILABLE', correlationId);
+      }
+      if (needsRecentAuth(actor, session, this.runtime.now())) {
+        await this.audit(
+          actor,
+          correlationId,
+          'ai.analyst.investigation.budget_override_rejected',
+          {
+            type: 'alert',
+            id: alert.id,
+          },
+          'failed',
+          { code: 'STEP_UP_REQUIRED' },
+          'STEP_UP_REQUIRED',
+        );
+        throw new ApiError('STEP_UP_REQUIRED', correlationId);
+      }
+      if (
+        !settings.enabled ||
+        limitMicroUsd === null ||
+        host.config.dailyCeilingMicroUsd === null
+      ) {
+        await this.audit(
+          actor,
+          correlationId,
+          'ai.analyst.investigation.budget_override_rejected',
+          {
+            type: 'alert',
+            id: alert.id,
+          },
+          'failed',
+          { code: 'INFERENCE_DISABLED' },
+          'INFERENCE_DISABLED',
+        );
+        throw new ApiError('STATE_CONFLICT', correlationId, ['inference']);
+      }
+      if (!budgetOverrideRequired) {
+        await this.audit(
+          actor,
+          correlationId,
+          'ai.analyst.investigation.budget_override_rejected',
+          {
+            type: 'alert',
+            id: alert.id,
+          },
+          'failed',
+          { code: 'OVERRIDE_NOT_REQUIRED', usedMicroUsd, limitMicroUsd, estimatedRunMicroUsd },
+          'OVERRIDE_NOT_REQUIRED',
+        );
+        throw new ApiError('STATE_CONFLICT', correlationId, ['budget']);
+      }
     }
     const { job, created } = await host.enqueueAlert(alert, {
       source: 'manual',
       initiatedBy: actor.subjectId,
+      ...(allowBudgetOverrun === true ? { allowBudgetOverrun: true } : {}),
     });
-    await this.audit(actor, correlationId, 'ai.analyst.investigation.requested', {
-      type: 'ai_investigation',
-      id: job.id,
-    }, 'succeeded', { alertId: alert.id, created, priority: job.priority });
+    await this.audit(
+      actor,
+      correlationId,
+      allowBudgetOverrun === true
+        ? 'ai.analyst.investigation.budget_override_accepted'
+        : 'ai.analyst.investigation.requested',
+      {
+        type: 'ai_investigation',
+        id: job.id,
+      },
+      'succeeded',
+      {
+        alertId: alert.id,
+        created,
+        priority: job.priority,
+        ...(allowBudgetOverrun === true
+          ? {
+              budgetOverride: true,
+              usedMicroUsd,
+              limitMicroUsd,
+              estimatedRunMicroUsd,
+              projectedMicroUsd: (usedMicroUsd ?? 0) + (estimatedRunMicroUsd ?? 0),
+              rateCardVersion: host.config.rateCard.version,
+            }
+          : {}),
+      },
+    );
     return { correlationId, run: await this.detail(actor, host, job), created };
   }
 
@@ -437,14 +625,63 @@ export class AiInvestigationsController {
 
   @Get(':id/report')
   public async report(@Req() request: IncomingRequest, @Param('id') id: string) {
-    const { correlationId, host } = await this.reader(request);
+    const { actor, correlationId, host } = await this.reader(request);
     const job = await this.job(host, id, correlationId);
     const [events, extras] = await Promise.all([
       host.store.events(job.tenantId, job.id),
       this.extras(host, job),
     ]);
     const report = buildRunReport(job, events, extras.invocations, extras.actions, job.evidence);
-    return { correlationId, report: reportView(report, this.runtime.now()) };
+    const generatedAt = this.runtime.now();
+    const candidateId = job.evidence?.candidateId;
+    if (!candidateId && job.subject.kind !== 'candidate') {
+      return { correlationId, report: reportView(report, generatedAt) };
+    }
+    const lines = [report.markdown, '', '## Anexo de alertas correlacionadas', ''];
+    const link = this.runtime.correlatorRead;
+    if (!actor.capabilities.has('alerts.read')) {
+      lines.push('Se requiere permiso de lectura de alertas para consultar el anexo.');
+    } else if (!candidateId || !link) {
+      lines.push(
+        'Membresía actual sin verificar. El expediente conserva las referencias recogidas durante el análisis.',
+      );
+    } else {
+      try {
+        const ids = await readCandidateMembers(
+          (path) => correlatorGet(link, path),
+          candidateId,
+          AbortSignal.timeout(30_000),
+        );
+        lines.push(
+          `Consulta al exportar (${generatedAt.toISOString()}). Alertas vinculadas al candidato en ese momento: ${ids.length}.`,
+          'La evidencia y el veredicto anteriores corresponden al momento de la investigación.',
+        );
+        for (const member of ids) lines.push(`- ${escapeReportText(member)}`);
+      } catch {
+        lines.push(
+          'Membresía actual sin verificar. La consulta al correlador no pudo completarse.',
+        );
+      }
+      if (actor.capabilities.has('events.read')) {
+        lines.push('', '### Referencias de eventos Wazuh al exportar', '');
+        try {
+          const observations = await readCandidateMembers(
+            (path) => correlatorGet(link, path),
+            candidateId,
+            AbortSignal.timeout(30_000),
+            'observations',
+          );
+          lines.push(`Eventos vinculados al exportar: ${observations.length}.`);
+          for (const observation of observations) lines.push(`- ${escapeReportText(observation)}`);
+        } catch {
+          lines.push('No se pudo verificar la lista de eventos vinculados.');
+        }
+      }
+    }
+    return {
+      correlationId,
+      report: reportView({ ...report, markdown: lines.join('\n') }, generatedAt),
+    };
   }
 
   @Post(':id/cancel')
@@ -473,18 +710,33 @@ export class AiInvestigationsController {
         : await host.store.retry(this.runtime.tenantId, job.id, expectedRevision, at);
     const resource = { type: 'ai_investigation', id: job.id };
     if (outcome !== 'ok') {
-      await this.audit(actor, correlationId, `ai.analyst.investigation.${kind}_rejected`, resource, 'failed', {
-        code: outcome,
-        expectedRevision,
-        revision: job.revision,
-      }, outcome.toUpperCase());
+      await this.audit(
+        actor,
+        correlationId,
+        `ai.analyst.investigation.${kind}_rejected`,
+        resource,
+        'failed',
+        {
+          code: outcome,
+          expectedRevision,
+          revision: job.revision,
+        },
+        outcome.toUpperCase(),
+      );
       if (outcome === 'not_found') throw new ApiError('RESOURCE_UNAVAILABLE', correlationId);
       throw new ApiError('STATE_CONFLICT', correlationId);
     }
-    await this.audit(actor, correlationId, `ai.analyst.investigation.${kind === 'cancel' ? 'cancel_requested' : 'retried'}`, resource, 'succeeded', {
-      from: job.status,
-      expectedRevision,
-    });
+    await this.audit(
+      actor,
+      correlationId,
+      `ai.analyst.investigation.${kind === 'cancel' ? 'cancel_requested' : 'retried'}`,
+      resource,
+      'succeeded',
+      {
+        from: job.status,
+        expectedRevision,
+      },
+    );
     if (kind === 'retry') host.kick();
     const updated = await this.job(host, job.id, correlationId);
     return { correlationId, run: await this.detail(actor, host, updated) };

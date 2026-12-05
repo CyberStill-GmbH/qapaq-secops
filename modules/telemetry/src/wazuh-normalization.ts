@@ -2,8 +2,10 @@ import {
   SECURITY_EVENT_LIMITS,
   SECURITY_EVENT_SCHEMA_VERSION,
   validateSecurityEvent,
+  OBSERVABLES_EXTENSION_NAMESPACE,
   type Identity,
   type IngestionHop,
+  type JsonValue,
   type Raw,
   type Resource,
   type SecurityEvent,
@@ -12,6 +14,7 @@ import {
 } from '@qapaq/contracts';
 
 import { deterministicUuid7 } from './deterministic-id.js';
+import { projectWazuhObservables } from './wazuh-observables.js';
 import type { TelemetryProviderRecord } from './admission.js';
 import {
   normalizeClientIp,
@@ -42,16 +45,19 @@ import {
  *   como recurso IP para cualquier alerta. Un evento 1.0.0 almacenado sigue siendo válido:
  *   el cambio es aditivo dentro del contrato 1.0.0.
  * - 1.2.0: proveedores integrados por los collectors QAPAQ (wazuh/provider-ingestion):
- *   Bitdefender GravityZone, Snyk, Cloudflare y AWS. Sus grupos (`bitdefender`, `snyk`,
- *   `cloudflare`, `qapaq_*`) tienen categoría, y el proveedor de origen viaja como primer salto
+ *   Sophos Central, Cato Networks y AWS. Sus grupos (`sophos`, `cato`, `aws`, `qapaq_*`)
+ *   tienen categoría, y el proveedor de origen viaja como primer salto
  *   `origin` de `provenance.ingestionPath`. Aditivo, como 1.1.0.
  * - 1.3.0: Office 365 proyecta metadatos opcionales de correo bajo allowlist, con tope de
  *   50 destinatarios y sin Parameters, ModifiedProperties, cuerpo o adjuntos.
+ * - 1.4.0: extensión `qapaq.observables` v1 (aprendizaje SOC · etapa B): proceso, proceso padre,
+ *   línea de comando normalizada y redactada, hashes, destino y MITRE, solo si el decoder los
+ *   trae. Aditivo dentro del contrato 1.0.0, como 1.1.0.
  */
 
 export const WAZUH_MAPPING_ID = 'wazuh.alerts' as const;
-export const WAZUH_MAPPING_VERSION = '1.3.0' as const;
-export const WAZUH_PARSER_VERSION = '1.3.0' as const;
+export const WAZUH_MAPPING_VERSION = '1.4.0' as const;
+export const WAZUH_PARSER_VERSION = '1.4.0' as const;
 export const WAZUH_SEVERITY_MAPPING_ID = 'wazuh.alerts.severity' as const;
 export const WAZUH_SEVERITY_SCALE = 'provider-level-0-15' as const;
 
@@ -225,19 +231,13 @@ const CATEGORY_BY_GROUP: Readonly<Record<string, SecurityEventCategory>> = Objec
   mysql: 'database',
   postgresql: 'database',
   // Collectors QAPAQ (wazuh/provider-ingestion/rules): grupo del proveedor + grupo `qapaq_*`.
-  bitdefender: 'host',
-  qapaq_endpoint_status: 'host',
-  qapaq_containment: 'host',
+  sophos: 'host',
+  cato: 'network',
   qapaq_malware: 'malware',
-  qapaq_hygiene: 'configuration',
   qapaq_defense_evasion: 'configuration',
-  snyk: 'vulnerability',
   qapaq_vulnerability: 'vulnerability',
-  cloudflare: 'network',
-  qapaq_waf: 'web',
   qapaq_attack: 'intrusion_detection',
   qapaq_audit: 'configuration',
-  qapaq_dns_change: 'configuration',
   qapaq_persistence: 'iam',
   qapaq_impact: 'configuration',
   aws: 'api',
@@ -254,9 +254,8 @@ export const WAZUH_PROVIDER_ORIGINS: readonly {
   readonly product: string;
 }[] = Object.freeze([
   { group: 'office365', vendor: 'Microsoft', product: 'Microsoft 365' },
-  { group: 'bitdefender', vendor: 'Bitdefender', product: 'GravityZone' },
-  { group: 'snyk', vendor: 'Snyk', product: 'Snyk' },
-  { group: 'cloudflare', vendor: 'Cloudflare', product: 'Cloudflare' },
+  { group: 'sophos', vendor: 'Sophos', product: 'Sophos Central' },
+  { group: 'cato', vendor: 'Cato Networks', product: 'Cato SASE' },
   { group: 'aws', vendor: 'Amazon Web Services', product: 'AWS' },
   { group: 'amazon', vendor: 'Amazon Web Services', product: 'AWS' },
 ]);
@@ -511,6 +510,15 @@ export function normalizeWazuhAlert(
   const severity = mapSeverity(level);
   const origin = originHop(groups);
   const office365 = projectOffice365(readObject(source['data']));
+  const observables = projectWazuhObservables(source);
+  const extensions: Record<string, JsonValue> = {
+    ...(office365 && Object.keys(office365.extension).length > 0
+      ? { [OFFICE365_EXTENSION_NAMESPACE]: office365.extension as JsonValue }
+      : {}),
+    ...(observables
+      ? { [OBSERVABLES_EXTENSION_NAMESPACE]: observables as unknown as JsonValue }
+      : {}),
+  };
   const occurredAt = new Date(timestamp).toISOString();
   const observedAt = new Date(record.collectedAt).toISOString();
   const receivedAt = context.receivedAt.toISOString();
@@ -578,9 +586,7 @@ export function normalizeWazuhAlert(
         { kind: 'adapter', vendor: 'QAPAQ', product: 'QAPAQ SecOps' },
       ]),
     },
-    ...(office365 && Object.keys(office365.extension).length > 0
-      ? { extensions: { [OFFICE365_EXTENSION_NAMESPACE]: office365.extension } }
-      : {}),
+    ...(Object.keys(extensions).length > 0 ? { extensions } : {}),
   };
 
   // El contrato es el árbitro final: si el documento construido no valida, no sale.

@@ -7,8 +7,6 @@ Subcomandos:
       Si una fuente falla se usa su última copia buena del caché (y se avisa); si no hay copia, la lista
       sale sin esa fuente. Nunca escribe una lista vacía: deja un centinela .invalid (la API de Wazuh
       rechaza listas vacías).
-  cloudflare --in RESPUESTA.json --out ARCHIVO [--min N]
-      Convierte la agregación del indexer (IPs bloqueadas por el WAF de Cloudflare) en qapaq-cf-waf-attackers.
   expand CIDR...
       Muestra las claves CDB de cada red (para depurar).
 
@@ -192,23 +190,6 @@ def cmd_fetch(args) -> int:
     return 0
 
 
-def cmd_cloudflare(args) -> int:
-    data = json.loads(Path(args.input).read_text(encoding="utf-8") or "{}")
-    buckets = (((data.get("aggregations") or {}).get("ips") or {}).get("buckets")) or []
-    entries: dict[str, set[str]] = {}
-    for b in buckets:
-        if b.get("doc_count", 0) < args.min:
-            continue
-        try:
-            ip = ipaddress.ip_address(str(b.get("key")))
-        except ValueError:
-            continue
-        if ip.version == 4 and ip.is_global:
-            entries[str(ip)] = {f"cloudflare-waf-{b['doc_count']}"}
-    write_list(Path(args.out), entries, "qapaq-cf-waf-attackers")
-    return 0
-
-
 def cmd_expand(args) -> int:
     for c in args.cidr:
         print(c, "->", " ".join(cidr_keys(ipaddress.ip_network(c, strict=False))))
@@ -224,14 +205,10 @@ def main(argv=None) -> int:
     f.add_argument("--firehol", action="store_true")
     f.add_argument("--aws-regions", default="us-east-1,GLOBAL")
     f.add_argument("--egress-static")
-    c = sub.add_parser("cloudflare")
-    c.add_argument("--in", dest="input", required=True)
-    c.add_argument("--out", required=True)
-    c.add_argument("--min", type=int, default=5)
     e = sub.add_parser("expand")
     e.add_argument("cidr", nargs="+")
     args = ap.parse_args(argv)
-    return {"fetch": cmd_fetch, "cloudflare": cmd_cloudflare, "expand": cmd_expand}[args.cmd](args)
+    return {"fetch": cmd_fetch, "expand": cmd_expand}[args.cmd](args)
 
 
 if __name__ == "__main__":

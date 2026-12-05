@@ -63,6 +63,43 @@ $qapaqBreakpointTablet: 1023px;
   }
 }
 
+// Filtro activo de la cola (p. ej. tras pulsar «P1 Crítica» en el resumen).
+.qapaqFilterNotice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: $ouiSizeS $ouiSize;
+  margin: $ouiSizeS 0 0;
+  padding: $ouiSizeS $ouiSizeM;
+  border: 1px solid rgba(#c49a5a, 0.45);
+  border-radius: $ouiBorderRadius;
+  background: rgba(#c49a5a, 0.08);
+  font-weight: 600;
+
+  > span {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: $ouiSizeXS;
+  }
+}
+
+.qapaqFilterNotice__clear {
+  padding: 2px $ouiSizeM;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    background: rgba(#c49a5a, 0.15);
+  }
+}
+
 // Severidad: glifo + rótulo; la forma distingue el paso sin color (doc 02 §2.5).
 .qapaqSeverity {
   display: inline-flex;
@@ -480,6 +517,67 @@ $qapaqBreakpointTablet: 1023px;
   background: $ouiColorEmptyShade;
 }
 
+// «Salud de fuentes»: la respuesta arriba, con el tono de la peor fuente en el borde.
+.qapaqSourcesAnswer {
+  padding: $ouiSizeM $ouiSize;
+  border: 1px solid $ouiBorderColor;
+  border-left: 4px solid var(--qapaq-tone-neutral, #8f8f95);
+  border-radius: 8px;
+
+  &[data-tone='ok'] {
+    border-left-color: var(--qapaq-tone-ok, #5fb98a);
+  }
+
+  &[data-tone='warn'] {
+    border-left-color: var(--qapaq-tone-warn, #d8c35c);
+  }
+
+  &[data-tone='fail'] {
+    border-left-color: var(--qapaq-tone-fail, #ff5f57);
+  }
+
+  .qapaqList {
+    margin-top: $ouiSizeS;
+  }
+}
+
+.qapaqSourcesAnswer__headline {
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.qapaqSourcesActions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $ouiSizeS;
+}
+
+.qapaqTechSection + .qapaqTechSection {
+  margin-top: $ouiSizeL;
+}
+
+// Salud operativa: una línea por área (Detección, Envío de avisos, Correlador, Base de datos).
+.qapaqOpsSummary {
+  display: grid;
+  gap: $ouiSizeS;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.qapaqOpsSummary__row {
+  display: grid;
+  grid-template-columns: minmax(140px, auto) minmax(140px, auto) minmax(0, 1fr);
+  align-items: baseline;
+  gap: $ouiSizeM;
+
+  @media (max-width: $qapaqBreakpointMobile) {
+    grid-template-columns: 1fr;
+    gap: $ouiSizeXS;
+  }
+}
+
 .qapaqModal {
   @media (max-width: $qapaqBreakpointMobile) {
     width: 100vw;
@@ -564,6 +662,18 @@ $qapaqBreakpointTablet: 1023px;
   }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .ankaySpinner {
+    animation: none;
+  }
+}
+
+// Los avisos de la bandeja conservan el anillo de foco global (investigation.scss lo quita).
+.qapaqNotif.qapaqNotif:focus-visible {
+  outline: 2px solid var(--qapaq-focus-ring, #119cff);
+  outline-offset: 2px;
+}
+
 .qapaqRenderFailure {
   padding: 24px;
   margin: 16px;
@@ -585,4 +695,17 @@ $qapaqBreakpointTablet: 1023px;
   border: 1px solid #c49a5a;
   border-radius: 6px;
   cursor: pointer;
+}
+
+// Filtro de dos posiciones («Pendientes / Todas»): el estado activo se marca con subrayado y peso.
+.qapaqSegmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: $ouiSizeXS;
+
+  [aria-pressed='true'] {
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
 }

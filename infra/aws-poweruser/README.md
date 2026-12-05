@@ -84,7 +84,7 @@ Credenciales generadas (en el host, solo root):
 - Ankay: `SHUFFLE_ADMIN_USERNAME` / `SHUFFLE_ADMIN_PASSWORD` de `/opt/qapaq/secrets/compose.env`.
 - Break-glass del indexer (solo por SSH, no por el dashboard): `admin` / `INDEXER_ADMIN_PASSWORD`.
 - Contraseña de enrolamiento de agentes: `/opt/qapaq/secrets/wazuh-authd.pass`.
-- Secretos de servicios (Anthropic, Entra, Bitdefender, Snyk, correo, Cloudflare y Teams):
+- Secretos de servicios (Anthropic, Entra, Sophos, Cato, correo y Teams):
   `/opt/qapaq/secrets/services.env`, copiado por SSH desde el `.env` local, nunca versionado.
 
 ### Alertas de revisión en Teams
@@ -138,15 +138,15 @@ Generar el token en el host (una vez; rotarlo = repetir y reiniciar API y gatewa
 openssl rand -base64 48 | tr -d '\n'
 ```
 
-| Dónde                         | Variable                                           | Valor                                                                                                         |
-| ----------------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `/opt/qapaq/config/api.env`     | `QAPAQ_INGESTION_SOURCE`                             | `wazuh`                                                                                                       |
-| `/opt/qapaq/config/api.env`     | `QAPAQ_WAZUH_GATEWAY_AUTH`                           | `static-token`                                                                                                |
-| `/opt/qapaq/config/api.env`     | `QAPAQ_WAZUH_GATEWAY_BASE_URL`                       | `https://<servicio del gateway>:8443` (nombre cubierto por su certificado, firmado por `/opt/qapaq/pki/ca.pem`) |
-| `/opt/qapaq/secrets/api.env`    | `QAPAQ_WAZUH_GATEWAY_ACCESS_TOKEN`                   | el token generado                                                                                             |
-| entorno del gateway (secreto) | `QAPAQ_WAZUH_GATEWAY_ACCESS_TOKEN`                   | el mismo token                                                                                                |
+| Dónde                         | Variable                                           | Valor                                                                                                           |
+| ----------------------------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `/opt/qapaq/config/api.env`   | `QAPAQ_INGESTION_SOURCE`                           | `wazuh`                                                                                                         |
+| `/opt/qapaq/config/api.env`   | `QAPAQ_WAZUH_GATEWAY_AUTH`                         | `static-token`                                                                                                  |
+| `/opt/qapaq/config/api.env`   | `QAPAQ_WAZUH_GATEWAY_BASE_URL`                     | `https://<servicio del gateway>:8443` (nombre cubierto por su certificado, firmado por `/opt/qapaq/pki/ca.pem`) |
+| `/opt/qapaq/secrets/api.env`  | `QAPAQ_WAZUH_GATEWAY_ACCESS_TOKEN`                 | el token generado                                                                                               |
+| entorno del gateway (secreto) | `QAPAQ_WAZUH_GATEWAY_ACCESS_TOKEN`                 | el mismo token                                                                                                  |
 | entorno del gateway (secreto) | `WAZUH_INDEXER_BASIC_AUTH_B64`                     | `base64("qapaq_reader:<contraseña>")`                                                                           |
-| entorno del gateway           | `WAZUH_INDEXER_UPSTREAM`, `WAZUH_INDEXER_TLS_NAME` | `wazuh.indexer:9200`, nombre del certificado del Indexer                                                      |
+| entorno del gateway           | `WAZUH_INDEXER_UPSTREAM`, `WAZUH_INDEXER_TLS_NAME` | `wazuh.indexer:9200`, nombre del certificado del Indexer                                                        |
 
 Opcionales del API: `QAPAQ_INGESTION_SOURCE_ID` (por defecto `wazuh-indexer`),
 `QAPAQ_INGESTION_INTERVAL` (`60s`) y `QAPAQ_INGESTION_INITIAL_LOOKBACK_MINUTES` (`60`). No hacen falta

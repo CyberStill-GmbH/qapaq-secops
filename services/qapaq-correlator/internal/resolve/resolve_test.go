@@ -96,23 +96,17 @@ func TestSSOSessionResolvesToUPNAndRole(t *testing.T) {
 	}
 }
 
-func TestHostAliasesMergeAgentBitdefenderAndEC2Name(t *testing.T) {
+func TestHostAliasesMergeAgentNamesAndEC2Name(t *testing.T) {
 	r := New(nil, "")
 	agent := map[string]any{"id": "003", "name": "pc-ep-a", "ip": "10.89.0.30"}
 	o1, _ := r.Observe(doc("60106", 3, []any{"windows"}, agent, nil))
 	if !keys(o1)["host:pc-ep-a"] {
 		t.Fatalf("agent host: %v", keys(o1))
 	}
-	o2, _ := r.Observe(doc("101720", 10, []any{"bitdefender"}, manager, map[string]any{
-		"qapaq":         map[string]any{"vendor": "bitdefender"},
-		"bitdefender": map[string]any{"endpoint": map[string]any{"name": "PC-EP-A-LAPTOP", "ip": "10.89.0.30", "antimalware_disabled": true}},
-	}))
-	// The Bitdefender name differs but the private IP is shared: one host.
+	r.Observe(doc("60106", 3, []any{"windows"}, map[string]any{"id": "005", "name": "PC-EP-A-LAPTOP", "ip": "10.89.0.30"}, nil))
+	// The agent name differs but the private IP is shared: one host.
 	if got := r.Canonical("host:pc-ep-a-laptop"); got != r.Canonical("host:pc-ep-a") {
-		t.Fatalf("bitdefender endpoint not merged: %s vs %s", got, r.Canonical("host:pc-ep-a"))
-	}
-	if !hasStage(o2, model.StageProtectionOff) {
-		t.Errorf("stages %v", o2.Stages)
+		t.Fatalf("agent names not merged: %s vs %s", got, r.Canonical("host:pc-ep-a"))
 	}
 	if len(r.DrainMerges()) == 0 {
 		t.Error("expected merges to be reported")
@@ -150,19 +144,11 @@ func TestFailedSSHIgnoresAttackerUsernamesAndScopesLocalUsers(t *testing.T) {
 	}
 }
 
-func TestCloudflareBlockAndScanStages(t *testing.T) {
+func TestWebScanStage(t *testing.T) {
 	r := New(nil, "")
-	o, _ := r.Observe(doc("101501", 6, []any{"cloudflare"}, manager, map[string]any{
-		"qapaq":        map[string]any{"vendor": "cloudflare"},
-		"cloudflare": map[string]any{"zone_name": "Example.test", "firewall": map[string]any{"action": "block", "client_ip": "203.0.113.77"}},
-	}))
-	k := keys(o)
-	if !k["ip:203.0.113.77"] || !k["cloud:cloudflare:zone/example.test"] || !hasStage(o, model.StageEdgeWAFBlock) {
-		t.Errorf("cloudflare: %v %v", k, o.Stages)
-	}
 	scan, _ := r.Observe(doc("31151", 10, []any{"web", "accesslog", "attack"}, map[string]any{"id": "002", "name": "web"}, map[string]any{"srcip": "203.0.113.77"}))
-	if !hasStage(scan, model.StageEdgeScan) {
-		t.Errorf("scan stage: %v", scan.Stages)
+	if !keys(scan)["ip:203.0.113.77"] || !hasStage(scan, model.StageEdgeScan) {
+		t.Errorf("scan: %v %v", keys(scan), scan.Stages)
 	}
 }
 

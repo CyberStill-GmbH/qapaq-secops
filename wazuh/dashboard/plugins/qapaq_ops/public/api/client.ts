@@ -41,7 +41,12 @@ function isApiErrorCode(value: unknown): value is ApiErrorCode {
 function errorFrom(status: number, body: unknown): QapaqApiError {
   const parsed = (body ?? {}) as Partial<ApiErrorBody>;
   if (isApiErrorCode(parsed.code)) {
-    return new QapaqApiError(parsed.code, status, parsed.correlationId ?? null, parsed.fields ?? []);
+    return new QapaqApiError(
+      parsed.code,
+      status,
+      parsed.correlationId ?? null,
+      parsed.fields ?? [],
+    );
   }
   const code: ApiErrorCode =
     status === 401
@@ -170,6 +175,49 @@ export class QapaqApiClient {
   public async delete<T>(path: string): Promise<T> {
     const session = await this.session();
     return this.request<T>('DELETE', path, undefined, session.csrfToken);
+  }
+
+  /** Descarga protegida de un archivo binario servido por la API QAPAQ. */
+  public async download(
+    path: string,
+  ): Promise<{ readonly blob: Blob; readonly filename: string; readonly sha256: string }> {
+    await this.session();
+    let response: Response;
+    try {
+      response = await this.fetchImpl(`${this.options.apiPrefix}${path}`, {
+        method: 'GET',
+        headers: { accept: 'application/zip, application/json' },
+        credentials: 'same-origin',
+        cache: 'no-store',
+      });
+    } catch {
+      throw new QapaqApiError('DEPENDENCY_DEGRADED', 0, null);
+    }
+    if (!response.ok) {
+      let parsed: unknown = null;
+      try {
+        parsed = await response.json();
+      } catch {
+        parsed = null;
+      }
+      const error = errorFrom(response.status, parsed);
+      if (error.code === 'AUTH_REQUIRED' || error.code === 'SESSION_EXPIRED') {
+        this.sessionPromise = null;
+        this.options.redirect?.(this.loginUrl());
+      }
+      throw error;
+    }
+    const disposition = response.headers.get('content-disposition') ?? '';
+    const filename = /filename="(RabbitDLP-[a-z]+-(?:x64|arm64)\.zip)"/iu.exec(disposition)?.[1];
+    const sha256 = response.headers.get('x-content-sha256') ?? '';
+    if (
+      !filename ||
+      !/^[0-9a-f]{64}$/iu.test(sha256) ||
+      !(response.headers.get('content-type') ?? '').toLowerCase().includes('application/zip')
+    ) {
+      throw new QapaqApiError('DEPENDENCY_DEGRADED', response.status, null);
+    }
+    return { blob: await response.blob(), filename, sha256: sha256.toLowerCase() };
   }
 
   /** Prefijo público de la API QAPAQ (mismo origen), para sondas opcionales sin redirección. */

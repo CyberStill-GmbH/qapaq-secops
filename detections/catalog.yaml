@@ -20,38 +20,49 @@ sources:
   ad:          {name: "Active Directory", prefix: "QAPAQ AD:"}
   linux:       {name: "Servidores Linux", prefix: "QAPAQ Linux:"}
   aws:         {name: "AWS (CloudTrail vía EventBridge)", prefix: "QAPAQ AWS:"}
-  bitdefender: {name: "Bitdefender GravityZone", prefix: "QAPAQ Bitdefender:"}
-  snyk:        {name: "Snyk", prefix: "QAPAQ Snyk:"}
-  cloudflare:  {name: "Cloudflare", prefix: "QAPAQ Cloudflare:"}
+  aws-waf:     {name: "AWS WAF (logs de la Web ACL del ALB vía S3 → SQS)", prefix: "QAPAQ AWS WAF:"}
   sophos:      {name: "Sophos Central (normalizado)", prefix: "QAPAQ Sophos:"}
   cato:        {name: "Cato Networks (normalizado)", prefix: "QAPAQ Cato:"}
   platform:    {name: "Salud de integraciones QAPAQ", prefix: "QAPAQ Integración:"}
+  vulnerability: {name: "Priorización de vulnerabilidades (KEV/EPSS y exposición)", prefix: "QAPAQ Vulnerabilidad:"}
   launch:      {name: "Paquete de lanzamiento (proveedores normalizados)", prefix: "QAPAQ <Fuente>:"}
   edge:        {name: "Edge nginx de la consola del SOC", prefix: "QAPAQ Edge:"}
   network:     {name: "Red: reputación de IP y correlación entre fuentes", prefix: "QAPAQ Red:"}
   sharepoint:  {name: "SharePoint y OneDrive", prefix: "QAPAQ SharePoint:"}
+  dlp:         {name: "DLP de endpoints (Ferrispector)", prefix: "QAPAQ DLP:"}
 
 # Rangos reservados. Un ID no se reutiliza: una regla retirada deja su ID documentado en su metadata.
 id_ranges:
   - {from: 100500, to: 100549, source: m365,        owner: soc-detection-engineering, note: "M365/Entra vía módulo office365"}
-  - {from: 101100, to: 101199, source: windows,     owner: soc-detection-engineering, note: "Endpoint Windows (Sysmon)"}
+  - {from: 101100, to: 101109, source: windows,     owner: soc-detection-engineering, note: "Endpoint Windows (Sysmon)"}
+  - {from: 101110, to: 101139, source: dlp,         owner: soc-detection-engineering, note: "DLP de endpoints (Ferrispector): hallazgos y salud del agente"}
+  - {from: 101140, to: 101199, source: windows,     owner: soc-detection-engineering, note: "Endpoint Windows (Sysmon)"}
   - {from: 101200, to: 101215, source: launch-pack, owner: soc-detection-engineering, note: "Paquete de lanzamiento de proveedores normalizados"}
   - {from: 101216, to: 101299, source: platform,    owner: provider-monitoring,       note: "Servicio de proveedores (archivo de otro owner, en curso)"}
   - {from: 101300, to: 101399, source: ad,          owner: soc-detection-engineering, note: "Active Directory (Security de DC)"}
-  - {from: 101400, to: 101449, source: bitdefender, owner: provider-ingestion,        note: "Collector GravityZone"}
-  - {from: 101450, to: 101499, source: snyk,        owner: provider-ingestion,        note: "Collector de issues"}
-  - {from: 101500, to: 101549, source: cloudflare,  owner: provider-ingestion,        note: "Collector de auditoría y WAF"}
+  - {from: 101400, to: 101449, source: reserved,    owner: provider-ingestion,        note: "Retirado 2026-12 (Bitdefender GravityZone fuera de alcance): no reutilizar"}
+  - {from: 101450, to: 101499, source: reserved,    owner: provider-ingestion,        note: "Retirado 2026-12 (Snyk fuera de alcance): no reutilizar"}
+  - {from: 101500, to: 101549, source: reserved,    owner: provider-ingestion,        note: "Retirado 2026-12 (Cloudflare fuera de alcance): no reutilizar"}
   - {from: 101550, to: 101599, source: sophos,      owner: provider-ingestion,        note: "Sophos Central SIEM API (101550-101569) y Cato eventsFeed (101570-101599) directos"}
   - {from: 101600, to: 101699, source: aws,         owner: aws-monitoring,            note: "Poller EventBridge→SQS (archivo de otro owner)"}
   - {from: 101700, to: 101709, source: m365,        owner: soc-detection-engineering, note: "Programa: cadenas M365/Entra"}
   - {from: 101710, to: 101719, source: aws,         owner: soc-detection-engineering, note: "Programa: correlación AWS"}
-  - {from: 101720, to: 101729, source: bitdefender, owner: soc-detection-engineering, note: "Programa: malware + evasión"}
-  - {from: 101730, to: 101739, source: snyk,        owner: soc-detection-engineering, note: "Programa: exposición a Internet"}
-  - {from: 101740, to: 101749, source: cloudflare,  owner: soc-detection-engineering, note: "Programa: oleadas WAF"}
+  - {from: 101720, to: 101729, source: reserved,    owner: soc-detection-engineering, note: "Retirado 2026-12 (Bitdefender): no reutilizar"}
+  - {from: 101730, to: 101739, source: reserved,    owner: soc-detection-engineering, note: "Retirado 2026-12 (Snyk): no reutilizar"}
+  - {from: 101740, to: 101749, source: reserved,    owner: soc-detection-engineering, note: "Retirado 2026-12 (Cloudflare): no reutilizar"}
   - {from: 101750, to: 101769, source: linux,       owner: soc-detection-engineering, note: "Programa: servidores Linux"}
   - {from: 101770, to: 101799, source: reserved,    owner: soc-detection-engineering, note: "Reservado: correlación Windows/AD cuando haya agentes"}
   - {from: 101800, to: 101899, source: network,     owner: network-visibility,        note: "Visibilidad de red (docs/18): conexiones Linux, auditd, SSH, Docker, edge, reputación, correlación y red Windows"}
   - {from: 101900, to: 101979, source: sharepoint, owner: provider-ingestion,        note: "SharePoint y OneDrive: auditoría, postura y exfiltración"}
+  - {from: 101980, to: 101989, source: platform,   owner: soc-detection-engineering, note: "Latido de collectors (cobertura de fuentes para el correlador)"}
+  - {from: 102000, to: 102019, source: reserved,    owner: soc-detection-engineering, note: "Retirado 2026-12 (Cloudflare HTTP/OWASP): no reutilizar"}
+  - {from: 102020, to: 102029, source: reserved,    owner: provider-ingestion,        note: "Retirado 2026-12 (Cloudflare, lista blanca de la API de pagos): no reutilizar"}
+  # Monitor de plataforma (wazuh/platform-monitoring, docs/20). Hasta 2026-11-25 reutilizaba 101800-101875 del
+  # rango network (Wazuh se queda con la primera definición: las de qapaq_soc_*); se renumeró +300 con los mismos offsets.
+  - {from: 102100, to: 102149, source: platform,    owner: platform-monitoring,       note: "Salud de la plataforma (102100-102129) y canarios (102130-102149): qapaq_watch_platform_rules.xml"}
+  - {from: 102150, to: 102179, source: vulnerability, owner: platform-monitoring,     note: "Priorización KEV/EPSS: eventos qapaq-vulnprio y detector de Wazuh (102150-102159 de las hijas Snyk, retiradas 2026-12): qapaq_watch_vulnprio_rules.xml"}
+  - {from: 102200, to: 102229, source: aws-waf,     owner: soc-detection-engineering, note: "AWS WAF: inyecciones, sondeos y escáneres (102200-102219) y oleadas/escaneo nocturno (102220-102229) sobre los logs de la Web ACL (docs/28)"}
+  - {from: 102240, to: 102249, source: aws,         owner: soc-detection-engineering, note: "Cambios de WAFv2 y Route 53 por CloudTrail (docs/28)"}
 
 # Archivos de reglas QAPAQ existentes (ruta canónica, no se mueven) y su suite de wazuh-logtest.
 rule_files:
@@ -73,22 +84,10 @@ rule_files:
     # La CI adapta la regla 60000 del contenedor desechable (decoded_as json) para leer los fixtures EventChannel;
     # test-in-container.sh hace lo mismo. Producción no cambia.
     suite: {name: active-directory, fixtures: infra/wazuh/active-directory/tests/ad-cases.jsonl, expected: infra/wazuh/active-directory/tests/expected-rules.txt}
-  - path: wazuh/provider-ingestion/rules/qapaq_bitdefender_rules.xml
-    owner: provider-ingestion
-    installer: wazuh/provider-ingestion/install-qapaq-collectors.sh
-    suite: {name: collectors, fixtures: wazuh/provider-ingestion/tests/collector-cases.jsonl, expected: wazuh/provider-ingestion/tests/collector-expected-rules.txt}
-  - path: wazuh/provider-ingestion/rules/qapaq_snyk_rules.xml
-    owner: provider-ingestion
-    installer: wazuh/provider-ingestion/install-qapaq-collectors.sh
-    suite: {name: collectors}
-  - path: wazuh/provider-ingestion/rules/qapaq_cloudflare_rules.xml
-    owner: provider-ingestion
-    installer: wazuh/provider-ingestion/install-qapaq-collectors.sh
-    suite: {name: collectors}
   - path: wazuh/provider-ingestion/rules/qapaq_sophos_cato_rules.xml
     owner: provider-ingestion
     installer: wazuh/provider-ingestion/install-qapaq-collectors.sh
-    suite: {name: collectors}
+    suite: {name: collectors, fixtures: wazuh/provider-ingestion/tests/collector-cases.jsonl, expected: wazuh/provider-ingestion/tests/collector-expected-rules.txt}
   # Archivos de otros owners en curso (sin commitear al crear este catálogo). Se leen si existen.
   - path: wazuh/aws-events/rules/qapaq_aws_rules.xml
     owner: aws-monitoring
@@ -119,11 +118,6 @@ lists:
     example: infra/wazuh/network/lists/qapaq-ti-tor.example
     used_by: [101861, 101863, 101868]
     purpose: "Nodos de salida de Tor (Tor Project); timer diario"
-  - name: qapaq-cf-waf-attackers
-    path: etc/lists/qapaq-cf-waf-attackers
-    example: infra/wazuh/network/lists/qapaq-cf-waf-attackers.example
-    used_by: [101870, 101871, 101872]
-    purpose: "IPs con 5+ bloqueos/desafíos del WAF de Cloudflare en 7 días (consulta al indexer); timer diario"
   - name: qapaq-egress-known
     path: etc/lists/qapaq-egress-known
     example: infra/wazuh/network/lists/qapaq-egress-known.example
@@ -144,34 +138,20 @@ lists:
     source: detections/lists/qapaq-admin-accounts
     used_by: [101766, 101767]
     purpose: "Cuentas administrativas cuyas sesiones PAM son ruido redundante"
-  - name: qapaq-service-accounts
-    path: etc/lists/qapaq-service-accounts
-    source: detections/lists/qapaq-service-accounts
-    used_by: [101744]
-    purpose: "Automatizaciones aprobadas (cambios DNS de Cloudflare degradados, no suprimidos)"
   - name: qapaq-authorized-scanners
     path: etc/lists/qapaq-authorized-scanners
     source: detections/lists/qapaq-authorized-scanners
-    used_by: [101743]
-    purpose: "Escáneres/pentest autorizados en el WAF (con vencimiento en el valor)"
-  - name: qapaq-critical-zones
-    path: etc/lists/qapaq-critical-zones
-    source: detections/lists/qapaq-critical-zones
-    used_by: [101741, 101742]
-    purpose: "Zonas de Cloudflare críticas: corroboran la severidad de 101513"
+    used_by: [102201, 102202, 102203, 102204, 102205, 102206, 102207, 102208, 102209, 102210, 102211, 102212]
+    purpose: "Escáneres/pentest autorizados en el WAF de AWS (con vencimiento en el valor)"
   - name: qapaq-aws-trusted-principals
     path: etc/lists/qapaq-aws-trusted-principals
     source: detections/lists/qapaq-aws-trusted-principals
-    used_by: [101714, 101715, 101716]
+    used_by: [101714, 101715, 101716, 102242, 102243, 102247]
     purpose: "Principales AWS del SOC y automatización (degradación de 101616/101615, nunca supresión)"
   - name: qapaq-break-glass
     path: etc/lists/qapaq-break-glass
     example: wazuh/office365/lists/qapaq-break-glass.example
     used_by: [100530]
-  - name: qapaq-internet-facing-projects
-    path: etc/lists/qapaq-internet-facing-projects
-    example: detections/snyk/exposed-critical-exploit/lists/qapaq-internet-facing-projects.example
-    used_by: [101730, 101731]
   # SharePoint/OneDrive (docs/23). Las listas de reputación qapaq-ti-blocklist / qapaq-ti-tor también las usan 101908/101909.
   - name: qapaq-m365-service-accounts
     path: etc/lists/qapaq-m365-service-accounts
@@ -183,18 +163,23 @@ lists:
     source: detections/lists/qapaq-m365-sharing-approved
     used_by: [101925, 101929]
     purpose: "Cuentas aprobadas para publicar con enlaces anónimos o compartir con socios (degradación, nunca supresión)"
+  # MailItemsAccessed (detections/m365/mailbox-access-noise, 2026-11-25).
+  - name: qapaq-m365-mail-apps
+    path: etc/lists/qapaq-m365-mail-apps
+    source: detections/lists/qapaq-m365-mail-apps
+    used_by: [100532]
+    purpose: "ClientAppId de clientes de correo reconocidos (Outlook, OWA, Teams…): la lectura del dueño con ellos queda en 3"
+  - name: qapaq-m365-shared-mailboxes
+    path: etc/lists/qapaq-m365-shared-mailboxes
+    source: detections/lists/qapaq-m365-shared-mailboxes
+    used_by: [100534]
+    purpose: "Buzones compartidos declarados (MailboxOwnerUPN exacto): el acceso de sus miembros baja a 3"
 
 # Refinamientos esperados: con las reglas del programa cargadas, estos casos de suites existentes bajan
 # a una regla hija más específica. Es comportamiento buscado (más contexto), no una regresión.
 refinements:
   - {suite: office365, case: 8,  from: 100520, to: 101704, reason: "Global Administrator es tier 0"}
   - {suite: office365, case: 44, from: 100520, to: 101704, reason: "Global Administrator es tier 0"}
-  - {suite: collectors, case: 5, from: 101405, to: 101721, reason: "ep-0001 tuvo malware (casos 2-3) y luego antimalware deshabilitado"}
-  - {suite: collectors, case: 6, from: 101406, to: 101721, reason: "ep-0001 tuvo malware (casos 2-3) y luego ATC deshabilitado"}
   - {suite: aws, case: 15, from: 101622, to: 101712, reason: "mismo principal ya detuvo CloudTrail (caso 13): cegamiento múltiple"}
   - {suite: aws, case: 16, from: 101623, to: 101712, reason: "mismo principal: cegamiento múltiple"}
   - {suite: aws, case: 17, from: 101624, to: 101712, reason: "mismo principal: cegamiento múltiple"}
-  - {suite: collectors, case: 13, from: 101453, to: 101732, reason: "calibración: baja sin exploit maduro sale del índice (101732)"}
-  - {suite: collectors, case: 15, from: 101455, to: 101733, reason: "calibración: alta no expuesta ni explotable baja a 7 (101733)"}
-  - {suite: collectors, case: 16, from: 101456, to: 101734, reason: "calibración: crítica no expuesta ni explotable baja a 10 (101734)"}
-  - {suite: collectors, case: 49, from: 101513, to: 101742, reason: "corroboración: example.test no es zona crítica (101742)"}

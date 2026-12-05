@@ -84,7 +84,25 @@ function fakeCorrelator(request: { url?: string; headers: Record<string, unknown
         contributors: [{ ruleId: '101711', points: 20, source: 'aws', observationId: 'x' }],
         timeline: [{ at: 'now', score: 142.5 }],
       },
-      candidates: [candidate],
+      candidates: [
+        candidate,
+        {
+          ...candidate,
+          id: 'rc_shadow',
+          patternId: 'identity-change-new-location-endpoint',
+          status: 'shadow',
+          mode: 'shadow',
+          revision: 2,
+          explanation: {
+            ...candidate.explanation,
+            checks: [{ name: 'fuentes distintas', required: '>= 2', observed: '2', met: true }],
+            contradictions: ['La entidad pivote se normalizó por domain_default.'],
+            missingData: ['Cobertura de windows no verificada.'],
+            lifecycle: 'candidate: agrupación propuesta para investigar',
+            provenance: [{ key: 'user:victima@qapaq.pe', method: 'exact' }],
+          },
+        },
+      ],
     };
   }
   if (url.pathname === '/v1/feedback')
@@ -94,8 +112,35 @@ function fakeCorrelator(request: { url?: string; headers: Record<string, unknown
       activeSuppressions: 0,
       cdbListName: 'qapaq-correlator-fp-allowlist',
       proposals: [
-        { id: 'rsup_1', kind: 'allowlist', ruleId: '101501', entityKey: 'ip:203.0.113.9', falsePositives: 3, truePositives: 0, ratio: 1, suppression: 'proposed', protected: false, reason: 'x', highestPriority: 'P3', thresholdAt: 'now' },
-        { id: 'rsup_2', kind: 'demote', ruleId: '5712', entityKey: '', falsePositives: 4, truePositives: 0, ratio: 1, entities: 3, suppression: 'none', protected: false, reason: 'y', highestPriority: 'P4', thresholdAt: 'now' },
+        {
+          id: 'rsup_1',
+          kind: 'allowlist',
+          ruleId: '101501',
+          entityKey: 'ip:203.0.113.9',
+          falsePositives: 3,
+          truePositives: 0,
+          ratio: 1,
+          suppression: 'proposed',
+          protected: false,
+          reason: 'x',
+          highestPriority: 'P3',
+          thresholdAt: 'now',
+        },
+        {
+          id: 'rsup_2',
+          kind: 'demote',
+          ruleId: '5712',
+          entityKey: '',
+          falsePositives: 4,
+          truePositives: 0,
+          ratio: 1,
+          entities: 3,
+          suppression: 'none',
+          protected: false,
+          reason: 'y',
+          highestPriority: 'P4',
+          thresholdAt: 'now',
+        },
       ],
     };
   if (url.pathname === '/v1/candidates')
@@ -224,6 +269,23 @@ describe('riesgo por entidad (/api/risk)', () => {
     expect(body.entity.contributors[0].observationId).toBeUndefined();
     expect(body.entity.aliases).toEqual([{ kind: 'user', label: 'iam:061098277310/victima' }]);
     expect(body.candidates[0].entity.ref).toBe(ref);
+    // Los candidatos de reglas en sombra van aparte y nunca como hallazgos emitidos.
+    expect(body.candidates.map((c: { id: string }) => c.id)).toEqual(['rc_1']);
+    expect(body.candidates[0].mode).toBe('active');
+    expect(body.shadowCandidates).toHaveLength(1);
+    expect(body.shadowCandidates[0]).toMatchObject({
+      id: 'rc_shadow',
+      mode: 'shadow',
+      revision: 2,
+    });
+    expect(body.shadowCandidates[0].explanation).toMatchObject({
+      checks: [{ name: 'fuentes distintas', met: true }],
+      contradictions: ['La entidad pivote se normalizó por domain_default.'],
+      missingData: ['Cobertura de windows no verificada.'],
+      lifecycle: 'candidate: agrupación propuesta para investigar',
+    });
+    // La procedencia lleva claves internas: no se proyecta.
+    expect(body.shadowCandidates[0].explanation.provenance).toBeUndefined();
     const unknown = runtime.entityRefOf(runtime.tenantId, 'user:nadie@qapaq.pe');
     expect((await get(cookie, `/api/risk/entities/user/${unknown}`)).statusCode).toBe(404);
   });
@@ -257,6 +319,7 @@ describe('riesgo por entidad (/api/risk)', () => {
     expect(explanation.entities[0].ref).toMatch(/^ent_/u);
     expect(explanation.entities[0].key).toBeUndefined();
     expect((await get(cookie, '/api/risk/candidates?status=open')).statusCode).toBe(422);
+    expect((await get(cookie, '/api/risk/candidates?status=shadow')).statusCode).toBe(200);
   });
 
   it('sin alerts.read responde como recurso inexistente', async () => {
@@ -308,7 +371,11 @@ describe('cola de atención y propuestas de feedback', () => {
     expect(response.statusCode).toBe(200);
     const body = JSON.parse(response.body);
     expect(body.proposals).toHaveLength(2);
-    expect(body.proposals[0]).toMatchObject({ kind: 'allowlist', ruleId: '101501', falsePositives: 3 });
+    expect(body.proposals[0]).toMatchObject({
+      kind: 'allowlist',
+      ruleId: '101501',
+      falsePositives: 3,
+    });
     expect(body.proposals[0].entity.ref).toMatch(/^ent_/u);
     expect(body.proposals[0].entityKey).toBeUndefined();
     expect(body.proposals[1].entity).toBeNull();

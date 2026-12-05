@@ -678,7 +678,7 @@ igual; los incidentes y notas creados quedan (auditados).
 - Sin evidencia de entorno real (Bedrock/Anthropic, Teams) ni medición de precisión: no se reclama
   reducción de falsos positivos. Activar `autonomous` solo tras revisar corridas en `shadow`.
 - El expediente no persiste la lista de fuentes (solo el conteo de no sanas, en vacíos).
-- Salud medida solo para el Indexer de Wazuh; M365/AWS/Cloudflare/Bitdefender/Snyk figuran como
+- Salud medida solo para el Indexer de Wazuh; M365/AWS/Sophos/Cato figuran como
   «no medida por QAPAQ» cuando una alerta los involucra.
 
 ## Alternativas

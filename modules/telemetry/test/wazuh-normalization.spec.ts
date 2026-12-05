@@ -78,22 +78,22 @@ describe('C-12 normalización de alertas Wazuh', () => {
   it('las alertas de los collectors QAPAQ llevan categoría y proveedor de origen (1.3.0)', () => {
     const cases = [
       {
-        groups: ['qapaq_provider', 'snyk', 'qapaq_vulnerability'],
-        category: 'vulnerability',
-        product: 'Snyk',
+        groups: ['qapaq_provider', 'sophos', 'qapaq_malware'],
+        category: 'malware',
+        product: 'Sophos Central',
       },
       {
-        groups: ['qapaq_provider', 'bitdefender', 'qapaq_malware'],
-        category: 'malware',
-        product: 'GravityZone',
+        groups: ['qapaq_provider', 'cato', 'qapaq_network'],
+        category: 'network',
+        product: 'Cato SASE',
       },
-      { groups: ['qapaq_provider', 'cloudflare', 'qapaq_waf'], category: 'web', product: 'Cloudflare' },
+      { groups: ['qapaq_provider', 'aws', 'qapaq_impact'], category: 'api', product: 'AWS' },
     ];
     for (const item of cases) {
       const outcome = normalizeWazuhAlert(
         alert({
           rule: {
-            id: '101455',
+            id: '101555',
             level: 10,
             description: 'QAPAQ proveedor sintético',
             groups: item.groups,

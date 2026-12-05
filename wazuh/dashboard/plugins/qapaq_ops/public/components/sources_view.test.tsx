@@ -4,11 +4,13 @@
 
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import type { SourceHealth } from '../../common';
+import type { SourceHealth, SourceVerdictView } from '../../common';
+import { sortVerdicts, summarizeVerdicts } from '../../common';
 import {
   processingCount,
   ProcessingSummary,
   SourceActivityChart,
+  SourceVerdicts,
   SubscriptionActivity,
 } from './sources_view';
 
@@ -115,5 +117,77 @@ describe('desglose del procesamiento de fuentes', () => {
     expect(markup).toContain('Cato Networks');
     expect(markup).toContain('Normalizados');
     expect(markup).toContain('Cuarentena');
+  });
+});
+
+function verdict(
+  id: string,
+  label: string,
+  value: SourceVerdictView['verdict'],
+  reasons: string[] = [],
+): SourceVerdictView {
+  return {
+    id,
+    label,
+    provider: id,
+    verdict: value,
+    reasons,
+    lastHeartbeatAt: null,
+    lastSuccessfulRunAt: null,
+    lastAuthOkAt: null,
+    lastEventAt: null,
+    canaryAt: null,
+    heartbeat: null,
+    providerLagSeconds: null,
+    ingestLag: null,
+    volume: null,
+    expectedHeartbeatMs: null,
+    measuredAt: null,
+  };
+}
+
+describe('salud por fuente: la respuesta primero', () => {
+  const verdicts = [
+    verdict('sophos', 'Sophos', 'healthy', ['HEARTBEAT_OK']),
+    verdict('aws', 'AWS', 'degraded', ['HEARTBEAT_MISSING']),
+    verdict('m365', 'Microsoft 365', 'quiet', ['NO_RECENT_EVENTS']),
+    verdict('entra', 'Entra ID', 'failing', ['AUTH_EXPIRED']),
+    verdict('cato', 'Cato Networks', 'unknown', ['HEARTBEAT_NEVER_SEEN']),
+  ];
+
+  it('ordena por gravedad y resume cuántas funcionan y por qué fallan las demás', () => {
+    expect(sortVerdicts(verdicts).map((item) => item.id)).toEqual([
+      'entra',
+      'aws',
+      'cato',
+      'm365',
+      'sophos',
+    ]);
+    const summary = summarizeVerdicts(verdicts);
+    expect(summary.headline).toBe(
+      '2 de 5 fuentes funcionan. 2 tienen problemas. 1 no se pudo comprobar.',
+    );
+    expect(summary.tone).toBe('fail');
+    expect(summary.details[0]).toBe('Entra ID: credencial vencida');
+    expect(summarizeVerdicts([verdicts[0]]).headline).toBe('La fuente funciona.');
+  });
+
+  it('muestra primero la respuesta y las fuentes con problemas, y pliega las que funcionan', () => {
+    const markup = renderToStaticMarkup(<SourceVerdicts verdicts={verdicts} model={null} />);
+    const answer = markup.indexOf('2 de 5 fuentes funcionan');
+    const failing = markup.indexOf('Entra ID');
+    const folded = markup.indexOf('Ver las 2 fuentes que funcionan');
+    expect(answer).toBeGreaterThan(-1);
+    expect(failing).toBeGreaterThan(answer);
+    expect(folded).toBeGreaterThan(failing);
+    expect(markup.indexOf('>Sophos<')).toBeGreaterThan(folded);
+    expect(markup).toContain('Caída');
+    expect(markup).not.toContain('Sin información');
+  });
+
+  it('explica qué hacer cuando no hay medición por fuente', () => {
+    const markup = renderToStaticMarkup(<SourceVerdicts verdicts={[]} model={null} />);
+    expect(markup).toContain('Pulsa Actualizar');
+    expect(markup).not.toContain('versión anterior');
   });
 });

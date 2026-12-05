@@ -66,7 +66,7 @@ describe('QapaqApiClient', () => {
       code: 'STATE_CONFLICT',
       status: 409,
       correlationId: 'corr-9',
-      message: 'El elemento cambió mientras trabajaba en él. Vuelva a cargarlo.',
+      message: 'Alguien cambió este elemento mientras trabajabas. Recárgalo y repite el cambio.',
     });
   });
 
@@ -114,7 +114,9 @@ describe('QapaqApiClient', () => {
     }) as unknown as typeof fetch;
     const client = new QapaqApiClient({ apiPrefix: '/api', basePath: '', fetchImpl });
 
-    await expect(client.postStream('/assistant/chat/stream', {}, controller.signal)).rejects.toMatchObject({
+    await expect(
+      client.postStream('/assistant/chat/stream', {}, controller.signal),
+    ).rejects.toMatchObject({
       name: 'AbortError',
     });
   });

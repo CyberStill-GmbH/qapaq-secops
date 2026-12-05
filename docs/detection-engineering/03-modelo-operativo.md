@@ -34,7 +34,7 @@ activo crítico/expuesto, repetición, correlación y cadena; break-glass siempr
 | Prioridad | Ejemplos | Acuse (MTTA) | Contención o decisión | Resolución objetivo | Escalamiento |
 | --- | --- | --- | --- | --- | --- |
 | **P1** | Cadena de compromiso (101700–101713, 101750), break-glass/root, CloudTrail apagado, malware con protección deshabilitada | 15 min (guardia 24×7) | 1 h | 24 h | Líder SOC de inmediato; dirección si hay datos de clientes o fraude |
-| **P2** | Fuerza bruta/spray, rol privilegiado, reenvío de correo, crítica expuesta con exploit, oleada WAF | 1 h en horario; 4 h fuera | 4 h | 3 días hábiles | Líder SOC si no hay contención en 4 h |
+| **P2** | Fuerza bruta/spray, rol privilegiado, reenvío de correo, crítica expuesta en KEV, DLP de endpoint con datos sensibles | 1 h en horario; 4 h fuera | 4 h | 3 días hábiles | Líder SOC si no hay contención en 4 h |
 | **P3** | Cambios de control con ticket dudoso, vulnerabilidad alta, FIM fuera de cambio | 1 día hábil | — | 10 días hábiles | Revisión semanal |
 | **P4** | Higiene (firmas, agente desactualizado), informativos | Revisión semanal | — | Backlog | — |
 
@@ -45,7 +45,7 @@ activo crítico/expuesto, repetición, correlación y cadena; break-glass siempr
    contención en el tiempo objetivo.
 3. **Líder SOC → dirección / Legal / Riesgos no financieros:** datos personales (Ley 29733), fraude, reporte al
    regulador (SBS) o a clientes. El Líder SOC registra la decisión en el incidente.
-4. **Proveedores:** Microsoft, AWS, Cloudflare, Bitdefender y Snyk por los canales de soporte de QAPAQ; el contacto
+4. **Proveedores:** Microsoft, AWS, Sophos y Cato por los canales de soporte de QAPAQ; el contacto
    queda en el timeline.
 
 ## Métricas

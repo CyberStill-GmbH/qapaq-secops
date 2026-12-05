@@ -11,6 +11,11 @@
     "dae7b3594cd00de1971b0108a4df1b03b15d91bf:apps/api/test/correlator.spec.ts:generic-api-key:161": "Historical synthetic test fixture; no correlator credential is used.",
     "dae7b3594cd00de1971b0108a4df1b03b15d91bf:infra/local/edge/apply-indexer-security.sh:curl-auth-user:87": "Historical shell command passes runtime variables; it contains no credential value.",
     "dae7b3594cd00de1971b0108a4df1b03b15d91bf:platform/configuration/test/ingestion-config.spec.ts:generic-api-key:53": "Historical synthetic test fixture; no deployed ingestion token is used.",
-    "dae7b3594cd00de1971b0108a4df1b03b15d91bf:platform/configuration/test/ingestion-config.spec.ts:generic-api-key:96": "Historical synthetic test fixture; no deployed ingestion token is used."
+    "dae7b3594cd00de1971b0108a4df1b03b15d91bf:platform/configuration/test/ingestion-config.spec.ts:generic-api-key:96": "Historical synthetic test fixture; no deployed ingestion token is used.",
+    "6d9e7a0819ff29fb8a2dadde5460fee603b5b7c9:packages/contracts/test/observables.spec.ts:curl-auth-header:29": "Synthetic Bearer value in the secret-redaction test table (observables.spec.ts); not a credential.",
+    "6d9e7a0819ff29fb8a2dadde5460fee603b5b7c9:packages/contracts/test/observables.spec.ts:aws-access-token:34": "Synthetic AKIA example in the secret-redaction test table (observables.spec.ts); not a real AWS key.",
+    "6d9e7a0819ff29fb8a2dadde5460fee603b5b7c9:packages/contracts/test/observables.spec.ts:aws-access-token:35": "Synthetic AKIA example (expected redaction) in observables.spec.ts; not a real AWS key.",
+    "6d9e7a0819ff29fb8a2dadde5460fee603b5b7c9:wazuh/dashboard/plugins/qapaq_ops/public/components/dlp_view.test.tsx:generic-api-key:239": "Synthetic DLP enrollment token (SECRETO_DE_PRUEBA_...) in the dashboard unit test; never issued.",
+    "be23fa2bc9ef22cb3152865d573d0b0b3958b0fa:wazuh/dashboard/plugins/qapaq_ops/public/components/dlp_view.test.tsx:generic-api-key:307": "Same synthetic DLP enrollment token (SECRETO_DE_PRUEBA_...) moved to line 307 by Prettier; never issued."
   }
 }

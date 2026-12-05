@@ -2,43 +2,68 @@
  * Copyright QAPAQ. SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useCallback } from 'react';
+import React, { useCallback, useRef } from 'react';
 import { EuiButtonEmpty, EuiCallOut, EuiLoadingContent } from '@elastic/eui';
 import {
   ALERTS_PATH,
   Alert,
   CAPABILITIES,
   integrationSpec,
-  LEVEL_BAND_LABEL,
   levelBand,
   Page,
   PRIORITIES,
   Priority,
   TopEvent,
 } from '../../common';
+import { cleanAlertTitle, explainAlert } from '../../common/alert_why';
 import { useChanges, useConsole } from './console_context';
 import {
   formatNumber,
   LEVEL_COLOR,
+  LevelLegend,
   PlatformData,
   SeverityBar,
   TrendChart,
   useInterval,
   usePlatformData,
 } from './overview_parts';
-import { DataZone, ErrorCallout, PriorityMark, Timestamp, useAsync } from './primitives';
+import {
+  AI_ANALYST_ACTOR,
+  AsyncState,
+  ErrorCallout,
+  PriorityMark,
+  relativeTime,
+  Timestamp,
+  useAsync,
+} from './primitives';
 import { VendorLogo } from './vendor_logo';
-import { discoverUrlForQuery, vendorOfProvider } from '../../common';
-import { ServiceCard, serviceModels } from './service_cards';
-import { AttentionAlert, loadAttentionTop } from './attention_queue';
+import { DlpOverviewLine } from './dlp_overview';
+import { indexerUnavailableMessage } from '../../common/indexer_status';
+import { vendorOfProvider } from '../../common';
+import { alertsQueueHref, PRIORITY_NAME } from './alerts_filters';
+import { levelBandHref } from './service_attention';
+import { ServiceCard, ServiceModel, serviceModels } from './service_cards';
+import {
+  AttentionAlert,
+  countUnassigned,
+  loadAttentionTop,
+  plainAttentionWhy,
+  whyBelowTitle,
+} from './attention_queue';
 
-const REFRESH_MS = 60_000;
+const REFRESH_MS = 60000;
 
-interface QueueSummary {
+export interface QueueSummary {
   readonly open: number;
   readonly byPriority: Readonly<Record<Priority, number>>;
   readonly top: readonly AttentionAlert[];
+  /** Abiertas sin responsable entre las cargadas (hasta 100). */
+  readonly unassigned: number;
+  /** `true` si hay más abiertas que las cargadas: el conteo es un mínimo. */
+  readonly unassignedPartial: boolean;
+  /** `null` si el rol no puede ver incidentes o la consulta falló (ver `incidentsAccess`). */
   readonly activeIncidents: number | null;
+  readonly incidentsAccess: 'ok' | 'forbidden' | 'error';
 }
 
 function useQueueSummary() {
@@ -51,7 +76,8 @@ function useQueueSummary() {
         api.get<Page<Alert>>('/alerts', { status: 'open', priority, pageSize: 1 }),
       ),
     ]);
-    const incidents = can(CAPABILITIES.incidentsRead)
+    const canIncidents = can(CAPABILITIES.incidentsRead);
+    const incidents = canIncidents
       ? await api
           .get<Page<unknown>>('/incidents', { status: 'active', pageSize: 1 })
           .then((page) => page.totalCount ?? page.items.length)
@@ -63,43 +89,262 @@ function useQueueSummary() {
     // La API ordena por prioridad + riesgo de entidad del correlador + cadena; si no responde,
     // se conserva el orden histórico sobre las alertas ya cargadas.
     const top = await loadAttentionTop(api, open.items, 6);
+    const total = open.totalCount ?? open.items.length;
+    const unassigned = countUnassigned(open.items, total);
     return {
-      open: open.totalCount ?? open.items.length,
+      open: total,
       byPriority,
       top,
+      unassigned: unassigned.count,
+      unassignedPartial: unassigned.partial,
       activeIncidents: incidents,
+      incidentsAccess: !canIncidents ? 'forbidden' : incidents === null ? 'error' : 'ok',
     };
   }, [api]);
 }
 
-function firstName(name: string | null | undefined): string | null {
-  const first = name?.trim().split(/\s+/u)[0];
-  return first && !first.includes('@') ? first : null;
+/**
+ * Conserva el último dato bueno de una carga periódica: una recarga que falla no cambia la lista ni
+ * los KPI por un error o por «—» (`useAsync` vacía `data` al fallar; aquí no se toca esa primitiva).
+ * `staleSince` es el momento del último dato bueno cuando la recarga más reciente falló.
+ */
+function useLastGood<T>(state: AsyncState<T>): { data: T | null; staleSince: number | null } {
+  const last = useRef<{ data: T; at: number } | null>(null);
+  if (state.data != null && last.current?.data !== state.data) {
+    last.current = { data: state.data, at: Date.now() };
+  }
+  const data = state.data ?? last.current?.data ?? null;
+  const staleSince =
+    state.error != null && state.data == null && last.current ? last.current.at : null;
+  return { data, staleSince };
+}
+
+function plural(count: number, one: string, many: string): string {
+  return `${formatNumber(count)} ${count === 1 ? one : many}`;
+}
+
+/**
+ * La respuesta del inicio, en una frase: qué hay abierto, cuánto falta asignar y por dónde empezar.
+ * `first` es la alerta para «Empieza por: …» (o null si la cola está al día).
+ */
+export function answerLine(queue: QueueSummary): { text: string; first: AttentionAlert | null } {
+  if (queue.open === 0) {
+    return { text: 'La cola está al día. No hay alertas abiertas.', first: null };
+  }
+  const { P1, P2 } = queue.byPriority;
+  const unassigned =
+    queue.unassigned === 0 && !queue.unassignedPartial
+      ? 'todas tienen responsable'
+      : `${queue.unassignedPartial ? 'al menos ' : ''}${formatNumber(queue.unassigned)} sin responsable`;
+  const head =
+    P1 + P2 > 0
+      ? `Tienes ${plural(P1, 'alerta', 'alertas')} P1 y ${formatNumber(P2)} P2 abiertas; ${unassigned}.`
+      : `Tienes ${plural(queue.open, 'alerta abierta', 'alertas abiertas')}, ninguna P1 ni P2; ${unassigned}.`;
+  return { text: head, first: queue.top[0] ?? null };
+}
+
+function alertHref(basePath: string, id: string): string {
+  return `${basePath}${ALERTS_PATH}?id=${encodeURIComponent(id)}`;
+}
+
+function AnswerLine({
+  queue,
+  allowed,
+  failed,
+  basePath,
+}: {
+  queue: QueueSummary | null;
+  allowed: boolean;
+  failed: boolean;
+  basePath: string;
+}) {
+  if (!allowed) {
+    return (
+      <p className="qapaqAnswer">
+        Tu rol no tiene permiso para ver la cola de alertas. Pide acceso a tu administrador.
+      </p>
+    );
+  }
+  if (!queue) {
+    return (
+      <p className="qapaqAnswer">
+        {failed
+          ? 'No se pudo cargar la cola de alertas. Reintenta con «Actualizar».'
+          : 'Cargando la cola de alertas…'}
+      </p>
+    );
+  }
+  const { text, first } = answerLine(queue);
+  return (
+    <p className="qapaqAnswer">
+      {text}
+      {first && (
+        <>
+          {' '}
+          Empieza por:{' '}
+          <a href={alertHref(basePath, first.id)} data-qapaq-no-translate="">
+            {cleanAlertTitle(first.title)}
+          </a>
+          .
+        </>
+      )}
+    </p>
+  );
+}
+
+/** Responsable en texto plano (dentro de un enlace no cabe un tooltip enfocable). */
+function ownerText(assigneeId: string | null, viewerId: string): string {
+  if (!assigneeId) return 'Sin responsable';
+  if (assigneeId === viewerId) return 'Responsable: Tú';
+  if (assigneeId === AI_ANALYST_ACTOR) return 'Responsable: Analista IA';
+  return 'Responsable: otro analista';
+}
+
+export function AttentionItem({
+  alert,
+  basePath,
+  viewerId,
+}: {
+  alert: AttentionAlert;
+  basePath: string;
+  viewerId: string;
+}) {
+  const why = explainAlert(alert);
+  const detail = whyBelowTitle(why.title, why.line);
+  const raised = plainAttentionWhy(alert.attention?.why);
+  return (
+    <li>
+      <a className="qapaqFeed__item" href={alertHref(basePath, alert.id)}>
+        <PriorityMark priority={alert.priority} />
+        <span className="qapaqFeed__body">
+          <span className="qapaqFeed__title" data-qapaq-no-translate="">
+            {why.title}
+          </span>
+          {detail && (
+            <span className="qapaqFeed__line" data-qapaq-no-translate="">
+              {detail}
+            </span>
+          )}
+          {raised && <span className="qapaqFeed__why">{raised}</span>}
+        </span>
+        <span className="qapaqFeed__side">
+          <span className="qapaqFeed__time">
+            <Timestamp iso={alert.occurredAt} focusable={false} />
+          </span>
+          <span className="qapaqFeed__owner" data-unassigned={!alert.assigneeId}>
+            {ownerText(alert.assigneeId, viewerId)}
+          </span>
+        </span>
+      </a>
+    </li>
+  );
+}
+
+const PROBLEM_TONES = new Set(['warn', 'fail']);
+/** Lo que necesita atención primero: caídos, con problemas, sin datos y, al final, los que funcionan. */
+const TONE_ORDER: Readonly<Record<string, number>> = {
+  fail: 0,
+  warn: 1,
+  info: 2,
+  neutral: 3,
+  ok: 4,
+};
+
+/** Orden de las tarjetas: estado más grave primero y, con igual estado, más eventos críticos. */
+export function orderServices(models: readonly ServiceModel[]): ServiceModel[] {
+  return [...models].sort((a, b) => {
+    if (a.loading !== b.loading) return a.loading ? 1 : -1;
+    const tone = (TONE_ORDER[a.status.tone] ?? 3) - (TONE_ORDER[b.status.tone] ?? 3);
+    if (tone !== 0) return tone;
+    return (b.critical24h ?? 0) - (a.critical24h ?? 0);
+  });
+}
+
+/**
+ * Servicios: TODOS a la vista, de un vistazo (estado, eventos críticos de 24 h y enlace a su
+ * panel), con los que necesitan atención primero y una línea de resumen arriba.
+ */
+export function ServicesSection({
+  models,
+  basePath,
+}: {
+  models: ServiceModel[];
+  basePath: string;
+}) {
+  const settled = models.filter((model) => !model.loading);
+  const problems = settled.filter((model) => PROBLEM_TONES.has(model.status.tone));
+  const ok = settled.filter((model) => model.status.tone === 'ok').length;
+  const other = settled.length - ok - problems.length;
+  const pending = models.length - settled.length;
+  const parts = [`${ok} de ${models.length} servicios operativos`];
+  if (problems.length) parts.push(plural(problems.length, 'con problemas', 'con problemas'));
+  if (other) parts.push(`${other} sin datos o sin configurar`);
+  if (pending) parts.push(`${pending} consultando…`);
+  return (
+    <section aria-labelledby="qapaq-services-title">
+      <div className="qapaqSectionTitle">
+        <h2 id="qapaq-services-title">Servicios integrados</h2>
+        <EuiButtonEmpty size="xs" href={`${basePath}/app/qapaq-integrations`} flush="right">
+          Ver integraciones
+        </EuiButtonEmpty>
+      </div>
+      <p className="qapaqServices__summary">
+        {problems.length === 0 && pending === 0 && other === 0
+          ? `Todos los servicios funcionan: ${parts[0]}.`
+          : `${parts.join(' · ')}.`}
+      </p>
+      <div className="qapaqServiceGrid">
+        {orderServices(models).map((model) => (
+          <ServiceCard key={model.spec.id} model={model} basePath={basePath} compact />
+        ))}
+      </div>
+    </section>
+  );
 }
 
 export function OverviewView({ basePath }: { basePath: string }) {
   const { session, can } = useConsole();
   const data = usePlatformData(basePath);
   const queue = useQueueSummary();
+  const reloadData = data.reload;
+  const reloadQueue = queue.reload;
+  // Estable entre renderizados: si no, el intervalo se reinicia en cada render y nunca dispara.
   const reloadAll = useCallback(() => {
-    data.reload();
-    queue.reload();
-  }, [data, queue]);
+    reloadData();
+    reloadQueue();
+  }, [reloadData, reloadQueue]);
   useInterval(reloadAll, REFRESH_MS);
-  useChanges(['alert', 'incident'], () => queue.reload());
+  useChanges(['alert', 'incident'], () => reloadQueue());
 
-  const overview = data.overview.data;
-  const name = firstName(session.displayName);
+  const keptOverview = useLastGood(data.overview);
+  const keptQueue = useLastGood(queue);
+  const overview = keptOverview.data;
+  const queueData = keptQueue.data;
+  // Con datos anteriores, un fallo de recarga no vacía las tarjetas: se avisa arriba.
+  const shown: PlatformData = {
+    ...data,
+    overview: {
+      ...data.overview,
+      data: overview,
+      error: keptOverview.staleSince !== null ? null : data.overview.error,
+    },
+  };
+  const staleSince = [keptOverview.staleSince, keptQueue.staleSince].filter(
+    (value): value is number => value !== null,
+  );
+  const alertsAllowed = can(CAPABILITIES.alertsRead);
+
   return (
-    <main className="qapaqPage qapaqOverview">
+    <main className="qapaqPage qapaqOverview" lang="es-PE" translate="no">
       <header className="qapaqHero">
         <div className="qapaqHero__text">
-          <span className="qapaqHero__eyebrow">QAPAQ SecOps</span>
           <h1>Resumen del SOC</h1>
-          <p>
-            {name ? `Hola, ${name}. ` : ''}
-            Estado de tus servicios integrados y lo que necesita atención ahora.
-          </p>
+          <AnswerLine
+            queue={queueData}
+            allowed={alertsAllowed}
+            failed={queue.error != null}
+            basePath={basePath}
+          />
         </div>
         <div className="qapaqHero__actions">
           {overview && (
@@ -118,6 +363,20 @@ export function OverviewView({ basePath }: { basePath: string }) {
         </div>
       </header>
 
+      {staleSince.length > 0 && (
+        <EuiCallOut
+          size="s"
+          color="warning"
+          iconType="clock"
+          title={`No se pudo actualizar. Ves los datos de ${relativeTime(
+            new Date(Math.min(...staleSince)).toISOString(),
+          )}.`}
+        >
+          <EuiButtonEmpty size="xs" flush="left" onClick={reloadAll}>
+            Reintentar
+          </EuiButtonEmpty>
+        </EuiCallOut>
+      )}
       {data.overview.error != null && !overview && (
         <ErrorCallout error={data.overview.error} onRetry={data.overview.reload} />
       )}
@@ -126,107 +385,112 @@ export function OverviewView({ basePath }: { basePath: string }) {
           size="s"
           color="warning"
           iconType="lock"
-          title="Tu rol no puede leer las alertas del SIEM (wazuh-alerts-*): las cifras del Indexer no se muestran."
+          title="Tu rol no tiene permiso para ver los eventos del SIEM. Pide acceso a tu administrador."
         />
       )}
 
-      <KpiRow data={data} queue={queue.data} queueLoading={queue.loading} basePath={basePath} />
-
-      <section className="qapaqPanel qapaqPanel--trend" aria-labelledby="qapaq-trend-title">
-        <div className="qapaqPanel__header">
-          <h2 id="qapaq-trend-title">Eventos del SIEM por severidad</h2>
-          <span className="qapaqPanel__meta">Todas las fuentes · wazuh-alerts-*</span>
-        </div>
-        {overview?.siem ? (
-          <TrendChart trend24h={overview.siem.trend24h} trend7d={overview.siem.trend7d} />
-        ) : data.overview.loading ? (
-          <EuiLoadingContent lines={5} />
-        ) : (
-          <p className="qapaqPanel__empty">Sin datos del Indexer.</p>
-        )}
-      </section>
-
-      <section aria-labelledby="qapaq-services-title">
-        <div className="qapaqSectionTitle">
-          <h2 id="qapaq-services-title">Servicios integrados</h2>
-          <EuiButtonEmpty size="xs" href={`${basePath}/app/qapaq-integrations`} flush="right">
-            Ver integraciones y permisos
-          </EuiButtonEmpty>
-        </div>
-        <div className="qapaqServiceGrid">
-          {serviceModels(data).map((model) => (
-            <ServiceCard key={model.spec.id} model={model} basePath={basePath} compact />
-          ))}
-        </div>
-      </section>
-
-      <div className="qapaqSplit">
-        {can(CAPABILITIES.alertsRead) && (
-          <section className="qapaqPanel" aria-labelledby="qapaq-attention-title">
-            <div className="qapaqPanel__header">
-              <h2 id="qapaq-attention-title">Alertas que requieren atención</h2>
-              <EuiButtonEmpty size="xs" href={`${basePath}${ALERTS_PATH}`} flush="right">
-                Ir a la cola
-              </EuiButtonEmpty>
-            </div>
-            {queue.error != null ? (
-              <ErrorCallout error={queue.error} onRetry={queue.reload} />
-            ) : !queue.data ? (
-              <EuiLoadingContent lines={5} />
-            ) : queue.data.top.length === 0 ? (
-              <p className="qapaqPanel__empty">No hay alertas abiertas. La cola está al día.</p>
-            ) : (
-              <ol className="qapaqFeed">
-                {queue.data.top.map((alert) => (
-                  <li key={alert.id}>
-                    <a
-                      className="qapaqFeed__item"
-                      href={`${basePath}${ALERTS_PATH}?id=${encodeURIComponent(alert.id)}`}
-                    >
-                      <PriorityMark priority={alert.priority} />
-                      <span className="qapaqFeed__body">
-                        <DataZone className="qapaqFeed__title">{alert.title}</DataZone>
-                        {alert.attention?.why ? (
-                          <span
-                            className="qapaqFeed__why"
-                            title="Contexto del correlador de riesgo QAPAQ"
-                          >
-                            {alert.attention.why}
-                          </span>
-                        ) : null}
-                      </span>
-                      <span className="qapaqFeed__time">
-                        <Timestamp iso={alert.occurredAt} />
-                      </span>
-                    </a>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </section>
-        )}
-        <section className="qapaqPanel" aria-labelledby="qapaq-events-title">
+      {alertsAllowed && (
+        <section className="qapaqPanel" aria-labelledby="qapaq-attention-title">
           <div className="qapaqPanel__header">
-            <h2 id="qapaq-events-title">Eventos relevantes del SIEM</h2>
-            <span className="qapaqPanel__meta">Nivel ≥ 8 · 7 días</span>
+            <h2 id="qapaq-attention-title">Alertas que requieren atención</h2>
+            <EuiButtonEmpty size="xs" href={`${basePath}${ALERTS_PATH}`} flush="right">
+              Ir a la cola
+            </EuiButtonEmpty>
           </div>
-          {!overview ? (
-            data.overview.loading ? (
-              <EuiLoadingContent lines={5} />
-            ) : (
-              <p className="qapaqPanel__empty">Sin datos del Indexer.</p>
-            )
-          ) : overview.topEvents.length === 0 ? (
-            <p className="qapaqPanel__empty">Ningún evento de severidad alta o crítica en 7 días.</p>
+          {queue.error != null && !queueData ? (
+            <ErrorCallout error={queue.error} onRetry={reloadQueue} />
+          ) : !queueData ? (
+            <EuiLoadingContent lines={5} />
+          ) : queueData.top.length === 0 ? (
+            <p className="qapaqPanel__empty">
+              No hay alertas abiertas. La cola está al día; las nuevas aparecerán aquí.
+            </p>
           ) : (
-            <ol className="qapaqFeed">
-              {overview.topEvents.map((event) => (
-                <TopEventItem key={event.id} event={event} basePath={basePath} />
+            <ol className="qapaqFeed qapaqFeed--attention">
+              {queueData.top.map((alert) => (
+                <AttentionItem
+                  key={alert.id}
+                  alert={alert}
+                  basePath={basePath}
+                  viewerId={session.subjectId}
+                />
               ))}
             </ol>
           )}
         </section>
-      </div>
+      )}
+
+      <KpiRow
+        data={shown}
+        queue={queueData}
+        queueLoading={queue.loading}
+        queueFailed={queue.error != null}
+        alertsAllowed={alertsAllowed}
+        basePath={basePath}
+      />
+
+      <ServicesSection models={serviceModels(shown)} basePath={basePath} />
+
+      {can('dlp.read') && <DlpOverviewLine basePath={basePath} />}
+
+      <section className="qapaqPanel qapaqPanel--fold" aria-labelledby="qapaq-siem-title">
+        <details className="qapaqGuide__details">
+          <summary>
+            <span id="qapaq-siem-title">Tendencia y eventos destacados del SIEM</span>
+          </summary>
+          <div className="qapaqFold">
+            <div className="qapaqFold__block">
+              <div className="qapaqPanel__header">
+                <h3>Eventos del SIEM por nivel</h3>
+                <span className="qapaqPanel__meta">Todas las fuentes</span>
+              </div>
+              {overview?.siem ? (
+                <TrendChart
+                  trend24h={overview.siem.trend24h}
+                  trend7d={overview.siem.trend7d}
+                  hrefFor={(band, from) => levelBandHref(basePath, band, undefined, from)}
+                />
+              ) : data.overview.loading ? (
+                <EuiLoadingContent lines={5} />
+              ) : (
+                <p className="qapaqPanel__empty">
+                  {indexerUnavailableMessage({
+                    failed: data.overview.error != null,
+                    access: overview?.alertsAccess ?? null,
+                  })}
+                </p>
+              )}
+            </div>
+            <div className="qapaqFold__block">
+              <div className="qapaqPanel__header">
+                <h3>Eventos destacados del SIEM</h3>
+                <span className="qapaqPanel__meta">Nivel 8 o más · últimos 7 días</span>
+              </div>
+              {!overview ? (
+                data.overview.loading ? (
+                  <EuiLoadingContent lines={5} />
+                ) : (
+                  <p className="qapaqPanel__empty">
+                    {/* Sin resumen no hay `alertsAccess`: el motivo sale del error de carga. */}
+                    {indexerUnavailableMessage({
+                      failed: data.overview.error != null,
+                      access: null,
+                    })}
+                  </p>
+                )
+              ) : overview.topEvents.length === 0 ? (
+                <p className="qapaqPanel__empty">Ningún evento de nivel 8 o más en 7 días.</p>
+              ) : (
+                <ol className="qapaqFeed">
+                  {overview.topEvents.map((event) => (
+                    <TopEventItem key={event.id} event={event} basePath={basePath} />
+                  ))}
+                </ol>
+              )}
+            </div>
+          </div>
+        </details>
+      </section>
     </main>
   );
 }
@@ -238,76 +502,122 @@ function TopEventItem({ event, basePath }: { event: TopEvent; basePath: string }
   const href = `${basePath}${ALERTS_PATH}?q=${encodeURIComponent(event.description.slice(0, 120))}`;
   return (
     <li>
-      <a className="qapaqFeed__item" href={href}>
+      <a className="qapaqFeed__item" href={href} title={`Regla ${event.ruleId}`}>
         <span className="qapaqLevel" style={{ borderColor: LEVEL_COLOR[band] }}>
+          <span className="qapaqLevel__label">Nivel</span>
           <span className="qapaqTabular">{event.level}</span>
-          <span className="qapaqLevel__label">{LEVEL_BAND_LABEL[band]}</span>
         </span>
         <span className="qapaqFeed__body">
-          <DataZone className="qapaqFeed__title">{event.description}</DataZone>
+          <span className="qapaqFeed__title" data-qapaq-no-translate="">
+            {event.description}
+          </span>
           <span className="qapaqFeed__meta">
-            <VendorLogo id={vendorOfProvider(event.provider)} basePath={basePath} size="s" decorative />{' '}
-            {source} · regla {event.ruleId}
+            <VendorLogo
+              id={vendorOfProvider(event.provider)}
+              basePath={basePath}
+              size="s"
+              decorative
+            />{' '}
+            {source}
           </span>
         </span>
         <span className="qapaqFeed__time">
-          <Timestamp iso={event.at || null} />
+          <Timestamp iso={event.at || null} focusable={false} />
         </span>
       </a>
     </li>
   );
 }
 
-function KpiRow({
+export function KpiRow({
   data,
   queue,
   queueLoading,
+  queueFailed = false,
+  alertsAllowed = true,
   basePath,
 }: {
   data: PlatformData;
   queue: QueueSummary | null;
   queueLoading: boolean;
+  queueFailed?: boolean;
+  alertsAllowed?: boolean;
   basePath: string;
 }) {
   const overview = data.overview.data;
   const agents = overview?.agents;
   const siem = overview?.siem;
   const pending = <span className="qapaqKpi__pending">—</span>;
+  const incidentsSub = !queue
+    ? queueLoading
+      ? 'Cargando…'
+      : 'Sin dato'
+    : queue.incidentsAccess === 'forbidden'
+      ? 'Sin permiso para ver incidentes'
+      : queue.incidentsAccess === 'error'
+        ? 'No se pudo consultar'
+        : 'Abiertos, contenidos o erradicados';
   return (
     <div className="qapaqKpiRow">
-      <a className="qapaqKpi" href={`${basePath}${ALERTS_PATH}`}>
-        <span className="qapaqKpi__label">Alertas abiertas</span>
-        <span className="qapaqKpi__value qapaqTabular">
-          {queue ? formatNumber(queue.open) : queueLoading ? pending : '—'}
-        </span>
+      <div className="qapaqKpi">
+        <a className="qapaqKpi__main" href={alertsQueueHref(basePath)}>
+          <span className="qapaqKpi__label">Alertas abiertas</span>
+          <span className="qapaqKpi__value qapaqTabular">
+            {queue ? formatNumber(queue.open) : queueLoading ? pending : '—'}
+          </span>
+        </a>
         <span className="qapaqKpi__sub">
           {queue
-            ? PRIORITIES.filter((p) => p !== 'P4').map((priority) => (
-                <span key={priority} className="qapaqKpi__chip">
+            ? PRIORITIES.map((priority) => (
+                <a
+                  key={priority}
+                  className="qapaqKpi__chip"
+                  href={alertsQueueHref(basePath, priority)}
+                  aria-label={`${formatNumber(queue.byPriority[priority])} alertas abiertas ${priority} ${PRIORITY_NAME[priority]}: ver solo estas`}
+                >
                   <PriorityMark priority={priority} />
-                  <strong className="qapaqTabular">{formatNumber(queue.byPriority[priority])}</strong>
-                </span>
+                  <span className="qapaqKpi__chipName">{PRIORITY_NAME[priority]}</span>
+                  <strong className="qapaqTabular">
+                    {formatNumber(queue.byPriority[priority])}
+                  </strong>
+                </a>
               ))
-            : 'Cola QAPAQ no disponible'}
+            : !alertsAllowed
+              ? 'Sin permiso para ver alertas'
+              : queueFailed
+                ? 'No se pudo cargar la cola'
+                : queueLoading
+                  ? 'Cargando…'
+                  : 'Sin dato'}
         </span>
-      </a>
+      </div>
       <div className="qapaqKpi">
-        <span className="qapaqKpi__label">Eventos SIEM · 24 h</span>
+        <span className="qapaqKpi__label">Registros del SIEM · 24 h</span>
         <span className="qapaqKpi__value qapaqTabular">
           {siem ? formatNumber(siem.total24h) : data.overview.loading ? pending : '—'}
         </span>
         {siem ? (
           <>
-            <SeverityBar levels={siem.levels24h} label="Eventos 24 h por severidad" />
-            <a
-              className="qapaqKpi__sub qapaqKpi__drill"
-              href={discoverUrlForQuery(basePath, 'rule.level >= 8', 'now-24h', 'now')}
-            >
-              {formatNumber(siem.levels24h.high + siem.levels24h.critical)} altas o críticas →
-            </a>
+            <SeverityBar
+              levels={siem.levels24h}
+              label="Eventos de 24 h por nivel"
+              hrefFor={(band) => levelBandHref(basePath, band)}
+            />
+            <LevelLegend
+              levels={siem.levels24h}
+              hrefFor={(band) => levelBandHref(basePath, band)}
+            />
+            <span className="qapaqKpi__sub">
+              Son registros recibidos, no ataques ni alertas únicas. La cola SOC muestra los casos
+              que requieren atención.
+            </span>
           </>
         ) : (
-          <span className="qapaqKpi__sub">wazuh-alerts-*</span>
+          <span className="qapaqKpi__sub">
+            {overview?.alertsAccess === 'forbidden'
+              ? 'Sin permiso para ver eventos del SIEM'
+              : 'Sin datos del SIEM'}
+          </span>
         )}
       </div>
       <a className="qapaqKpi" href={`${basePath}/app/endpoints-summary`}>
@@ -325,8 +635,8 @@ function KpiRow({
             : siem
               ? `${formatNumber(siem.agentsWithAlerts24h)} con alertas en 24 h`
               : overview?.monitoringAccess === 'forbidden'
-                ? 'Sin permiso sobre wazuh-monitoring-*'
-                : 'Wazuh'}
+                ? 'Sin permiso para ver agentes'
+                : 'Sin dato'}
         </span>
       </a>
       <a className="qapaqKpi" href={`${basePath}/app/qapaq-incidents`}>
@@ -338,7 +648,7 @@ function KpiRow({
               ? pending
               : '—'}
         </span>
-        <span className="qapaqKpi__sub">Abiertos, contenidos o erradicados</span>
+        <span className="qapaqKpi__sub">{incidentsSub}</span>
       </a>
     </div>
   );

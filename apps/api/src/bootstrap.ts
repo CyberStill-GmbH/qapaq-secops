@@ -1,7 +1,15 @@
+import { createHash, randomUUID } from 'node:crypto';
+import { recordAudit } from '@qapaq/audit';
+import { isHighImpactRuleKey } from '@qapaq/detection';
+import { DEFAULT_ENGINE_SETTINGS } from '@qapaq/soc';
 import {
   loadAccessConfig,
   loadApiConfig,
   loadDetectionContextConfig,
+  loadLearningEngine,
+  loadSocClosurePolicy,
+  loadSocGrouping,
+  loadSocLearningApprovers,
   loadDirectoryConfig,
   loadEntityRefKey,
   loadIngestionConfig,
@@ -39,10 +47,13 @@ import type { AnalystLog } from './runtime/analyst-host.js';
 import type { InjectingServer } from './assistant/internal-client.js';
 import { ApiLifecycle, type ApiEvent } from './lifecycle.js';
 import { resolveApiSecretEnvironment } from './runtime/secret-environment.js';
+import { abuseIpdbFromEnvironment } from './runtime/abuseipdb.js';
+import { createOpenSearchAnomalyIngestion } from './runtime/opensearch-anomaly-ingestion.js';
 import { DemoAdminLogin } from './access/demo-admin-credentials.js';
 import { entityRefFactory } from './runtime/entity-refs.js';
 import { deriveCsrfKey } from './http/csrf.js';
 import type { ProcessInfo } from './soc/operations-health.js';
+import type { DlpPolicyStore } from './runtime/dlp-policy-store.js';
 import {
   SecOpsRuntime,
   type RuntimeDirectory,
@@ -91,6 +102,7 @@ import {
   recordSourceHealth,
   sourceHealthMonitor,
 } from './runtime/source-health.js';
+import { SourceSignalsService } from './runtime/source-signals.js';
 
 /** Límite de cierre de C-02: 5 segundos, incluidos el despacho en curso y los pools. */
 export const API_SHUTDOWN_TIMEOUT_MS = 5_000;
@@ -107,6 +119,26 @@ export function detectionContextFrom(config: DetectionContextConfig): Prioritiza
 }
 
 type PostgresPersistenceConfig = Extract<SocPersistenceConfig, { mode: 'postgres' }>;
+
+/**
+ * `QAPAQ_ENTRA_MFA_RELAXED_UNTIL` (ISO 8601): MFA relajado temporal para Entra real. Una fecha
+ * inválida es un error de arranque (no se adivina); una ya vencida o a más de 90 días no
+ * relaja nada (la ventana la vuelve a comprobar el runtime en cada inicio de sesión).
+ */
+export function mfaRelaxedFrom(environment: Readonly<Record<string, string | undefined>>): {
+  mfaRelaxedUntil?: Date;
+} {
+  const raw = environment['QAPAQ_ENTRA_MFA_RELAXED_UNTIL']?.trim();
+  if (!raw) return {};
+  const until = new Date(raw);
+  if (
+    !/^\d{4}-\d{2}-\d{2}(T[\d:.]+(Z|[+-]\d{2}:\d{2}))?$/u.test(raw) ||
+    Number.isNaN(until.getTime())
+  ) {
+    throw new Error('CONFIG_VALUE_INVALID: QAPAQ_ENTRA_MFA_RELAXED_UNTIL');
+  }
+  return { mfaRelaxedUntil: until };
+}
 
 /** URL de conexión armada solo en memoria del proceso; nunca se registra. */
 function connectionStringFor({ postgres }: PostgresPersistenceConfig): string {
@@ -133,6 +165,7 @@ interface DurableStores {
   readonly push: PushSubscriptionStore & { close(): Promise<void> };
   readonly roleAdministration: RoleAdministration & { close(): Promise<void> };
   readonly wazuhPushInbox?: WazuhPushInboxStore & { close(): Promise<void> };
+  readonly dlpPolicy: DlpPolicyStore & { close(): Promise<void> };
 }
 
 /**
@@ -151,7 +184,12 @@ async function durableStoresFor(
   const [
     { PostgresSocPersistence, PostgresWazuhPushInboxStore },
     { PostgresNotificationAttemptStore, PostgresPushSubscriptionStore },
-    { PostgresSessionStore, PostgresDirectoryStore, PostgresRoleAdministration },
+    {
+      PostgresSessionStore,
+      PostgresDirectoryStore,
+      PostgresRoleAdministration,
+      PrismaDlpPolicyStore,
+    },
   ] = await Promise.all([
     import('@qapaq/soc/postgres'),
     import('@qapaq/soar/postgres'),
@@ -209,10 +247,17 @@ async function durableStoresFor(
         maxConnections: 2,
       })
     : undefined;
+  const dlpPolicy = PrismaDlpPolicyStore.connect({
+    connectionString,
+    connectionTimeoutMs: postgres.connectionTimeoutMs,
+    statementTimeoutMs: postgres.statementTimeoutMs,
+    maxConnections: 2,
+  });
   try {
     // Falla al arrancar, no en la primera alerta: sin base o con esquema viejo no se sirve.
     await soc.ready();
     await wazuhPushInbox?.ready();
+    await dlpPolicy.ready();
   } catch (error) {
     await Promise.allSettled([
       soc.close(),
@@ -221,6 +266,7 @@ async function durableStoresFor(
       directory.close(),
       push.close(),
       roleAdministration.close(),
+      dlpPolicy.close(),
       ...(wazuhPushInbox ? [wazuhPushInbox.close()] : []),
     ]);
     throw error;
@@ -232,8 +278,101 @@ async function durableStoresFor(
     directory,
     push,
     roleAdministration,
+    dlpPolicy,
     ...(wazuhPushInbox ? { wazuhPushInbox } : {}),
   };
+}
+
+/**
+ * Etapas D y E: sin `QAPAQ_LEARNING_ENABLED=true` no se pasa `learning` y no se refresca ni se evalúa
+ * nada. Las listas de reglas y los topes vienen de la configuración; las guardas duras del motor
+ * (`LEARNING_HARD_GUARDS`) no se pueden aflojar desde aquí.
+ */
+function learningFrom(environment: Readonly<Record<string, string | undefined>>) {
+  const engine = loadLearningEngine(environment);
+  // Piso de impacto inconfigurable (fase 3): una regla de alto impacto no se habilita nunca.
+  const forbidden = engine.activeRules.filter((ruleKey) => isHighImpactRuleKey(ruleKey));
+  if (forbidden.length > 0) {
+    throw new Error(
+      `QAPAQ_LEARNING_ACTIVE_RULES incluye reglas de alto impacto (${forbidden.join(', ')}): el motor no puede habilitarlas.`,
+    );
+  }
+  // Identificador de la clave de muestreo (nunca la clave): permite ver rotaciones en la bitácora.
+  const samplingKeyVersion =
+    engine.samplingKeyId ??
+    (engine.samplingKey
+      ? `kid-${createHash('sha256').update(engine.samplingKey.reveal(), 'utf8').digest('hex').slice(0, 12)}`
+      : null);
+  const effectiveMode = engine.enabled ? engine.maxMode : 'off';
+  // Huella de lo que decide el comportamiento (sin secretos): un cambio genera una alerta de salud.
+  const hash = createHash('sha256')
+    .update(
+      JSON.stringify({
+        mode: effectiveMode,
+        activeRules: [...engine.activeRules].sort(),
+        killSwitch: engine.killSwitch,
+        killedRules: [...engine.killedRules].sort(),
+        neverSuppressRules: [...engine.neverSuppressRules].sort(),
+        caps: [engine.samplingPercent, engine.hourlyCap, engine.dailyCap, engine.forcedReviewAfter],
+        samplingKeyVersion,
+        promotionRef: engine.promotionRef ?? null,
+      }),
+      'utf8',
+    )
+    .digest('hex');
+  const learningConfig = {
+    hash,
+    maxMode: effectiveMode,
+    activeRules: engine.activeRules.length,
+    killSwitch: engine.killSwitch,
+    samplingKeyVersion,
+  };
+  if (!engine.enabled) return { learningConfig };
+  // Fase 3: sin canal de notificación la escalada no llega a nadie: el techo queda en sombra.
+  const channel = loadTeamsWorkflowUrl(environment) !== undefined;
+  const channelMissing = !channel && (engine.maxMode === 'dry_run' || engine.maxMode === 'active');
+  return {
+    learningConfig,
+    learning: {
+      settings: {
+        ...DEFAULT_ENGINE_SETTINGS,
+        maxMode: channelMissing ? ('shadow' as const) : engine.maxMode,
+        activeRules: new Set(engine.activeRules),
+        killSwitch: engine.killSwitch,
+        killedRules: new Set(engine.killedRules),
+        neverSuppressRules: new Set(engine.neverSuppressRules),
+        samplingPercent: engine.samplingPercent,
+        hourlyCap: engine.hourlyCap,
+        dailyCap: engine.dailyCap,
+        forcedReviewAfter: engine.forcedReviewAfter,
+      },
+      samplingKey: engine.samplingKey ? Buffer.from(engine.samplingKey.reveal(), 'utf8') : null,
+      samplingKeyVersion,
+      samplingKeyIssuedAt: engine.samplingKeyIssuedAt,
+      changeCalendarAckUntil: engine.changeCalendarAckUntil,
+      refreshMs: engine.refreshMinutes * 60_000,
+      approvers: loadSocLearningApprovers(environment).approvers,
+      channelMissing,
+    },
+  };
+}
+
+/** Etapa C: sin `enabled` no se pasa política y la ingesta no agrupa. */
+function alertGroupingFrom(config: {
+  readonly enabled: boolean;
+  readonly windowMs: number;
+  readonly maxSpanMs: number;
+  readonly maxAlerts: number;
+}) {
+  return config.enabled
+    ? {
+        alertGrouping: {
+          windowMs: config.windowMs,
+          maxSpanMs: config.maxSpanMs,
+          maxAlerts: config.maxAlerts,
+        },
+      }
+    : {};
 }
 
 export async function buildApi(
@@ -358,18 +497,21 @@ export async function buildApi(
   // del grupo en vez del ID, se resuelve una vez aquí con tiempo acotado. Si no se puede (sin
   // consentimiento, nombre ambiguo, red), el API arranca igual con el padrón deshabilitado y el
   // código queda en el log: Graph nunca impide servir el SOC.
-  const directoryTokens = directoryConfig.mode === 'graph' && clientSecret
-    ? new EntraClientCredentialsTokenSource({
-        tenantId: access.tenantId,
-        clientId: access.clientId,
-        clientSecret,
-        scope: 'https://graph.microsoft.com/.default',
-      }) : undefined;
+  const directoryTokens =
+    directoryConfig.mode === 'graph' && clientSecret
+      ? new EntraClientCredentialsTokenSource({
+          tenantId: access.tenantId,
+          clientId: access.clientId,
+          clientSecret,
+          scope: 'https://graph.microsoft.com/.default',
+        })
+      : undefined;
   const directoryReader = directoryTokens
     ? new GraphDirectoryReader({
         accessToken: directoryTokens.token,
         refreshRejectedToken: directoryTokens.refreshRejected,
-      }) : undefined;
+      })
+    : undefined;
   // Si el nombre no se resuelve al arrancar (sin consentimiento, red), se reintenta en segundo
   // plano con espera exponencial y el padrón se activa solo al resolverse, sin reiniciar.
   // El ciclo de sincronización existe después; al resolverse el grupo se le pide una pasada.
@@ -441,12 +583,19 @@ export async function buildApi(
   // entorno. Mientras ese provider no esté disponible, el transporte queda sin destino
   // alcanzable y el crítico sale por el fallback de C-20, que es el comportamiento
   // declarado para esta condición.
-  const runtime: SecOpsRuntime = new SecOpsRuntime({
+  // Reputación de IP (AbuseIPDB) para el Analista IA y Qapaqzito; sin clave queda apagada.
+  const ipReputation = abuseIpdbFromEnvironment(environment);
+  let runtime!: SecOpsRuntime;
+  runtime = new SecOpsRuntime({
     access,
     ...(demoMfaExceptionUntil ? { demoMfaExceptionUntil } : {}),
+    ...mfaRelaxedFrom(environment),
     ...(demoAdminLogin ? { demoAdminLogin } : {}),
     profile: config.profile,
     detectionContext: detectionContextFrom(detection),
+    closureReasonRequired: loadSocClosurePolicy(environment).reasonRequired,
+    ...alertGroupingFrom(loadSocGrouping(environment)),
+    ...learningFrom(environment),
     ...(entityRefSecret
       ? {
           entityRefs: entityRefFactory(entityRefSecret),
@@ -457,6 +606,7 @@ export async function buildApi(
       ? { soc: durable.soc, notifications: durable.notifications, sessions: durable.sessions }
       : {}),
     ...(durable?.wazuhPushInbox ? { wazuhPushInbox: durable.wazuhPushInbox } : {}),
+    ...(durable ? { dlpPolicyStore: durable.dlpPolicy } : {}),
     ...(onDispatchError ? { onDispatchError } : {}),
     ...(onSignInDenied ? { onSignInDenied } : {}),
     ...(processInfo ? { processInfo } : {}),
@@ -464,6 +614,7 @@ export async function buildApi(
     ...(ingestionConfig.source === 'wazuh' && ingestionConfig.pushSecret
       ? { wazuhPushSecret: ingestionConfig.pushSecret.reveal() }
       : {}),
+    ...(ipReputation ? { ipReputation } : {}),
     ...(environment['QAPAQ_CORRELATOR_SERVICE_TOKEN']
       ? { correlatorServiceToken: environment['QAPAQ_CORRELATOR_SERVICE_TOKEN'] }
       : {}),
@@ -557,6 +708,13 @@ export async function buildApi(
           }
         : { mode: 'disabled' },
     sourceHealth: monitor,
+    sourceSignals: new SourceSignalsService({
+      sourceId: monitor.key.sourceId,
+      dataset: WAZUH_DATASET,
+      ...(eventProvider?.readSourceSignals && ingestionConfig.source === 'wazuh'
+        ? { read: eventProvider.readSourceSignals.bind(eventProvider) }
+        : {}),
+    }),
     ...(vapidKey
       ? {
           push: {
@@ -578,6 +736,44 @@ export async function buildApi(
   });
   // Inicialización de canales: una fila por canal que aún no la tenga (`system:bootstrap`,
   // auditada). Idempotente; una fila existente no se toca (la base manda sobre el entorno).
+  const anomalyAccessToken =
+    ingestionConfig.source !== 'wazuh'
+      ? undefined
+      : ingestionConfig.gatewayAuth === 'static-token'
+        ? new StaticGatewayTokenSource(ingestionConfig.gatewayAccessToken).token
+        : clientSecret
+          ? new EntraClientCredentialsTokenSource({
+              tenantId: access.tenantId,
+              clientId: access.clientId,
+              clientSecret,
+              scope: ingestionConfig.gatewayScope,
+            }).token
+          : undefined;
+  const anomalyIngestion =
+    eventProvider && anomalyAccessToken && ingestionConfig.source === 'wazuh'
+      ? createOpenSearchAnomalyIngestion({
+          gatewayBaseUrl: ingestionConfig.gatewayBaseUrl,
+          accessToken: anomalyAccessToken,
+          tenantId: access.tenantId,
+          sourceId: ingestionConfig.sourceId,
+          now: () => runtime.now(),
+          promote: (event) => runtime.promoteEvent(event),
+          onError:
+            onIngestionError ??
+            ((error) => {
+              const code = (error as { code?: unknown } | undefined)?.code;
+              console.error(
+                JSON.stringify({
+                  event: 'qapaq_opensearch_anomaly_ingestion_error',
+                  code:
+                    typeof code === 'string' && /^ANOMALY_[A-Z0-9_]+$/u.test(code)
+                      ? code
+                      : 'ANOMALY_INGESTION_FAILED',
+                }),
+              );
+            }),
+        })
+      : undefined;
   const channelInitialization = await channels.initialize({ audit: runtime.audit });
   // Qapaqzito (asistente de IA): solo existe con QAPAQ_QAPAQZITO_ENABLED=true; sin él, el endpoint no responde.
   // Su historial va a PostgreSQL cuando el SOC es durable (pool propio y mínimo); si no, a memoria.
@@ -731,6 +927,7 @@ export async function buildApi(
       // Primero se detiene el despacho: espera la pasada en curso para no dejar leases
       // tomados por un proceso que ya no existe.
       await ingestion?.stop();
+      await anomalyIngestion?.stop();
       await activation?.stop();
       await directorySync?.stop();
       // El analista se drena antes que el despacho: sus acciones pueden encolar avisos.
@@ -743,6 +940,7 @@ export async function buildApi(
       await durable?.directory.close();
       await durable?.push.close();
       await durable?.roleAdministration.close();
+      await durable?.dlpPolicy.close();
       await durable?.wazuhPushInbox?.close();
       stopArtifactPurge?.();
       await assistantConversations?.close();
@@ -795,6 +993,7 @@ export async function buildApi(
           runtime.startDispatcher();
           analyst.host?.start();
           ingestion?.start();
+          anomalyIngestion?.start();
           directorySync?.start();
           activation?.start();
         }

@@ -1,0 +1,56 @@
+# QAPAQ SecOps · metadatos de detección (estándar: docs/detection-engineering/01-ciclo-de-vida.md#metadatos)
+# Reglas nuevas del programa en rule.xml de esta carpeta.
+id: QAPAQ-DET-AWSWAF-002
+title: Campañas, escaneos nocturnos, límite de tasa y oleadas distribuidas en el WAF del ALB
+source: aws-waf
+use_case: scan-waves
+status: pending-provider-evidence
+version: 1.0.0
+owner: soc-detection-engineering
+reviewers:
+- qapaq.soc.lead
+created: '2026-12-04'
+updated: '2026-12-04'
+hypothesis: Una petición bloqueada es ruido; una IP que insiste (campaña, escaneo de rutas sensibles, límite de tasa)
+  o muchas IPs contra el mismo host (oleada) son un ataque dirigido. De noche en Lima nadie del SOC está mirando, por
+  eso el escaneo nocturno propone contención.
+data_sources:
+- Logs de AWS WAF vía el poller aws-waf (señales de detections/aws-waf/attack-signals)
+rules:
+  file: detections/aws-waf/scan-waves/rule.xml
+  ids: [102220, 102221, 102222, 102223, 102224, 102225, 102226]
+  installed_as: etc/rules/qapaq_soc_aws_waf_scan_waves.xml
+mitre:
+- technique: T1190
+  tactic: initial-access
+- technique: T1595.002
+  tactic: reconnaissance
+- technique: T1595.003
+  tactic: reconnaissance
+- technique: T1595
+  tactic: reconnaissance
+- technique: T1498
+  tactic: impact
+- technique: T1110.001
+  tactic: credential-access
+severity:
+  levels: 8 campaña (5 en 10 min), límite de tasa (10 en 5 min) u oleada (50 IPs en 10 min) · 10 escaneo de rutas
+    sensibles (15 en 2 min), IP insistente (20 bloqueos en 5 min) o campaña nocturna · 12 escaneo nocturno
+  priority_hint: P2 para 102222 (propone contención con aprobación); P3 el resto
+  rationale: Equivalente AWS de 101513/101517/101740 de Cloudflare. La contención nunca es automática.
+false_positives:
+- 'Pentest autorizado: qapaq-authorized-scanners (nunca agrega; fixture H).'
+- 'Monitoreo sintético o integraciones que superan el límite de tasa: confirmar la IP de origen antes de contener.'
+tuning:
+- Noche = hora del EVENTO en America/Lima (UTC-5) en [20:00, 08:00), calculada por el poller (awswaf.night).
+- 'Enlace por grupos (qapaq_waf_attack, qapaq_waf_probe, qapaq_waf_enforced, qapaq_waf_rate), no por IDs. if_group se
+  resuelve al cargar, así que qapaq_soc_aws_waf_scan_waves.xml debe cargar después de qapaq_soc_aws_waf_attack_signals.xml.'
+tests:
+  runner: logtest
+  fixtures: detections/aws-waf/scan-waves/fixtures.jsonl
+  expected: detections/aws-waf/scan-waves/expected.txt
+  generator: wazuh/aws-events/tests/make-waf-cases.mjs
+runbook: docs/detection-engineering/runbooks/oleada-waf-aws.md
+depends_on:
+- detections/aws-waf/attack-signals (grupos qapaq_waf_*)
+respond_playbook: ankay/playbooks/qapaq-contencion-waf-ip-aprobada.json
