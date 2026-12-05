@@ -1345,7 +1345,8 @@ export class PrismaSocQueries {
                  alert_id, kind, actor_id, at, closure_reason, origin, decision_group_id
             FROM soc_alert_closures
            WHERE tenant_id = ${tenantId}
-           ORDER BY alert_id, at DESC, id DESC
+           -- Con el mismo instante, la reapertura va después del cierre que anula (no al azar por id).
+           ORDER BY alert_id, at DESC, (kind = 'reopen') DESC, id DESC
         ) c
         JOIN soc_alert_fingerprints f ON f.alert_id = c.alert_id AND f.tenant_id = ${tenantId}
         JOIN soc_alerts a ON a.id = c.alert_id AND a.tenant_id = ${tenantId}
