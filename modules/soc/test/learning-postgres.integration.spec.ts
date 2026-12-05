@@ -95,8 +95,9 @@ async function provisionDatabase() {
   }
 }
 
+// La huella exige 64 dígitos hex: se usa el código del carácter (a→61, m→6d), único y siempre hex.
 function hex(seed: string): string {
-  return seed.repeat(64).slice(0, 64);
+  return seed.charCodeAt(0).toString(16).repeat(32).slice(0, 64);
 }
 
 function components(user = 'svc-backup'): FingerprintComponents {
@@ -467,7 +468,8 @@ describe.skipIf(!databaseUrl)('Aprendizaje SOC D/E · PostgreSQL real', () => {
     );
     expect(seconds.filter((row) => row.status === 'fulfilled' && row.value.ok)).toHaveLength(1);
     const history = await persistence.learningPatternHistory(TENANT, candidateRow.id);
-    expect(history.approvals.map((row) => row.stage)).toEqual(['first', 'second']);
+    // Ambas firmas comparten `at` con el reloj fijo del test: el orden no es parte del contrato.
+    expect(history.approvals.map((row) => row.stage).sort()).toEqual(['first', 'second']);
     expect((await persistence.learningPatternById(TENANT, candidateRow.id))?.status).toBe(
       'approved',
     );
