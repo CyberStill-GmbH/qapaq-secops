@@ -296,10 +296,11 @@ export function SkeletonCard() {
 export function integrationLinks(spec: IntegrationSpec, basePath: string) {
   const links = [...spec.links];
   if ((PROVIDER_IDS as readonly string[]).includes(spec.id)) {
-    links.unshift({
-      label: 'Ver dashboard',
-      href: dashboardHref(PROVIDER_DASHBOARDS[spec.id as ProviderId]),
-    });
+    const dashboardId =
+      spec.id === 'openshift'
+        ? undefined
+        : PROVIDER_DASHBOARDS[spec.id as Exclude<ProviderId, 'openshift'>];
+    if (dashboardId) links.unshift({ label: 'Ver dashboard', href: dashboardHref(dashboardId) });
   }
   return links.map((link) => ({
     ...link,

@@ -602,6 +602,7 @@ const FAVICON_PAIRS = [
   ['/ui/logos/wazuh_mark_on_light.svg', 'svg/qapaq_mark_on_light.svg'],
   ['/ui/qapaq/qapaq-qapaqzito.webp', 'images/qapaq-qapaqzito.webp'],
   ['/ui/qapaq/qapaq-mark-gradient.png', 'images/qapaq_app_icon_256.png'],
+  ['/ui/qapaq/rabbitdlp.png', 'images/rabbitdlp-mark.png'],
 ];
 
 async function assetChecks(target, call, rec, cookie) {

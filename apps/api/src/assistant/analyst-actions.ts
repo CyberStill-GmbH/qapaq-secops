@@ -22,6 +22,7 @@
 
 import { randomUUID } from 'node:crypto';
 
+import { fingerprintOf } from '@qapaq/assistant';
 import type { Actor, Capability } from '@qapaq/access';
 import { recordAudit, type AuditStore } from '@qapaq/audit';
 import type {
@@ -77,6 +78,7 @@ export class AnalystActionError extends Error {
 }
 
 export interface AnalystActionsOptions {
+  readonly governed?: boolean;
   readonly tenantId: string;
   readonly soc: () => SocDependencies;
   readonly read: Pick<SocReadModel, 'alertById'> &
@@ -171,7 +173,12 @@ export class RuntimeSocActions implements SocActions {
       resource: { type: 'incident', id: incidentId },
       outcome: 'succeeded',
       correlationId: correlationOf(job),
-      metadata: { alertId: alert.id, investigationId: job.id, disposition, priority: alert.priority },
+      metadata: {
+        alertId: alert.id,
+        investigationId: job.id,
+        disposition,
+        priority: alert.priority,
+      },
     });
   }
 
@@ -181,7 +188,35 @@ export class RuntimeSocActions implements SocActions {
   ): Promise<{ readonly incidentId?: string; readonly disposition?: 'created' | 'attached' }> {
     let alert = await this.load(job);
     if (alert.incidentId) return { incidentId: alert.incidentId };
-    if (alert.status === 'closed') throw new AnalystActionError('ALERT_CHANGED');
+    if (alert.status === 'closed') {
+      const fingerprint = fingerprintOf(
+        alert.tenantId,
+        [alert.id],
+        `${alert.id}:${alert.revision}:${alert.updatedAt.toISOString()}`,
+        job.policyVersion,
+      );
+      if (
+        this.options.governed ||
+        fingerprint !== job.fingerprint ||
+        !result.verified ||
+        result.confidence !== 'high' ||
+        result.verdict !== 'likely_true_positive'
+      ) {
+        throw new AnalystActionError('ALERT_CHANGED');
+      }
+      const reopened = await executeAlertCommand(this.options.soc(), {
+        actor: this.actor,
+        alertId: alert.id,
+        correlationId: correlationOf(job),
+        command: {
+          name: 'reopen',
+          expectedRevision: alert.revision,
+          note: `Reapertura por investigación verificada ${job.id}.`,
+        },
+      });
+      if (!reopened.ok) throw new AnalystActionError(reopened.reason);
+      alert = reopened.value;
+    }
     // Primero un incidente abierto del mismo grupo: nunca duplicar.
     const existing = await this.openIncidentOfGroup(alert);
     if (existing) {
@@ -239,6 +274,7 @@ export class RuntimeSocActions implements SocActions {
   }
 
   public async closeBenign(job: InvestigationJob, note: string): Promise<void> {
+    if (this.options.governed) throw new AnalystActionError('GOVERNED_SHADOW');
     let alert = await this.load(job);
     if (alert.status === 'closed') return;
     // Defensa en profundidad sobre las guardas del dominio.
@@ -277,7 +313,22 @@ export class RuntimeSocActions implements SocActions {
       });
     }
     if (alert.status === 'triaged' && alert.verdict === 'false_positive') {
-      await step({ name: 'close', note, expectedRevision: alert.revision });
+      // Cierre estructurado (aprendizaje SOC · etapa A). El origen `ai_analyst` lo fija el
+      // backend por el actor: estos cierres nunca cuentan para patrones de falso positivo.
+      await step({
+        name: 'close',
+        note,
+        expectedRevision: alert.revision,
+        closure: {
+          reason: 'FP_ACTIVIDAD_LEGITIMA_CONOCIDA',
+          justification: {
+            evidenceType: 'log_correlation',
+            statement: note,
+            legitimacyField: 'history.false_positive',
+          },
+          evidenceRefs: [{ kind: 'investigation', ref: job.id }],
+        },
+      });
       return;
     }
     throw new AnalystActionError('ALERT_CHANGED');
@@ -295,7 +346,8 @@ export class RuntimeSocActions implements SocActions {
       correlationId: correlationOf(job),
       investigationId: job.id,
       urgency: review.urgency,
-      groupKey: review.groupKey.replace(/[^A-Za-z0-9_:|.-]/gu, '_').slice(0, 200) || `job:${job.id}`,
+      groupKey:
+        review.groupKey.replace(/[^A-Za-z0-9_:|.-]/gu, '_').slice(0, 200) || `job:${job.id}`,
       reason: review.reason,
     });
     if (!outcome.ok) throw new AnalystActionError(outcome.reason);
@@ -305,17 +357,14 @@ export class RuntimeSocActions implements SocActions {
 
   public async attachReport(
     job: InvestigationJob,
-    report: { readonly filename: string; readonly markdown: string },
+    _report: { readonly filename: string; readonly markdown: string },
   ): Promise<{ readonly reportId?: string }> {
     const alert = await this.load(job);
     // Sin incidente no hay bitácora donde adjuntar: el informe queda en el expediente.
     if (!alert.incidentId) return {};
-    const footer = `\n\n_Informe completo: expediente ${job.id} en el Analista IA._`;
-    const max = INCIDENT_WORK_LIMITS.noteMax - footer.length;
-    const body =
-      report.markdown.length > max
-        ? `${report.markdown.slice(0, max - 2)}…${footer}`
-        : `${report.markdown}${footer}`;
+    // Nota legible en texto plano (la bitácora no interpreta markdown): el informe completo vive
+    // en el expediente; aquí solo lo que una persona necesita para decidir.
+    const body = analystNoteBody(job).slice(0, INCIDENT_WORK_LIMITS.noteMax);
     const added = await addIncidentNote(this.options.soc(), {
       actor: this.actor,
       incidentId: alert.incidentId,
@@ -325,4 +374,48 @@ export class RuntimeSocActions implements SocActions {
     if (!added.ok) throw new AnalystActionError(added.reason);
     return { reportId: added.value.id };
   }
+}
+
+const VERDICT_TEXT: Record<string, string> = {
+  likely_true_positive: 'Probable ataque real',
+  likely_false_positive: 'Probable falso positivo',
+  inconclusive: 'Sin conclusión firme',
+};
+const CONFIDENCE_TEXT: Record<string, string> = { low: 'baja', medium: 'media', high: 'alta' };
+
+/** Nota de incidente en texto plano y corta (veredicto, qué pasó, qué falta, qué hacer). */
+export function analystNoteBody(job: InvestigationJob): string {
+  const result = job.result;
+  const lines: string[] = [`Analista IA · ${job.priority} · ${job.subject.title}`.slice(0, 300)];
+  if (result) {
+    const how = job.inference && job.inference !== 'none' ? 'con IA' : 'por reglas, sin IA';
+    lines.push(
+      '',
+      `Veredicto: ${VERDICT_TEXT[result.verdict] ?? result.verdict} (confianza ${
+        CONFIDENCE_TEXT[result.confidence] ?? result.confidence
+      }, ${how}).`,
+      '',
+      result.summary.replace(/^Conclusión por reglas \(sin IA\):\s*/u, '').slice(0, 700),
+    );
+    const block = (title: string, items: readonly string[], max: number) => {
+      const picked = items.filter(Boolean).slice(0, max);
+      if (picked.length > 0)
+        lines.push('', title, ...picked.map((item) => `• ${item.slice(0, 240)}`));
+    };
+    block(
+      'Lo que pesa:',
+      result.inferences.map((item) => item.text.replace(/^Señal de riesgo:\s*/u, '')),
+      4,
+    );
+    block(
+      'Qué falta ver:',
+      result.gaps.filter((gap) => !/no medida por QAPAQ/u.test(gap)),
+      3,
+    );
+    block('Qué hacer:', result.nextSteps, 3);
+  } else {
+    lines.push('', 'La investigación no produjo resultado.');
+  }
+  lines.push('', `Expediente completo: /app/qapaq-ai-analyst?id=${job.id}`);
+  return lines.join('\n');
 }

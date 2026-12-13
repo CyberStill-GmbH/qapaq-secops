@@ -79,15 +79,23 @@ export function QapaqPage({
   title,
   description,
   actions,
+  icon,
   children,
 }: {
   title: string;
+  /** Marca junto al título (p. ej. el cangrejo de Ferrispector en DLP). */
+  icon?: React.ReactNode;
   description?: React.ReactNode;
   actions?: React.ReactNode;
   children: React.ReactNode;
 }) {
+  // `lang`/`translate`: OSD declara la página en inglés y el traductor del navegador deformaba los
+  // textos («Tokens de Slack» → «Accede a una holgura»). El enlace de salto lleva al contenido.
   return (
-    <main className="qapaqPage">
+    <main className="qapaqPage" id="qapaq-main" tabIndex={-1} lang="es-PE" translate="no">
+      <a className="qapaqSkipLink" href="#qapaq-content">
+        Saltar al contenido
+      </a>
       <EuiFlexGroup
         className="qapaqPage__header"
         alignItems="center"
@@ -97,9 +105,11 @@ export function QapaqPage({
         wrap
       >
         <EuiFlexItem grow>
-          <p className="qapaqEyebrow">QAPAQ SecOps</p>
           <EuiTitle size="m">
-            <h1>{title}</h1>
+            <h1 className={icon ? 'qapaqPage__titleWithIcon' : undefined}>
+              {icon}
+              {title}
+            </h1>
           </EuiTitle>
           {description && (
             <EuiText size="s" color="subdued">
@@ -114,7 +124,9 @@ export function QapaqPage({
         )}
       </EuiFlexGroup>
       <EuiHorizontalRule margin="m" />
-      {children}
+      <div id="qapaq-content" tabIndex={-1} className="qapaqPage__content">
+        {children}
+      </div>
       <EuiSpacer size="xl" />
     </main>
   );

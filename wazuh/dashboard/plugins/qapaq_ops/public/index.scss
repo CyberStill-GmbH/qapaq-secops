@@ -63,6 +63,43 @@ $qapaqBreakpointTablet: 1023px;
   }
 }
 
+// Filtro activo de la cola (p. ej. tras pulsar «P1 Crítica» en el resumen).
+.qapaqFilterNotice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: $ouiSizeS $ouiSize;
+  margin: $ouiSizeS 0 0;
+  padding: $ouiSizeS $ouiSizeM;
+  border: 1px solid rgba(#ff5899, 0.45);
+  border-radius: $ouiBorderRadius;
+  background: rgba(#ff5899, 0.08);
+  font-weight: 600;
+
+  > span {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: $ouiSizeXS;
+  }
+}
+
+.qapaqFilterNotice__clear {
+  padding: 2px $ouiSizeM;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    background: rgba(#ff5899, 0.15);
+  }
+}
+
 // Severidad: glifo + rótulo; la forma distingue el paso sin color (doc 02 §2.5).
 .qapaqSeverity {
   display: inline-flex;
@@ -564,6 +601,18 @@ $qapaqBreakpointTablet: 1023px;
   }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .qapaqRespondSpinner {
+    animation: none;
+  }
+}
+
+// Los avisos de la bandeja conservan el anillo de foco global (investigation.scss lo quita).
+.qapaqNotif.qapaqNotif:focus-visible {
+  outline: 2px solid var(--qapaq-focus-ring, #119cff);
+  outline-offset: 2px;
+}
+
 .qapaqRenderFailure {
   padding: 24px;
   margin: 16px;
@@ -585,4 +634,17 @@ $qapaqBreakpointTablet: 1023px;
   border: 1px solid #c49a5a;
   border-radius: 6px;
   cursor: pointer;
+}
+
+// Filtro de dos posiciones («Pendientes / Todas»): el estado activo se marca con subrayado y peso.
+.qapaqSegmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: $ouiSizeXS;
+
+  [aria-pressed='true'] {
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
 }

@@ -20,6 +20,56 @@ export interface QapaqzitoNumericTable {
   readonly rows: readonly (readonly (string | number)[])[];
 }
 
+const MAX_REPORT_IPS = 50;
+
+type QapaqzitoIpObservation = NonNullable<InvestigationReportData['ipObservations']>[number];
+
+function ipObservations(
+  events: readonly ReportEventSummary[],
+  sourceEvent: InvestigationEvent | null,
+): { items: QapaqzitoIpObservation[]; truncated: boolean } {
+  const byIp = new Map<
+    string,
+    { events: Map<string, { source: string; at: string }>; sources: Set<string> }
+  >();
+  const add = (value: string, eventId: string, source: string, at: string) => {
+    const ip = value.trim();
+    if (!ip || ip.length > 45 || /[\u0000-\u001f\u007f\s]/u.test(ip)) return;
+    const item = byIp.get(ip) ?? {
+      events: new Map<string, { source: string; at: string }>(),
+      sources: new Set<string>(),
+    };
+    item.events.set(eventId, { source, at });
+    item.sources.add(source);
+    byIp.set(ip, item);
+  };
+  for (const event of events) {
+    for (const matched of event.matched) {
+      if (matched.startsWith('ip:')) add(matched.slice(3), event.id, event.vendor, event.at);
+    }
+  }
+  if (sourceEvent) {
+    for (const entity of sourceEvent.entities) {
+      if (entity.kind === 'ip')
+        add(entity.value, sourceEvent.id, sourceEvent.vendor, sourceEvent.at);
+    }
+  }
+  const sorted = [...byIp.entries()].sort((left, right) => left[0].localeCompare(right[0], 'en'));
+  return {
+    items: sorted.slice(0, MAX_REPORT_IPS).map(([ip, item]) => {
+      const times = [...item.events.values()].map((event) => event.at).sort();
+      return {
+        ip,
+        eventCount: item.events.size,
+        firstAt: times[0] ?? '',
+        lastAt: times[times.length - 1] ?? '',
+        sources: [...item.sources].sort((left, right) => left.localeCompare(right, 'es')),
+      };
+    }),
+    truncated: sorted.length > MAX_REPORT_IPS,
+  };
+}
+
 function cells(line: string): string[] {
   return line
     .trim()
@@ -149,7 +199,10 @@ function reportChart(text: string, include: boolean, column?: number) {
   const table = include ? qapaqzitoNumericTable(text) : null;
   const series = table ? qapaqzitoChartSeries(table, column) : null;
   return series
-    ? { assistantChartSvg: qapaqzitoNumericChartSvg(series.table), assistantChartData: series.table }
+    ? {
+        assistantChartSvg: qapaqzitoNumericChartSvg(series.table),
+        assistantChartData: series.table,
+      }
     : {};
 }
 
@@ -220,7 +273,8 @@ async function readEvidence<T>(load: () => Promise<T>, signal: AbortSignal): Pro
 function requireSourceEvent(response: EventResponse): InvestigationEvent {
   if (response.access === 'forbidden') throw new QapaqzitoInvestigationError('forbidden');
   if (response.access === 'error') throw new QapaqzitoInvestigationError('unavailable');
-  if (response.access !== 'ok' || !response.event) throw new QapaqzitoInvestigationError('not-found');
+  if (response.access !== 'ok' || !response.event)
+    throw new QapaqzitoInvestigationError('not-found');
   return response.event;
 }
 
@@ -298,10 +352,16 @@ export async function collectQapaqzitoInvestigationReport(input: {
     onProgress: input.onProgress,
     now: input.now,
   });
+  const ips = ipObservations(report.events, sourceEvent);
+  const observationNotes = [
+    ...(ips.truncated ? [`se muestran ${MAX_REPORT_IPS} de más IP observadas`] : []),
+  ];
   return {
     ...report,
     assistantAnalysis: input.analysis,
     assistantCitations: input.citations,
+    ipObservations: ips.items,
+    ...(observationNotes.length ? { observationsNote: observationNotes.join('; ') } : {}),
     ...reportChart(input.analysis, input.includeChart, input.chartColumn),
   };
 }

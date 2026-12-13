@@ -104,9 +104,16 @@ export async function getAiRun(api: QapaqApiClient, id: string): Promise<AiRunDe
   return detailFrom(await api.get<unknown>(runPath(id)));
 }
 
-export async function startAiRun(api: QapaqApiClient, alertId: string): Promise<AiRunStartResult> {
+export async function startAiRun(
+  api: QapaqApiClient,
+  alertId: string,
+  allowBudgetOverrun = false,
+): Promise<AiRunStartResult> {
   if (!isValidAlertId(alertId)) throw new Error('Identificador de alerta no válido');
-  const body = await api.post<unknown>(BASE, { alertId });
+  const body = await api.post<unknown>(BASE, {
+    alertId,
+    ...(allowBudgetOverrun ? { allowBudgetOverrun: true } : {}),
+  });
   const created = (body as { created?: unknown } | null)?.created;
   return { run: detailFrom(body), created: typeof created === 'boolean' ? created : null };
 }
@@ -132,7 +139,8 @@ export async function retryAiRun(
 /** 404 / RESOURCE_UNAVAILABLE: el analista no está publicado o habilitado en este entorno. */
 export function isAnalystUnavailable(error: unknown): boolean {
   return (
-    error instanceof QapaqApiError && (error.status === 404 || error.code === 'RESOURCE_UNAVAILABLE')
+    error instanceof QapaqApiError &&
+    (error.status === 404 || error.code === 'RESOURCE_UNAVAILABLE')
   );
 }
 
@@ -161,6 +169,9 @@ export async function saveAiSettings(
   const view = normalizeSettingsView({
     settings: (body as { settings?: unknown } | null)?.settings,
     canConfigure: true,
+    deploymentEnabled: (body as { deploymentEnabled?: unknown } | null)?.deploymentEnabled,
+    deploymentCeilingMicroUsd: (body as { deploymentCeilingMicroUsd?: unknown } | null)
+      ?.deploymentCeilingMicroUsd,
   });
   if (!view) throw new QapaqApiError('DEPENDENCY_DEGRADED', 200, correlationOf(body));
   return view;
@@ -174,7 +185,11 @@ export async function getAiRunReport(api: QapaqApiClient, id: string): Promise<A
 }
 
 /** Resumen del periodo; `from` y `to` son días `AAAA-MM-DD` (ambos incluidos). */
-export async function getAiDigest(api: QapaqApiClient, from: string, to: string): Promise<AiDigest> {
+export async function getAiDigest(
+  api: QapaqApiClient,
+  from: string,
+  to: string,
+): Promise<AiDigest> {
   const invalid = digestRangeError(from, to);
   if (invalid) throw new Error(invalid);
   const body = await api.get<unknown>(`${BASE}/digest`, { from, to });

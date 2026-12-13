@@ -15,6 +15,7 @@ export interface QapaqzitoConfig {
   readonly effort?: string;
   readonly rateLimit?: number;
   readonly history?: boolean;
+  readonly structuredFeedback?: boolean;
   readonly retentionDays?: number;
 }
 
@@ -64,7 +65,7 @@ export interface QapaqzitoCitation {
 export interface ArtifactRef {
   readonly id: string;
   readonly filename: string;
-  readonly format: 'pdf' | 'xlsx' | 'csv';
+  readonly format: 'pdf' | 'xlsx' | 'csv' | 'html';
   readonly title: string;
   readonly size: number;
   readonly createdAt: string;
@@ -73,7 +74,7 @@ export interface ArtifactRef {
   readonly url: string;
 }
 
-const ARTIFACT_FORMATS: readonly string[] = ['pdf', 'xlsx', 'csv'];
+const ARTIFACT_FORMATS: readonly string[] = ['pdf', 'xlsx', 'csv', 'html'];
 const ARTIFACT_ID = /^[A-Za-z0-9-]{1,64}$/u;
 
 /** Valida un artefacto recibido de la API (SSE o JSON); lo que no cumple el contrato se descarta. */
@@ -354,6 +355,7 @@ export interface StoredMessage {
   readonly artifacts?: readonly ArtifactRef[];
   readonly tone?: 'error' | 'notice';
   readonly feedback?: QapaqzitoFeedback;
+  readonly feedbackReason?: QapaqzitoFeedbackReason;
   readonly createdAt?: string;
 }
 
@@ -379,7 +381,10 @@ export function listConversations(api: QapaqApiClient, cursor?: string): Promise
   });
 }
 
-export async function getConversation(api: QapaqApiClient, id: string): Promise<StoredConversation> {
+export async function getConversation(
+  api: QapaqApiClient,
+  id: string,
+): Promise<StoredConversation> {
   const stored = await api.get<StoredConversation>(conversationPath(id));
   if (!Array.isArray(stored?.messages)) return stored;
   return {
@@ -397,6 +402,7 @@ export async function deleteConversation(api: QapaqApiClient, id: string): Promi
 }
 
 export type QapaqzitoFeedback = 'up' | 'down';
+export type QapaqzitoFeedbackReason = 'citation' | 'verdict' | 'omission' | 'clarity' | 'other';
 
 /** Guarda (o quita, con `null`) la valoración 👍/👎 de una respuesta, con la conversación. */
 export function rateMessage(
@@ -404,10 +410,12 @@ export function rateMessage(
   conversationId: string,
   messageId: string,
   rating: QapaqzitoFeedback | null,
+  reason?: QapaqzitoFeedbackReason,
 ): Promise<void> {
   if (!ID.test(messageId)) return Promise.reject(new Error('Identificador de mensaje no válido'));
   return api.put<void>(`${conversationPath(conversationId)}/messages/${messageId}/feedback`, {
     rating,
+    ...(reason && rating ? { reason } : {}),
   });
 }
 

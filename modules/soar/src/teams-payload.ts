@@ -74,7 +74,9 @@ const REASON_LABELS: Readonly<Record<string, string>> = Object.freeze({
   REPEATED_ACTIVITY: 'actividad repetida',
   CORRELATED_ENTITY: 'entidad correlacionada',
   ATTACK_CHAIN: 'cadena de ataque',
+  DATA_EXPOSURE: 'exposición de datos (DLP)',
   EXTERNAL_EXPOSURE: 'exposición externa',
+  HIGH_IMPACT_API_OPERATION: 'operación API de alto impacto',
   MAINTENANCE_WINDOW: 'ventana de mantenimiento',
   KNOWN_BENIGN: 'regla benigna conocida',
   INFORMATIONAL_ONLY: 'solo informativo',
@@ -95,7 +97,10 @@ export function buildTeamsMessage(input: CriticalNotificationInput): TeamsMessag
   const link = deepLink(input);
   const mentions = input.mentions ?? [];
   const clean = (value: string | null | undefined, maximum: number): string =>
-    (value ?? '').replace(/[\u0000-\u001f\u007f]/gu, ' ').trim().slice(0, maximum) || 'Sin dato';
+    (value ?? '')
+      .replace(/[\u0000-\u001f\u007f]/gu, ' ')
+      .trim()
+      .slice(0, maximum) || 'Sin dato';
   const reasons = (input.reasonCodes ?? '')
     .split(',')
     .map((code) => REASON_LABELS[code.trim()])
@@ -110,9 +115,7 @@ export function buildTeamsMessage(input: CriticalNotificationInput): TeamsMessag
       : [{ title: 'Puntaje', value: String(input.score) }]),
     ...(input.signal ? [{ title: 'Señal', value: clean(input.signal, 48) }] : []),
     ...(input.ruleId ? [{ title: 'Regla', value: clean(input.ruleId, 80) }] : []),
-    ...(reasons
-      ? [{ title: 'Motivos de prioridad', value: clean(reasons, 240) }]
-      : []),
+    ...(reasons ? [{ title: 'Motivos de prioridad', value: clean(reasons, 240) }] : []),
     ...(input.relatedAlertCount === undefined
       ? []
       : [{ title: 'Alertas relacionadas', value: String(input.relatedAlertCount) }]),
@@ -138,7 +141,11 @@ export function buildTeamsMessage(input: CriticalNotificationInput): TeamsMessag
               text: `QAPAQ SecOps · ${clean(input.severity, 24).toUpperCase()} · Requiere revisión`,
             },
             { type: 'TextBlock', wrap: true, text: clean(input.title, 300) },
-            { type: 'TextBlock', wrap: true, text: 'Revisa el contexto y registra el triaje en QAPAQ.' },
+            {
+              type: 'TextBlock',
+              wrap: true,
+              text: 'Revisa el contexto y registra el triaje en QAPAQ.',
+            },
             ...(mentions.length > 0
               ? [
                   {

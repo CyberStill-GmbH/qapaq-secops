@@ -295,10 +295,7 @@ export function relatedQuery(params: {
     // El Indexer de Wazuh (OpenSearch) no admite `_shard_doc`: el desempate es el `id` de la
     // alerta Wazuh (keyword, único). Orden total y estable sin PIT; el PIT de wazuh-alerts-*
     // abarca un índice por día y su id (>5 KB) no cabe en un cursor de URL.
-    sort: [
-      { timestamp: { order: 'desc' } },
-      { id: { order: 'asc', unmapped_type: 'keyword' } },
-    ],
+    sort: [{ timestamp: { order: 'desc' } }, { id: { order: 'asc', unmapped_type: 'keyword' } }],
     ...(params.searchAfter ? { search_after: params.searchAfter } : {}),
     _source: {
       excludes: [
@@ -422,11 +419,24 @@ export function findSource(
   return guarded<SourceResponse>(
     async () => {
       // Con descripción (título de la alerta QAPAQ) primero: varias alertas comparten regla y hora.
-      let hit = await attempt(params);
-      if (!hit && params.description) hit = await attempt({ ...params, description: undefined });
+      let hit = params.id ? await attempt({ id: params.id }) : undefined;
+      const exact = Boolean(hit);
+      if (!hit && params.ruleId && params.at) {
+        hit = await attempt({
+          ruleId: params.ruleId,
+          at: params.at,
+          description: params.description,
+        });
+        if (!hit && params.description) {
+          hit = await attempt({ ruleId: params.ruleId, at: params.at });
+        }
+      } else if (!hit && !params.id) {
+        hit = await attempt(params);
+        if (!hit && params.description) hit = await attempt({ ...params, description: undefined });
+      }
       return {
         access: 'ok' as const,
-        match: hit ? (params.id ? ('exact' as const) : ('matched' as const)) : ('none' as const),
+        match: hit ? (exact ? ('exact' as const) : ('matched' as const)) : ('none' as const),
         event: hit ? eventOf(hit) : null,
       };
     },
@@ -464,10 +474,7 @@ export function findRelated(
   const entities = params.entities.slice(0, MAX_QUERY_ENTITIES);
   const filter = relatedFilterFingerprint({ ...params, entities });
   const cursor = cursorOf(params.cursor, filter);
-  if (
-    cursor &&
-    (cursor.sort[0] < Date.parse(from) || cursor.sort[0] > Date.parse(to))
-  ) {
+  if (cursor && (cursor.sort[0] < Date.parse(from) || cursor.sort[0] > Date.parse(to))) {
     throw new Error('Cursor de investigacion fuera de la ventana consultada.');
   }
   if (entities.length === 0) {

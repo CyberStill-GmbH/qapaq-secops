@@ -31,6 +31,7 @@ import {
   correlatorHealth,
   platformSection,
   socSection,
+  sourcesSection,
   summarySection,
   worstStatus,
   type HealthStatus,
@@ -42,6 +43,7 @@ import { mutatingActor, readingActor } from './session-actor.js';
 import { SECOPS_RUNTIME } from './tokens.js';
 import type { SecOpsRuntime } from '../runtime/secops-runtime.js';
 import { evaluateMonitor } from '../runtime/source-health.js';
+import { sourceIssues } from '../runtime/source-signals.js';
 
 /** Mensajes por pasada manual del despacho. */
 const MANUAL_DRAIN_BATCH = 1;
@@ -76,9 +78,21 @@ function deliveryState(attempt: NotificationAttempt): string {
 }
 
 /** Vista de un aviso para la consola: qué alerta, por qué, cómo se entregó y adónde ir. */
-export function notificationView(attempt: NotificationAttempt, consoleBaseUrl: string) {
+export function notificationView(
+  attempt: NotificationAttempt,
+  consoleBaseUrl: string,
+  viewerSubjectId?: string,
+  viewerEmail?: string,
+) {
   const context = contextOf(attempt);
   const notice = (attempt.context?.['notice'] ?? null) as Record<string, unknown> | null;
+  const recipientSubjectKey = attempt.context?.['recipientSubjectKey'];
+  const recipientSubjectId =
+    typeof recipientSubjectKey === 'string' && recipientSubjectKey.length > 0
+      ? recipientSubjectKey
+      : null;
+  const recipientUpn = attempt.context?.['recipientUpn'];
+  const recipientUpnValue = typeof recipientUpn === 'string' ? recipientUpn : null;
   const links = context ? linksFor(consoleBaseUrl, context, attempt.id) : null;
   const isDigest = (attempt.groupKey ?? '').startsWith('digest:');
   const investigation = context?.alertId && links ? links.primary.url : null;
@@ -89,6 +103,18 @@ export function notificationView(attempt: NotificationAttempt, consoleBaseUrl: s
     statusLabel: deliveryLabel(attempt),
     deliveryState: deliveryState(attempt),
     channel: attempt.channel,
+    recipientDisplayName:
+      typeof attempt.context?.['recipientDisplayName'] === 'string'
+        ? attempt.context['recipientDisplayName']
+        : null,
+    individualPage: attempt.context?.['individualPage'] === true || recipientSubjectId !== null,
+    canAcknowledge:
+      recipientSubjectId === null ||
+      (typeof viewerSubjectId === 'string'
+        ? recipientSubjectId.toLowerCase() === viewerSubjectId.toLowerCase()
+        : typeof viewerEmail === 'string' &&
+          recipientUpnValue !== null &&
+          recipientUpnValue.toLowerCase() === viewerEmail.toLowerCase()),
     attemptCount: attempt.attemptCount,
     createdAt: attempt.createdAt.toISOString(),
     sentAt: attempt.sentAt?.toISOString() ?? null,
@@ -118,7 +144,9 @@ export function notificationView(attempt: NotificationAttempt, consoleBaseUrl: s
     coveredBy: attempt.supersededBy ?? null,
     digestId: attempt.digestId ?? null,
     deepLink: investigation ?? incident,
-    links: links ? { investigation, incident, playbook: links.playbook, qapaqzito: links.qapaqzito } : null,
+    links: links
+      ? { investigation, incident, playbook: links.playbook, qapaqzito: links.qapaqzito }
+      : null,
     delivery: attempt.delivery ?? [],
   };
 }
@@ -179,7 +207,7 @@ export class OperationsController {
 
   @Get('notifications')
   public async notifications(@Req() request: IncomingRequest, @Query() query: PageQuery) {
-    const { actor, correlationId } = await readingActor(this.runtime, request);
+    const { actor, session, correlationId } = await readingActor(this.runtime, request);
     if (!actor.capabilities.has('notifications.read')) {
       throw new ApiError('RESOURCE_UNAVAILABLE', correlationId);
     }
@@ -193,7 +221,9 @@ export class OperationsController {
     return {
       correlationId,
       nextCursor: page.nextCursor,
-      items: page.items.map((attempt) => notificationView(attempt, this.runtime.consoleBaseUrl)),
+      items: page.items.map((attempt) =>
+        notificationView(attempt, this.runtime.consoleBaseUrl, session.oid, session.email),
+      ),
     };
   }
 
@@ -254,13 +284,16 @@ export class OperationsController {
 
   @Get('notifications/:id')
   public async notification(@Req() request: IncomingRequest, @Param('id') id: string) {
-    const { actor, correlationId } = await readingActor(this.runtime, request);
+    const { actor, session, correlationId } = await readingActor(this.runtime, request);
     if (!actor.capabilities.has('notifications.read') || !UUID.test(id)) {
       throw new ApiError('RESOURCE_UNAVAILABLE', correlationId);
     }
     const attempt = await this.runtime.notifications.byId(actor.tenantId, id);
     if (!attempt) throw new ApiError('RESOURCE_UNAVAILABLE', correlationId);
-    return { correlationId, item: notificationView(attempt, this.runtime.consoleBaseUrl) };
+    return {
+      correlationId,
+      item: notificationView(attempt, this.runtime.consoleBaseUrl, session.oid, session.email),
+    };
   }
 
   /**
@@ -293,6 +326,27 @@ export class OperationsController {
       at,
     );
     const sections: Record<string, { readonly status: HealthStatus }> = { summary };
+
+    if (
+      actor.capabilities.has('sources.health.read') &&
+      monitor?.key.tenantId === actor.tenantId &&
+      this.runtime.sourceSignals
+    ) {
+      const signals = await this.runtime.sourceSignals.snapshot(at);
+      if (signals.status !== 'not_configured') {
+        sections['sources'] = sourcesSection(
+          {
+            modelVersion: signals.modelVersion,
+            measuredAt: signals.measuredAt,
+            stale: signals.stale,
+            status: signals.status,
+            verdicts: signals.verdicts,
+            issues: sourceIssues(signals.verdicts).items,
+          },
+          at,
+        );
+      }
+    }
 
     if (actor.capabilities.has('observability.read_soc')) {
       // Ventana fija agregada en el store: conteos estables, no "las últimas N filas".
@@ -380,8 +434,22 @@ export class OperationsController {
 
   @Post('notifications/:id/acknowledge')
   public async acknowledgeNotification(@Req() request: IncomingRequest, @Param('id') id: string) {
-    const { actor, correlationId } = await mutatingActor(this.runtime, request);
+    const { actor, session, correlationId } = await mutatingActor(this.runtime, request);
     if (!actor.capabilities.has('notifications.read') || !UUID.test(id)) {
+      throw new ApiError('RESOURCE_UNAVAILABLE', correlationId);
+    }
+    const current = await this.runtime.notifications.byId(actor.tenantId, id);
+    if (!current) throw new ApiError('RESOURCE_UNAVAILABLE', correlationId);
+    const recipientSubjectKey = current.context?.['recipientSubjectKey'];
+    const recipientUpn = current.context?.['recipientUpn'];
+    const addressedRecipientMatches =
+      typeof recipientSubjectKey !== 'string' ||
+      (session.oid
+        ? recipientSubjectKey.toLowerCase() === session.oid.toLowerCase()
+        : typeof recipientUpn === 'string' &&
+          typeof session.email === 'string' &&
+          recipientUpn.toLowerCase() === session.email.toLowerCase());
+    if (!addressedRecipientMatches) {
       throw new ApiError('RESOURCE_UNAVAILABLE', correlationId);
     }
     const at = this.runtime.now();
@@ -404,9 +472,6 @@ export class OperationsController {
       this.runtime.soc.audit,
     );
     if (!acknowledged) {
-      if (!(await this.runtime.notifications.byId(actor.tenantId, id))) {
-        throw new ApiError('RESOURCE_UNAVAILABLE', correlationId);
-      }
       throw new ApiError('STATE_CONFLICT', correlationId);
     }
     return {

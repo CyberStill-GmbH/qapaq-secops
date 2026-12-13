@@ -41,7 +41,32 @@ export interface Alert {
   readonly entities: readonly AlertEntity[];
   readonly signal?: unknown;
   readonly relatedAlertIds?: readonly string[];
+  /** Metadatos de agrupación para reducir ruido visual. P1/P2 llegan con `collapsible: false`. */
+  readonly group?: {
+    readonly id: string;
+    readonly alertCount: number;
+    readonly coarse: boolean;
+    readonly collapsible: boolean;
+  } | null;
   readonly rawRef?: string;
+  /** Regla del SIEM (APIs anteriores la dejaban solo en el título como «(wazuh N)»). */
+  readonly ruleId?: string | null;
+  /** Solo en `GET /alerts/:id`: lo que el catálogo de detección sabe de la regla. */
+  readonly explanation?: AlertExplanation | null;
+}
+
+/** `apps/api/src/soc/alert-explanation.ts`. */
+export interface AlertExplanation {
+  readonly useCase: string | null;
+  readonly level: number | null;
+  readonly falsePositives: readonly string[];
+  readonly escalateWhen: readonly string[];
+  readonly mitre: ReadonlyArray<{ readonly id: string; readonly name: string | null }>;
+  readonly runbook: {
+    readonly title: string;
+    readonly path: string;
+    readonly firstStep: string | null;
+  } | null;
 }
 
 export const INCIDENT_STATUSES = ['open', 'contained', 'eradicated', 'resolved', 'closed'] as const;
@@ -63,6 +88,8 @@ export interface Incident {
   readonly summary: string;
   readonly openedAt: string;
   readonly closedAt: string | null;
+  /** Motivo y conclusión del cierre (APIs anteriores no lo envían). */
+  readonly closureReason?: string | null;
   readonly revision: number;
 }
 
@@ -132,6 +159,7 @@ export interface SourceHealth {
   readonly displayName: string;
   readonly enabled: boolean;
   readonly state: SourceState;
+  readonly verdict?: string;
   readonly reason: string;
   readonly lastAttemptAt: string | null;
   readonly lastSuccessAt: string | null;
@@ -265,6 +293,8 @@ export interface RoleGrantView {
   readonly deployRoles: readonly string[];
   readonly groupOwnerRoles: readonly string[];
   readonly assignableRoles: readonly RequestableRole[];
+  /** `true` si quien mira concede directamente (dueño del grupo o admin de plataforma). */
+  readonly directGrant?: boolean;
 }
 
 export interface RoleRequestView {
@@ -405,6 +435,12 @@ export interface NotificationAttempt {
   readonly statusLabel?: string;
   readonly deliveryState?: string;
   readonly createdAt?: string;
+  /** Nombre del destinatario SOC para páginas individuales; nunca incluye el UPN. */
+  readonly recipientDisplayName?: string | null;
+  /** Esta fila representa una página separada para una persona concreta. */
+  readonly individualPage?: boolean;
+  /** El API lo calcula con la sesión actual; el servidor vuelve a validar al acusar recibo. */
+  readonly canAcknowledge?: boolean;
   readonly title?: string | null;
   readonly priority?: Priority | null;
   readonly severity?: string | null;
@@ -531,12 +567,33 @@ export interface ChangesResponse {
 export type OperationsStatus = 'OK' | 'NO_DATA' | 'STALE' | 'DEGRADED';
 
 export type CorrelatorFeedbackStatus =
-  | 'ready'
-  | 'pending'
-  | 'failed'
-  | 'stale'
-  | 'unavailable'
-  | 'unconfigured';
+  'ready' | 'pending' | 'failed' | 'stale' | 'unavailable' | 'unconfigured';
+
+export type SourceCoverageState = 'complete' | 'incomplete' | 'unknown';
+
+export type SourceCoverageReason =
+  | 'no_collector_heartbeat'
+  | 'collector_run_partial'
+  | 'collector_run_failed'
+  | 'collector_heartbeat_stale'
+  | 'collector_behind_provider'
+  | 'correlator_backfilling'
+  | 'correlator_read_failed'
+  | 'correlator_catching_up';
+
+/** `unknown` = sin evidencia de cobertura (ningún latido); nunca significa «sin actividad». */
+export interface CorrelatorSourceCoverage {
+  readonly source: string;
+  readonly state: SourceCoverageState;
+  readonly reason: SourceCoverageReason | null;
+  readonly providerLagSeconds: number | null;
+  readonly lastEventAgeSeconds: number | null;
+}
+
+export interface CorrelatorCoverage {
+  readonly complete: boolean;
+  readonly sources: readonly CorrelatorSourceCoverage[];
+}
 
 export interface SocCorrelatorHealth {
   readonly status: OperationsStatus;
@@ -544,6 +601,8 @@ export interface SocCorrelatorHealth {
   readonly feedbackStatus: CorrelatorFeedbackStatus;
   readonly feedbackAgeSeconds: number | null;
   readonly lastFeedbackSuccess: string | null;
+  /** Ausente con correladores anteriores a la cobertura por fuente. */
+  readonly coverage?: CorrelatorCoverage;
 }
 
 export interface OperationsHealth {
@@ -624,6 +683,19 @@ export interface OperationsHealth {
       readonly databaseLatencyMs: number | null;
       readonly nodeVersion: string | null;
     };
+    readonly sources?: {
+      readonly status: OperationsStatus;
+      readonly degradedReasons: readonly string[];
+      readonly modelVersion: string;
+      readonly measuredAt: string | null;
+      readonly counts: Readonly<Record<string, number>>;
+      readonly issues: readonly { readonly code: string; readonly sourceId: string }[];
+      readonly sources: readonly {
+        readonly id: string;
+        readonly verdict: string;
+        readonly reasons: readonly string[];
+      }[];
+    };
   };
 }
 
@@ -691,4 +763,8 @@ export const CAPABILITIES = {
   investigationsRead: 'investigations.read',
   investigationsRun: 'investigations.run',
   investigationsConfigure: 'investigations.configure',
+  dlpRead: 'dlp.read',
+  dlpConfigure: 'dlp.configure',
+  allowlistRead: 'allowlist.read',
+  allowlistManage: 'allowlist.manage',
 } as const;

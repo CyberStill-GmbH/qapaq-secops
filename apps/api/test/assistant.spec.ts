@@ -19,7 +19,10 @@ describe('configuración de Qapaqzito', () => {
   });
 
   it('en Bedrock antepone el prefijo anthropic. al modelo y exige región', () => {
-    const config = loadAssistantConfig({ QAPAQ_QAPAQZITO_ENABLED: 'true', AWS_REGION: 'us-east-1' });
+    const config = loadAssistantConfig({
+      QAPAQ_QAPAQZITO_ENABLED: 'true',
+      AWS_REGION: 'us-east-1',
+    });
     expect(config).toMatchObject({
       enabled: true,
       provider: 'bedrock',
@@ -27,12 +30,17 @@ describe('configuración de Qapaqzito', () => {
       effort: 'medium',
       redactPii: true,
     });
-    expect(() => loadAssistantConfig({ QAPAQ_QAPAQZITO_ENABLED: 'true' })).toThrow(AssistantConfigError);
+    expect(() => loadAssistantConfig({ QAPAQ_QAPAQZITO_ENABLED: 'true' })).toThrow(
+      AssistantConfigError,
+    );
   });
 
   it('el proveedor anthropic exige clave y respeta el modelo y el esfuerzo', () => {
     expect(() =>
-      loadAssistantConfig({ QAPAQ_QAPAQZITO_ENABLED: 'true', QAPAQ_QAPAQZITO_PROVIDER: 'anthropic' }),
+      loadAssistantConfig({
+        QAPAQ_QAPAQZITO_ENABLED: 'true',
+        QAPAQ_QAPAQZITO_PROVIDER: 'anthropic',
+      }),
     ).toThrow(AssistantConfigError);
     expect(
       loadAssistantConfig({
@@ -347,7 +355,11 @@ describe('herramientas del SOC', () => {
         status: 200,
         body: {
           items: [
-            alert('a-3', 'QAPAQ Cloudflare: oleada distribuida contra pagos', '2026-11-05T14:12:00Z'),
+            alert(
+              'a-3',
+              'QAPAQ Cloudflare: oleada distribuida contra pagos',
+              '2026-11-05T14:12:00Z',
+            ),
             alert('a-2', 'QAPAQ Snyk: vulnerabilidad crítica', '2026-11-04T10:00:00Z'),
             alert('a-1', 'QAPAQ Cloudflare: auditoría', '2026-10-01T10:00:00Z', '10.0.0.7'),
           ],
@@ -381,6 +393,52 @@ describe('herramientas del SOC', () => {
         ],
       },
       citations: [{ kind: 'alert', id: 'a-3' }],
+    });
+  });
+
+  it('entity_activity agrega en el Indexer los eventos de una IP y no pagina filas crudas', async () => {
+    const urls: string[] = [];
+    const actor = { roles: ['qapaq.soc.analyst'], capabilities: ['alerts.read', 'events.read'] };
+    const tools = buildSocTools(async (url) => {
+      urls.push(url);
+      if (url.startsWith('/api/alerts?'))
+        return { status: 200, body: { items: [], nextCursor: null } };
+      return {
+        status: 200,
+        body: {
+          status: 'ok',
+          summary: {
+            total: 250_000,
+            totalIsExact: true,
+            firstSeenAt: '2026-11-01T00:00:00.000Z',
+            lastSeenAt: '2026-11-02T00:00:00.000Z',
+            byRule: { buckets: [{ key: '101510', count: 250_000 }], omittedCount: 0 },
+            byCategory: { buckets: [{ key: 'qapaq_waf', count: 250_000 }], omittedCount: 0 },
+            byHost: { buckets: [{ key: 'api.qapaq.io', count: 250_000 }], omittedCount: 0 },
+            byAction: { buckets: [{ key: 'block', count: 250_000 }], omittedCount: 0 },
+            byCountry: { buckets: [{ key: 'PE', count: 250_000 }], omittedCount: 0 },
+            byPath: { buckets: [{ key: '/login', count: 250_000 }], omittedCount: 0 },
+          },
+        },
+      };
+    }, actor);
+    const result = await tools
+      .find((tool) => tool.name === 'entity_activity')
+      ?.run({ entity: '203.0.113.10', from: '2026-11-01T00:00:00Z', to: '2026-11-02T00:00:00Z' });
+    expect(urls).toHaveLength(2);
+    expect(urls[1]).toContain('/api/events/ip-summary?');
+    expect(urls[1]).toContain('ip=203.0.113.10');
+    expect(result).toMatchObject({
+      ok: true,
+      data: {
+        events: {
+          total: 250_000,
+          totalIsExact: true,
+          byAction: { buckets: [{ key: 'block', count: 250_000 }] },
+          byCountry: { buckets: [{ key: 'PE', count: 250_000 }] },
+          byPath: { buckets: [{ key: '/login', count: 250_000 }] },
+        },
+      },
     });
   });
 

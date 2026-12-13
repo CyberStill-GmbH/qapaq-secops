@@ -180,3 +180,6 @@ export {
   PostgresRoleAdministration,
   RoleGrantIntegrityError,
 } from './postgres-role-grant-store.js';
+export { PrismaDlpPolicyStore } from '@qapaq/database/dlp-policy-store';
+export { PrismaAllowlistStore } from '@qapaq/database/allowlist-store';
+export { PrismaCloudflareIpReviewStore } from '@qapaq/database';

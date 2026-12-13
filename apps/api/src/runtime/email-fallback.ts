@@ -50,7 +50,10 @@ function plainEmail(notification: FallbackNotification): RenderedEmail {
     notification.link ? `Abrir en QAPAQ: ${notification.link}` : '',
   ].join('\n');
   return {
-    subject: `QAPAQ SecOps · ${notification.severity.toUpperCase()} · ${notification.title}`.slice(0, 255),
+    subject: `QAPAQ SecOps · ${notification.severity.toUpperCase()} · ${notification.title}`.slice(
+      0,
+      255,
+    ),
     html: '',
     text,
   };
@@ -142,7 +145,9 @@ export class GraphMailFallbackChannel implements FallbackChannel, MailChannel {
     const evidence = await this.send({
       recipients,
       email: notification.email ?? plainEmail(notification),
-      clientRequestId: `${notification.tenantId}:${notification.aggregateId}`.slice(0, 64),
+      clientRequestId:
+        notification.clientRequestId ??
+        `${notification.tenantId}:${notification.aggregateId}`.slice(0, 64),
     });
     if (evidence.outcome !== 'accepted') {
       const next = await this.options.next.notify(notification);

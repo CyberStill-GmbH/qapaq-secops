@@ -1,0 +1,268 @@
+export interface DlpPolicyRecord {
+  readonly tenantId: string;
+  readonly document: unknown;
+  readonly revision: number;
+  readonly updatedAt: Date;
+  readonly updatedBy: string;
+}
+
+export interface DlpEndpointRecord {
+  readonly id: string;
+  readonly tenantId: string;
+  readonly hostname: string | null;
+  readonly agentId: string | null;
+  readonly enrolledAt: Date | null;
+  readonly lastSeenAt: Date | null;
+  readonly revokedAt: Date | null;
+  readonly appliedRevision: number;
+  readonly credentialVersion: number;
+  readonly policyVersion: string | null;
+  readonly usbControlStatus: string | null;
+  readonly usbControlCode: string | null;
+  readonly usbControlCheckedAt: Date | null;
+  /** Grupo de política (docs/32); `null` = «Sin asignar», recibe la política base. */
+  readonly groupId?: string | null;
+  /** Revisión del traslado: el control optimista al mover el equipo de grupo. */
+  readonly assignmentRevision?: number;
+  /** El grupo del equipo no tiene publicación propia (o no tiene grupo): recibe la base. */
+  readonly inheritsBase?: boolean;
+  /** Revisión de entrega que le corresponde ahora (crece por equipo; ver `effectivePolicy`). */
+  readonly desiredRevision?: number;
+  /**
+   * Último resumen de escaneo que envió el agente, ya normalizado por la API (solo contadores y
+   * horas). Opcional para stores anteriores; la API lo revalida antes de exponerlo.
+   */
+  readonly lastScan?: unknown;
+  /** Hora del servidor en que el agente informó `lastScan`. */
+  readonly lastScanReportedAt?: Date | null;
+  /**
+   * Versión (`productVersion` del manifest.json instalado) y plataforma (`windows-x64`, ...) que
+   * el agente declaró en su última petición. Opcionales para stores anteriores.
+   */
+  readonly agentVersion?: string | null;
+  readonly agentPlatform?: string | null;
+  readonly agentVersionReportedAt?: Date | null;
+  /** Permiso temporal vigente o el último concedido (opcional para stores anteriores). */
+  readonly bypass?: DlpBypassRecord | null;
+  readonly enrollmentExpiresAt: Date;
+}
+
+/** Controles que un permiso temporal puede suspender en un equipo. */
+export const DLP_BYPASS_CONTROLS = Object.freeze(['usb', 'quarantine'] as const);
+export type DlpBypassControl = (typeof DLP_BYPASS_CONTROLS)[number];
+
+/**
+ * Permiso temporal (bypass) de un equipo. Solo hay uno por equipo: conceder otro lo reemplaza.
+ * `endedAt` marca una retirada manual antes de vencer; `acknowledgedAt`, el acuse del agente.
+ */
+export interface DlpBypassRecord {
+  readonly id: string;
+  readonly controls: readonly DlpBypassControl[];
+  readonly reason: string;
+  readonly grantedBy: string;
+  readonly grantedAt: Date;
+  readonly expiresAt: Date;
+  readonly endedAt: Date | null;
+  readonly acknowledgedAt: Date | null;
+}
+
+/**
+ * Resumen agregado de un ciclo de escaneo del endpoint. Contrato del acuse (`POST
+ * /api/dlp/agent/ack`, campo opcional `scanSummary`). Nunca lleva rutas, nombres ni contenido.
+ */
+export interface DlpScanSummary {
+  readonly trigger: 'startup' | 'periodic' | 'policy-change' | 'watcher-resync';
+  readonly startedAt: string;
+  readonly completedAt: string;
+  readonly durationMs: number;
+  readonly rootsConfigured: number;
+  readonly rootsInaccessible: number;
+  readonly directoriesInaccessible: number;
+  readonly filesExamined: number;
+  readonly filesSkipped: number;
+  readonly filesFailed: number;
+  readonly cacheHits: number;
+  readonly skippedByReason: Readonly<Record<DlpScanSkipReason, number>>;
+  readonly policyRevision: number;
+  readonly storageStatus: 'ok' | 'degraded' | 'unknown';
+  readonly storageCode: DlpStorageCode | null;
+}
+
+export const DLP_SCAN_SKIP_REASONS = Object.freeze([
+  'symlink',
+  'reparsePoint',
+  'notRegular',
+  'policyNotReady',
+  'vanished',
+] as const);
+export type DlpScanSkipReason = (typeof DLP_SCAN_SKIP_REASONS)[number];
+
+export const DLP_STORAGE_CODES = Object.freeze([
+  'LOW_DISK_SPACE',
+  'QUARANTINE_LIMIT_REACHED',
+  'EVENTS_ROTATION_FAILED',
+  'EVENTS_WRITE_FAILED',
+  'STATE_WRITE_FAILED',
+] as const);
+export type DlpStorageCode = (typeof DLP_STORAGE_CODES)[number];
+
+/** Grupo de política DLP (docs/32). Un equipo pertenece como máximo a uno. */
+export interface DlpGroupRecord {
+  readonly id: string;
+  readonly name: string;
+  /** Sin publicación propia: sus equipos reciben la política base. */
+  readonly inherited: boolean;
+  /** Control optimista de nombre y archivo. */
+  readonly metadataRevision: number;
+  /** Política propia publicada (JSON almacenado); `null` = hereda la base. */
+  readonly document: unknown;
+}
+
+export interface DlpGroupDetail {
+  readonly name: string;
+  readonly inherited: boolean;
+  readonly draft: unknown;
+  readonly draftRevision: number;
+  /**
+   * Huella de la membresía (ids y revisiones de asignación). Publicar exige la misma huella que
+   * vio la vista previa: si alguien movió equipos entretanto, el alcance confirmado ya no vale.
+   */
+  readonly scope: string;
+}
+
+export interface DlpGroupPublicationRecord {
+  readonly generation: number;
+  readonly publishedAt: Date;
+  readonly publishedBy: string;
+  /** Publicación que devolvió el grupo a la política base. */
+  readonly inherited: boolean;
+}
+
+/** Tope de grupos activos por tenant: la consola los lista completos. */
+export const DLP_GROUPS_MAXIMUM = 200;
+/** Tope de equipos por traslado (selección explícita, todo o nada). */
+export const DLP_GROUP_MOVE_MAXIMUM = 100;
+
+export interface DlpPolicyStore {
+  groups(tenantId: string): Promise<readonly DlpGroupRecord[]>;
+  /** `false` si el nombre ya existe entre los activos o se alcanzó `DLP_GROUPS_MAXIMUM`. */
+  createGroup(input: {
+    readonly tenantId: string;
+    readonly id: string;
+    readonly name: string;
+    readonly actor: string;
+    readonly at: Date;
+  }): Promise<boolean>;
+  /** Renombra o archiva. Archivar exige el grupo sin equipos ni claves de enrolamiento vigentes. */
+  editGroup(input: {
+    readonly tenantId: string;
+    readonly id: string;
+    readonly name: string;
+    readonly archive: boolean;
+    readonly expectedRevision: number;
+  }): Promise<boolean>;
+  /** Mueve todos los equipos indicados o ninguno (revisión de asignación desactualizada). */
+  moveMembers(input: {
+    readonly tenantId: string;
+    readonly groupId: string | null;
+    readonly members: readonly { readonly id: string; readonly revision: number }[];
+  }): Promise<boolean>;
+  /** Política vigente del grupo: la propia o, si hereda, la base con la revisión que corresponde. */
+  groupPolicy(tenantId: string, id: string): Promise<DlpPolicyRecord | undefined>;
+  groupDetail(tenantId: string, id: string): Promise<DlpGroupDetail | undefined>;
+  saveGroupDraft(input: {
+    readonly tenantId: string;
+    readonly id: string;
+    readonly document: unknown;
+    readonly expectedDraftRevision: number;
+  }): Promise<boolean>;
+  groupHistory(tenantId: string, id: string): Promise<readonly DlpGroupPublicationRecord[]>;
+  groupPublication(
+    tenantId: string,
+    id: string,
+    generation: number,
+  ): Promise<{ readonly document: unknown } | undefined>;
+  /**
+   * Publica `document` (o vuelve a heredar con `null`). Falla si cambió la revisión publicada,
+   * el borrador o la membresía (`scope`) desde la vista previa.
+   */
+  publishGroup(input: {
+    readonly tenantId: string;
+    readonly id: string;
+    readonly document: unknown;
+    readonly expectedRevision: number;
+    readonly expectedDraftRevision: number;
+    readonly scope: string;
+    readonly actor: string;
+    readonly at: Date;
+  }): Promise<boolean>;
+  /** Lo que recibe el agente: política de su grupo (o la base) con su revisión de entrega. */
+  effectivePolicy(tenantId: string, endpointId: string): Promise<DlpPolicyRecord | undefined>;
+  policy(tenantId: string): Promise<DlpPolicyRecord | undefined>;
+  putPolicy(
+    tenantId: string,
+    document: unknown,
+    expectedRevision: number,
+    updatedBy: string,
+    updatedAt: Date,
+  ): Promise<boolean>;
+  issueEnrollmentToken(input: {
+    groupId?: string;
+    id: string;
+    tenantId: string;
+    tokenHash: string;
+    expiresAt: Date;
+    now: Date;
+  }): Promise<boolean>;
+  enrollEndpoint(input: {
+    tenantId: string;
+    tokenHash: string;
+    credentialHash: string;
+    hostname: string;
+    agentId: string;
+    at: Date;
+  }): Promise<DlpEndpointRecord | undefined>;
+  /** Pending or used enrollment by its id (the endpoint row id), for the connection wizard. */
+  enrollment(input: { tenantId: string; id: string }): Promise<DlpEndpointRecord | undefined>;
+  /** Deletes an enrollment token that has not been used yet. */
+  cancelEnrollment(input: { tenantId: string; id: string; at: Date }): Promise<boolean>;
+  endpointByToken(input: {
+    tenantId: string;
+    tokenHash: string;
+    at: Date;
+    /** Validados por la API. Sin versión se conserva la última conocida (agentes antiguos). */
+    agentVersion?: string | undefined;
+    agentPlatform?: string | undefined;
+  }): Promise<DlpEndpointRecord | undefined>;
+  acknowledgePolicy(input: {
+    endpointId: string;
+    tenantId: string;
+    revision: number;
+    policyVersion: string;
+    usbControlStatus: string;
+    usbControlCode: string | null;
+    /** Resumen validado del último escaneo; `undefined` conserva el anterior. */
+    scanSummary?: DlpScanSummary;
+    /** Permiso temporal que el agente declara aplicado; solo se registra si es el vigente. */
+    bypassId?: string;
+    at: Date;
+  }): Promise<boolean>;
+  endpoints(tenantId: string): Promise<readonly DlpEndpointRecord[]>;
+  revokeEndpoint(input: { tenantId: string; id: string; at: Date }): Promise<boolean>;
+  /**
+   * Concede (o reemplaza) el permiso temporal de un equipo inscrito y no revocado. Devuelve
+   * `false` si el equipo no existe en el tenant, no está inscrito o está revocado.
+   */
+  grantBypass(input: {
+    tenantId: string;
+    endpointId: string;
+    bypass: Omit<DlpBypassRecord, 'endedAt' | 'acknowledgedAt'>;
+  }): Promise<boolean>;
+  /** Termina antes de tiempo el permiso `bypassId` si sigue vigente en `at`. */
+  endBypass(input: {
+    tenantId: string;
+    endpointId: string;
+    bypassId: string;
+    at: Date;
+  }): Promise<boolean>;
+}

@@ -29,7 +29,12 @@ function activity(overrides: Record<string, unknown> = {}): AiActivity {
       concurrency: 2,
       lastErrorCode: null,
     },
-    queue: { queued: 3, running: 1, oldestQueuedAt: '2026-11-14T14:00:00.000Z', byPriority: { P1: 1, P2: 0, P3: 2, P4: 0 } },
+    queue: {
+      queued: 3,
+      running: 1,
+      oldestQueuedAt: '2026-11-14T14:00:00.000Z',
+      byPriority: { P1: 1, P2: 0, P3: 2, P4: 0 },
+    },
     today: {
       day: '2026-11-14',
       runs: 4,
@@ -81,34 +86,47 @@ describe('mascota', () => {
   it('usa el basePath, ambos tamaños y dimensiones fijas', () => {
     const html = renderToStaticMarkup(<AiAnalystMascot basePath={BASE} />);
     expect(html).toContain('src="/osd/ui/qapaq/qapaq-ai-analyst-qapaqzito-160.webp"');
-    expect(html).toContain('/osd/ui/qapaq/qapaq-ai-analyst-qapaqzito-160.webp 1x, /osd/ui/qapaq/qapaq-ai-analyst-qapaqzito.webp 2x');
-    expect(html).toContain('alt="Analista IA"');
-    expect(html).toContain('width="142"');
-    expect(html).toContain('height="160"');
+    expect(html).toContain(
+      '/osd/ui/qapaq/qapaq-ai-analyst-qapaqzito-160.webp 1x, /osd/ui/qapaq/qapaq-ai-analyst-qapaqzito.webp 2x',
+    );
+    // Decorativa: el estado ya está en texto al lado.
+    expect(html).toContain('alt=""');
+    expect(html).toContain('width="43"');
+    expect(html).toContain('height="48"');
     expect(html).not.toContain('loading="lazy"');
   });
 });
 
 describe('cabecera', () => {
   it('activo: modo, último ciclo, simultáneas y punto que late', () => {
-    const html = renderToStaticMarkup(<AiActivityHeader host={activity().host} basePath={BASE} now={NOW} />);
+    const html = renderToStaticMarkup(
+      <AiActivityHeader host={activity().host} basePath={BASE} now={NOW} />,
+    );
     expect(html).toContain('Activo');
     expect(html).toContain('modo Autónomo');
     expect(html).toContain('data-pulse="true"');
     expect(html).toContain('hace 30 segundos');
-    expect(html).toContain('1 / 2');
+    expect(html).toContain('1 de 2 posibles');
   });
 
   it('detenido y apagado no laten y dicen por qué; el fallo vigente va en mono', () => {
     const stopped = activity().host;
     const html = renderToStaticMarkup(
-      <AiActivityHeader host={{ ...stopped, running: false, lastErrorCode: 'RUNNER_FAILED' }} basePath={BASE} now={NOW} />,
+      <AiActivityHeader
+        host={{ ...stopped, running: false, lastErrorCode: 'RUNNER_FAILED' }}
+        basePath={BASE}
+        now={NOW}
+      />,
     );
     expect(html).toContain('Detenido');
     expect(html).toContain('data-pulse="false"');
     expect(html).toContain('RUNNER_FAILED');
     const off = renderToStaticMarkup(
-      <AiActivityHeader host={{ ...stopped, enabled: false, lastTickAt: null }} basePath={BASE} now={NOW} />,
+      <AiActivityHeader
+        host={{ ...stopped, enabled: false, lastTickAt: null }}
+        basePath={BASE}
+        now={NOW}
+      />,
     );
     expect(off).toContain('Apagado');
     expect(off).toContain('data-pulse="false"');
@@ -121,7 +139,7 @@ describe('KPI del día', () => {
     const html = renderToStaticMarkup(<AiActivityKpis today={activity().today} />);
     expect(html).toContain('75,0 %');
     expect(html).toContain('(estimado)');
-    expect(html).toContain('día de Lima');
+    expect(html).toContain('hora de Lima');
     const empty = renderToStaticMarkup(
       <AiActivityKpis today={{ ...activity().today, estimatedMicroUsd: null, runs: null }} />,
     );
@@ -134,8 +152,8 @@ describe('feed', () => {
     const html = renderToStaticMarkup(
       <AiActivityFeed feed={activity().feed} basePath={BASE} onSelect={() => undefined} />,
     );
-    expect(html).toContain('role="log"');
-    expect(html).toContain('aria-live="polite"');
+    expect(html).not.toContain('role="log"');
+    expect(html).not.toContain('aria-live');
     expect(html).toContain('Escaló a incidente nuevo');
     expect(html).toContain('Resolvió sin IA: patrón benigno conocido');
     expect(html).toContain('href="/osd/app/qapaq-ai-analyst?id=job-1"');
@@ -146,15 +164,26 @@ describe('feed', () => {
   });
 
   it('vacío explícito', () => {
-    const html = renderToStaticMarkup(<AiActivityFeed feed={[]} basePath={BASE} onSelect={() => undefined} />);
+    const html = renderToStaticMarkup(
+      <AiActivityFeed feed={[]} basePath={BASE} onSelect={() => undefined} />,
+    );
     expect(html).toContain('Sin actividad en las últimas 24 horas.');
   });
 
   it('el panel completo muestra la cola por prioridad y el atraso sin dato', () => {
     const html = renderToStaticMarkup(
-      <AiActivityPanel activity={activity()} basePath={BASE} now={NOW} onSelect={() => undefined} />,
+      <AiActivityPanel
+        activity={activity()}
+        basePath={BASE}
+        now={NOW}
+        onSelect={() => undefined}
+      />,
     );
-    expect(html).toContain('Alertas abiertas sin expediente');
+    expect(html).toContain('Alertas abiertas aún sin investigar');
+    // Primero lo que espera a una persona; después el estado del analista.
+    expect(html.indexOf('Necesita tu atención')).toBeLessThan(
+      html.indexOf('Estado del Analista IA'),
+    );
     expect(html).toContain('Sin dato');
     expect(html).toContain('hace 1 hora');
   });

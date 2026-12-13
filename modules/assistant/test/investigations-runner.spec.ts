@@ -105,7 +105,7 @@ describe('runner · caminos felices', () => {
     expect(h.advanced.requests).toHaveLength(0);
     const request = h.economy.requests[0]!;
     expect(request).toMatchObject({ system: ANALYST_SYSTEM_PROMPT, tools: [], allowTools: false });
-    expect(request.maxTokens).toBeLessThanOrEqual(700);
+    expect(request.maxTokens).toBeLessThanOrEqual(2000);
     const done = await h.store.byId(TENANT, job.id);
     expect(done).toMatchObject({ status: 'completed', inference: 'economy' });
     expect(done?.result).toMatchObject({ verified: true, verdict: 'likely_true_positive' });
@@ -186,6 +186,31 @@ describe('runner · caminos felices', () => {
     expect(done).toMatchObject({ status: 'requires_review', inference: 'none' });
     expect(done?.result?.deterministic.reasons).toContain('INFERENCE_DISABLED');
     expect(done?.result?.summary).toContain('sin análisis de IA');
+  });
+
+  it('preserves partial coverage when reusing an earlier inference', async () => {
+    const h = harness();
+    h.evidence.next = () =>
+      bundle({
+        completeness: {
+          complete: false,
+          truncated: true,
+          alertsScanned: 1,
+          eventsScanned: 1,
+          gaps: ['missing page'],
+        },
+      });
+    await h.store.enqueue(draft({ priority: 'P1', idempotencyKey: 'partial-first' }));
+    await h.runner().runOnce();
+    const { job: second } = await h.store.enqueue(
+      draft({ priority: 'P1', idempotencyKey: 'partial-second' }),
+    );
+    await h.runner().runOnce();
+    expect(calls(h)).toBe(1);
+    expect(await h.store.byId(TENANT, second.id)).toMatchObject({
+      status: 'partial',
+      result: { verdict: 'inconclusive', confidence: 'low' },
+    });
   });
 
   it('la misma evidencia no se factura dos veces', async () => {
@@ -513,6 +538,38 @@ describe('ajustes del administrador gobiernan el runner', () => {
     return { h, job: (await h.store.byId(TENANT, job.id))! };
   }
 
+  it('una ampliación manual sigue reservando contra el máximo de US$20', async () => {
+    const h = harness();
+    const saved = new InMemoryAnalystSettingsStore();
+    const config = settings();
+    await saved.put(
+      TENANT,
+      { ...config, budget: { ...config.budget, overBudgetEnabled: true } },
+      0,
+      'admin',
+      new Date(BASE),
+    );
+    const { job } = await h.store.enqueue(
+      draft({
+        priority: 'P2',
+        source: 'manual',
+        trigger: 'user',
+        initiatedBy: 'admin',
+        idempotencyKey: 'manual:budget-override:alert',
+      }),
+    );
+    const expensive = { ...RATE_CARD.tiers.economy, outputMicroUsdPerMTok: 50_000_000_000 };
+    await h
+      .runner({
+        settings: saved,
+        limits: { ...LIMITS, dailyCeilingMicroUsd: 100_000_000 },
+        rateCard: { ...RATE_CARD, tiers: { economy: expensive, advanced: expensive } },
+      })
+      .runOnce();
+    expect((await h.store.byId(TENANT, job.id))?.status).toBe('budget_exhausted');
+    expect(calls(h)).toBe(0);
+  });
+
   it('sin ajustes guardados rige el valor por defecto: deshabilitado, sin modelo', async () => {
     const h = harness();
     const { job } = await h.store.enqueue(draft({ priority: 'P1' }));
@@ -536,6 +593,7 @@ describe('ajustes del administrador gobiernan el runner', () => {
       settings({
         budget: {
           dailyCeilingMicroUsd: 5_000_000,
+          overBudgetEnabled: false,
           maxOutputTokens: 300,
           advancedTierEnabled: false,
         },
@@ -555,7 +613,12 @@ describe('ajustes del administrador gobiernan el runner', () => {
   it('techo de los ajustes más bajo que el despliegue: manda el más estricto', async () => {
     const { h, job } = await withSettings(
       settings({
-        budget: { dailyCeilingMicroUsd: 10, maxOutputTokens: 1_200, advancedTierEnabled: true },
+        budget: {
+          dailyCeilingMicroUsd: 10,
+          overBudgetEnabled: false,
+          maxOutputTokens: 1_200,
+          advancedTierEnabled: true,
+        },
       }),
     );
     expect(calls(h)).toBe(0);

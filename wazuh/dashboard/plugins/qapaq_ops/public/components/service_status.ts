@@ -53,6 +53,7 @@ export const STALE_AFTER_HOURS: Readonly<Record<ProviderId, number>> = {
   activeDirectory: 24 * 7,
   cato: 24,
   sophos: 24,
+  openshift: 24,
   aws: 24,
 };
 

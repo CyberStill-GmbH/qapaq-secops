@@ -13,7 +13,7 @@
 #   2. Código en /opt/qapaq/platform-monitoring/bin, configs en etc/ (0600), estado en state/.
 #      Actualiza el collector Snyk (enriquecimiento KEV/EPSS en línea) sin reinstalar los collectors.
 #   3. Descarga KEV/EPSS y genera las listas CDB antes del reinicio (así cargan ya).
-#   4. Reglas 101800-101879, listas qapaq-vuln-kev / qapaq-vuln-noise en <ruleset> y <localfile> de
+#   4. Reglas 102100-102179, listas qapaq-vuln-kev / qapaq-vuln-noise en <ruleset> y <localfile> de
 #      platform-health.jsonl y vulnprio.jsonl entre marcadores QAPAQ:platform-monitoring. Respaldo,
 #      wazuh-analysisd -t (revierte si falla), persistencia en el ossec.conf montado y reinicio SOLO
 #      del manager (salvo --no-restart).
@@ -138,6 +138,15 @@ ALTER ROLE qapaq_monitor SET default_transaction_read_only = on;
 GRANT CONNECT ON DATABASE qapaq_secops TO qapaq_monitor;
 GRANT USAGE ON SCHEMA public TO qapaq_monitor;
 GRANT SELECT ON public.source_poll_observations, public.source_stream_activity, public.source_health_transitions TO qapaq_monitor;
+-- Motor de aprendizaje SOC (fase 2): solo si las tablas ya existen (migración aplicada).
+DO $$ DECLARE t text; BEGIN
+  FOREACH t IN ARRAY ARRAY['soc_learning_config_events', 'soc_learning_worker_heartbeats',
+                           'soc_learning_jobs', 'soc_learning_pattern_events'] LOOP
+    IF to_regclass('public.' || t) IS NOT NULL THEN
+      EXECUTE format('GRANT SELECT ON public.%I TO qapaq_monitor', t);
+    END IF;
+  END LOOP;
+END $$;
 SQL
 docker exec "$PG" psql -X -At -U qapaq_monitor -d qapaq_secops -c 'select count(*) from source_poll_observations' >/dev/null \
   || fail 'autoprueba Postgres qapaq_monitor'
@@ -187,6 +196,10 @@ write("monitor.json", {
     "collectors": {
         "snyk": {"unit": "qapaq-collector-snyk", "state_file": f"{coll}/snyk.json", "interval_minutes": 15, "fail_after_intervals": 3},
         "cloudflare": {"unit": "qapaq-collector-cloudflare", "state_file": f"{coll}/cloudflare.json", "interval_minutes": 5, "fail_after_intervals": 4},
+        # Consumidor del spool de Logpush: su latido vale aunque no lleguen lotes (jobs aún sin crear).
+        "cloudflare-index": {"unit": "qapaq-collector-cloudflare-index", "state_file": f"{coll}/cloudflare-index.json", "interval_minutes": 1, "fail_after_intervals": 15, "required": False},
+        "cloudflare-traffic": {"unit": "qapaq-collector-cloudflare-traffic", "state_file": f"{coll}/cloudflare-traffic.json", "interval_minutes": 2, "fail_after_intervals": 10, "required": False},
+        "cloudflare-logpush": {"unit": "qapaq-collector-cloudflare-logpush", "state_file": f"{coll}/cloudflare-logpush.json", "interval_minutes": 1, "fail_after_intervals": 10, "required": False},
         "bitdefender": {"unit": "qapaq-collector-bitdefender", "state_file": f"{coll}/bitdefender.json", "interval_minutes": 10, "fail_after_intervals": 3},
         "vulnprio": {"unit": "qapaq-vulnprio", "state_file": f"{state}/vulnprio.json", "interval_minutes": 60, "fail_after_intervals": 3},
         "canary": {"unit": "qapaq-canary-verify", "state_file": f"{state}/canary.json", "interval_minutes": 10, "fail_after_intervals": 6},
@@ -210,8 +223,9 @@ write("monitor.json", {
         "wazuh-agents": {"mode": "heartbeat", "heartbeat": {"container": "qapaq-wazuh.manager-1"},
                          "max_silence_minutes": 15, "event_window_hours": 0,
                          "query": {"bool": {"must_not": [{"terms": {"rule.groups": ["qapaq_provider", "office365", "aws", "qapaq_platform"]}}]}}},
-        "office365": {"enabled": False, "mode": "events", "max_silence_minutes": 360, "query": {"term": {"rule.groups": "office365"}},
-                      "disabled_reason": "Office 365 bloqueado: falta ActivityFeed.Read (docs/20)."},
+        # Office 365 activo desde 2026-11 (ActivityFeed.Read concedido; ~5000 eventos/día): 6 h sin
+        # eventos es un silencio real del módulo office365 de Wazuh.
+        "office365": {"mode": "events", "max_silence_minutes": 360, "query": {"term": {"rule.groups": "office365"}}},
         "sharepoint": {"mode": "heartbeat", "heartbeat": {"collector": "sharepoint-audit"}, "max_silence_minutes": 40,
                        "event_window_hours": 72, "query": {"term": {"rule.groups": "qapaq_sharepoint"}}},
     },
@@ -312,7 +326,7 @@ docker exec -u 0 "$M" bash -euo pipefail -c '
   fi
   rm -rf $S
 '
-log "reglas 101800-101879 instaladas; wazuh-analysisd -t OK (respaldo $BACKUP)"
+log "reglas 102100-102179 instaladas; wazuh-analysisd -t OK (respaldo $BACKUP)"
 HOSTCONF="$(docker inspect "$M" --format '{{range .Mounts}}{{if eq .Destination "/wazuh-config-mount/etc/ossec.conf"}}{{.Source}}{{end}}{{end}}')"
 if [[ -n $HOSTCONF && -f $HOSTCONF ]]; then
   cp -p "$HOSTCONF" "$BACKUP/wazuh_manager.conf.host"

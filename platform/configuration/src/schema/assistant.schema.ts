@@ -8,6 +8,7 @@ import type { ConfigurationProfile } from '../profiles/index.js';
  * inválido falle con `CONFIG_VALUE_INVALID` (sin exponer el valor) antes de servir tráfico.
  */
 export const ASSISTANT_VARIABLES = [
+  'QAPAQ_ASSISTANT_GOVERNED',
   'QAPAQ_QAPAQZITO_ENABLED',
   'QAPAQ_QAPAQZITO_PROVIDER',
   'QAPAQ_QAPAQZITO_MODEL',
@@ -126,7 +127,12 @@ export function validateAssistantEnvironment(
     const raw = environment[name];
     return raw === undefined || raw === '' ? undefined : raw;
   };
-  for (const name of ['QAPAQ_QAPAQZITO_ENABLED', 'QAPAQ_QAPAQZITO_REDACT_PII', 'QAPAQ_QAPAQZITO_HISTORY_ENABLED']) {
+  for (const name of [
+    'QAPAQ_ASSISTANT_GOVERNED',
+    'QAPAQ_QAPAQZITO_ENABLED',
+    'QAPAQ_QAPAQZITO_REDACT_PII',
+    'QAPAQ_QAPAQZITO_HISTORY_ENABLED',
+  ]) {
     const raw = value(name);
     if (raw !== undefined && !FLAGS.includes(raw)) fail(name);
   }
@@ -137,13 +143,16 @@ export function validateAssistantEnvironment(
   const effort = value('QAPAQ_QAPAQZITO_EFFORT');
   if (effort !== undefined && !EFFORTS.includes(effort)) fail('QAPAQ_QAPAQZITO_EFFORT');
   const model = value('QAPAQ_QAPAQZITO_MODEL');
-  if (model !== undefined && !/^[A-Za-z0-9._:-]{3,100}$/u.test(model)) fail('QAPAQ_QAPAQZITO_MODEL');
+  if (model !== undefined && !/^[A-Za-z0-9._:-]{3,100}$/u.test(model))
+    fail('QAPAQ_QAPAQZITO_MODEL');
   const rate = value('QAPAQ_QAPAQZITO_RATE_LIMIT');
   if (rate !== undefined && !integerIn(rate, 1, 600)) fail('QAPAQ_QAPAQZITO_RATE_LIMIT');
   const retention = value('QAPAQ_QAPAQZITO_RETENTION_DAYS');
-  if (retention !== undefined && !integerIn(retention, 1, 365)) fail('QAPAQ_QAPAQZITO_RETENTION_DAYS');
+  if (retention !== undefined && !integerIn(retention, 1, 365))
+    fail('QAPAQ_QAPAQZITO_RETENTION_DAYS');
   const timeout = value('QAPAQ_QAPAQZITO_TIMEOUT_MS');
-  if (timeout !== undefined && !integerIn(timeout, 1000, 120_000)) fail('QAPAQ_QAPAQZITO_TIMEOUT_MS');
+  if (timeout !== undefined && !integerIn(timeout, 1000, 120_000))
+    fail('QAPAQ_QAPAQZITO_TIMEOUT_MS');
   const apiKey = value('QAPAQ_QAPAQZITO_API_KEY');
   if (apiKey !== undefined && (apiKey.length > 512 || !/^[\x21-\x7e]+$/u.test(apiKey))) {
     fail('QAPAQ_QAPAQZITO_API_KEY');
@@ -177,8 +186,16 @@ export function validateAssistantEnvironment(
   if (reportsUrl !== undefined && reportsToken === undefined) {
     throw configurationError('CONFIG_REQUIRED_VALUE_MISSING', 'QAPAQ_REPORTS_TOKEN', profile?.name);
   }
-  if (value('QAPAQ_QAPAQZITO_ENABLED') === 'true' && provider === 'anthropic' && apiKey === undefined) {
-    throw configurationError('CONFIG_REQUIRED_VALUE_MISSING', 'QAPAQ_QAPAQZITO_API_KEY', profile?.name);
+  if (
+    value('QAPAQ_QAPAQZITO_ENABLED') === 'true' &&
+    provider === 'anthropic' &&
+    apiKey === undefined
+  ) {
+    throw configurationError(
+      'CONFIG_REQUIRED_VALUE_MISSING',
+      'QAPAQ_QAPAQZITO_API_KEY',
+      profile?.name,
+    );
   }
   // Analista IA: apagado por defecto; reutiliza proveedor y credenciales de Qapaqzito.
   for (const name of ['QAPAQ_ANALYST_ENABLED', 'QAPAQ_ANALYST_BACKLOG_SWEEP']) {
@@ -199,7 +216,15 @@ export function validateAssistantEnvironment(
   }
   const concurrency = value('QAPAQ_ANALYST_CONCURRENCY');
   if (concurrency !== undefined && !integerIn(concurrency, 1, 4)) fail('QAPAQ_ANALYST_CONCURRENCY');
-  if (value('QAPAQ_ANALYST_ENABLED') === 'true' && provider === 'anthropic' && apiKey === undefined) {
-    throw configurationError('CONFIG_REQUIRED_VALUE_MISSING', 'QAPAQ_QAPAQZITO_API_KEY', profile?.name);
+  if (
+    value('QAPAQ_ANALYST_ENABLED') === 'true' &&
+    provider === 'anthropic' &&
+    apiKey === undefined
+  ) {
+    throw configurationError(
+      'CONFIG_REQUIRED_VALUE_MISSING',
+      'QAPAQ_QAPAQZITO_API_KEY',
+      profile?.name,
+    );
   }
 }

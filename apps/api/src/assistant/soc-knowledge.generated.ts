@@ -678,7 +678,7 @@ export const SOC_KNOWLEDGE: SocKnowledge = {
     "Desmontaje de un entorno de pruebas (cuenta sandbox)."
    ],
    "dataSources": [
-    "CloudTrail management events vía EventBridge → SNS → receptor QAPAQ (wazuh/aws-events)"
+    "CloudTrail management events vía EventBridge → SQS → poller QAPAQ (wazuh/aws-events)"
    ]
   },
   {
@@ -721,7 +721,7 @@ export const SOC_KNOWLEDGE: SocKnowledge = {
     "Credenciales del SOC robadas: por eso lo destructivo no baja de 9 y 101710–101712 siguen evaluando la cadena."
    ],
    "dataSources": [
-    "CloudTrail vía EventBridge → SNS → receptor QAPAQ (trail de la cuenta, 598294a)"
+    "CloudTrail vía EventBridge → SQS → poller QAPAQ (trail de la cuenta, 598294a)"
    ]
   },
   {
@@ -4824,16 +4824,6 @@ export const SOC_KNOWLEDGE: SocKnowledge = {
     "QAPAQ-DET-NET-002"
    ]
   },
-  "101819": {
-   "id": "101819",
-   "level": 8,
-   "description": "QAPAQ Plataforma: recursos del host. $(qapaq.health.summary)",
-   "mitre": [],
-   "groups": [
-    "qapaq_host"
-   ],
-   "file": "wazuh/platform-monitoring/rules/qapaq_watch_platform_rules.xml"
-  },
   "101820": {
    "id": "101820",
    "level": 10,
@@ -4865,54 +4855,6 @@ export const SOC_KNOWLEDGE: SocKnowledge = {
    "useCases": [
     "QAPAQ-DET-NET-003"
    ]
-  },
-  "101822": {
-   "id": "101822",
-   "level": 10,
-   "description": "QAPAQ Canario: el evento sintético de $(qapaq.health.source) no completó el recorrido. $(qapaq.health.summary)",
-   "mitre": [],
-   "groups": [
-    "qapaq_canary"
-   ],
-   "file": "wazuh/platform-monitoring/rules/qapaq_watch_platform_rules.xml"
-  },
-  "101823": {
-   "id": "101823",
-   "level": 7,
-   "description": "QAPAQ Plataforma: suscripción SNS sin confirmar. $(qapaq.health.summary)",
-   "mitre": [],
-   "groups": [
-    "qapaq_aws"
-   ],
-   "file": "wazuh/platform-monitoring/rules/qapaq_watch_platform_rules.xml"
-  },
-  "101824": {
-   "id": "101824",
-   "level": 5,
-   "description": "QAPAQ Plataforma: chequeo del monitor sin ejecutar. $(qapaq.health.summary)",
-   "mitre": [],
-   "groups": [
-    "qapaq_monitor"
-   ],
-   "file": "wazuh/platform-monitoring/rules/qapaq_watch_platform_rules.xml"
-  },
-  "101825": {
-   "id": "101825",
-   "level": 10,
-   "description": "QAPAQ Plataforma: el monitor de salud no corre. $(qapaq.health.summary)",
-   "mitre": [],
-   "groups": [
-    "qapaq_monitor"
-   ],
-   "file": "wazuh/platform-monitoring/rules/qapaq_watch_platform_rules.xml"
-  },
-  "101829": {
-   "id": "101829",
-   "level": 5,
-   "description": "QAPAQ Plataforma: problema de salud $(qapaq.health.check). $(qapaq.health.summary)",
-   "mitre": [],
-   "groups": [],
-   "file": "wazuh/platform-monitoring/rules/qapaq_watch_platform_rules.xml"
   },
   "101830": {
    "id": "101830",
@@ -5218,72 +5160,6 @@ export const SOC_KNOWLEDGE: SocKnowledge = {
    "useCases": [
     "QAPAQ-DET-NET-004"
    ]
-  },
-  "101853": {
-   "id": "101853",
-   "level": 13,
-   "description": "QAPAQ Snyk: vulnerabilidad ALTA con exploit maduro priorizada P1 ($(qapaq.vuln.reason)) $(qapaq.vuln.cve) en $(snyk.project.name).",
-   "mitre": [
-    "T1190"
-   ],
-   "groups": [],
-   "file": "wazuh/platform-monitoring/rules/qapaq_watch_vulnprio_rules.xml"
-  },
-  "101854": {
-   "id": "101854",
-   "level": 12,
-   "description": "QAPAQ Snyk: vulnerabilidad media elevada a P1 ($(qapaq.vuln.reason); KEV=$(qapaq.vuln.kev), EPSS=$(qapaq.vuln.epss)) $(qapaq.vuln.cve) en $(snyk.project.name).",
-   "mitre": [
-    "T1190"
-   ],
-   "groups": [],
-   "file": "wazuh/platform-monitoring/rules/qapaq_watch_vulnprio_rules.xml"
-  },
-  "101855": {
-   "id": "101855",
-   "level": 12,
-   "description": "QAPAQ Snyk: vulnerabilidad baja elevada a P1 ($(qapaq.vuln.reason); KEV=$(qapaq.vuln.kev), EPSS=$(qapaq.vuln.epss)) $(qapaq.vuln.cve) en $(snyk.project.name).",
-   "mitre": [
-    "T1190"
-   ],
-   "groups": [],
-   "file": "wazuh/platform-monitoring/rules/qapaq_watch_vulnprio_rules.xml"
-  },
-  "101856": {
-   "id": "101856",
-   "level": 11,
-   "description": "QAPAQ Snyk: vulnerabilidad ALTA priorizada P2 ($(qapaq.vuln.reason); EPSS=$(qapaq.vuln.epss)) $(qapaq.vuln.cve) en $(snyk.project.name).",
-   "mitre": [],
-   "groups": [],
-   "file": "wazuh/platform-monitoring/rules/qapaq_watch_vulnprio_rules.xml"
-  },
-  "101857": {
-   "id": "101857",
-   "level": 10,
-   "description": "QAPAQ Snyk: vulnerabilidad media elevada a P2 ($(qapaq.vuln.reason); EPSS=$(qapaq.vuln.epss)) $(qapaq.vuln.cve) en $(snyk.project.name).",
-   "mitre": [],
-   "groups": [],
-   "file": "wazuh/platform-monitoring/rules/qapaq_watch_vulnprio_rules.xml"
-  },
-  "101858": {
-   "id": "101858",
-   "level": 6,
-   "description": "QAPAQ Snyk: vulnerabilidad crítica de baja prioridad P4 ($(qapaq.vuln.reason); EPSS=$(qapaq.vuln.epss)) $(qapaq.vuln.cve) en $(snyk.project.name).",
-   "mitre": [],
-   "groups": [
-    "qapaq_deprioritized"
-   ],
-   "file": "wazuh/platform-monitoring/rules/qapaq_watch_vulnprio_rules.xml"
-  },
-  "101859": {
-   "id": "101859",
-   "level": 6,
-   "description": "QAPAQ Snyk: vulnerabilidad alta de baja prioridad P4 ($(qapaq.vuln.reason); EPSS=$(qapaq.vuln.epss)) $(qapaq.vuln.cve) en $(snyk.project.name).",
-   "mitre": [],
-   "groups": [
-    "qapaq_deprioritized"
-   ],
-   "file": "wazuh/platform-monitoring/rules/qapaq_watch_vulnprio_rules.xml"
   },
   "101860": {
    "id": "101860",
@@ -6660,6 +6536,527 @@ export const SOC_KNOWLEDGE: SocKnowledge = {
    "runbooks": [
     "exfiltracion-sharepoint"
    ]
+  },
+  "102100": {
+   "id": "102100",
+   "level": 0,
+   "description": "QAPAQ Plataforma: evento del monitor de salud.",
+   "mitre": [],
+   "groups": [],
+   "file": "wazuh/platform-monitoring/rules/qapaq_watch_platform_rules.xml"
+  },
+  "102101": {
+   "id": "102101",
+   "level": 3,
+   "description": "QAPAQ Integración: estado de la fuente $(qapaq.health.source): $(qapaq.health.source_state).",
+   "mitre": [],
+   "groups": [
+    "qapaq_source_status"
+   ],
+   "file": "wazuh/platform-monitoring/rules/qapaq_watch_platform_rules.xml"
+  },
+  "102102": {
+   "id": "102102",
+   "level": 3,
+   "description": "QAPAQ Plataforma: $(qapaq.health.summary)",
+   "mitre": [],
+   "groups": [
+    "qapaq_health_recovered"
+   ],
+   "file": "wazuh/platform-monitoring/rules/qapaq_watch_platform_rules.xml"
+  },
+  "102104": {
+   "id": "102104",
+   "level": 10,
+   "description": "QAPAQ Integración: fuente silenciosa $(qapaq.health.source). $(qapaq.health.summary)",
+   "mitre": [],
+   "groups": [
+    "qapaq_source_silent"
+   ],
+   "file": "wazuh/platform-monitoring/rules/qapaq_watch_platform_rules.xml"
+  },
+  "102105": {
+   "id": "102105",
+   "level": 8,
+   "description": "QAPAQ Integración: colector fallando ($(qapaq.health.source)). $(qapaq.health.summary)",
+   "mitre": [],
+   "groups": [
+    "qapaq_collector_failing"
+   ],
+   "file": "wazuh/platform-monitoring/rules/qapaq_watch_platform_rules.xml"
+  },
+  "102106": {
+   "id": "102106",
+   "level": 10,
+   "description": "QAPAQ Plataforma: agente desconectado $(qapaq.health.agent_name). $(qapaq.health.summary)",
+   "mitre": [],
+   "groups": [
+    "qapaq_agent_disconnected"
+   ],
+   "file": "wazuh/platform-monitoring/rules/qapaq_watch_platform_rules.xml"
+  },
+  "102107": {
+   "id": "102107",
+   "level": 12,
+   "description": "QAPAQ Plataforma: disco por encima del umbral ($(qapaq.health.component)). $(qapaq.health.summary)",
+   "mitre": [],
+   "groups": [
+    "qapaq_disk"
+   ],
+   "file": "wazuh/platform-monitoring/rules/qapaq_watch_platform_rules.xml"
+  },
+  "102108": {
+   "id": "102108",
+   "level": 13,
+   "description": "QAPAQ Plataforma: disco CRÍTICO ($(qapaq.health.component)). $(qapaq.health.summary)",
+   "mitre": [],
+   "groups": [
+    "qapaq_disk"
+   ],
+   "file": "wazuh/platform-monitoring/rules/qapaq_watch_platform_rules.xml"
+  },
+  "102109": {
+   "id": "102109",
+   "level": 10,
+   "description": "QAPAQ Plataforma: contenedor con problemas $(qapaq.health.component). $(qapaq.health.summary)",
+   "mitre": [],
+   "groups": [
+    "qapaq_container"
+   ],
+   "file": "wazuh/platform-monitoring/rules/qapaq_watch_platform_rules.xml"
+  },
+  "102110": {
+   "id": "102110",
+   "level": 12,
+   "description": "QAPAQ Plataforma: servicio esencial caído $(qapaq.health.component). $(qapaq.health.summary)",
+   "mitre": [],
+   "groups": [
+    "qapaq_container"
+   ],
+   "file": "wazuh/platform-monitoring/rules/qapaq_watch_platform_rules.xml"
+  },
+  "102111": {
+   "id": "102111",
+   "level": 8,
+   "description": "QAPAQ Plataforma: indexer degradado. $(qapaq.health.summary)",
+   "mitre": [],
+   "groups": [
+    "qapaq_indexer"
+   ],
+   "file": "wazuh/platform-monitoring/rules/qapaq_watch_platform_rules.xml"
+  },
+  "102112": {
+   "id": "102112",
+   "level": 12,
+   "description": "QAPAQ Plataforma: indexer en ROJO. $(qapaq.health.summary)",
+   "mitre": [],
+   "groups": [
+    "qapaq_indexer"
+   ],
+   "file": "wazuh/platform-monitoring/rules/qapaq_watch_platform_rules.xml"
+  },
+  "102114": {
+   "id": "102114",
+   "level": 7,
+   "description": "QAPAQ Plataforma: errores de ISM (retención). $(qapaq.health.summary)",
+   "mitre": [],
+   "groups": [
+    "qapaq_indexer"
+   ],
+   "file": "wazuh/platform-monitoring/rules/qapaq_watch_platform_rules.xml"
+  },
+  "102115": {
+   "id": "102115",
+   "level": 8,
+   "description": "QAPAQ Plataforma: certificado por vencer $(qapaq.health.component). $(qapaq.health.summary)",
+   "mitre": [],
+   "groups": [
+    "qapaq_certificate"
+   ],
+   "file": "wazuh/platform-monitoring/rules/qapaq_watch_platform_rules.xml"
+  },
+  "102116": {
+   "id": "102116",
+   "level": 12,
+   "description": "QAPAQ Plataforma: certificado vence en menos de 7 días o vencido: $(qapaq.health.component). $(qapaq.health.summary)",
+   "mitre": [],
+   "groups": [
+    "qapaq_certificate"
+   ],
+   "file": "wazuh/platform-monitoring/rules/qapaq_watch_platform_rules.xml"
+  },
+  "102117": {
+   "id": "102117",
+   "level": 9,
+   "description": "QAPAQ Plataforma: ingesta QAPAQ retrasada. $(qapaq.health.summary)",
+   "mitre": [],
+   "groups": [
+    "qapaq_ingestion"
+   ],
+   "file": "wazuh/platform-monitoring/rules/qapaq_watch_platform_rules.xml"
+  },
+  "102118": {
+   "id": "102118",
+   "level": 11,
+   "description": "QAPAQ Plataforma: ingesta QAPAQ detenida. $(qapaq.health.summary)",
+   "mitre": [],
+   "groups": [
+    "qapaq_ingestion"
+   ],
+   "file": "wazuh/platform-monitoring/rules/qapaq_watch_platform_rules.xml"
+  },
+  "102119": {
+   "id": "102119",
+   "level": 8,
+   "description": "QAPAQ Plataforma: recursos del host. $(qapaq.health.summary)",
+   "mitre": [],
+   "groups": [
+    "qapaq_host"
+   ],
+   "file": "wazuh/platform-monitoring/rules/qapaq_watch_platform_rules.xml"
+  },
+  "102120": {
+   "id": "102120",
+   "level": 12,
+   "description": "QAPAQ Plataforma: portal del SOC inaccesible. $(qapaq.health.summary)",
+   "mitre": [],
+   "groups": [
+    "qapaq_edge"
+   ],
+   "file": "wazuh/platform-monitoring/rules/qapaq_watch_platform_rules.xml"
+  },
+  "102121": {
+   "id": "102121",
+   "level": 5,
+   "description": "QAPAQ Plataforma: feeds KEV/EPSS desactualizados. $(qapaq.health.summary)",
+   "mitre": [],
+   "groups": [
+    "qapaq_vulnprio"
+   ],
+   "file": "wazuh/platform-monitoring/rules/qapaq_watch_platform_rules.xml"
+  },
+  "102122": {
+   "id": "102122",
+   "level": 10,
+   "description": "QAPAQ Canario: el evento sintético de $(qapaq.health.source) no completó el recorrido. $(qapaq.health.summary)",
+   "mitre": [],
+   "groups": [
+    "qapaq_canary"
+   ],
+   "file": "wazuh/platform-monitoring/rules/qapaq_watch_platform_rules.xml"
+  },
+  "102123": {
+   "id": "102123",
+   "level": 7,
+   "description": "QAPAQ Plataforma: suscripción SNS sin confirmar. $(qapaq.health.summary)",
+   "mitre": [],
+   "groups": [
+    "qapaq_aws"
+   ],
+   "file": "wazuh/platform-monitoring/rules/qapaq_watch_platform_rules.xml"
+  },
+  "102124": {
+   "id": "102124",
+   "level": 5,
+   "description": "QAPAQ Plataforma: chequeo del monitor sin ejecutar. $(qapaq.health.summary)",
+   "mitre": [],
+   "groups": [
+    "qapaq_monitor"
+   ],
+   "file": "wazuh/platform-monitoring/rules/qapaq_watch_platform_rules.xml"
+  },
+  "102125": {
+   "id": "102125",
+   "level": 10,
+   "description": "QAPAQ Plataforma: el monitor de salud no corre. $(qapaq.health.summary)",
+   "mitre": [],
+   "groups": [
+    "qapaq_monitor"
+   ],
+   "file": "wazuh/platform-monitoring/rules/qapaq_watch_platform_rules.xml"
+  },
+  "102129": {
+   "id": "102129",
+   "level": 5,
+   "description": "QAPAQ Plataforma: problema de salud $(qapaq.health.check). $(qapaq.health.summary)",
+   "mitre": [],
+   "groups": [],
+   "file": "wazuh/platform-monitoring/rules/qapaq_watch_platform_rules.xml"
+  },
+  "102130": {
+   "id": "102130",
+   "level": 3,
+   "description": "QAPAQ Canario: evento sintético de Bitdefender (sintético/canary, no requiere acción).",
+   "mitre": [],
+   "groups": [],
+   "file": "wazuh/platform-monitoring/rules/qapaq_watch_platform_rules.xml"
+  },
+  "102131": {
+   "id": "102131",
+   "level": 3,
+   "description": "QAPAQ Canario: evento sintético de Snyk (sintético/canary, no requiere acción).",
+   "mitre": [],
+   "groups": [],
+   "file": "wazuh/platform-monitoring/rules/qapaq_watch_platform_rules.xml"
+  },
+  "102132": {
+   "id": "102132",
+   "level": 3,
+   "description": "QAPAQ Canario: evento sintético de Cloudflare (sintético/canary, no requiere acción).",
+   "mitre": [],
+   "groups": [],
+   "file": "wazuh/platform-monitoring/rules/qapaq_watch_platform_rules.xml"
+  },
+  "102133": {
+   "id": "102133",
+   "level": 3,
+   "description": "QAPAQ Canario: evento sintético de AWS (sintético/canary, no requiere acción).",
+   "mitre": [],
+   "groups": [],
+   "file": "wazuh/platform-monitoring/rules/qapaq_watch_platform_rules.xml"
+  },
+  "102134": {
+   "id": "102134",
+   "level": 3,
+   "description": "QAPAQ Canario: evento sintético del monitor de plataforma (sintético/canary, no requiere acción).",
+   "mitre": [],
+   "groups": [],
+   "file": "wazuh/platform-monitoring/rules/qapaq_watch_platform_rules.xml"
+  },
+  "102135": {
+   "id": "102135",
+   "level": 3,
+   "description": "QAPAQ Canario: evento sintético del agente Wazuh (journald) (sintético/canary, no requiere acción).",
+   "mitre": [],
+   "groups": [],
+   "file": "wazuh/platform-monitoring/rules/qapaq_watch_platform_rules.xml"
+  },
+  "102150": {
+   "id": "102150",
+   "level": 14,
+   "description": "QAPAQ Snyk: vulnerabilidad CRÍTICA priorizada P1 ($(qapaq.vuln.reason); KEV=$(qapaq.vuln.kev), EPSS=$(qapaq.vuln.epss)) $(qapaq.vuln.cve) en $(snyk.project.name).",
+   "mitre": [
+    "T1190"
+   ],
+   "groups": [],
+   "file": "wazuh/platform-monitoring/rules/qapaq_watch_vulnprio_rules.xml"
+  },
+  "102151": {
+   "id": "102151",
+   "level": 14,
+   "description": "QAPAQ Snyk: vulnerabilidad CRÍTICA con exploit maduro priorizada P1 ($(qapaq.vuln.reason)) $(qapaq.vuln.cve) en $(snyk.project.name).",
+   "mitre": [
+    "T1190"
+   ],
+   "groups": [],
+   "file": "wazuh/platform-monitoring/rules/qapaq_watch_vulnprio_rules.xml"
+  },
+  "102152": {
+   "id": "102152",
+   "level": 13,
+   "description": "QAPAQ Snyk: vulnerabilidad ALTA priorizada P1 ($(qapaq.vuln.reason); KEV=$(qapaq.vuln.kev), EPSS=$(qapaq.vuln.epss)) $(qapaq.vuln.cve) en $(snyk.project.name).",
+   "mitre": [
+    "T1190"
+   ],
+   "groups": [],
+   "file": "wazuh/platform-monitoring/rules/qapaq_watch_vulnprio_rules.xml"
+  },
+  "102153": {
+   "id": "102153",
+   "level": 13,
+   "description": "QAPAQ Snyk: vulnerabilidad ALTA con exploit maduro priorizada P1 ($(qapaq.vuln.reason)) $(qapaq.vuln.cve) en $(snyk.project.name).",
+   "mitre": [
+    "T1190"
+   ],
+   "groups": [],
+   "file": "wazuh/platform-monitoring/rules/qapaq_watch_vulnprio_rules.xml"
+  },
+  "102154": {
+   "id": "102154",
+   "level": 12,
+   "description": "QAPAQ Snyk: vulnerabilidad media elevada a P1 ($(qapaq.vuln.reason); KEV=$(qapaq.vuln.kev), EPSS=$(qapaq.vuln.epss)) $(qapaq.vuln.cve) en $(snyk.project.name).",
+   "mitre": [
+    "T1190"
+   ],
+   "groups": [],
+   "file": "wazuh/platform-monitoring/rules/qapaq_watch_vulnprio_rules.xml"
+  },
+  "102155": {
+   "id": "102155",
+   "level": 12,
+   "description": "QAPAQ Snyk: vulnerabilidad baja elevada a P1 ($(qapaq.vuln.reason); KEV=$(qapaq.vuln.kev), EPSS=$(qapaq.vuln.epss)) $(qapaq.vuln.cve) en $(snyk.project.name).",
+   "mitre": [
+    "T1190"
+   ],
+   "groups": [],
+   "file": "wazuh/platform-monitoring/rules/qapaq_watch_vulnprio_rules.xml"
+  },
+  "102156": {
+   "id": "102156",
+   "level": 11,
+   "description": "QAPAQ Snyk: vulnerabilidad ALTA priorizada P2 ($(qapaq.vuln.reason); EPSS=$(qapaq.vuln.epss)) $(qapaq.vuln.cve) en $(snyk.project.name).",
+   "mitre": [],
+   "groups": [],
+   "file": "wazuh/platform-monitoring/rules/qapaq_watch_vulnprio_rules.xml"
+  },
+  "102157": {
+   "id": "102157",
+   "level": 10,
+   "description": "QAPAQ Snyk: vulnerabilidad media elevada a P2 ($(qapaq.vuln.reason); EPSS=$(qapaq.vuln.epss)) $(qapaq.vuln.cve) en $(snyk.project.name).",
+   "mitre": [],
+   "groups": [],
+   "file": "wazuh/platform-monitoring/rules/qapaq_watch_vulnprio_rules.xml"
+  },
+  "102158": {
+   "id": "102158",
+   "level": 6,
+   "description": "QAPAQ Snyk: vulnerabilidad crítica de baja prioridad P4 ($(qapaq.vuln.reason); EPSS=$(qapaq.vuln.epss)) $(qapaq.vuln.cve) en $(snyk.project.name).",
+   "mitre": [],
+   "groups": [
+    "qapaq_deprioritized"
+   ],
+   "file": "wazuh/platform-monitoring/rules/qapaq_watch_vulnprio_rules.xml"
+  },
+  "102159": {
+   "id": "102159",
+   "level": 6,
+   "description": "QAPAQ Snyk: vulnerabilidad alta de baja prioridad P4 ($(qapaq.vuln.reason); EPSS=$(qapaq.vuln.epss)) $(qapaq.vuln.cve) en $(snyk.project.name).",
+   "mitre": [],
+   "groups": [
+    "qapaq_deprioritized"
+   ],
+   "file": "wazuh/platform-monitoring/rules/qapaq_watch_vulnprio_rules.xml"
+  },
+  "102160": {
+   "id": "102160",
+   "level": 0,
+   "description": "QAPAQ Vulnerabilidad: evento del priorizador KEV/EPSS.",
+   "mitre": [],
+   "groups": [],
+   "file": "wazuh/platform-monitoring/rules/qapaq_watch_vulnprio_rules.xml"
+  },
+  "102161": {
+   "id": "102161",
+   "level": 14,
+   "description": "QAPAQ Vulnerabilidad: P1 en activo expuesto a Internet $(qapaq.vuln.asset): $(qapaq.vuln.cve) ($(qapaq.vuln.reason); KEV=$(qapaq.vuln.kev), EPSS=$(qapaq.vuln.epss)).",
+   "mitre": [
+    "T1190"
+   ],
+   "groups": [],
+   "file": "wazuh/platform-monitoring/rules/qapaq_watch_vulnprio_rules.xml"
+  },
+  "102162": {
+   "id": "102162",
+   "level": 13,
+   "description": "QAPAQ Vulnerabilidad: P1 en $(qapaq.vuln.asset): $(qapaq.vuln.cve) ($(qapaq.vuln.reason); KEV=$(qapaq.vuln.kev), EPSS=$(qapaq.vuln.epss)).",
+   "mitre": [
+    "T1190"
+   ],
+   "groups": [],
+   "file": "wazuh/platform-monitoring/rules/qapaq_watch_vulnprio_rules.xml"
+  },
+  "102163": {
+   "id": "102163",
+   "level": 10,
+   "description": "QAPAQ Vulnerabilidad: P2 en $(qapaq.vuln.asset): $(qapaq.vuln.cve) ($(qapaq.vuln.reason); EPSS=$(qapaq.vuln.epss)).",
+   "mitre": [],
+   "groups": [],
+   "file": "wazuh/platform-monitoring/rules/qapaq_watch_vulnprio_rules.xml"
+  },
+  "102164": {
+   "id": "102164",
+   "level": 3,
+   "description": "QAPAQ Vulnerabilidad: cambio de prioridad $(qapaq.vuln.previous_priority) a $(qapaq.vuln.priority) en $(qapaq.vuln.asset): $(qapaq.vuln.cve).",
+   "mitre": [],
+   "groups": [],
+   "file": "wazuh/platform-monitoring/rules/qapaq_watch_vulnprio_rules.xml"
+  },
+  "102165": {
+   "id": "102165",
+   "level": 3,
+   "description": "QAPAQ Vulnerabilidad: resumen diario de priorización: altas+críticas $(qapaq.vuln_summary.before_high_or_critical) antes, $(qapaq.vuln_summary.after_high_or_critical) después.",
+   "mitre": [],
+   "groups": [],
+   "file": "wazuh/platform-monitoring/rules/qapaq_watch_vulnprio_rules.xml"
+  },
+  "102166": {
+   "id": "102166",
+   "level": 3,
+   "description": "QAPAQ Canario: evento sintético del priorizador de vulnerabilidades (sintético/canary, no requiere acción).",
+   "mitre": [],
+   "groups": [
+    "qapaq_canary",
+    "qapaq_synthetic"
+   ],
+   "file": "wazuh/platform-monitoring/rules/qapaq_watch_vulnprio_rules.xml"
+  },
+  "102167": {
+   "id": "102167",
+   "level": 12,
+   "description": "QAPAQ Snyk: vulnerabilidad CRÍTICA priorizada P2 ($(qapaq.vuln.reason); EPSS=$(qapaq.vuln.epss)) $(qapaq.vuln.cve) en $(snyk.project.name).",
+   "mitre": [],
+   "groups": [],
+   "file": "wazuh/platform-monitoring/rules/qapaq_watch_vulnprio_rules.xml"
+  },
+  "102170": {
+   "id": "102170",
+   "level": 14,
+   "description": "QAPAQ Vulnerabilidad: $(vulnerability.cve) CRÍTICA en el catálogo CISA KEV afecta $(vulnerability.package.name).",
+   "mitre": [
+    "T1190"
+   ],
+   "groups": [],
+   "file": "wazuh/platform-monitoring/rules/qapaq_watch_vulnprio_rules.xml"
+  },
+  "102171": {
+   "id": "102171",
+   "level": 13,
+   "description": "QAPAQ Vulnerabilidad: $(vulnerability.cve) ALTA en el catálogo CISA KEV afecta $(vulnerability.package.name).",
+   "mitre": [
+    "T1190"
+   ],
+   "groups": [],
+   "file": "wazuh/platform-monitoring/rules/qapaq_watch_vulnprio_rules.xml"
+  },
+  "102172": {
+   "id": "102172",
+   "level": 12,
+   "description": "QAPAQ Vulnerabilidad: $(vulnerability.cve) media en el catálogo CISA KEV afecta $(vulnerability.package.name).",
+   "mitre": [
+    "T1190"
+   ],
+   "groups": [],
+   "file": "wazuh/platform-monitoring/rules/qapaq_watch_vulnprio_rules.xml"
+  },
+  "102173": {
+   "id": "102173",
+   "level": 12,
+   "description": "QAPAQ Vulnerabilidad: $(vulnerability.cve) baja en el catálogo CISA KEV afecta $(vulnerability.package.name).",
+   "mitre": [
+    "T1190"
+   ],
+   "groups": [],
+   "file": "wazuh/platform-monitoring/rules/qapaq_watch_vulnprio_rules.xml"
+  },
+  "102174": {
+   "id": "102174",
+   "level": 6,
+   "description": "QAPAQ Vulnerabilidad: $(vulnerability.cve) crítica de baja prioridad P4 (EPSS bajo, sin KEV, no expuesta) en $(vulnerability.package.name).",
+   "mitre": [],
+   "groups": [
+    "qapaq_deprioritized"
+   ],
+   "file": "wazuh/platform-monitoring/rules/qapaq_watch_vulnprio_rules.xml"
+  },
+  "102175": {
+   "id": "102175",
+   "level": 5,
+   "description": "QAPAQ Vulnerabilidad: $(vulnerability.cve) alta de baja prioridad P4 (EPSS bajo, sin KEV, no expuesta) en $(vulnerability.package.name).",
+   "mitre": [],
+   "groups": [
+    "qapaq_deprioritized"
+   ],
+   "file": "wazuh/platform-monitoring/rules/qapaq_watch_vulnprio_rules.xml"
   },
   "19003": {
    "id": "19003",

@@ -2,8 +2,10 @@ import {
   SECURITY_EVENT_LIMITS,
   SECURITY_EVENT_SCHEMA_VERSION,
   validateSecurityEvent,
+  OBSERVABLES_EXTENSION_NAMESPACE,
   type Identity,
   type IngestionHop,
+  type JsonValue,
   type Raw,
   type Resource,
   type SecurityEvent,
@@ -12,6 +14,7 @@ import {
 } from '@qapaq/contracts';
 
 import { deterministicUuid7 } from './deterministic-id.js';
+import { projectWazuhObservables } from './wazuh-observables.js';
 import type { TelemetryProviderRecord } from './admission.js';
 import {
   normalizeClientIp,
@@ -47,11 +50,17 @@ import {
  *   `origin` de `provenance.ingestionPath`. Aditivo, como 1.1.0.
  * - 1.3.0: Office 365 proyecta metadatos opcionales de correo bajo allowlist, con tope de
  *   50 destinatarios y sin Parameters, ModifiedProperties, cuerpo o adjuntos.
+ * - 1.4.0: extensión `qapaq.observables` v1 (aprendizaje SOC · etapa B): proceso, proceso padre,
+ *   línea de comando normalizada y redactada, hashes, destino y MITRE, solo si el decoder los
+ *   trae. Aditivo dentro del contrato 1.0.0, como 1.1.0.
+ * - 1.5.0: origen Atlassian por grupo de regla y metadatos acotados de auditoría de Jira.
+ * - 1.6.0: grupos `remittance` y `qapaq_remittance_*` se clasifican como API; los rechazos
+ *   `qapaq_remittance_failed_call` normalizan el resultado como fallo. Aditivo al contrato.
  */
 
 export const WAZUH_MAPPING_ID = 'wazuh.alerts' as const;
-export const WAZUH_MAPPING_VERSION = '1.3.0' as const;
-export const WAZUH_PARSER_VERSION = '1.3.0' as const;
+export const WAZUH_MAPPING_VERSION = '1.5.0' as const;
+export const WAZUH_PARSER_VERSION = '1.6.0' as const;
 export const WAZUH_SEVERITY_MAPPING_ID = 'wazuh.alerts.severity' as const;
 export const WAZUH_SEVERITY_SCALE = 'provider-level-0-15' as const;
 
@@ -234,6 +243,9 @@ const CATEGORY_BY_GROUP: Readonly<Record<string, SecurityEventCategory>> = Objec
   snyk: 'vulnerability',
   qapaq_vulnerability: 'vulnerability',
   cloudflare: 'network',
+  bitbucket: 'configuration',
+  jira: 'configuration',
+  qapaq_privilege_change: 'iam',
   qapaq_waf: 'web',
   qapaq_attack: 'intrusion_detection',
   qapaq_audit: 'configuration',
@@ -242,6 +254,9 @@ const CATEGORY_BY_GROUP: Readonly<Record<string, SecurityEventCategory>> = Objec
   qapaq_impact: 'configuration',
   aws: 'api',
   amazon: 'api',
+  remittance: 'api',
+  qapaq_remittance_api: 'api',
+  qapaq_remittance_failed_call: 'api',
 });
 
 /**
@@ -257,6 +272,9 @@ export const WAZUH_PROVIDER_ORIGINS: readonly {
   { group: 'bitdefender', vendor: 'Bitdefender', product: 'GravityZone' },
   { group: 'snyk', vendor: 'Snyk', product: 'Snyk' },
   { group: 'cloudflare', vendor: 'Cloudflare', product: 'Cloudflare' },
+  { group: 'bitbucket', vendor: 'Atlassian', product: 'Bitbucket Cloud' },
+  { group: 'jira', vendor: 'Atlassian', product: 'Jira Cloud' },
+  { group: 'remittance', vendor: 'Remittance Platform', product: 'remittance-api' },
   { group: 'aws', vendor: 'Amazon Web Services', product: 'AWS' },
   { group: 'amazon', vendor: 'Amazon Web Services', product: 'AWS' },
 ]);
@@ -279,6 +297,7 @@ const FAILURE_GROUPS = new Set([
   'authentication_failed',
   'authentication_failures',
   'invalid_login',
+  'qapaq_remittance_failed_call',
 ]);
 
 function reason(code: NormalizationErrorCode, message: string, path: string): NormalizationReason {
@@ -333,12 +352,57 @@ function mapOutcome(groups: readonly string[]): SecurityEvent['outcome'] {
 }
 
 /**
+ * Instante real declarado por Cloudflare o por la auditoría de Jira. Wazuh sella `timestamp` con la hora de PROCESO: un evento
+ * recuperado de días anteriores aparecía como de hoy (2026-11-18). Se acepta solo un instante
+ * válido, no futuro (5 min de tolerancia) y de como mucho 400 días; si no, se usa `timestamp`.
+ */
+function providerOccurredAt(
+  data: Readonly<Record<string, unknown>> | undefined,
+  wazuhTimestamp: string,
+): string {
+  const fallback = new Date(wazuhTimestamp).toISOString();
+  const cloudflare = readObject(data?.['cloudflare']);
+  const jiraAudit = readObject(readObject(data?.['jira'])?.['audit']);
+  const candidates = [
+    readObject(cloudflare?.['http'])?.['datetime'],
+    readObject(cloudflare?.['firewall'])?.['datetime'],
+    readObject(cloudflare?.['dns'])?.['datetime'],
+    readObject(cloudflare?.['audit'])?.['when'],
+    jiraAudit?.['created'],
+  ];
+  const processed = Date.parse(fallback);
+  for (const value of candidates) {
+    if (typeof value !== 'string' || value.length > 40) continue;
+    const at = Date.parse(value);
+    if (!Number.isFinite(at)) continue;
+    if (at > processed + 5 * 60_000 || at < processed - 400 * 86_400_000) continue;
+    return new Date(at).toISOString();
+  }
+  return fallback;
+}
+
+/**
  * IP de origen genérica de Wazuh (`data.srcip`). Se valida igual que la de Office 365:
  * una correlación por IP solo es útil si la IP es real.
  */
 function mapSourceIp(raw: Readonly<Record<string, unknown>>): Resource[] {
-  const ip = normalizeClientIp(readObject(raw['data'])?.['srcip']);
-  return ip === undefined ? [] : [{ kind: 'ip', id: ip, type: 'source' }];
+  const data = readObject(raw['data']);
+  // Proveedores sin `srcip`: la IP del cliente viaja en su propio bloque (Cloudflare HTTP/DNS/WAF y
+  // auditoría). Sin ella la alerta llega sin entidad y el analista no puede acotar la evidencia.
+  const cloudflare = readObject(data?.['cloudflare']);
+  const candidates = [
+    data?.['srcip'],
+    readObject(cloudflare?.['http'])?.['client_ip'],
+    readObject(cloudflare?.['firewall'])?.['client_ip'],
+    readObject(cloudflare?.['dns'])?.['client_ip'],
+    readObject(cloudflare?.['audit'])?.['actor_ip'],
+    readObject(readObject(data?.['jira'])?.['audit'])?.['remote_ip'],
+  ];
+  for (const value of candidates) {
+    const ip = normalizeClientIp(value);
+    if (ip !== undefined) return [{ kind: 'ip', id: ip, type: 'source' }];
+  }
+  return [];
 }
 
 function mapResources(raw: Readonly<Record<string, unknown>>): Resource[] {
@@ -504,14 +568,28 @@ export function normalizeWazuhAlert(
     );
   }
 
+  // El manager concatena los grupos del `<group>` del fichero con los de la regla, así que
+  // uno puede repetirse (p. ej. `qapaq_endpoint` en las reglas DLP 1011xx). El contrato exige
+  // grupos únicos: sin quitar duplicados, todo el evento acabaría en cuarentena.
   const groups = Array.isArray(rule['groups'])
-    ? rule['groups'].filter((group): group is string => typeof group === 'string').slice(0, 32)
+    ? [
+        ...new Set(rule['groups'].filter((group): group is string => typeof group === 'string')),
+      ].slice(0, 32)
     : [];
 
   const severity = mapSeverity(level);
   const origin = originHop(groups);
   const office365 = projectOffice365(readObject(source['data']));
-  const occurredAt = new Date(timestamp).toISOString();
+  const observables = projectWazuhObservables(source);
+  const extensions: Record<string, JsonValue> = {
+    ...(office365 && Object.keys(office365.extension).length > 0
+      ? { [OFFICE365_EXTENSION_NAMESPACE]: office365.extension as JsonValue }
+      : {}),
+    ...(observables
+      ? { [OBSERVABLES_EXTENSION_NAMESPACE]: observables as unknown as JsonValue }
+      : {}),
+  };
+  const occurredAt = providerOccurredAt(readObject(source['data']), timestamp);
   const observedAt = new Date(record.collectedAt).toISOString();
   const receivedAt = context.receivedAt.toISOString();
 
@@ -578,9 +656,7 @@ export function normalizeWazuhAlert(
         { kind: 'adapter', vendor: 'QAPAQ', product: 'QAPAQ SecOps' },
       ]),
     },
-    ...(office365 && Object.keys(office365.extension).length > 0
-      ? { extensions: { [OFFICE365_EXTENSION_NAMESPACE]: office365.extension } }
-      : {}),
+    ...(Object.keys(extensions).length > 0 ? { extensions } : {}),
   };
 
   // El contrato es el árbitro final: si el documento construido no valida, no sale.

@@ -163,38 +163,105 @@ describe('códigos del backend en lenguaje llano', () => {
 describe('conclusión del expediente', () => {
   it('veredicto, confianza, prioridad sugerida y verificación arriba y juntos', () => {
     const markup = renderToStaticMarkup(<AiConclusion run={run()} />);
-    expect(markup).toContain('Conclusión del analista');
+    expect(markup).toContain('Conclusión del Analista IA');
     expect(markup).toContain('Probable verdadero positivo');
     expect(markup).toContain('data-tone="fail"');
-    expect(markup).toContain('Confianza media');
+    // «Confianza» ya es el rótulo: el valor dice solo «Media» (sin «Confianza: Confianza media»).
+    expect(markup).toContain('<span>Media</span>');
+    expect(markup).not.toContain('Confianza media');
     expect(markup).toContain('data-step="2"');
-    expect(markup).toContain('P2');
+    // La alerta es P3 y la IA sugiere P2: se dice en palabras.
+    expect(markup).toContain('Sugiere subir a P2');
     expect(markup).toContain('Citas verificadas');
     expect(markup).toContain('no cambió la alerta');
+  });
+
+  it('responde primero: resumen, qué recomienda y cuántos vacíos, dentro de la conclusión', () => {
+    const base = run();
+    const markup = renderToStaticMarkup(
+      <AiConclusion
+        run={{
+          ...base,
+          result: {
+            ...base.result!,
+            nextSteps: [
+              'Bloquear la IP',
+              'Restablecer la contraseña',
+              'Revisar el buzón',
+              'Avisar al dueño',
+            ],
+            gaps: ['Sin datos de VPN'],
+          },
+        }}
+      />,
+    );
+    expect(markup).toContain('Inicio de sesión anómalo.');
+    expect(markup).toContain('Qué recomienda');
+    expect(markup).toContain('Bloquear la IP');
+    expect(markup).toContain('Revisar el buzón');
+    expect(markup).not.toContain('Avisar al dueño');
+    expect(markup).toContain('Ver 1 paso más');
+    expect(markup).toContain('Falta verificar 1 punto');
+    expect(markup.indexOf('Probable verdadero positivo')).toBeLessThan(
+      markup.indexOf('Qué recomienda'),
+    );
+  });
+
+  it('en el expediente, «Tu revisión» va justo después de la conclusión y lo técnico queda plegado', () => {
+    const markup = renderToStaticMarkup(
+      <AiCaseFile
+        run={run()}
+        basePath=""
+        now={NOW}
+        review={<section>PANEL DE REVISIÓN</section>}
+      />,
+    );
+    const conclusion = markup.indexOf('Conclusión del Analista IA');
+    const review = markup.indexOf('PANEL DE REVISIÓN');
+    expect(conclusion).toBeLessThan(review);
+    expect(review).toBeLessThan(markup.indexOf('Hechos observados'));
+    expect(markup.match(/<details class="qapaqAiDetails qapaqAiTechnical">/gu)).toHaveLength(1);
+    expect(markup.indexOf('<details class="qapaqAiDetails qapaqAiTechnical">')).toBeLessThan(
+      markup.indexOf('Datos del expediente'),
+    );
+    expect(markup.indexOf('<details class="qapaqAiDetails qapaqAiTechnical">')).toBeLessThan(
+      markup.indexOf('Uso y costo'),
+    );
   });
 
   it('sin resultado dice por qué', () => {
     expect(
       renderToStaticMarkup(
-        <AiConclusion run={run({ status: 'running', stage: 'triage', finishedAt: null, result: null })} />,
+        <AiConclusion
+          run={run({ status: 'running', stage: 'triage', finishedAt: null, result: null })}
+        />,
       ),
-    ).toContain('sigue en curso (triaje determinista)');
-    expect(renderToStaticMarkup(<AiConclusion run={run({ status: 'failed', result: null })} />)).toContain(
-      'no produjo una conclusión',
-    );
+    ).toContain('sigue en curso (revisión con reglas)');
+    expect(
+      renderToStaticMarkup(<AiConclusion run={run({ status: 'failed', result: null })} />),
+    ).toContain('no produjo una conclusión');
   });
 
   it('la conclusión aparece antes que el resumen y los hechos', () => {
     const markup = renderToStaticMarkup(<AiCaseFile run={run()} basePath="" now={NOW} />);
-    expect(markup.indexOf('Conclusión del analista')).toBeLessThan(markup.indexOf('Inicio de sesión anómalo.'));
-    expect(markup.indexOf('Inicio de sesión anómalo.')).toBeLessThan(markup.indexOf('Hechos observados'));
+    expect(markup.indexOf('Conclusión del Analista IA')).toBeLessThan(
+      markup.indexOf('Inicio de sesión anómalo.'),
+    );
+    expect(markup.indexOf('Inicio de sesión anómalo.')).toBeLessThan(
+      markup.indexOf('Hechos observados'),
+    );
   });
 });
 
 describe('lo que necesita atención', () => {
   const runs: AiRunSummary[] = [
     run({ id: 'r-review', status: 'requires_review', priority: 'P3' }),
-    run({ id: 'r-failed', status: 'failed', priority: 'P1', finishedAt: '2026-11-14T13:00:00.000Z' }),
+    run({
+      id: 'r-failed',
+      status: 'failed',
+      priority: 'P1',
+      finishedAt: '2026-11-14T13:00:00.000Z',
+    }),
     run({ id: 'r-old', status: 'failed', finishedAt: '2026-11-12T13:00:00.000Z' }),
     run({ id: 'r-ok', status: 'completed' }),
     run({ id: 'r-review', status: 'requires_review' }),
@@ -203,7 +270,11 @@ describe('lo que necesita atención', () => {
   it('cuenta revisión, fallos y escalaciones de las últimas 24 h, sin duplicar', () => {
     const summary = attentionSummary({
       runs,
-      feed: [feedItem(), feedItem({ at: '2026-11-14T14:40:00.000Z' }), feedItem({ actionState: 'skipped', jobId: 'x' })],
+      feed: [
+        feedItem(),
+        feedItem({ at: '2026-11-14T14:40:00.000Z' }),
+        feedItem({ actionState: 'skipped', jobId: 'x' }),
+      ],
       now: NOW,
     });
     expect(summary.review).toBe(1);
@@ -215,7 +286,13 @@ describe('lo que necesita atención', () => {
   it('el panel lleva a la lista filtrada y a cada expediente; marca el tope', () => {
     const summary = attentionSummary({ runs, feed: [feedItem()], now: NOW, capped: true });
     const markup = renderToStaticMarkup(
-      <AiAttentionPanel summary={summary} basePath="/b" now={NOW} onSelect={() => undefined} onFilter={() => undefined} />,
+      <AiAttentionPanel
+        summary={summary}
+        basePath="/b"
+        now={NOW}
+        onSelect={() => undefined}
+        onFilter={() => undefined}
+      />,
     );
     expect(markup).toContain('Necesita tu atención');
     expect(markup).toContain('Revisión pendiente');
@@ -239,7 +316,14 @@ describe('lo que necesita atención', () => {
 
   it('con error y sin lectura previa ofrece reintentar', () => {
     const markup = renderToStaticMarkup(
-      <AiAttentionPanel summary={null} error={new Error('x')} basePath="" now={NOW} onSelect={() => undefined} onRetry={() => undefined} />,
+      <AiAttentionPanel
+        summary={null}
+        error={new Error('x')}
+        basePath=""
+        now={NOW}
+        onSelect={() => undefined}
+        onRetry={() => undefined}
+      />,
     );
     expect(markup).toContain('No se pudo leer la lista de pendientes');
     expect(markup).toContain('Reintentar');
@@ -251,7 +335,13 @@ describe('filtros de la lista', () => {
     run({ id: 'a', status: 'requires_review', priority: 'P1', verdict: 'inconclusive' }),
     run({ id: 'b', status: 'completed', priority: 'P3', actionKinds: ['escalate'] }),
     run({ id: 'c', status: 'running', priority: 'P2', verdict: null, finishedAt: null }),
-    run({ id: 'd', status: 'completed', priority: 'P4', verdict: 'likely_false_positive', subject: { kind: 'alert', id: 'x', title: 'Ruido de VPN' } }),
+    run({
+      id: 'd',
+      status: 'completed',
+      priority: 'P4',
+      verdict: 'likely_false_positive',
+      subject: { kind: 'alert', id: 'x', title: 'Ruido de VPN' },
+    }),
   ];
   const ids = (list: readonly AiRunSummary[]) => list.map((item) => item.id);
 
@@ -262,7 +352,10 @@ describe('filtros de la lista', () => {
     expect(ids(filterRuns(items, { ...EMPTY_FILTERS, view: 'active' }))).toEqual(['c']);
     expect(ids(filterRuns(items, { ...EMPTY_FILTERS, verdict: 'none' }))).toEqual(['c']);
     expect(ids(filterRuns(items, { ...EMPTY_FILTERS, verdict: 'inconclusive' }))).toEqual(['a']);
-    expect(ids(filterRuns(items, { ...EMPTY_FILTERS, priorities: ['P1', 'P4'] }))).toEqual(['a', 'd']);
+    expect(ids(filterRuns(items, { ...EMPTY_FILTERS, priorities: ['P1', 'P4'] }))).toEqual([
+      'a',
+      'd',
+    ]);
     expect(ids(filterRuns(items, { ...EMPTY_FILTERS, query: 'vpn' }))).toEqual(['d']);
     expect(ids(filterRuns(items, { ...EMPTY_FILTERS, query: 'B' }))).toEqual(['b']);
   });
@@ -299,15 +392,21 @@ describe('filtros de la lista', () => {
 describe('presupuesto', () => {
   it('suma confirmado y reservado y escala el tono al acercarse al techo', () => {
     const low = budgetUsage(
-      normalizeBudget({ day: { limitMicroUsd: 2000000, settledMicroUsd: 200000, reservedMicroUsd: 100000 } }),
+      normalizeBudget({
+        day: { limitMicroUsd: 2000000, settledMicroUsd: 200000, reservedMicroUsd: 100000 },
+      }),
     );
     expect(low.usedMicroUsd).toBe(300000);
     expect(low.share).toBeCloseTo(0.15);
     expect(low.step).toBe(3);
     expect(low.tone).toBe('ok');
-    const high = budgetUsage(normalizeBudget({ day: { limitMicroUsd: 1000000, settledMicroUsd: 900000 } }));
+    const high = budgetUsage(
+      normalizeBudget({ day: { limitMicroUsd: 1000000, settledMicroUsd: 900000 } }),
+    );
     expect(high.tone).toBe('warn');
-    const over = budgetUsage(normalizeBudget({ day: { limitMicroUsd: 1000000, settledMicroUsd: 1500000 } }));
+    const over = budgetUsage(
+      normalizeBudget({ day: { limitMicroUsd: 1000000, settledMicroUsd: 1500000 } }),
+    );
     expect(over.tone).toBe('fail');
     expect(over.step).toBe(20);
     expect(budgetUsage(normalizeBudget({ day: { limitMicroUsd: null } })).share).toBeNull();
@@ -315,7 +414,9 @@ describe('presupuesto', () => {
 
   it('la cifra del resumen dice «IA apagada» sin techo y el porcentaje con techo', () => {
     expect(
-      renderToStaticMarkup(<AiBudgetTile budget={normalizeBudget({ day: { limitMicroUsd: null } })} />),
+      renderToStaticMarkup(
+        <AiBudgetTile budget={normalizeBudget({ day: { limitMicroUsd: null } })} />,
+      ),
     ).toContain('IA apagada');
     const on = renderToStaticMarkup(
       <AiBudgetTile
@@ -338,11 +439,22 @@ describe('configuración', () => {
     enabled: true,
     mode: 'autonomous',
     scope: { priorities: ['P1', 'P2'], inferenceMinPriority: 'P2' },
-    actions: { escalate: true, requestReview: true, acknowledge: false, closeBenign: true, attachReport: false },
+    actions: {
+      escalate: true,
+      requestReview: true,
+      acknowledge: false,
+      closeBenign: true,
+      attachReport: false,
+    },
     escalation: { minConfidence: 'high', priorities: ['P1'] },
     closeBenign: { maxPriority: 'P4', minHistory: 5 },
     review: { notifyPriorities: ['P1'], notifyOnStatuses: ['failed'] },
-    budget: { dailyCeilingMicroUsd: 2000000, maxOutputTokens: 2000, advancedTierEnabled: false },
+    budget: {
+      dailyCeilingMicroUsd: 2000000,
+      overBudgetEnabled: false,
+      maxOutputTokens: 2000,
+      advancedTierEnabled: false,
+    },
     reports: { perRun: true, digest: 'off', digestHourLima: 8 },
     instructions: '',
   };
@@ -365,7 +477,14 @@ describe('configuración', () => {
     expect(markup).toContain('sin esperar a una persona');
     expect(markup).toContain('sale de la cola abierta');
     expect(markup).toContain('dejan de verse como nuevas');
-    for (const title of ['Funcionamiento', 'Qué investiga', 'Qué puede hacer por su cuenta', 'Cuándo avisa a una persona', 'Presupuesto de IA', 'Informes']) {
+    for (const title of [
+      'Funcionamiento',
+      'Qué investiga',
+      'Qué puede hacer por su cuenta',
+      'Cuándo avisa a una persona',
+      'Presupuesto de IA',
+      'Informes',
+    ]) {
       expect(markup).toContain(title);
     }
   });
@@ -374,6 +493,8 @@ describe('configuración', () => {
     const markup = renderToStaticMarkup(<AiSettingsSummary saved={settings} />);
     expect(markup).toContain('Modo autónomo');
     expect(markup).toContain('IA con techo de US$ 2,00 al día');
-    expect(markup).toContain('Actúa solo: escalar a incidente, pedir revisión humana, cerrar benignas conocidas');
+    expect(markup).toContain(
+      'Actúa solo: escalar a incidente, pedir revisión humana, cerrar benignas conocidas',
+    );
   });
 });

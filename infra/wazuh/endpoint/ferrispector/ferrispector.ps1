@@ -1,0 +1,1201 @@
+﻿[CmdletBinding()]
+param(
+  [Parameter(Mandatory = $true)]
+  [ValidateSet('Watch', 'Scan', 'Check')]
+  [string] $Mode,
+
+  [Parameter(Mandatory = $true)]
+  [string] $ConfigPath,
+
+  [string] $ScanPath
+)
+
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+. (Join-Path $PSScriptRoot 'rabbitdlp-device-control.ps1')
+. (Join-Path $PSScriptRoot 'rabbitdlp-quarantine.ps1')
+
+# The task runs Windows PowerShell 5.1, whose Add-Type uses the .NET Framework C# 5 compiler and
+# treats warnings as errors. A symbolic «#pragma warning disable SYSLIB0014» is an invalid number
+# there: Add-Type failed and the agent died before its first heartbeat («Sin conexión»).
+Add-Type -TypeDefinition @'
+using System;
+using System.IO;
+using System.Net;
+using System.Text;
+using System.Threading;
+
+#pragma warning disable 618
+public sealed class QapaqFerrispectorHeartbeat : IDisposable
+{
+    private readonly string url;
+    private readonly string token;
+    private readonly string eventPath;
+    private readonly string agentVersion;
+    private readonly string agentPlatform;
+    private readonly Timer timer;
+    private int active;
+    private int disposed;
+
+    public QapaqFerrispectorHeartbeat(string controlPlaneUrl, string agentToken, string outputPath,
+        string installedVersion, string installedPlatform)
+    {
+        url = controlPlaneUrl.TrimEnd('/') + "/api/dlp/agent/heartbeat";
+        token = agentToken;
+        eventPath = outputPath;
+        agentVersion = installedVersion;
+        agentPlatform = installedPlatform;
+        timer = new Timer(Ping, null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(30));
+    }
+
+    private void Ping(object state)
+    {
+        if (Volatile.Read(ref disposed) != 0 || Interlocked.CompareExchange(ref active, 1, 0) != 0) return;
+        try
+        {
+            var request = (HttpWebRequest)WebRequest.Create(url);
+            request.Method = "POST";
+            request.Headers[HttpRequestHeader.Authorization] = "Bearer " + token;
+            // HttpWebRequest sends no User-Agent; the AWS load balancer's WAF answers 403 to such
+            // requests before they reach the API, which the agent then reported as a rejected
+            // credential while policy polls (Invoke-RestMethod, with a User-Agent) still worked.
+            request.UserAgent = "RabbitDLP-Agent/1.1 (Windows; heartbeat)";
+            // Installed package version (manifest.json), shown per endpoint in the console.
+            if (!String.IsNullOrEmpty(agentVersion)) request.Headers["X-RabbitDLP-Agent-Version"] = agentVersion;
+            if (!String.IsNullOrEmpty(agentPlatform)) request.Headers["X-RabbitDLP-Platform"] = agentPlatform;
+            request.ContentLength = 0;
+            request.Timeout = 15000;
+            request.ReadWriteTimeout = 15000;
+            using (var response = (HttpWebResponse)request.GetResponse()) { }
+        }
+        catch (WebException error)
+        {
+            var response = error.Response as HttpWebResponse;
+            var status = response != null ? (int)response.StatusCode : 0;
+            if (response != null) response.Dispose();
+            if (status == 404)
+            {
+                // Older API without /heartbeat, or a revoked endpoint. Back off instead of going
+                // silent forever: policy polls still refresh liveness, and a later API deploy is
+                // picked up without restarting the agent.
+                timer.Change(TimeSpan.FromMinutes(10), TimeSpan.FromSeconds(30));
+                return;
+            }
+            var code = status == 401 || status == 403 ? "DLP_CREDENTIAL_REJECTED" : "DLP_HEARTBEAT_UNAVAILABLE";
+            try
+            {
+                var line = "{\"integration\":\"qapaq_ferrispector\",\"event_type\":\"heartbeat_error\",\"error_code\":\"" + code + "\",\"observed_at\":\"" + DateTime.UtcNow.ToString("o") + "\"}";
+                AppendEvent(eventPath, line);
+            }
+            catch { }
+        }
+        catch
+        {
+            try
+            {
+                var line = "{\"integration\":\"qapaq_ferrispector\",\"event_type\":\"heartbeat_error\",\"error_code\":\"DLP_HEARTBEAT_UNAVAILABLE\",\"observed_at\":\"" + DateTime.UtcNow.ToString("o") + "\"}";
+                AppendEvent(eventPath, line);
+            }
+            catch { }
+        }
+        finally { Interlocked.Exchange(ref active, 0); }
+    }
+
+    public static void AppendEvent(string path, string line)
+    {
+        var directory = Path.GetDirectoryName(path);
+        if (!String.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
+        using (var mutex = new Mutex(false, "Local\\QapaqFerrispectorEvents"))
+        {
+            if (!mutex.WaitOne(TimeSpan.FromSeconds(5))) throw new IOException("Event writer is busy.");
+            try
+            {
+                var bytes = new UTF8Encoding(false).GetBytes(line + Environment.NewLine);
+                using (var stream = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.ReadWrite))
+                {
+                    stream.Write(bytes, 0, bytes.Length);
+                    stream.Flush();
+                }
+            }
+            finally { mutex.ReleaseMutex(); }
+        }
+    }
+
+    public void Dispose()
+    {
+        if (Interlocked.Exchange(ref disposed, 1) == 0) timer.Dispose();
+    }
+}
+'@
+
+function Write-FerrispectorEvent {
+  param([Parameter(Mandatory = $true)][hashtable] $Event)
+  $Event['observed_at'] = [DateTime]::UtcNow.ToString('o')
+  $line = $Event | ConvertTo-Json -Compress -Depth 6
+  try {
+    # Same named mutex as the heartbeat timer's AppendEvent, so rotation never interleaves with
+    # its writes. Rename-based rotation keeps Wazuh's localfile on the configured path; UTF-8
+    # without BOM so a freshly rotated file does not start with a BOM.
+    $mutex = [Threading.Mutex]::new($false, 'Local\QapaqFerrispectorEvents')
+    try {
+      if (-not $mutex.WaitOne([TimeSpan]::FromSeconds(5))) { throw 'Event writer is busy.' }
+      try {
+        $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $script:EventPath))
+        $script:StorageFlags.RotationFailed = -not (Invoke-FerrispectorRotation -Path $script:EventPath `
+          -MaxBytes (Get-FerrispectorLimit 'events_max_bytes') -MaxFiles (Get-FerrispectorLimit 'events_max_files'))
+        [IO.File]::AppendAllText($script:EventPath, $line + [Environment]::NewLine, [Text.UTF8Encoding]::new($false))
+      }
+      finally { $mutex.ReleaseMutex() }
+    }
+    finally { $mutex.Dispose() }
+  }
+  catch {
+    # A full disk must not stop the agent: count it and report it in storage_health and the ack.
+    $script:StorageFlags.EventWriteFailures++
+  }
+}
+
+# Local storage limits (config.json keys, all optional): default, minimum, maximum.
+$script:FerrispectorLimits = @{
+  events_max_bytes = @(10MB, 1MB, 1GB)
+  events_max_files = @(5, 1, 20)
+  diagnostics_max_bytes = @(2MB, 256KB, 100MB)
+  diagnostics_max_files = @(3, 1, 10)
+  quarantine_max_bytes = @(1GB, 16MB, 1TB)
+  min_free_bytes = @(512MB, 0, 1TB)
+  scan_summary_interval_minutes = @(60, 0, 1440)
+  coverage_failed_files_threshold = @(5, 1, 1000000)
+  coverage_inaccessible_roots_threshold = @(1, 1, 256)
+  coverage_inaccessible_dirs_threshold = @(1, 1, 1000000)
+}
+$script:StorageFlags = @{ EventWriteFailures = 0; RotationFailed = $false; QuarantineBlocked = $null; LastStatus = $null; LastCode = $null; LastEmitted = [DateTime]::MinValue }
+$script:SkipReasons = @('symlink', 'reparse_point', 'not_regular', 'policy_not_ready', 'vanished')
+
+function Get-FerrispectorLimit {
+  param([Parameter(Mandatory = $true)][string] $Name)
+  $spec = $script:FerrispectorLimits[$Name]
+  $value = $null
+  if ($script:FerrispectorConfig) { $value = $script:FerrispectorConfig.$Name }
+  if (-not ($value -is [int] -or $value -is [long])) { return [long]$spec[0] }
+  return [long][Math]::Max([long]$spec[1], [Math]::Min([long]$spec[2], [long]$value))
+}
+
+function Invoke-FerrispectorRotation {
+  param([string] $Path, [long] $MaxBytes, [int] $MaxFiles)
+  try {
+    $info = [IO.FileInfo]::new($Path)
+    if (-not $info.Exists -or $info.Length -lt $MaxBytes) { return $true }
+    for ($index = 20; $index -ge $MaxFiles; $index--) {
+      if ([IO.File]::Exists("$Path.$index")) { [IO.File]::Delete("$Path.$index") }
+    }
+    for ($index = $MaxFiles - 1; $index -ge 1; $index--) {
+      if ([IO.File]::Exists("$Path.$index")) { [IO.File]::Move("$Path.$index", "$Path.$($index + 1)") }
+    }
+    [IO.File]::Move($Path, "$Path.1")
+    return $true
+  }
+  catch { return $false }
+}
+
+function Write-FerrispectorDiagnostic {
+  # Codes and exception types only: messages can carry paths, and secrets never belong here.
+  param([Parameter(Mandatory = $true)][string] $Code, $ErrorRecord)
+  try {
+    $record = [ordered]@{ at = [DateTime]::UtcNow.ToString('o'); code = $Code }
+    if ($ErrorRecord) {
+      $record.error_type = $ErrorRecord.Exception.GetType().Name
+      $response = $ErrorRecord.Exception.Response
+      if ($response -and $response.StatusCode) { $record.http_status = [int]$response.StatusCode }
+    }
+    $path = Join-Path $script:DataRoot 'diagnostics.log'
+    $null = Invoke-FerrispectorRotation -Path $path -MaxBytes (Get-FerrispectorLimit 'diagnostics_max_bytes') `
+      -MaxFiles (Get-FerrispectorLimit 'diagnostics_max_files')
+    [IO.File]::AppendAllText($path, (($record | ConvertTo-Json -Compress) + "`n"), [Text.UTF8Encoding]::new($false))
+  }
+  catch { }
+}
+
+function Get-FerrispectorQuarantineUsage {
+  $objects = Join-Path $script:DataRoot 'quarantine\objects'
+  $usage = @{ bytes = [long]0; items = 0 }
+  if (Test-Path -LiteralPath $objects -PathType Container) {
+    foreach ($file in [IO.DirectoryInfo]::new($objects).GetFiles()) { $usage.bytes += $file.Length; $usage.items++ }
+  }
+  return $usage
+}
+
+function Get-FerrispectorFreeBytes {
+  try { return [long]([IO.DriveInfo]::new([IO.Path]::GetPathRoot($script:DataRoot)).AvailableFreeSpace) }
+  catch { return $null }
+}
+
+function Get-FerrispectorQuarantineBlock {
+  # Never delete quarantined evidence to make room: refuse the new action and report it instead.
+  param([long] $Incoming)
+  if ((Get-FerrispectorQuarantineUsage).bytes + $Incoming -gt (Get-FerrispectorLimit 'quarantine_max_bytes')) { return 'QUARANTINE_LIMIT_REACHED' }
+  $free = Get-FerrispectorFreeBytes
+  if ($null -ne $free -and $free - $Incoming -lt (Get-FerrispectorLimit 'min_free_bytes')) { return 'LOW_DISK_SPACE' }
+  return $null
+}
+
+function Send-FerrispectorStorageHealth {
+  # storage_health (rule 101125) on every status change and hourly while degraded.
+  $usage = Get-FerrispectorQuarantineUsage
+  $free = Get-FerrispectorFreeBytes
+  $code = $null
+  if ($script:StorageFlags.EventWriteFailures -gt 0) { $code = 'EVENTS_WRITE_FAILED' }
+  elseif ($null -ne $free -and $free -lt (Get-FerrispectorLimit 'min_free_bytes')) { $code = 'LOW_DISK_SPACE' }
+  elseif ($script:StorageFlags.QuarantineBlocked) { $code = $script:StorageFlags.QuarantineBlocked }
+  elseif ($usage.bytes -ge (Get-FerrispectorLimit 'quarantine_max_bytes')) { $code = 'QUARANTINE_LIMIT_REACHED' }
+  elseif ($script:StorageFlags.RotationFailed) { $code = 'EVENTS_ROTATION_FAILED' }
+  $status = if ($code) { 'degraded' } else { 'ok' }
+  $changed = ($status -ne $script:StorageFlags.LastStatus -or $code -ne $script:StorageFlags.LastCode) -and
+    -not ($null -eq $script:StorageFlags.LastStatus -and $status -eq 'ok')
+  $repeat = $status -eq 'degraded' -and ([DateTime]::UtcNow - $script:StorageFlags.LastEmitted).TotalMinutes -ge 60
+  $health = @{
+    storage_status = $status
+    storage_code = $code
+    disk_free_bytes = if ($null -eq $free) { [long]-1 } else { $free }
+    min_free_bytes = Get-FerrispectorLimit 'min_free_bytes'
+    quarantine_bytes = $usage.bytes
+    quarantine_items = $usage.items
+    quarantine_max_bytes = Get-FerrispectorLimit 'quarantine_max_bytes'
+    events_write_failures = $script:StorageFlags.EventWriteFailures
+  }
+  if ($changed -or $repeat) {
+    $event = @{ integration = 'qapaq_ferrispector'; event_type = 'storage_health'; endpoint = $env:COMPUTERNAME }
+    foreach ($key in $health.Keys) { $event[$key] = $health[$key] }
+    Write-FerrispectorEvent $event
+    $script:StorageFlags.LastEmitted = [DateTime]::UtcNow
+  }
+  $script:StorageFlags.LastStatus = $status
+  $script:StorageFlags.LastCode = $code
+  $script:StorageFlags.EventWriteFailures = 0
+  $script:StorageFlags.QuarantineBlocked = $null
+  return $health
+}
+
+function New-FerrispectorScan {
+  param([Parameter(Mandatory = $true)][string] $Trigger)
+  $skipped = @{}
+  foreach ($reason in $script:SkipReasons) { $skipped[$reason] = 0 }
+  $revision = 0
+  if ($script:PolicyRevision) { $revision = [int]$script:PolicyRevision }
+  return @{
+    trigger = $Trigger; started_at = [DateTime]::UtcNow.ToString('o'); clock = [Diagnostics.Stopwatch]::StartNew()
+    roots_configured = @($script:WatchRoots).Count; roots_inaccessible = 0; directories_inaccessible = 0
+    files_examined = 0; files_failed = 0; files_cache_hits = 0; skipped = $skipped
+    policy_revision = $revision; policy_sha256 = [string]$script:PolicyHash
+  }
+}
+
+function Add-FerrispectorScanOutcome {
+  param([Parameter(Mandatory = $true)] $Scan, [Parameter(Mandatory = $true)][string] $Outcome)
+  switch ($Outcome) {
+    'examined' { $Scan.files_examined++ }
+    'failed' { $Scan.files_failed++ }
+    'cache_hit' { $Scan.files_cache_hits++ }
+    default { if ($Scan.skipped.ContainsKey($Outcome)) { $Scan.skipped[$Outcome]++ } }
+  }
+}
+
+function Complete-FerrispectorScan {
+  # Aggregated per-cycle summary (rules 101123-101124): counts only, never paths or names. The
+  # control plane always gets the latest cycle in the ack; the SIEM gets it on startup, policy
+  # change, resync, status change and at least every scan_summary_interval_minutes.
+  param([Parameter(Mandatory = $true)] $Scan)
+  $storage = Send-FerrispectorStorageHealth
+  $reason = 'none'
+  if ($Scan.roots_inaccessible -ge (Get-FerrispectorLimit 'coverage_inaccessible_roots_threshold')) { $reason = 'roots_inaccessible' }
+  elseif ($Scan.files_failed -ge (Get-FerrispectorLimit 'coverage_failed_files_threshold')) { $reason = 'read_failures' }
+  elseif ($Scan.directories_inaccessible -ge (Get-FerrispectorLimit 'coverage_inaccessible_dirs_threshold')) { $reason = 'directories_inaccessible' }
+  $coverage = if ($reason -eq 'none') { 'complete' } else { 'degraded' }
+  $completedAt = [DateTime]::UtcNow.ToString('o')
+  $skippedTotal = [long]0
+  foreach ($reasonName in $script:SkipReasons) { $skippedTotal += $Scan.skipped[$reasonName] }
+  $event = @{
+    integration = 'qapaq_ferrispector'; event_type = 'scan_summary'; endpoint = $env:COMPUTERNAME
+    scan_trigger = $Scan.trigger; scan_started_at = $Scan.started_at; scan_completed_at = $completedAt
+    scan_duration_ms = [long]$Scan.clock.ElapsedMilliseconds
+    roots_configured = $Scan.roots_configured; roots_inaccessible = $Scan.roots_inaccessible
+    directories_inaccessible = $Scan.directories_inaccessible
+    files_examined = $Scan.files_examined; files_skipped = $skippedTotal; files_failed = $Scan.files_failed
+    files_cache_hits = $Scan.files_cache_hits; policy_revision = $Scan.policy_revision; policy_sha256 = $Scan.policy_sha256
+    coverage_status = $coverage; coverage_reason = $reason
+    storage_status = $storage.storage_status; storage_code = if ($storage.storage_code) { $storage.storage_code } else { 'none' }
+  }
+  foreach ($reasonName in $script:SkipReasons) { $event['skipped_' + $reasonName] = $Scan.skipped[$reasonName] }
+  $script:LastScanSummary = [ordered]@{
+    trigger = $Scan.trigger; startedAt = $Scan.started_at; completedAt = $completedAt
+    durationMs = $event.scan_duration_ms; rootsConfigured = $Scan.roots_configured
+    rootsInaccessible = $Scan.roots_inaccessible; directoriesInaccessible = $Scan.directories_inaccessible
+    filesExamined = $Scan.files_examined; filesSkipped = $skippedTotal; filesFailed = $Scan.files_failed
+    cacheHits = $Scan.files_cache_hits
+    skippedByReason = [ordered]@{
+      symlink = $Scan.skipped['symlink']; reparsePoint = $Scan.skipped['reparse_point']
+      notRegular = $Scan.skipped['not_regular']; policyNotReady = $Scan.skipped['policy_not_ready']
+      vanished = $Scan.skipped['vanished']
+    }
+    policyRevision = $Scan.policy_revision; storageStatus = $storage.storage_status; storageCode = $storage.storage_code
+  }
+  $status = "$coverage/$($storage.storage_status)"
+  $interval = Get-FerrispectorLimit 'scan_summary_interval_minutes'
+  if ($Scan.trigger -ne 'periodic' -or $status -ne $script:LastSummaryStatus -or
+      ([DateTime]::UtcNow - $script:LastSummaryEmittedAt).TotalMinutes -ge $interval) {
+    Write-FerrispectorEvent $event
+    $script:LastSummaryEmittedAt = [DateTime]::UtcNow
+    $script:LastSummaryStatus = $status
+  }
+}
+
+function Invoke-FerrispectorScan {
+  param([Parameter(Mandatory = $true)][string] $Path)
+  $fullPath = [IO.Path]::GetFullPath($Path)
+  # Outcome for the cycle summary: examined, failed or a skip reason.
+  $script:LastScanOutcome = 'vanished'
+  if (-not (Test-Path -LiteralPath $fullPath -PathType Leaf)) { return }
+  $script:LastScanOutcome = 'policy_not_ready'
+  if ($script:ControlPlaneUrl -and -not $script:RemotePolicyReady) { return }
+  $item = Get-Item -LiteralPath $fullPath -Force
+  $script:LastScanOutcome = 'reparse_point'
+  if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { return }
+  $script:LastScanOutcome = 'examined'
+
+  $fileHash = (Get-FileHash -LiteralPath $fullPath -Algorithm SHA256).Hash.ToLowerInvariant()
+  $fingerprintEvent = $null
+  if ($script:FingerprintSet.ContainsKey($fileHash)) {
+    $fingerprintEvent = @{
+      integration = 'qapaq_ferrispector'
+      event_type = 'match'
+      endpoint = $env:COMPUTERNAME
+      yara_rule_id = 'QAPAQ_DLP_EXACT_FILE_FINGERPRINT'
+      file_sha256 = $fileHash
+      file_extension = $item.Extension.ToLowerInvariant()
+      file_size_bytes = [long]$item.Length
+      policy_sha256 = $script:PolicyHash
+    }
+  }
+
+  $ruleEvents = [Collections.Generic.List[hashtable]]::new()
+  # yr 1.x: --compiled-rules is a flag and RULES_PATH is variadic, so all options go before the two
+  # positionals. The old order failed every scan with "unexpected argument" (YARA_X_SCAN_FAILED).
+  $output = @(& $script:YaraPath scan --compiled-rules --output-format=ndjson -m -g $script:RulesPath $fullPath 2>$null)
+  $exitCode = $LASTEXITCODE
+  if ($exitCode -ne 0) {
+    $script:LastScanOutcome = 'failed'
+    Write-FerrispectorEvent @{
+      integration = 'qapaq_ferrispector'
+      event_type = 'scan_error'
+      file_sha256 = $fileHash
+      file_extension = $item.Extension.ToLowerInvariant()
+      error_code = 'YARA_X_SCAN_FAILED'
+    }
+  } else { foreach ($line in $output) {
+    if (-not ($line -is [string]) -or [string]::IsNullOrWhiteSpace($line)) { continue }
+    try { $result = $line | ConvertFrom-Json -ErrorAction Stop }
+    catch {
+      $script:LastScanOutcome = 'failed'
+      Write-FerrispectorEvent @{
+        integration = 'qapaq_ferrispector'
+        event_type = 'scan_error'
+        file_sha256 = $fileHash
+        file_extension = $item.Extension.ToLowerInvariant()
+        error_code = 'YARA_X_OUTPUT_INVALID'
+      }
+      continue
+    }
+    $ruleIds = @($result.rules | ForEach-Object { $_.identifier } | Where-Object { $_ })
+    $ruleIds = @($ruleIds | Where-Object { $script:EnabledRuleIds.ContainsKey([string]$_) })
+    if ($ruleIds.Count -eq 0) { continue }
+    foreach ($ruleId in $ruleIds) {
+      $ruleEvents.Add(@{
+        integration = 'qapaq_ferrispector'
+        event_type = 'match'
+        endpoint = $env:COMPUTERNAME
+        yara_rule_id = [string]$ruleId
+        file_sha256 = $fileHash
+        file_extension = $item.Extension.ToLowerInvariant()
+        file_size_bytes = [long]$item.Length
+        policy_sha256 = $script:PolicyHash
+      })
+    }
+  } }
+
+  if ($fingerprintEvent) {
+    if ($script:QuarantineExactFingerprints -and (Test-FerrispectorBypass -Control 'quarantine')) {
+      # Permiso temporal: se detecta y se informa, pero el archivo no se mueve.
+      $fingerprintEvent['quarantine_status'] = 'bypassed'
+      $fingerprintEvent['bypass_id'] = [string]$script:Bypass.Id
+    }
+    elseif ($script:QuarantineExactFingerprints) {
+      $blocked = Get-FerrispectorQuarantineBlock -Incoming ([long]$item.Length)
+      if ($blocked) {
+        $script:StorageFlags.QuarantineBlocked = $blocked
+        $result = @{ status = 'failed'; id = $null; code = 'QUARANTINE_SPACE_LIMIT' }
+      }
+      else { $result = Move-RabbitDlpFileToQuarantine -Path $fullPath -Sha256 $fileHash -DataRoot $script:DataRoot }
+      $fingerprintEvent['quarantine_status'] = $result.status
+      if ($result.id) { $fingerprintEvent['quarantine_id'] = $result.id }
+      $fingerprintEvent['action_code'] = $result.code
+    } else { $fingerprintEvent['quarantine_status'] = 'disabled' }
+    Write-FerrispectorEvent $fingerprintEvent
+  }
+  foreach ($event in $ruleEvents) { Write-FerrispectorEvent $event }
+}
+
+# --- Permiso temporal (bypass) -------------------------------------------------------------
+# El administrador suspende en este equipo el control USB, la cuarentena o ambos durante un
+# tiempo acotado. El plazo se mide con un reloj monotónico local a partir de `remainingSeconds`
+# (no con `expiresAt`), así un reloj de Windows desajustado no alarga el permiso. Al vencer, los
+# controles vuelven aunque no haya conexión. El estado no se guarda en disco: tras un reinicio el
+# agente arranca con los controles activos hasta que la consola vuelva a entregar el permiso.
+$script:BypassClock = [Diagnostics.Stopwatch]::StartNew()
+$script:Bypass = $null
+
+function Test-FerrispectorBypass {
+  param([Parameter(Mandatory = $true)][ValidateSet('usb', 'quarantine')][string] $Control)
+  $bypass = $script:Bypass
+  if (-not $bypass) { return $false }
+  if ($script:BypassClock.Elapsed.TotalSeconds -ge $bypass.DeadlineSeconds) { return $false }
+  return [bool]$bypass.Controls[$Control]
+}
+
+function Get-FerrispectorEffectiveUsbPolicy {
+  $policy = $script:UsbControlPolicy
+  if ($policy -and $policy.enabled -and (Test-FerrispectorBypass -Control 'usb')) {
+    return @{ enabled = $false; supportedPlanConfirmed = $false; allowedGroups = @() }
+  }
+  return $policy
+}
+
+function Write-FerrispectorBypassEvent {
+  param([Parameter(Mandatory = $true)][string] $Type, [Parameter(Mandatory = $true)] $Bypass, [string] $EndReason = '')
+  $event = @{
+    integration = 'qapaq_ferrispector'
+    event_type = $Type
+    endpoint = $env:COMPUTERNAME
+    bypass_id = [string]$Bypass.Id
+    bypass_controls = (@($Bypass.Controls.Keys | Sort-Object) -join ',')
+  }
+  if ($Type -eq 'bypass_started') { $event['bypass_duration_seconds'] = [int]$Bypass.GrantedSeconds }
+  if ($EndReason) { $event['bypass_end_reason'] = $EndReason }
+  Write-FerrispectorEvent $event
+}
+
+function Stop-FerrispectorBypass {
+  param([Parameter(Mandatory = $true)][ValidateSet('expired', 'revoked', 'replaced')][string] $Reason)
+  $bypass = $script:Bypass
+  if (-not $bypass) { return }
+  $script:Bypass = $null
+  Write-FerrispectorBypassEvent -Type 'bypass_ended' -Bypass $bypass -EndReason $Reason
+  if ($bypass.Controls['usb']) {
+    try { $script:UsbControlStatus = Set-RabbitDlpUsbPolicy -Policy (Get-FerrispectorEffectiveUsbPolicy) -DataRoot $script:DataRoot }
+    catch {
+      $failCode = if ((Get-RabbitDlpUsbEngine -Policy $script:UsbControlPolicy) -eq 'windows-local') { 'LOCAL_APPLY_FAILED' } else { 'DEFENDER_APPLY_FAILED' }
+      $script:UsbControlStatus = @{ status = 'error'; code = $failCode }
+    }
+  }
+  if ($bypass.Controls['quarantine']) {
+    # Fail closed: lo que quedó en las carpetas vigiladas durante el permiso se vuelve a revisar
+    # y, si coincide con una huella, se pone en cuarentena.
+    if ($script:LastScanned) { $script:LastScanned.Clear() }
+    $script:PolicyRescanNeeded = $true
+  }
+}
+
+# Llamada en cada vuelta del bucle principal: vence el permiso sin depender de la red.
+function Invoke-FerrispectorBypassExpiry {
+  if ($script:Bypass -and $script:BypassClock.Elapsed.TotalSeconds -ge $script:Bypass.DeadlineSeconds) {
+    Stop-FerrispectorBypass -Reason 'expired'
+  }
+}
+
+function Update-FerrispectorBypass {
+  param($Granted)
+  Invoke-FerrispectorBypassExpiry
+  if ($null -eq $Granted) {
+    if ($script:Bypass) { Stop-FerrispectorBypass -Reason 'revoked' }
+    return
+  }
+  $remaining = 0
+  $controls = @($Granted.controls)
+  if (-not ($Granted.id -is [string]) -or $Granted.id -notmatch '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' -or
+      -not [int]::TryParse([string]$Granted.remainingSeconds, [ref]$remaining) -or $remaining -lt 1 -or $remaining -gt 28800 -or
+      $controls.Count -lt 1 -or $controls.Count -gt 2 -or @($controls | Where-Object { $_ -notin @('usb', 'quarantine') }).Count -gt 0) {
+    # Un permiso con formato desconocido nunca relaja controles.
+    if ($script:Bypass) { Stop-FerrispectorBypass -Reason 'revoked' }
+    Write-FerrispectorDiagnostic -Code 'DLP_BYPASS_INVALID'
+    return
+  }
+  $deadline = $script:BypassClock.Elapsed.TotalSeconds + $remaining
+  if ($script:Bypass -and $script:Bypass.Id -eq $Granted.id) {
+    # El mismo permiso nunca se alarga: se conserva el plazo más corto.
+    if ($deadline -lt $script:Bypass.DeadlineSeconds) { $script:Bypass.DeadlineSeconds = $deadline }
+    return
+  }
+  if ($script:Bypass) { Stop-FerrispectorBypass -Reason 'replaced' }
+  $set = @{}
+  foreach ($control in $controls) { $set[[string]$control] = $true }
+  $script:Bypass = @{ Id = [string]$Granted.id; Controls = $set; DeadlineSeconds = $deadline; GrantedSeconds = $remaining }
+  Write-FerrispectorBypassEvent -Type 'bypass_started' -Bypass $script:Bypass
+}
+
+# Autoactualización (como un antivirus): la política ofrece en `update` un paquete más nuevo para esta
+# plataforma; el agente lo descarga con su credencial, verifica el SHA-256 del ZIP y los hashes del
+# manifiesto interno, instala la versión en una carpeta nueva de releases, la prueba con -Mode Check y
+# solo entonces cambia config.json y la tarea programada. Después termina para que la tarea arranque la
+# versión nueva. Un fallo deja intacta la instalación vigente y se reintenta a las 6 horas.
+$script:UpdateRetryAt = [DateTime]::MinValue
+$script:RestartForUpdate = $false
+$script:UpdateRequiredFiles = @('ferrispector.ps1', 'rabbitdlp-device-control.ps1', 'rabbitdlp-quarantine.ps1',
+  'restore-quarantined-file.ps1', 'THIRD-PARTY-NOTICES.txt', 'manifest.json')
+
+function ConvertTo-FerrispectorVersion {
+  param([string] $Value)
+  if ($Value -notmatch '^(\d{1,4})\.(\d{1,4})\.(\d{1,4})(?:-([0-9A-Za-z.-]{1,32}))?$') { return $null }
+  return @([int]$Matches[1], [int]$Matches[2], [int]$Matches[3], [string]$Matches[4])
+}
+
+function Compare-FerrispectorVersion {
+  # >0 si A es más nueva que B; $null si alguna no es SemVer. Una versión con sufijo (-rc) es anterior.
+  param([string] $A, [string] $B)
+  $left = ConvertTo-FerrispectorVersion $A
+  $right = ConvertTo-FerrispectorVersion $B
+  if ($null -eq $left -or $null -eq $right) { return $null }
+  for ($index = 0; $index -lt 3; $index++) {
+    if ($left[$index] -ne $right[$index]) { return [Math]::Sign($left[$index] - $right[$index]) }
+  }
+  if ($left[3] -eq $right[3]) { return 0 }
+  if (-not $left[3]) { return 1 }
+  if (-not $right[3]) { return -1 }
+  return [Math]::Sign([string]::CompareOrdinal($left[3], $right[3]))
+}
+
+function Test-FerrispectorUpdateOffer {
+  param($Offer)
+  if (-not $Offer -or -not $script:AgentVersion -or -not $script:AgentPlatform) { return $false }
+  $newer = Compare-FerrispectorVersion ([string]$Offer.productVersion) $script:AgentVersion
+  return ([string]$Offer.packageSha256 -match '^[0-9a-fA-F]{64}$' -and
+    [string]$Offer.platform -eq $script:AgentPlatform -and
+    [string]$Offer.downloadPath -eq '/api/dlp/agent/package' -and
+    $null -ne $newer -and $newer -gt 0)
+}
+
+function Assert-FerrispectorUpdatePackage {
+  # Mismas comprobaciones que el instalador antes de tocar el equipo.
+  param([Parameter(Mandatory = $true)][string] $Root, [Parameter(Mandatory = $true)][string] $Version)
+  $manifestPath = Join-Path $Root 'manifest.json'
+  if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) { throw 'UPDATE_MANIFEST_MISSING' }
+  $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json -ErrorAction Stop
+  if ([string]$manifest.productVersion -ne $Version) { throw 'UPDATE_VERSION_MISMATCH' }
+  if ([string]$manifest.platform -ne $script:AgentPlatform) { throw 'UPDATE_PLATFORM_MISMATCH' }
+  if ([string]$manifest.engineVersion -notmatch '^[0-9A-Za-z.+-]{1,40}$') { throw 'UPDATE_MANIFEST_INVALID' }
+  foreach ($name in $script:UpdateRequiredFiles) {
+    if (-not (Test-Path -LiteralPath (Join-Path $Root $name) -PathType Leaf)) { throw 'UPDATE_FILE_MISSING' }
+  }
+  $checks = @(
+    @('bin\yr.exe', [string]$manifest.engineBinarySha256),
+    @('policy\dlp-rules.yarc', [string]$manifest.rulesSha256),
+    @('policy\fingerprints.sha256', [string]$manifest.fingerprintCatalogSha256)
+  )
+  foreach ($check in $checks) {
+    $path = Join-Path $Root $check[0]
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf) -or $check[1] -notmatch '^[0-9a-fA-F]{64}$' -or
+        (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ne $check[1].ToUpperInvariant()) {
+      throw 'UPDATE_HASH_MISMATCH'
+    }
+  }
+  if (-not (Select-String -LiteralPath (Join-Path $Root 'THIRD-PARTY-NOTICES.txt') -SimpleMatch 'YARA-X Authors' -Quiet)) {
+    throw 'UPDATE_NOTICE_MISSING'
+  }
+  foreach ($scriptFile in Get-ChildItem -LiteralPath $Root -Filter '*.ps1' -File) {
+    $parseErrors = $null
+    [void][System.Management.Automation.Language.Parser]::ParseFile($scriptFile.FullName, [ref]$null, [ref]$parseErrors)
+    if ($parseErrors -and $parseErrors.Count -gt 0) { throw 'UPDATE_SCRIPT_INVALID' }
+  }
+  return $manifest
+}
+
+function Write-FerrispectorUpdateEvent {
+  param([Parameter(Mandatory = $true)][string] $Type, [string] $ToVersion, [string] $Code = '')
+  $event = @{
+    integration = 'qapaq_ferrispector'
+    event_type = $Type
+    endpoint = $env:COMPUTERNAME
+    from_version = $script:AgentVersion
+    to_version = $ToVersion
+    agent_platform = $script:AgentPlatform
+  }
+  if ($Code) { $event['error_code'] = $Code }
+  Write-FerrispectorEvent $event
+}
+
+function Invoke-FerrispectorUpdate {
+  # $true si la versión nueva quedó instalada y el agente debe terminar para que arranque.
+  param($Offer, [Parameter(Mandatory = $true)][hashtable] $Headers)
+  if (-not (Test-FerrispectorUpdateOffer $Offer) -or [DateTime]::UtcNow -lt $script:UpdateRetryAt) { return $false }
+  $version = [string]$Offer.productVersion
+  $sha = ([string]$Offer.packageSha256).ToLowerInvariant()
+  $work = Join-Path (Join-Path $script:DataRoot 'updates') $sha.Substring(0, 16)
+  $candidate = Join-Path $script:DataRoot 'config.update.json'
+  $backup = Join-Path $script:DataRoot 'config.pre-update.json'
+  $releasePath = $null
+  $releaseCreated = $false
+  $configSwitched = $false
+  Write-FerrispectorUpdateEvent -Type 'update_started' -ToVersion $version
+  try {
+    if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force }
+    New-Item -ItemType Directory -Path $work -Force | Out-Null
+    $zipPath = Join-Path $work 'package.zip'
+    $uri = $script:ControlPlaneUrl.TrimEnd('/') + '/api/dlp/agent/package'
+    try { Invoke-WebRequest -Uri $uri -Headers $Headers -OutFile $zipPath -UseBasicParsing -TimeoutSec 600 | Out-Null }
+    catch { throw 'UPDATE_DOWNLOAD_FAILED' }
+    if ((Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant() -ne $sha) { throw 'UPDATE_SHA256_MISMATCH' }
+    $stage = Join-Path $work 'package'
+    Expand-Archive -LiteralPath $zipPath -DestinationPath $stage
+    $manifest = Assert-FerrispectorUpdatePackage -Root $stage -Version $version
+    Get-ChildItem -LiteralPath $stage -Filter '*.ps1' -File -Recurse | Unblock-File
+
+    # Misma disposición que el instalador: releases\yara-x-<motor>-<arq>-<sha16>.
+    $releasesRoot = Split-Path -Parent $script:AgentRoot
+    if ((Split-Path -Leaf $releasesRoot) -ne 'releases') { throw 'UPDATE_LAYOUT_UNSUPPORTED' }
+    $architecture = $script:AgentPlatform.Split('-')[1]
+    $releasePath = Join-Path $releasesRoot ("yara-x-$($manifest.engineVersion)-$architecture-$($sha.Substring(0, 16))")
+    if ($releasePath -eq $script:AgentRoot) { throw 'UPDATE_ALREADY_RUNNING' }
+    if (-not (Test-Path -LiteralPath (Join-Path $releasePath 'manifest.json') -PathType Leaf)) {
+      $staging = $releasePath + '.staging'
+      if (Test-Path -LiteralPath $staging) { Remove-Item -LiteralPath $staging -Recurse -Force }
+      if (Test-Path -LiteralPath $releasePath) { Remove-Item -LiteralPath $releasePath -Recurse -Force }
+      New-Item -ItemType Directory -Path $staging -Force | Out-Null
+      Copy-Item -LiteralPath (Join-Path $stage 'bin') -Destination $staging -Recurse
+      Copy-Item -LiteralPath (Join-Path $stage 'policy') -Destination $staging -Recurse
+      foreach ($name in $script:UpdateRequiredFiles + @('remove-windows-endpoint.ps1')) {
+        $source = Join-Path $stage $name
+        if (Test-Path -LiteralPath $source -PathType Leaf) { Copy-Item -LiteralPath $source -Destination $staging }
+      }
+      Move-Item -LiteralPath $staging -Destination $releasePath
+      $releaseCreated = $true
+    }
+
+    $config = Get-Content -LiteralPath $ConfigPath -Raw | ConvertFrom-Json -ErrorAction Stop
+    $config.rules_path = Join-Path $releasePath 'policy\dlp-rules.yarc'
+    $config.fingerprints_path = Join-Path $releasePath 'policy\fingerprints.sha256'
+    $config | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $candidate -Encoding utf8
+    $powerShell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    $runner = Join-Path $releasePath 'ferrispector.ps1'
+    $checkOutput = @(& $powerShell -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File $runner -Mode Check -ConfigPath $candidate 2>&1 | ForEach-Object { [string]$_ })
+    if ($LASTEXITCODE -ne 0 -or -not ($checkOutput -match '^RABBITDLP_CHECK_OK')) { throw 'UPDATE_CHECK_FAILED' }
+
+    Copy-Item -LiteralPath $ConfigPath -Destination $backup -Force
+    Move-Item -LiteralPath $candidate -Destination $ConfigPath -Force
+    $configSwitched = $true
+    $arguments = "-NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File `"$runner`" -Mode Watch -ConfigPath `"$ConfigPath`""
+    $action = New-ScheduledTaskAction -Execute $powerShell -Argument $arguments
+    try { Set-ScheduledTask -TaskName 'RabbitDLP' -Action $action -ErrorAction Stop | Out-Null }
+    catch { throw 'UPDATE_TASK_FAILED' }
+
+    Write-FerrispectorUpdateEvent -Type 'update_applied' -ToVersion $version
+    # La tarea admite una sola instancia: un proceso aparte la vuelve a lanzar cuando esta termine.
+    # Si no lo logra, el disparador de cada 5 minutos la arranca igual.
+    Start-Process -FilePath $powerShell -WindowStyle Hidden -ArgumentList @('-NoProfile', '-NonInteractive', '-Command',
+      'Start-Sleep -Seconds 20; Start-ScheduledTask -TaskName ''RabbitDLP''') | Out-Null
+    Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
+    $script:RestartForUpdate = $true
+    return $true
+  }
+  catch {
+    $code = [string]$_.Exception.Message
+    if ($code -notmatch '^UPDATE_[A-Z0-9_]{1,40}$') { $code = 'UPDATE_FAILED' }
+    if ($configSwitched -and (Test-Path -LiteralPath $backup -PathType Leaf)) {
+      try { Copy-Item -LiteralPath $backup -Destination $ConfigPath -Force } catch { }
+    }
+    if ($releaseCreated -and $releasePath) { Remove-Item -LiteralPath $releasePath -Recurse -Force -ErrorAction SilentlyContinue }
+    Remove-Item -LiteralPath $candidate -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
+    $script:UpdateRetryAt = [DateTime]::UtcNow.AddHours(6)
+    Write-FerrispectorUpdateEvent -Type 'update_failed' -ToVersion $version -Code $code
+    return $false
+  }
+}
+
+function Set-FerrispectorPolicyState {
+  param(
+    # AllowEmptyCollection: the default policy has no fingerprints (and may have no content rules).
+    # Without it PowerShell refused to bind the empty array, every sync threw, the endpoint never
+    # acknowledged and RemotePolicyReady stayed false, so no file was ever scanned.
+    [Parameter(Mandatory = $true)][AllowEmptyCollection()][string[]] $EnabledRuleIds,
+    [Parameter(Mandatory = $true)][AllowEmptyCollection()][string[]] $Fingerprints,
+    [Parameter(Mandatory = $true)][bool] $QuarantineExactFingerprints,
+    [Parameter(Mandatory = $true)]$UsbControl,
+    [Parameter(Mandatory = $true)][int] $Revision,
+    [Parameter(Mandatory = $true)][string] $Version
+  )
+  # Must match DLP_RULE_IDS in the API. An advanced rule enabled in the console used to be
+  # rejected here, so Windows endpoints never acknowledged and stayed "updating" forever.
+  $knownRules = @(
+    'QAPAQ_CRED_PRIVATE_KEY_PEM', 'QAPAQ_CRED_GITHUB_TOKEN', 'QAPAQ_CRED_SLACK_TOKEN',
+    'QAPAQ_CRED_GOOGLE_API_KEY', 'QAPAQ_CRED_AZURE_STORAGE_KEY', 'QAPAQ_CRED_OPENAI_API_KEY',
+    'QAPAQ_CRED_AWS_ACCESS_KEY_PAIR', 'QAPAQ_SECRET_DATABASE_CONNECTION',
+    'QAPAQ_SECRET_CREDENTIAL_ASSIGNMENT', 'QAPAQ_PII_PERU_DNI_CONTEXTUAL',
+    'QAPAQ_PII_PERU_RUC_CONTEXTUAL', 'QAPAQ_PII_EIGHT_DIGITS'
+  )
+  if ($EnabledRuleIds.Count -gt $knownRules.Count -or @($EnabledRuleIds | Where-Object { $_ -notin $knownRules }).Count -gt 0) {
+    throw 'The DLP policy contains an unsupported rule ID.'
+  }
+  if ($Fingerprints.Count -gt 100000 -or @($Fingerprints | Where-Object { $_ -notmatch '^[0-9a-fA-F]{64}$' }).Count -gt 0) {
+    throw 'The DLP policy fingerprint catalog is invalid or too large.'
+  }
+  $script:EnabledRuleIds = @{}
+  foreach ($ruleId in $EnabledRuleIds) { $script:EnabledRuleIds[[string]$ruleId] = $true }
+  $script:FingerprintSet = @{}
+  foreach ($hash in $Fingerprints) { $script:FingerprintSet[[string]$hash.ToLowerInvariant()] = $true }
+  $script:QuarantineExactFingerprints = $QuarantineExactFingerprints
+  $script:UsbControlPolicy = $UsbControl
+  $script:PolicyRevision = $Revision
+  $script:PolicyVersion = $Version
+  $canonical = @($script:RulesHash, $script:PolicyVersion, ($EnabledRuleIds | Sort-Object), ($Fingerprints | Sort-Object)) -join "`n"
+  $sha = [Security.Cryptography.SHA256]::Create()
+  try { $script:PolicyHash = ([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($canonical))).Replace('-', '')).ToLowerInvariant() }
+  finally { $sha.Dispose() }
+}
+
+function Sync-FerrispectorPolicy {
+  # Antes de cualquier llamada de red: sin conexión el permiso vence igual.
+  Invoke-FerrispectorBypassExpiry
+  if (-not $script:ControlPlaneUrl -or -not $script:AgentToken) { return }
+  $script:LastPolicyAttemptAt = [DateTime]::UtcNow
+  try {
+    $headers = @{ Authorization = "Bearer $script:AgentToken" }
+    if ($script:AgentVersion) { $headers['X-RabbitDLP-Agent-Version'] = $script:AgentVersion }
+    if ($script:AgentPlatform) { $headers['X-RabbitDLP-Platform'] = $script:AgentPlatform }
+    $conditional = $script:RemotePolicyReady -and ([DateTime]::UtcNow - $script:LastPolicySyncAt).TotalSeconds -lt 30
+    if ($conditional) { $headers['X-RabbitDLP-Policy-Revision'] = [string]$script:PolicyRevision }
+    $policyUri = $script:ControlPlaneUrl.TrimEnd('/') + '/api/dlp/agent/policy'
+    $policy = Invoke-RestMethod -Method Get -Uri $policyUri -Headers $headers -TimeoutSec 20
+    if ($conditional -and $policy.unchanged -eq $true -and $policy.revision -eq $script:PolicyRevision) { return }
+    if ($policy.policy) { $policy = $policy.policy }
+    $revision = 0
+    if (-not [int]::TryParse([string]$policy.revision, [ref]$revision) -or $revision -lt 0 -or
+        -not ($policy.policyVersion -is [string]) -or $policy.policyVersion.Length -gt 64 -or
+        -not ($policy.enabledRuleIds -is [array]) -or -not ($policy.fingerprintsSha256 -is [array]) -or
+        -not ($policy.quarantineExactFingerprints -is [bool]) -or -not ($policy.usbControl.enabled -is [bool]) -or
+        -not ($policy.usbControl.allowedGroups -is [array])) {
+      throw 'DLP policy response has an unsupported format.'
+    }
+    $policyChanged = $revision -ne $script:PolicyRevision
+    $extended = @($policy.extendedEnabledRuleIds | Where-Object { $null -ne $_ })
+    if (@($extended | Where-Object { $_ -ne 'QAPAQ_PII_EIGHT_DIGITS' }).Count) { throw 'Unsupported extended policy rule.' }
+    Set-FerrispectorPolicyState -EnabledRuleIds (@($policy.enabledRuleIds) + $extended) -Fingerprints $policy.fingerprintsSha256 `
+      -QuarantineExactFingerprints $policy.quarantineExactFingerprints -UsbControl $policy.usbControl `
+      -Revision $revision -Version $policy.policyVersion
+    # Permiso temporal de este equipo (una API anterior no envía el campo: sin permiso).
+    $grantedBypass = $null
+    if ($policy.PSObject.Properties.Name -contains 'bypass') { $grantedBypass = $policy.bypass }
+    Update-FerrispectorBypass -Granted $grantedBypass
+    try {
+      $script:UsbControlStatus = Set-RabbitDlpUsbPolicy -Policy (Get-FerrispectorEffectiveUsbPolicy) -DataRoot $script:DataRoot
+    }
+    catch {
+      $failCode = if ((Get-RabbitDlpUsbEngine -Policy $script:UsbControlPolicy) -eq 'windows-local') { 'LOCAL_APPLY_FAILED' } else { 'DEFENDER_APPLY_FAILED' }
+      $script:UsbControlStatus = @{ status = 'error'; code = $failCode }
+    }
+    # Un cambio de estado problemático se informa una vez al SIEM (regla 101121), no cada 30 s.
+    $usbProblem = if ($script:UsbControlStatus.status -in @('error', 'conflict', 'unsupported')) { [string]$script:UsbControlStatus.code } else { $null }
+    if ($usbProblem -and $usbProblem -ne $script:LastUsbProblemCode) {
+      Write-FerrispectorEvent @{
+        integration = 'qapaq_ferrispector'
+        event_type = 'usb_policy_error'
+        endpoint = $env:COMPUTERNAME
+        usb_status = [string]$script:UsbControlStatus.status
+        error_code = $usbProblem
+      }
+    }
+    $script:LastUsbProblemCode = $usbProblem
+
+    $fingerprintBody = @('# Managed by QAPAQ DLP policy revision ' + $script:PolicyRevision) + @($policy.fingerprintsSha256 | ForEach-Object { $_.ToLowerInvariant() })
+    $fingerprintTemporary = $script:FingerprintCatalogPath + '.sync'
+    [IO.File]::WriteAllLines($fingerprintTemporary, $fingerprintBody, [Text.UTF8Encoding]::new($false))
+    Move-Item -LiteralPath $fingerprintTemporary -Destination $script:FingerprintCatalogPath -Force
+
+    # Rescan before the ack: if the ack fails, the next sync no longer sees a revision change.
+    if ($policyChanged -and $script:LastScanned -and $script:LastScanned.Count -gt 0) {
+      $script:LastScanned.Clear()
+      $script:PolicyRescanNeeded = $true
+    }
+    $script:RemotePolicyReady = $true
+    $ackUri = $script:ControlPlaneUrl.TrimEnd('/') + '/api/dlp/agent/ack'
+    $ackBody = @{
+      revision = $script:PolicyRevision
+      policyVersion = $script:PolicyVersion
+      usbControl = $script:UsbControlStatus
+    }
+    # Optional, backward compatible: an API that does not know it ignores it, and an invalid
+    # summary is dropped by the API without blocking the policy acknowledgement.
+    if ($extended.Count) { $ackBody['extendedAppliedRuleIds'] = $extended }
+    if ($script:LastScanSummary) { $ackBody['scanSummary'] = $script:LastScanSummary }
+    if ($script:Bypass -and $script:BypassClock.Elapsed.TotalSeconds -lt $script:Bypass.DeadlineSeconds) {
+      $ackBody['bypass'] = @{ id = $script:Bypass.Id; status = 'active' }
+    }
+    $ackBody = $ackBody | ConvertTo-Json -Compress -Depth 6
+    Invoke-RestMethod -Method Post -Uri $ackUri -Headers $headers -ContentType 'application/json' -Body $ackBody -TimeoutSec 20 | Out-Null
+    $script:LastPolicySyncAt = [DateTime]::UtcNow
+    # Después del acuse: una API anterior no envía `update`.
+    if ($policy.PSObject.Properties.Name -contains 'update' -and $policy.update) {
+      [void](Invoke-FerrispectorUpdate -Offer $policy.update -Headers $headers)
+    }
+  }
+  catch {
+    Write-FerrispectorDiagnostic -Code 'DLP_POLICY_UNAVAILABLE' -ErrorRecord $_
+    $status = 0
+    try { $status = [int]$_.Exception.Response.StatusCode } catch { }
+    if ($status -ne 404) {
+      Write-FerrispectorEvent @{
+        integration = 'qapaq_ferrispector'
+        event_type = 'policy_sync_error'
+        error_code = 'DLP_POLICY_UNAVAILABLE'
+      }
+    }
+  }
+}
+
+function Invoke-FerrispectorReconciliation {
+  # A full pass over the approved roots is one scan cycle for the summary (rules 101123-101124).
+  # Event-driven scans between passes keep producing their own match/scan_error events.
+  $trigger = 'periodic'
+  if ($script:ScanCycles -eq 0) { $trigger = 'startup' }
+  elseif ($script:NextScanTrigger) { $trigger = $script:NextScanTrigger }
+  elseif ($script:PolicyRescanNeeded) { $trigger = 'policy-change' }
+  $script:NextScanTrigger = $null
+  $script:ScanCycles++
+  $scan = New-FerrispectorScan -Trigger $trigger
+  foreach ($root in $script:WatchRoots) {
+    if (-not (Test-Path -LiteralPath $root -PathType Container)) { $scan.roots_inaccessible++; continue }
+    $listErrors = $null
+    Get-ChildItem -LiteralPath $root -File -Force -Recurse -ErrorAction SilentlyContinue -ErrorVariable listErrors | ForEach-Object {
+      # Reconciliation is synchronous. Keep the control-plane heartbeat alive between files so
+      # a large initial scan does not make a healthy Windows endpoint look disconnected.
+      if ($script:ControlPlaneUrl -and ([DateTime]::UtcNow - $script:LastPolicyAttemptAt).TotalSeconds -ge $script:PolicyPollSeconds) {
+        Sync-FerrispectorPolicy
+      }
+      if (($_.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { Add-FerrispectorScanOutcome $scan 'reparse_point'; return }
+      $path = $_.FullName
+      $signature = "$($_.Length):$($_.LastWriteTimeUtc.Ticks)"
+      if ($script:LastScanned[$path] -eq $signature) { Add-FerrispectorScanOutcome $scan 'cache_hit'; return }
+      try {
+        Invoke-FerrispectorScan -Path $path
+        Add-FerrispectorScanOutcome $scan $script:LastScanOutcome
+        $script:LastScanned[$path] = $signature
+        if ($script:ControlPlaneUrl -and ([DateTime]::UtcNow - $script:LastPolicyAttemptAt).TotalSeconds -ge $script:PolicyPollSeconds) {
+          Sync-FerrispectorPolicy
+        }
+      }
+      catch {
+        Add-FerrispectorScanOutcome $scan 'failed'
+        Write-FerrispectorEvent @{
+          integration = 'qapaq_ferrispector'
+          event_type = 'scan_error'
+          file_sha256 = ''
+          error_code = 'FILE_SCAN_FAILED'
+        }
+      }
+    }
+    # Unreadable subfolders surface as listing errors: count them, never log their names.
+    if ($listErrors) { $scan.directories_inaccessible += @($listErrors).Count }
+  }
+  Complete-FerrispectorScan -Scan $scan
+}
+
+if (-not (Test-Path -LiteralPath $ConfigPath -PathType Leaf)) { throw 'Ferrispector configuration is missing.' }
+$config = Get-Content -LiteralPath $ConfigPath -Raw | ConvertFrom-Json -ErrorAction Stop
+$script:FerrispectorConfig = $config
+$script:ScanCycles = 0
+$script:NextScanTrigger = $null
+$script:LastScanSummary = $null
+$script:LastSummaryStatus = ''
+$script:LastSummaryEmittedAt = [DateTime]::MinValue
+if ($config.schema_version -ne 2) { throw 'Ferrispector config v1 uses a reusable enrollment secret. Re-run the installer with a fresh enrollment token.' }
+$script:AgentRoot = $PSScriptRoot
+$script:YaraPath = Join-Path $PSScriptRoot 'bin\yr.exe'
+# Version and platform of the installed package, declared to the console on every request so it
+# can show which release each endpoint runs. Best effort: a missing or odd manifest never stops DLP.
+$script:AgentVersion = ''
+$script:AgentPlatform = ''
+try {
+  $installedManifest = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'manifest.json') -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+  if ([string]$installedManifest.productVersion -match '^\d{1,4}\.\d{1,4}\.\d{1,4}(-[0-9A-Za-z.-]{1,32})?$') { $script:AgentVersion = [string]$installedManifest.productVersion }
+  if ([string]$installedManifest.platform -match '^(windows|macos|linux)-(x64|arm64)$') { $script:AgentPlatform = [string]$installedManifest.platform }
+} catch { }
+$script:RulesPath = [IO.Path]::GetFullPath([string]$config.rules_path)
+$script:EventPath = [IO.Path]::GetFullPath([string]$config.events_path)
+$script:FingerprintCatalogPath = [IO.Path]::GetFullPath([string]$config.fingerprints_path)
+$script:DataRoot = Split-Path -Parent ([IO.Path]::GetFullPath($ConfigPath))
+$script:RulesHash = (Get-FileHash -LiteralPath $script:RulesPath -Algorithm SHA256).Hash.ToLowerInvariant()
+$script:ControlPlaneUrl = [string]$config.control_plane_url
+$script:AgentToken = [string]$config.agent_credential
+$script:LastPolicySyncAt = [DateTime]::MinValue
+$script:PolicyPollSeconds = 5
+$script:LastPolicyAttemptAt = [DateTime]::MinValue
+$script:RemotePolicyReady = -not [bool]$script:ControlPlaneUrl
+$script:QuarantineExactFingerprints = $false
+$script:UsbControlPolicy = @{ enabled = $false; supportedPlanConfirmed = $false; allowedGroups = @() }
+$script:UsbControlStatus = @{ status = 'disabled'; code = 'POLICY_DISABLED' }
+if (-not (Test-Path -LiteralPath $script:YaraPath -PathType Leaf)) { throw 'YARA-X engine is missing.' }
+if (-not (Test-Path -LiteralPath $script:RulesPath -PathType Leaf)) { throw 'YARA DLP policy file is missing.' }
+$script:PolicyHash = (Get-FileHash -LiteralPath $script:RulesPath -Algorithm SHA256).Hash.ToLowerInvariant()
+$script:EnabledRuleIds = @{
+  'QAPAQ_CRED_PRIVATE_KEY_PEM' = $true
+  'QAPAQ_CRED_GITHUB_TOKEN' = $true
+  'QAPAQ_CRED_SLACK_TOKEN' = $true
+  'QAPAQ_CRED_GOOGLE_API_KEY' = $true
+  'QAPAQ_CRED_AZURE_STORAGE_KEY' = $true
+  'QAPAQ_CRED_OPENAI_API_KEY' = $true
+}
+$script:FingerprintSet = @{}
+foreach ($line in (Get-Content -LiteralPath $script:FingerprintCatalogPath -ErrorAction Stop)) {
+  $fingerprint = $line.Trim()
+  if (-not $fingerprint -or $fingerprint.StartsWith('#')) { continue }
+  if ($fingerprint -notmatch '^[0-9a-fA-F]{64}$') { throw 'The local fingerprint catalog contains an invalid SHA-256 value.' }
+  $script:FingerprintSet[$fingerprint.ToLowerInvariant()] = $true
+}
+if (-not $script:ControlPlaneUrl) {
+  Set-FerrispectorPolicyState -EnabledRuleIds @($script:EnabledRuleIds.Keys) `
+    -Fingerprints @($script:FingerprintSet.Keys) -QuarantineExactFingerprints $false `
+    -UsbControl $script:UsbControlPolicy -Revision 0 -Version '1.0.0'
+}
+New-Item -ItemType Directory -Path (Split-Path -Parent $script:EventPath) -Force | Out-Null
+
+# Check: the same start-up validation as Watch (config, engine, rules, catalog, event folder)
+# without watching. The installer and the diagnostic run it to report the real error instead of
+# a bare scheduled-task result.
+if ($Mode -eq 'Check') {
+  $missingRoots = @($config.watch_roots | Where-Object { -not (Test-Path -LiteralPath ([string]$_) -PathType Container) })
+  if (@($config.watch_roots).Count -eq 0) { throw 'At least one explicitly approved watch root is required.' }
+  & $script:YaraPath --version *> $null
+  if ($LASTEXITCODE -ne 0) { throw "The YARA-X engine did not run (exit code $LASTEXITCODE)." }
+  Write-Output ('RABBITDLP_CHECK_OK roots_missing={0}' -f $missingRoots.Count)
+  exit 0
+}
+
+if ($Mode -eq 'Scan') {
+  if (-not $ScanPath) { throw 'ScanPath is required in Scan mode.' }
+  Invoke-FerrispectorScan -Path $ScanPath
+  exit 0
+}
+
+$roots = @($config.watch_roots | ForEach-Object { [IO.Path]::GetFullPath([string]$_) } | Select-Object -Unique)
+if ($roots.Count -eq 0) { throw 'At least one explicitly approved watch root is required.' }
+$script:WatchRoots = $roots
+$script:LastScanned = @{}
+$script:ReconcileSentinel = '__QAPAQ_FERRISPECTOR_RECONCILE__'
+$reconcileMinutes = 60
+if ($config.reconcile_interval_minutes -is [int] -and $config.reconcile_interval_minutes -ge 5 -and $config.reconcile_interval_minutes -le 1440) {
+  $reconcileMinutes = [int]$config.reconcile_interval_minutes
+}
+$script:Pending = [System.Collections.Concurrent.BlockingCollection[string]]::new(1000)
+$script:Watchers = [Collections.Generic.List[IO.FileSystemWatcher]]::new()
+$script:Subscriptions = [Collections.Generic.List[object]]::new()
+$script:AttachedRoots = @{}
+$script:RootWarnedAt = @{}
+$script:HeartbeatPinger = $null
+$script:UsbSentinel = '__QAPAQ_FERRISPECTOR_USB__'
+$script:PolicyRescanNeeded = $false
+$script:LastUsbProblemCode = $null
+
+function Connect-FerrispectorWatchers {
+  # A missing root (an unplugged drive, a OneDrive folder not yet available at boot, a typo) used
+  # to throw before the first heartbeat, so the endpoint looked "offline" while nothing was wrong
+  # with the network. Now the agent stays connected, reports the gap and retries every minute.
+  foreach ($root in $script:WatchRoots) {
+    if ($script:AttachedRoots.ContainsKey($root)) { continue }
+    if (-not (Test-Path -LiteralPath $root -PathType Container)) {
+      $warnedAt = $script:RootWarnedAt[$root]
+      if (-not $warnedAt -or ([DateTime]::UtcNow - $warnedAt).TotalMinutes -ge 60) {
+        Write-FerrispectorEvent @{
+          integration = 'qapaq_ferrispector'
+          event_type = 'watch_root_unavailable'
+          endpoint = $env:COMPUTERNAME
+          error_code = 'WATCH_ROOT_MISSING'
+        }
+        $script:RootWarnedAt[$root] = [DateTime]::UtcNow
+      }
+      continue
+    }
+    try {
+      $watcher = [IO.FileSystemWatcher]::new($root)
+      $watcher.IncludeSubdirectories = [bool]$config.include_subdirectories
+      $watcher.NotifyFilter = [IO.NotifyFilters]::FileName -bor [IO.NotifyFilters]::LastWrite -bor [IO.NotifyFilters]::Size
+      $watcher.InternalBufferSize = 65536
+      foreach ($eventName in @('Created', 'Changed', 'Renamed')) {
+        $identifier = 'Ferrispector-' + [guid]::NewGuid().ToString('N')
+        $subscription = Register-ObjectEvent -InputObject $watcher -EventName $eventName -SourceIdentifier $identifier -MessageData $script:Pending -Action {
+          $eventPath = $Event.SourceEventArgs.FullPath
+          try { $Event.MessageData.Add($eventPath, [Threading.CancellationToken]::None) } catch { }
+        }
+        $script:Subscriptions.Add($subscription)
+      }
+      $identifier = 'Ferrispector-' + [guid]::NewGuid().ToString('N')
+      $subscription = Register-ObjectEvent -InputObject $watcher -EventName Error -SourceIdentifier $identifier -MessageData $script:Pending -Action {
+        try { $Event.MessageData.Add('__QAPAQ_FERRISPECTOR_RECONCILE__', [Threading.CancellationToken]::None) } catch { }
+      }
+      $script:Subscriptions.Add($subscription)
+      $script:Watchers.Add($watcher)
+      $watcher.EnableRaisingEvents = $true
+      $script:AttachedRoots[$root] = $true
+      $script:RootWarnedAt.Remove($root)
+      # A root that appears late still gets its first full pass.
+      $script:PolicyRescanNeeded = $true
+    }
+    catch {
+      Write-FerrispectorEvent @{
+        integration = 'qapaq_ferrispector'
+        event_type = 'watch_root_unavailable'
+        endpoint = $env:COMPUTERNAME
+        error_code = 'WATCH_ROOT_ATTACH_FAILED'
+      }
+    }
+  }
+}
+
+function Get-FerrispectorUsbPolicyLabel {
+  $policy = $script:UsbControlPolicy
+  if ($policy -and $policy.enabled -and (Test-FerrispectorBypass -Control 'usb')) { return 'bypass' }
+  if (-not $policy -or -not $policy.enabled) { return 'allowed' }
+  if ((Get-RabbitDlpUsbEngine -Policy $policy) -eq 'windows-local') {
+    if ([string]$policy.access -eq 'block') { return 'block' }
+    return 'read-only'
+  }
+  return 'identity'
+}
+
+function Write-FerrispectorUsbEvent {
+  param([Parameter(Mandatory = $true)][string] $DriveName)
+  $letter = $DriveName.Trim().TrimEnd('\').TrimEnd(':')
+  if ($letter -notmatch '^[A-Za-z]$') { return }
+  $disk = $null
+  try { $disk = Get-Partition -DriveLetter $letter -ErrorAction Stop | Get-Disk -ErrorAction Stop | Select-Object -First 1 } catch { }
+  $logical = Get-CimInstance -ClassName Win32_LogicalDisk -Filter "DeviceID='$($letter):'" -ErrorAction SilentlyContinue
+  $busType = if ($disk) { [string]$disk.BusType } else { '' }
+  $removable = $logical -and [int]$logical.DriveType -eq 2
+  # Only removable media: an internal disk or a mapped network drive is not a USB connection.
+  if ($busType -ne 'USB' -and -not $removable) { return }
+  $serial = if ($disk -and $disk.SerialNumber) { ([string]$disk.SerialNumber).Trim() } else { '' }
+  $model = if ($disk -and $disk.FriendlyName) { ([string]$disk.FriendlyName).Trim() } else { '' }
+  $size = if ($disk) { [long]$disk.Size } elseif ($logical) { [long]$logical.Size } else { [long]0 }
+  Write-FerrispectorEvent @{
+    integration = 'qapaq_ferrispector'
+    event_type = 'usb_storage_connected'
+    endpoint = $env:COMPUTERNAME
+    device_model = $model.Substring(0, [Math]::Min(128, $model.Length))
+    device_serial = $serial.Substring(0, [Math]::Min(128, $serial.Length))
+    device_bus = if ($busType) { $busType } else { 'Removable' }
+    device_size_bytes = $size
+    usb_policy = Get-FerrispectorUsbPolicyLabel
+    usb_policy_status = [string]$script:UsbControlStatus.status
+  }
+}
+
+try {
+  # Heartbeat first: whatever happens with folders or USB monitoring, the console must know the
+  # agent is alive and reachable.
+  if ($script:ControlPlaneUrl -and $script:AgentToken) {
+    $script:HeartbeatPinger = [QapaqFerrispectorHeartbeat]::new(
+      $script:ControlPlaneUrl, $script:AgentToken, $script:EventPath, $script:AgentVersion, $script:AgentPlatform
+    )
+  }
+
+  Connect-FerrispectorWatchers
+  $lastWatcherAttempt = [DateTime]::UtcNow
+
+  # Removable-storage arrivals (WMI EventType 2). Best effort: a WMI failure must not stop DLP.
+  try {
+    $usbSubscription = Register-CimIndicationEvent -Query 'SELECT * FROM Win32_VolumeChangeEvent WHERE EventType = 2' `
+      -SourceIdentifier ('Ferrispector-usb-' + [guid]::NewGuid().ToString('N')) -MessageData $script:Pending -Action {
+        $drive = [string]$Event.SourceEventArgs.NewEvent.DriveName
+        try { $Event.MessageData.Add('__QAPAQ_FERRISPECTOR_USB__' + $drive, [Threading.CancellationToken]::None) } catch { }
+      }
+    $script:Subscriptions.Add($usbSubscription)
+  }
+  catch { }
+
+  # Scan the approved roots once at startup and reconcile periodically so an event missed
+  # during a buffer overflow or restart is found on the next pass.
+  Sync-FerrispectorPolicy
+  if (-not $script:RestartForUpdate) { Invoke-FerrispectorReconciliation }
+  $lastReconciliation = [DateTime]::UtcNow
+  $script:PolicyRescanNeeded = $false
+  while ($true) {
+    # Versión nueva instalada: termina para que la tarea programada arranque la nueva.
+    if ($script:RestartForUpdate) { break }
+    $path = $null
+    Invoke-FerrispectorBypassExpiry
+    if (-not $script:Pending.TryTake([ref]$path, 1000)) {
+      if (([DateTime]::UtcNow - $script:LastPolicyAttemptAt).TotalSeconds -ge $script:PolicyPollSeconds) { Sync-FerrispectorPolicy }
+      if ($script:AttachedRoots.Count -lt $script:WatchRoots.Count -and
+          ([DateTime]::UtcNow - $lastWatcherAttempt).TotalSeconds -ge 60) {
+        Connect-FerrispectorWatchers
+        $lastWatcherAttempt = [DateTime]::UtcNow
+      }
+      if ($script:PolicyRescanNeeded) {
+        Invoke-FerrispectorReconciliation
+        $script:PolicyRescanNeeded = $false
+        $lastReconciliation = [DateTime]::UtcNow
+      }
+      if (([DateTime]::UtcNow - $lastReconciliation).TotalMinutes -ge $reconcileMinutes) {
+        Invoke-FerrispectorReconciliation
+        $lastReconciliation = [DateTime]::UtcNow
+      }
+      continue
+    }
+    if ($path.StartsWith($script:UsbSentinel)) {
+      try { Write-FerrispectorUsbEvent -DriveName $path.Substring($script:UsbSentinel.Length) } catch { }
+      continue
+    }
+    if ($path -eq $script:ReconcileSentinel) {
+      Write-FerrispectorEvent @{
+        integration = 'qapaq_ferrispector'
+        event_type = 'watcher_resync'
+        error_code = 'WATCHER_BUFFER_OVERFLOW'
+      }
+      $script:NextScanTrigger = 'watcher-resync'
+      Invoke-FerrispectorReconciliation
+      $lastReconciliation = [DateTime]::UtcNow
+      continue
+    }
+    if (([DateTime]::UtcNow - $script:LastPolicyAttemptAt).TotalSeconds -ge $script:PolicyPollSeconds) { Sync-FerrispectorPolicy }
+    Start-Sleep -Milliseconds 800
+    $nextPath = ''
+    while ($script:Pending.TryTake([ref]$nextPath, 50)) {
+      if (([DateTime]::UtcNow - $script:LastPolicyAttemptAt).TotalSeconds -ge $script:PolicyPollSeconds) { Sync-FerrispectorPolicy }
+      if ($nextPath.StartsWith($script:UsbSentinel)) {
+        try { Write-FerrispectorUsbEvent -DriveName $nextPath.Substring($script:UsbSentinel.Length) } catch { }
+      }
+      elseif ($nextPath -ne $script:ReconcileSentinel) { $path = $nextPath }
+      $nextPath = ''
+    }
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { continue }
+    try {
+      $item = Get-Item -LiteralPath $path -Force
+      $signature = "$($item.Length):$($item.LastWriteTimeUtc.Ticks)"
+      if ($script:LastScanned[$path] -eq $signature) { continue }
+      Invoke-FerrispectorScan -Path $path
+      $script:LastScanned[$path] = $signature
+      if ($script:ControlPlaneUrl -and ([DateTime]::UtcNow - $script:LastPolicyAttemptAt).TotalSeconds -ge $script:PolicyPollSeconds) {
+        Sync-FerrispectorPolicy
+      }
+    } catch {
+      Write-FerrispectorEvent @{
+        integration = 'qapaq_ferrispector'
+        event_type = 'scan_error'
+        file_sha256 = ''
+        error_code = 'FILE_SCAN_FAILED'
+      }
+    }
+  }
+}
+finally {
+  if ($script:HeartbeatPinger) { $script:HeartbeatPinger.Dispose() }
+  foreach ($watcher in $script:Watchers) { $watcher.EnableRaisingEvents = $false; $watcher.Dispose() }
+  foreach ($subscription in $script:Subscriptions) { Unregister-Event -SourceIdentifier $subscription.Name -ErrorAction SilentlyContinue }
+  $script:Pending.Dispose()
+}

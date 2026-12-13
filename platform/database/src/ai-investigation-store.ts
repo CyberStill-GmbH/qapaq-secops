@@ -143,7 +143,7 @@ export interface AiInvocationReservationInput {
   readonly reservedOutputTokens: number;
   readonly reservedMicroUsd: number;
   readonly rateCardVersion: string;
-  readonly dailyCeilingMicroUsd: number;
+  readonly dailyCeilingMicroUsd: number | null;
   readonly maxCallsPerRun: number;
 }
 
@@ -243,6 +243,29 @@ const json = (value: unknown): string | null =>
   value === null || value === undefined ? null : JSON.stringify(value);
 
 export class PrismaAiInvestigationStore {
+  public async recordInjection(review: {
+    tenantId: string;
+    alertId: string;
+    revision: number;
+    priority: string;
+    at: Date;
+  }): Promise<void> {
+    await this.client.$executeRaw`
+      INSERT INTO assistant_injection_reviews (tenant_id, alert_id, revision, original_priority, observed_at)
+      VALUES (${review.tenantId}, ${review.alertId}, ${review.revision}, ${review.priority}, ${review.at})
+      ON CONFLICT (tenant_id, alert_id, revision) DO NOTHING`;
+  }
+
+  public async injectionAlerts(
+    tenantId: string,
+    ids: readonly string[],
+  ): Promise<readonly string[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.client.$queryRaw<{ id: string }[]>`
+      SELECT DISTINCT alert_id AS id FROM assistant_injection_reviews
+      WHERE tenant_id = ${tenantId} AND alert_id IN (${Prisma.join([...ids])})`;
+    return rows.map((row) => row.id);
+  }
   public constructor(private readonly client: PrismaClient) {}
 
   /** Falla si la migración `ai_investigations` no está aplicada. */
@@ -488,12 +511,12 @@ export class PrismaAiInvestigationStore {
                "lease_until" = NULL,
                "attempt" = CASE WHEN ${refund}::boolean THEN GREATEST(j."attempt" - 1, 0)
                                 ELSE j."attempt" END,
-               "available_at" = CASE WHEN decided.next = 'queued' THEN ${input.availableAt}
+               "available_at" = CASE WHEN decided.next = 'queued' THEN ${input.availableAt}::timestamptz
                                      ELSE j."available_at" END,
                "planned_status" = CASE WHEN decided.next = 'queued' THEN j."planned_status"
                                        ELSE NULL END,
                "last_error_code" = ${input.errorCode}::text,
-               "finished_at" = CASE WHEN decided.next = 'queued' THEN NULL ELSE ${input.at} END,
+               "finished_at" = CASE WHEN decided.next = 'queued' THEN NULL ELSE ${input.at}::timestamptz END,
                "updated_at" = ${input.at},
                "revision" = j."revision" + 1
           FROM decided
@@ -687,7 +710,10 @@ export class PrismaAiInvestigationStore {
          WHERE "tenant_id" = ${job.tenantId}
            AND "created_at" >= ${dayStart}
            AND "created_at" < ${new Date(dayStart.getTime() + DAY_MS)}`;
-      if (Number(totals[0]?.committed ?? 0) + input.reservedMicroUsd > input.dailyCeilingMicroUsd) {
+      if (
+        input.dailyCeilingMicroUsd !== null &&
+        Number(totals[0]?.committed ?? 0) + input.reservedMicroUsd > input.dailyCeilingMicroUsd
+      ) {
         return { ok: false, reason: 'DAILY_CAP' } as const;
       }
 
@@ -981,7 +1007,11 @@ export class PrismaAiInvestigationStore {
    * Panel de actividad: cola actual (índice de estado), terminados en `[from, to)` (índice
    * `tenant_finished`) y estimado de invocaciones `settled` creadas en la ventana.
    */
-  public async activityCounts(tenantId: string, from: Date, to: Date): Promise<AiActivityCountsRow> {
+  public async activityCounts(
+    tenantId: string,
+    from: Date,
+    to: Date,
+  ): Promise<AiActivityCountsRow> {
     const queue = await this.client.$queryRaw<
       { status: string; priority: string; total: bigint | number; oldest: Date | null }[]
     >`

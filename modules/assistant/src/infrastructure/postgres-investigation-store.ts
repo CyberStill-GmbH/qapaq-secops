@@ -271,6 +271,18 @@ class PostgresAnalystSettingsStore implements AnalystSettingsStore {
 }
 
 export class PostgresInvestigationStore implements InvestigationStore {
+  public recordInjection(
+    review: Parameters<InvestigationStore['recordInjection']>[0],
+  ): Promise<void> {
+    return this.store.recordInjection(review);
+  }
+
+  public injectionAlerts(
+    tenantId: string,
+    alertIds: readonly string[],
+  ): Promise<readonly string[]> {
+    return this.store.injectionAlerts(tenantId, alertIds);
+  }
   /** Ajustes del analista sobre la misma conexión. */
   public readonly settings: AnalystSettingsStore;
 
@@ -601,7 +613,8 @@ export class PostgresInvestigationStore implements InvestigationStore {
       }
       queued += row.total;
       byPriority[oneOf(INVESTIGATION_PRIORITIES, row.priority, 'priority')] += row.total;
-      if (row.oldest && (!oldestQueuedAt || row.oldest < oldestQueuedAt)) oldestQueuedAt = row.oldest;
+      if (row.oldest && (!oldestQueuedAt || row.oldest < oldestQueuedAt))
+        oldestQueuedAt = row.oldest;
     }
     const byInference = { none: 0, economy: 0, advanced: 0 };
     const byStatus: Partial<Record<InvestigationStatus, number>> = {};
@@ -640,7 +653,10 @@ export class PostgresInvestigationStore implements InvestigationStore {
     }));
   }
 
-  public async existingKeys(tenantId: string, keys: readonly string[]): Promise<ReadonlySet<string>> {
+  public async existingKeys(
+    tenantId: string,
+    keys: readonly string[],
+  ): Promise<ReadonlySet<string>> {
     return new Set(await this.store.existingKeys(tenantId, keys));
   }
 }

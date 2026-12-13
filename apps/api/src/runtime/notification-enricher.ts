@@ -22,6 +22,7 @@ import {
 
 import { ruleForTitle, type SocKnowledge } from '../assistant/soc-knowledge.js';
 import { describeAttention } from '../soc/attention-ranking.js';
+import { dlpFindingExplanation, readableDlpTitle } from '../soc/dlp-alert-text.js';
 import type { EntityRiskLookup } from './entity-risk.js';
 
 const REASON_LABELS: Readonly<Record<string, string>> = Object.freeze({
@@ -33,14 +34,20 @@ const REASON_LABELS: Readonly<Record<string, string>> = Object.freeze({
   REPEATED_ACTIVITY: 'actividad repetida',
   CORRELATED_ENTITY: 'entidad correlacionada',
   ATTACK_CHAIN: 'cadena de ataque',
+  DATA_EXPOSURE: 'exposición de datos (DLP)',
   EXTERNAL_EXPOSURE: 'exposición externa',
+  HIGH_IMPACT_API_OPERATION: 'operación API de alto impacto',
   MAINTENANCE_WINDOW: 'ventana de mantenimiento',
   KNOWN_BENIGN: 'regla benigna conocida',
   INFORMATIONAL_ONLY: 'solo informativo',
 });
 
-/** Reglas del monitor de plataforma (101800–101849): no están en el catálogo de detecciones. */
-const PLATFORM_RULES = { from: 101_800, to: 101_849 } as const;
+/**
+ * Reglas del monitor de plataforma (salud y canarios, catalog.yaml#id_ranges `platform`
+ * 102100–102149, qapaq_watch_platform_rules.xml). No están en el catálogo de detecciones.
+ * 1018xx son detecciones de red (ataques reales): nunca se explican como salud de plataforma.
+ */
+const PLATFORM_RULES = { from: 102_100, to: 102_149 } as const;
 
 function platformExplanation(ruleId: string): { why: string; next: string } | undefined {
   const id = Number(ruleId);
@@ -86,7 +93,11 @@ function correlationOf(alert: Alert): CorrelationSummary | null {
   return {
     patternId: alert.ruleId.slice('qapaq-correlator:'.length),
     candidateId: alert.candidateId,
-    narrative: narrative ? maskText(narrative.slice('Explicación: '.length)) : (details[0] ? maskText(details[0]) : null),
+    narrative: narrative
+      ? maskText(narrative.slice('Explicación: '.length))
+      : details[0]
+        ? maskText(details[0])
+        : null,
     stages: details.filter((detail) => /^Etapa \d+:/u.test(detail)).map(maskText),
     entities: alert.entityKeys.map((key) => {
       const entity = entityFromKeys([key]);
@@ -122,7 +133,9 @@ export function notificationEnricher(input: {
       const runbook = runbookId
         ? knowledge.runbooks.find((candidate) => candidate.id === runbookId)
         : undefined;
-      const platform = alert.ruleId ? platformExplanation(alert.ruleId) : undefined;
+      const platform = alert.ruleId
+        ? (platformExplanation(alert.ruleId) ?? dlpFindingExplanation(alert.ruleId))
+        : undefined;
       // Contexto del correlador (riesgo acumulado de la entidad, cadena, fuentes). Nunca bloquea el aviso.
       const riskContext = await input.entityRisk
         ?.snapshot()
@@ -134,7 +147,9 @@ export function notificationEnricher(input: {
         .map((detail) => maskText(detail.slice('Siguiente paso: '.length)));
 
       const why = [
-        correlation ? 'Varias señales de la misma entidad forman una cadena de ataque reconocida por el correlador QAPAQ.' : null,
+        correlation
+          ? 'Varias señales de la misma entidad forman una cadena de ataque reconocida por el correlador QAPAQ.'
+          : null,
         useCase
           ? `Caso de uso «${useCase.title}»${useCase.priorityHint ? `; prioridad esperada ${useCase.priorityHint}` : ''}.`
           : null,
@@ -147,9 +162,11 @@ export function notificationEnricher(input: {
         .map((reason) => REASON_LABELS[reason.code])
         .filter((label): label is string => Boolean(label));
       const uniqueReasons = [...new Set(reasons)];
-      const title = maskText(alert.title).slice(0, 300);
-      // «Qué pasó»: el título QAPAQ sin el sufijo técnico «(wazuh 101807)».
-      const summary = title.replace(/\s*\(wazuh \d+\)\s*$/u, '').replace(/^QAPAQ [^:]{2,40}:\s*/u, '');
+      const title = maskText(readableDlpTitle(alert.title)).slice(0, 300);
+      // «Qué pasó»: el título QAPAQ sin el sufijo técnico «(wazuh 102107)».
+      const summary = title
+        .replace(/\s*\(wazuh \d+\)\s*$/u, '')
+        .replace(/^QAPAQ [^:]{2,40}:\s*/u, '');
       const context: NotificationContext = {
         ...base,
         alertId: alert.id,
@@ -160,7 +177,8 @@ export function notificationEnricher(input: {
         entity: entityFromKeys(alert.entityKeys),
         ruleId: alert.ruleId,
         summary: `${summary.charAt(0).toUpperCase()}${summary.slice(1)}`.slice(0, 400),
-        whyItMatters: why || (uniqueReasons.length > 0 ? `Prioridad por: ${uniqueReasons.join(', ')}.` : null),
+        whyItMatters:
+          why || (uniqueReasons.length > 0 ? `Prioridad por: ${uniqueReasons.join(', ')}.` : null),
         mitre: (rule?.mitre ?? []).slice(0, 4).map((id) => ({
           id,
           name: knowledge.techniques[id]?.name ?? null,
@@ -172,6 +190,7 @@ export function notificationEnricher(input: {
         occurredAt: alert.occurredAt.toISOString(),
         nextStep:
           correlatorSteps[0] ??
+          dlpFindingExplanation(alert.ruleId)?.next ??
           (runbook ? runbookStep(runbook.markdown, alert.ruleId) : null) ??
           platform?.next ??
           null,

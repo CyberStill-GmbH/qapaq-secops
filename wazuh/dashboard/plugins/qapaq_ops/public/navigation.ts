@@ -11,7 +11,6 @@ import {
   NAV_HIDDEN,
   NAV_PLACEMENT,
   PROVIDER_DASHBOARDS,
-  ProviderId,
   VENDOR_ASSETS_PATH,
   VENDORS,
   vendorOfProvider,
@@ -27,11 +26,16 @@ const NAV_LINK_HIDDEN = 3;
  */
 export const PROVIDER_APPS: ReadonlyArray<{
   readonly id: string;
-  readonly provider: ProviderId;
+  readonly provider: keyof typeof PROVIDER_DASHBOARDS;
   readonly title: string;
   readonly order: number;
 }> = [
-  { id: 'qapaq-provider-office365', provider: 'office365', title: 'Microsoft 365 / Entra ID', order: 20 },
+  {
+    id: 'qapaq-provider-office365',
+    provider: 'office365',
+    title: 'Microsoft 365 / Entra ID',
+    order: 20,
+  },
   {
     id: 'qapaq-provider-active-directory',
     provider: 'activeDirectory',
@@ -72,7 +76,12 @@ export function registerNavigation(core: CoreSetup): void {
     let category = categories.get(key);
     if (!category) {
       const spec = NAV_CATEGORIES[key];
-      category = { id: spec.id, label: spec.label, order: spec.order, euiIconType: icon(spec.icon) };
+      category = {
+        id: spec.id,
+        label: spec.label,
+        order: spec.order,
+        euiIconType: icon(spec.icon),
+      };
       categories.set(key, category);
     }
     return category;

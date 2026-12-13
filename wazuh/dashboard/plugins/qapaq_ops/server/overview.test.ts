@@ -17,10 +17,15 @@ const AUTO = { state: 'auto' as const, missingPermissions: [], note: '' };
 const INTEGRATIONS: IntegrationsConfig = {
   wazuh: AUTO,
   office365: { state: 'blocked', missingPermissions: ['ActivityFeed.Read'], note: '' },
-  sharepoint: { state: 'disabled', missingPermissions: [], note: 'Permisos pendientes de validar.' },
+  sharepoint: {
+    state: 'disabled',
+    missingPermissions: [],
+    note: 'Permisos pendientes de validar.',
+  },
   activeDirectory: AUTO,
   cato: AUTO,
   sophos: AUTO,
+  openshift: AUTO,
   aws: AUTO,
   respond: AUTO,
   qapaqzito: AUTO,
@@ -74,10 +79,14 @@ describe('overview: consultas', () => {
       'activeDirectory',
       'cato',
       'sophos',
+      'openshift',
       'aws',
     ]);
     expect(query.aggs.providers.filters.filters.cato).toEqual({
       term: { 'rule.groups': 'qapaq_cato' },
+    });
+    expect(query.aggs.providers.filters.filters.openshift).toEqual({
+      term: { 'rule.groups': 'qapaq_openshift' },
     });
     expect(query.aggs.providers.filters.filters.activeDirectory).toEqual({
       terms: { 'rule.groups': ['qapaq_ad', 'qapaq_identity'] },
@@ -105,6 +114,7 @@ describe('overview: lectura', () => {
       lastEventAt: null,
       metrics: {},
     });
+    expect(providers.openshift).toMatchObject({ events24h: 0, lastEventAt: null });
     expect(providers.aws.events24h).toBe(0);
   });
 

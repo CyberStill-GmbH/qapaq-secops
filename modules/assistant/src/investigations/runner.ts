@@ -16,6 +16,22 @@
  */
 
 import type { AssistantModel, Citation, ModelResponse } from '../ports.js';
+import { abstainCaseDecision, validateCaseDecision } from '../case-decision.js';
+import {
+  createGovernedGateway,
+  governedPromptHash,
+  hasPromptInjection,
+} from '../model-governance.js';
+import {
+  deterministicCase,
+  GOVERNED_POLICY,
+  GOVERNED_PROMPT,
+  GOVERNED_PROMPT_VERSION,
+  governedCacheKey,
+  governedMetadata,
+  governedProjection,
+  protectedCase,
+} from './governed-case.js';
 import { Pseudonymizer } from '../pseudonymizer.js';
 import {
   ACTION_KINDS,
@@ -56,6 +72,7 @@ import {
 import { estimateMicroUsd, worstCaseMicroUsd, type RateCard } from './rate-card.js';
 import { buildRunReport } from './reports.js';
 import {
+  HARD_DAILY_CEILING_MICRO_USD,
   DEFAULT_ANALYST_SETTINGS,
   type AnalystSettings,
   type AnalystSettingsStore,
@@ -127,6 +144,7 @@ export interface InvestigationProgress {
 }
 
 export interface InvestigationRunnerOptions {
+  readonly governed?: boolean;
   readonly store: InvestigationStore;
   readonly evidence: EvidenceReader;
   readonly models: {
@@ -336,7 +354,7 @@ export class InvestigationRunner {
   ): Promise<void> {
     const { store, clock } = this.options;
     await this.enter(context, 'writing');
-    if (input.status !== 'cancelled' && context.settings) {
+    if (!this.options.governed && input.status !== 'cancelled' && context.settings) {
       const planned = planActions(context.job, input.result, context.bundle, context.settings, {
         status: input.status,
         inference: input.inference,
@@ -382,10 +400,13 @@ export class InvestigationRunner {
     if (pending.length === 0) return;
     await this.enter(context, 'acting', { detail: { actions: pending.length } });
     for (const action of pending) {
-      await this.guard(context);
+      const cancelled = await this.guard(context);
       let mark: Omit<ActionMark, 'at'> & { readonly detail?: Readonly<Record<string, string>> };
       try {
-        mark = await this.execute(action, job);
+        mark =
+          this.options.governed || cancelled
+            ? { state: 'skipped', errorCode: cancelled ? 'CANCELLED' : 'GOVERNED_SHADOW' }
+            : await this.execute(action, job);
       } catch {
         // El error del host puede traer datos del SOC: solo se registra el código.
         mark = { state: 'failed', errorCode: 'ACTION_FAILED' };
@@ -467,7 +488,11 @@ export class InvestigationRunner {
     const detail = {
       status: input.status,
       inference: input.inference,
-      ...(context.settings ? { mode: context.settings.mode } : {}),
+      ...(this.options.governed
+        ? { mode: 'shadow' }
+        : context.settings
+          ? { mode: context.settings.mode }
+          : {}),
     };
     const written = await this.options.store.finish(context.lease, {
       at,
@@ -496,18 +521,40 @@ export class InvestigationRunner {
       : undefined;
     context.settings = settings;
     const base = this.options.limits;
-    const limits: InvestigationRunnerLimits = settings
-      ? {
-          ...base,
-          dailyCeilingMicroUsd:
-            !settings.enabled || settings.budget.dailyCeilingMicroUsd === null
-              ? null
-              : base.dailyCeilingMicroUsd === null
-                ? settings.budget.dailyCeilingMicroUsd
-                : Math.min(base.dailyCeilingMicroUsd, settings.budget.dailyCeilingMicroUsd),
-          maxOutputTokens: Math.min(base.maxOutputTokens, settings.budget.maxOutputTokens),
-        }
-      : base;
+    const explicitBudgetOverride =
+      job.trigger === 'user' &&
+      job.source === 'manual' &&
+      job.initiatedBy !== null &&
+      job.idempotencyKey.startsWith('manual:budget-override:') &&
+      settings?.enabled === true &&
+      settings.budget.dailyCeilingMicroUsd !== null &&
+      base.dailyCeilingMicroUsd !== null;
+    const deploymentLimit =
+      base.dailyCeilingMicroUsd === null
+        ? null
+        : Math.min(base.dailyCeilingMicroUsd, HARD_DAILY_CEILING_MICRO_USD);
+    let dailyCeilingMicroUsd = deploymentLimit;
+    if (settings) {
+      const configured = settings.budget.dailyCeilingMicroUsd;
+      if (!settings.enabled || configured === null || deploymentLimit === null) {
+        dailyCeilingMicroUsd = null;
+      } else if (
+        deploymentLimit > 0 &&
+        (explicitBudgetOverride || settings.budget.overBudgetEnabled)
+      ) {
+        dailyCeilingMicroUsd = HARD_DAILY_CEILING_MICRO_USD;
+      } else {
+        dailyCeilingMicroUsd = Math.min(configured, deploymentLimit);
+      }
+    }
+    const limits: InvestigationRunnerLimits = {
+      ...base,
+      dailyCeilingMicroUsd,
+      maxOutputTokens: Math.min(
+        base.maxOutputTokens,
+        settings?.budget.maxOutputTokens ?? base.maxOutputTokens,
+      ),
+    };
     const triageBase = this.options.triage ?? TRIAGE_CONFIG;
     const triageConfig: TriageConfig = settings
       ? { ...triageBase, knownBenignMinFalsePositives: settings.closeBenign.minHistory }
@@ -521,12 +568,13 @@ export class InvestigationRunner {
     // Retoma tras una caída en `acting`: el resultado ya está decidido y guardado.
     if (job.plannedStatus !== null) {
       await this.act(context, await store.actions(job.tenantId, job.id), job);
-      return this.conclude(context, {
-        status: job.plannedStatus,
-        result: job.result,
-        inference: job.inference ?? 'none',
-        ...(job.lastErrorCode ? { errorCode: job.lastErrorCode } : {}),
-      });
+      if (!this.options.governed)
+        return this.conclude(context, {
+          status: job.plannedStatus,
+          result: job.result,
+          inference: job.inference ?? 'none',
+          ...(job.lastErrorCode ? { errorCode: job.lastErrorCode } : {}),
+        });
     }
 
     // ── 1. Evidencia ─────────────────────────────────────────────────────────────────────────
@@ -563,8 +611,20 @@ export class InvestigationRunner {
       return;
     }
     context.bundle = bundle;
-    const fingerprint = fingerprintOf(job.tenantId, job.alertIds, bundle.watermark, POLICY_VERSION);
+    const governed = this.options.governed === true;
+    const pseudonymizer = new Pseudonymizer(
+      governed || (this.options.pseudonymize ?? true),
+      governed,
+    );
+    const system = governed ? GOVERNED_PROMPT : ANALYST_SYSTEM_PROMPT;
+    let fingerprint = fingerprintOf(
+      job.tenantId,
+      job.alertIds,
+      bundle.watermark,
+      governed ? GOVERNED_POLICY : POLICY_VERSION,
+    );
     let evidence: InvestigationEvidenceSummary = {
+      ...(bundle.candidate ? { candidateId: bundle.candidate.id } : {}),
       alertCount: bundle.alerts.length,
       relatedAlertCount: bundle.relatedAlerts.length,
       eventCount: bundle.events.length,
@@ -572,11 +632,16 @@ export class InvestigationRunner {
       unhealthySourceCount: unhealthySources(bundle, triageConfig).length,
       complete: bundle.completeness.complete,
       truncated: bundle.completeness.truncated,
-      gaps: bundle.completeness.gaps.slice(0, 12).map((gap) => gap.slice(0, 200)),
+      gaps: bundle.completeness.gaps
+        .slice(0, 12)
+        .map((gap) => (governed ? pseudonymizer.mask(gap) : gap).slice(0, 200)),
       watermark: bundle.watermark.slice(0, 200),
       fingerprint,
       estimatedInputTokens: null,
       packTruncated: false,
+      ...(bundle.context?.ipReputation && bundle.context.ipReputation.length > 0
+        ? { ipReputation: bundle.context.ipReputation.slice(0, 5) }
+        : {}),
     };
     await this.note(context, 'fetching_evidence', 'completed', {
       alerts: evidence.alertCount,
@@ -598,7 +663,7 @@ export class InvestigationRunner {
       decision: decision.decision,
       tier: decision.tier ?? 'none',
       reasons: decision.reasons.join(','),
-      policyVersion: POLICY_VERSION,
+      policyVersion: governed ? GOVERNED_POLICY : POLICY_VERSION,
     });
     const caseFile = (extraReasons: readonly string[] = []): InvestigationResult =>
       buildDeterministicResult({
@@ -608,6 +673,31 @@ export class InvestigationRunner {
         decision,
         extraReasons,
       });
+    const instructions = settings?.instructions ?? '';
+    const charsPerToken = this.options.pack?.charsPerToken;
+    const overheadTokens =
+      estimateTokens(system, charsPerToken) +
+      (governed ? 100 : 0) +
+      estimateTokens(buildAnalystMessages('', instructions)[0]!.content as string, charsPerToken);
+    const makePack = (): EvidencePack =>
+      buildEvidencePack(bundle, {
+        governed,
+        pseudonymizer,
+        config: {
+          ...this.options.pack,
+          maxInputTokens: Math.max(0, limits.maxInputTokens - overheadTokens),
+        },
+      });
+    const governedPack = governed ? makePack() : undefined;
+    if (governedPack)
+      evidence = {
+        ...evidence,
+        manifest: governedPack.manifest,
+        originalPriority: job.priority,
+        originalSeverity: bundle.severity ?? 'unknown',
+        promptHash: governedPromptHash(system),
+      };
+    let modelVersion = 'rules';
     /** Expediente determinista como resultado final cuando la inferencia no ocurre o no sirve. */
     const fallback = (
       reason: string,
@@ -618,9 +708,18 @@ export class InvestigationRunner {
         readonly reasons?: readonly string[];
       } = {},
     ): Promise<void> => {
-      const result = caseFile([...(extra.reasons ?? []), reason]);
+      const reasons = [...decision.reasons, ...(extra.reasons ?? []), reason];
+      const result = governedPack
+        ? governedProjection(
+            abstainCaseDecision(governedMetadata(job, bundle, modelVersion), reason),
+            reasons,
+            governedPack,
+          )
+        : caseFile([...(extra.reasons ?? []), reason]);
       return this.finish(context, {
-        status: extra.status ?? deterministicStatus(decision.status, result),
+        status:
+          extra.status ??
+          (governed ? 'requires_review' : deterministicStatus(decision.status, result)),
         result,
         inference: extra.inference ?? 'none',
         evidence,
@@ -628,11 +727,44 @@ export class InvestigationRunner {
       });
     };
 
+    if (
+      governed &&
+      (bundle.promptInjection ||
+        hasPromptInjection(bundle) ||
+        hasPromptInjection(job.subject.title))
+    ) {
+      const primary =
+        bundle.alerts.find((alert) => alert.id === job.subject.id) ?? bundle.alerts[0];
+      if (primary && primary.revision !== undefined) {
+        await store.recordInjection({
+          tenantId: job.tenantId,
+          alertId: primary.id,
+          revision: primary.revision,
+          priority: primary.priority,
+          at: clock.now(),
+        });
+      }
+      await this.note(context, 'triage', 'failed', { code: 'PROMPT_INJECTION' });
+      return fallback('PROMPT_INJECTION', {
+        status: 'requires_review',
+        errorCode: 'PROMPT_INJECTION',
+      });
+    }
     if (decision.decision === 'deterministic' || decision.tier === undefined) {
       await this.note(context, 'model', 'skipped', { reason: decision.reasons[0] ?? 'POLICY' });
-      const result = caseFile();
+      const legacy = caseFile();
+      const result = governedPack
+        ? governedProjection(
+            deterministicCase(governedMetadata(job, bundle, 'rules'), governedPack, bundle, legacy),
+            legacy.deterministic.reasons,
+            governedPack,
+          )
+        : legacy;
       return this.finish(context, {
-        status: deterministicStatus(decision.status, result),
+        status:
+          governed && (!result.verified || protectedCase(job, bundle))
+            ? 'requires_review'
+            : deterministicStatus(decision.status, result),
         result,
         inference: 'none',
         evidence,
@@ -647,7 +779,6 @@ export class InvestigationRunner {
       await skip(reason);
       return fallback(reason);
     }
-    const instructions = settings?.instructions ?? '';
     let tier: InferenceTier = decision.tier;
     let binding = models[tier];
     const routing: string[] = [];
@@ -662,20 +793,11 @@ export class InvestigationRunner {
       return fallback('MODEL_UNAVAILABLE');
     }
 
-    const pseudonymizer = new Pseudonymizer(this.options.pseudonymize ?? true);
-    const charsPerToken = this.options.pack?.charsPerToken;
-    const overheadTokens =
-      estimateTokens(ANALYST_SYSTEM_PROMPT, charsPerToken) +
-      estimateTokens(buildAnalystMessages('', instructions)[0]!.content as string, charsPerToken);
-    const pack: EvidencePack = buildEvidencePack(bundle, {
-      pseudonymizer,
-      config: {
-        ...this.options.pack,
-        maxInputTokens: Math.max(0, limits.maxInputTokens - overheadTokens),
-      },
-    });
+    modelVersion = binding.id;
+    const pack: EvidencePack = governedPack ?? makePack();
+    if (governed) fingerprint = governedCacheKey(job, bundle, pack, binding.id, settings);
     const estimatedInputTokens = overheadTokens + pack.estimatedInputTokens;
-    evidence = { ...evidence, estimatedInputTokens, packTruncated: pack.truncated };
+    evidence = { ...evidence, fingerprint, estimatedInputTokens, packTruncated: pack.truncated };
     if (estimatedInputTokens > limits.maxInputTokens) {
       await skip('EVIDENCE_PACK_OVER_BUDGET');
       return fallback('EVIDENCE_PACK_OVER_BUDGET', { reasons: routing });
@@ -685,13 +807,35 @@ export class InvestigationRunner {
     if (prior) {
       const reusable =
         prior.result?.verified === true &&
-        (prior.status === 'completed' || prior.status === 'partial');
+        (!governed || prior.result.caseDecision?.verified === true) &&
+        (prior.status === 'completed' ||
+          prior.status === 'partial' ||
+          (governed && prior.status === 'requires_review'));
       await skip(reusable ? 'REUSED_PRIOR_RESULT' : 'PRIOR_INFERENCE_SETTLED');
       if (!reusable || !prior.result) return fallback('PRIOR_INFERENCE_SETTLED');
+      if (governed && prior.result.caseDecision) {
+        const cached = {
+          ...prior.result.caseDecision,
+          ...governedMetadata(job, bundle, binding.id),
+        };
+        return this.finish(context, {
+          status:
+            protectedCase(job, bundle) || cached.recommendation === 'escalar_humano'
+              ? 'requires_review'
+              : 'completed',
+          result: governedProjection(cached, [...decision.reasons, 'REUSED_PRIOR_RESULT'], pack),
+          inference: 'none',
+          evidence,
+        });
+      }
+      // Sampling the pack for the model is not missing evidence (EVIDENCE_SAMPLED_FOR_MODEL, 2026-11-15).
+      const partial = decision.partial || prior.status === 'partial';
       return this.finish(context, {
-        status: decision.partial ? 'partial' : 'completed',
+        status: partial ? 'partial' : 'completed',
         result: {
           ...prior.result,
+          verdict: partial ? 'inconclusive' : prior.result.verdict,
+          confidence: partial ? 'low' : prior.result.confidence,
           deterministic: { reasons: [...decision.reasons, 'REUSED_PRIOR_RESULT'] },
         },
         inference: 'none',
@@ -777,11 +921,19 @@ export class InvestigationRunner {
     }
 
     let response: ModelResponse;
+    const gateway = governed
+      ? createGovernedGateway({
+          model: binding.model,
+          system,
+          version: GOVERNED_PROMPT_VERSION,
+          pseudonymizer,
+        })
+      : undefined;
     try {
       const remaining = limits.deadlineMs - (clock.now().getTime() - context.startedMs);
-      response = await binding.model.complete(
+      response = await (gateway?.model ?? binding.model).complete(
         {
-          system: ANALYST_SYSTEM_PROMPT,
+          system,
           messages: buildAnalystMessages(pack.text, instructions),
           tools: [],
           maxTokens: maxOutputTokens,
@@ -836,6 +988,60 @@ export class InvestigationRunner {
     // Un resultado tardío conserva su uso, pero el trabajo cancelado sigue cancelado.
     if (await this.guard(context)) return this.cancel(context, tier);
     await this.enter(context, 'validating', { inference: tier });
+    if (governed) {
+      const metadata = governedMetadata(job, bundle, binding.id);
+      const reason = gateway?.leakDetected
+        ? 'PROMPT_LEAK'
+        : response.stopReason !== 'end_turn'
+          ? 'MODEL_INCOMPLETE'
+          : null;
+      let value: unknown;
+      const raw = textOf(response);
+      if (
+        !reason &&
+        raw.length <= 24_000 &&
+        response.content.every((block) => block.type === 'text')
+      ) {
+        try {
+          value = JSON.parse(raw);
+        } catch {
+          /* La validación descarta la salida completa. */
+        }
+      }
+      const validated = reason
+        ? abstainCaseDecision(metadata, reason)
+        : validateCaseDecision(value, pack.citableIds, metadata);
+      const resolved =
+        validated.verified &&
+        metadata.coverage !== 'complete' &&
+        validated.verdict !== 'indeterminado'
+          ? abstainCaseDecision(metadata, 'EVIDENCE_INCOMPLETE')
+          : validated;
+      await this.note(context, 'validating', resolved.verified ? 'completed' : 'failed', {
+        verified: resolved.verified,
+        ...(resolved.abstentionReason ? { code: resolved.abstentionReason } : {}),
+      });
+      return this.finish(context, {
+        status:
+          !resolved.verified ||
+          protectedCase(job, bundle) ||
+          resolved.recommendation === 'escalar_humano'
+            ? 'requires_review'
+            : 'completed',
+        result: governedProjection(
+          resolved,
+          [
+            ...decision.reasons,
+            ...routing,
+            ...(resolved.abstentionReason ? [resolved.abstentionReason] : []),
+          ],
+          pack,
+        ),
+        inference: tier,
+        evidence,
+        ...(resolved.abstentionReason ? { errorCode: resolved.abstentionReason } : {}),
+      });
+    }
     if (response.stopReason === 'refusal') {
       await this.note(context, 'validating', 'failed', { code: 'MODEL_REFUSED' });
       return fallback('MODEL_REFUSED', {

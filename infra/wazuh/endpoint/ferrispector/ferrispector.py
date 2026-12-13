@@ -1,0 +1,1139 @@
+#!/usr/bin/env python3
+"""Ferrispector Unix runner. Reads only configured roots and emits redacted JSONL."""
+import argparse
+import getpass
+import hashlib
+import json
+import os
+import platform
+import re
+import secrets
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+
+DEFAULT_RULES = {
+    "QAPAQ_CRED_PRIVATE_KEY_PEM", "QAPAQ_CRED_GITHUB_TOKEN", "QAPAQ_CRED_SLACK_TOKEN",
+    "QAPAQ_CRED_GOOGLE_API_KEY", "QAPAQ_CRED_AZURE_STORAGE_KEY", "QAPAQ_CRED_OPENAI_API_KEY",
+}
+POLICY_POLL_SECONDS = 5
+EXTENDED_RULE = "QAPAQ_PII_EIGHT_DIGITS"
+ALLOWED_RULES = DEFAULT_RULES | {
+    "QAPAQ_CRED_AWS_ACCESS_KEY_PAIR", "QAPAQ_SECRET_DATABASE_CONNECTION",
+    "QAPAQ_SECRET_CREDENTIAL_ASSIGNMENT", "QAPAQ_PII_PERU_DNI_CONTEXTUAL",
+    "QAPAQ_PII_PERU_RUC_CONTEXTUAL",
+}
+
+# Local storage limits (config.json keys, all optional). Values outside [min, max] are clamped.
+LIMITS = {
+    "events_max_bytes": (10 * 1024 * 1024, 1024 * 1024, 1024 * 1024 * 1024),
+    "events_max_files": (5, 1, 20),
+    "diagnostics_max_bytes": (2 * 1024 * 1024, 256 * 1024, 100 * 1024 * 1024),
+    "diagnostics_max_files": (3, 1, 10),
+    "quarantine_max_bytes": (1024 * 1024 * 1024, 16 * 1024 * 1024, 1024 ** 4),
+    "min_free_bytes": (512 * 1024 * 1024, 0, 1024 ** 4),
+    "scan_summary_interval_minutes": (60, 0, 1440),
+    "coverage_failed_files_threshold": (5, 1, 1000000),
+    "coverage_inaccessible_roots_threshold": (1, 1, 256),
+    "coverage_inaccessible_dirs_threshold": (1, 1, 1000000),
+}
+SKIP_REASONS = ("symlink", "reparse_point", "not_regular", "policy_not_ready", "vanished")
+STORAGE_REPEAT_SECONDS = 3600
+# In-process storage telemetry: never persisted, never contains paths.
+STORAGE = {"events_write_failures": 0, "rotation_failed": False, "quarantine_blocked": None,
+           "state_write_failed": False, "last_status": None, "last_code": None, "last_emitted": 0.0}
+
+
+def limit(config, name):
+    default, low, high = LIMITS[name]
+    value = config.get(name, default)
+    if not isinstance(value, int) or isinstance(value, bool):
+        return default
+    return max(low, min(high, value))
+
+
+def rotate_file(path, max_bytes, max_files):
+    """Rename-based rotation (path -> path.1 -> ... -> path.N). Wazuh's logcollector follows the
+    rename and keeps reading the configured path; copy-truncate would race with it. Only rotated
+    JSONL/diagnostic archives are ever deleted, never quarantine objects."""
+    try:
+        if os.stat(path).st_size < max_bytes:
+            return True
+    except FileNotFoundError:
+        return True
+    except OSError:
+        return False
+    try:
+        for index in range(20, max_files, -1):
+            try:
+                os.unlink(f"{path}.{index}")
+            except FileNotFoundError:
+                pass
+        for index in range(max_files - 1, 0, -1):
+            if os.path.exists(f"{path}.{index}"):
+                os.replace(f"{path}.{index}", f"{path}.{index + 1}")
+        os.replace(path, f"{path}.1")
+        return True
+    except OSError:
+        return False
+
+
+APPEND_LOCK = threading.Lock()
+
+
+def append_line(path, line, max_bytes, max_files):
+    # The heartbeat thread also emits events: rotation and append must not interleave.
+    with APPEND_LOCK:
+        rotated = rotate_file(path, max_bytes, max_files)
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+        try:
+            os.write(fd, (line + "\n").encode("utf-8"))
+        finally:
+            os.close(fd)
+        return rotated
+
+
+def diagnostic(config, code, error=None):
+    """Bounded local diagnostics for the help desk: codes and exception types only, no messages
+    (they can carry paths) and no secrets."""
+    record = {"at": utc_now(), "code": code}
+    if error is not None:
+        record["error_type"] = type(error).__name__
+        if isinstance(error, urllib.error.HTTPError):
+            record["http_status"] = error.code
+    path = config.get("diagnostics_path") or str(Path(config["events_path"]).parent / "diagnostics.log")
+    try:
+        append_line(path, json.dumps(record, separators=(",", ":")), limit(config, "diagnostics_max_bytes"),
+                    limit(config, "diagnostics_max_files"))
+    except OSError:
+        pass
+
+
+def directory_bytes(path):
+    total, count = 0, 0
+    try:
+        with os.scandir(path) as entries:
+            for entry in entries:
+                if entry.is_file(follow_symlinks=False):
+                    total += entry.stat(follow_symlinks=False).st_size
+                    count += 1
+    except OSError:
+        pass
+    return total, count
+
+
+def free_bytes(path):
+    try:
+        return shutil.disk_usage(path).free
+    except OSError:
+        return None
+
+
+def quarantine_capacity(config, incoming):
+    """None if the quarantine may take `incoming` more bytes, otherwise the blocking code. Existing
+    evidence is never deleted to make room: the action is refused and reported instead."""
+    used, _ = directory_bytes(Path(config["quarantine_path"]) / "objects")
+    if used + incoming > limit(config, "quarantine_max_bytes"):
+        return "QUARANTINE_LIMIT_REACHED"
+    free = free_bytes(Path(config["events_path"]).parent)
+    if free is not None and free - incoming < limit(config, "min_free_bytes"):
+        return "LOW_DISK_SPACE"
+    return None
+
+
+def storage_health(config):
+    used, items = directory_bytes(Path(config["quarantine_path"]) / "objects")
+    free = free_bytes(Path(config["events_path"]).parent)
+    code = None
+    if STORAGE["events_write_failures"]:
+        code = "EVENTS_WRITE_FAILED"
+    elif free is not None and free < limit(config, "min_free_bytes"):
+        code = "LOW_DISK_SPACE"
+    elif STORAGE["quarantine_blocked"] or used >= limit(config, "quarantine_max_bytes"):
+        code = STORAGE["quarantine_blocked"] or "QUARANTINE_LIMIT_REACHED"
+    elif STORAGE["state_write_failed"]:
+        code = "STATE_WRITE_FAILED"
+    elif STORAGE["rotation_failed"]:
+        code = "EVENTS_ROTATION_FAILED"
+    return {"storage_status": "degraded" if code else "ok", "storage_code": code,
+            "disk_free_bytes": -1 if free is None else free, "min_free_bytes": limit(config, "min_free_bytes"),
+            "quarantine_bytes": used, "quarantine_items": items,
+            "quarantine_max_bytes": limit(config, "quarantine_max_bytes"),
+            "events_write_failures": STORAGE["events_write_failures"]}
+
+
+def report_storage(config, now=None):
+    """Emit storage_health when the status changes, and hourly while degraded. Resets the
+    per-period failure flags after reporting them."""
+    now = time.monotonic() if now is None else now
+    health = storage_health(config)
+    changed = (health["storage_status"], health["storage_code"]) != (STORAGE["last_status"], STORAGE["last_code"])
+    repeat = health["storage_status"] == "degraded" and now - STORAGE["last_emitted"] >= STORAGE_REPEAT_SECONDS
+    if changed and STORAGE["last_status"] is None and health["storage_status"] == "ok":
+        changed = False  # Healthy at startup: nothing to report.
+    if changed or repeat:
+        emit(config, dict(health, event_type="storage_health", endpoint=platform.node()))
+        STORAGE["last_emitted"] = now
+    STORAGE.update({"last_status": health["storage_status"], "last_code": health["storage_code"],
+                    "events_write_failures": 0, "quarantine_blocked": None, "state_write_failed": False})
+    return health
+
+
+def new_scan(trigger, roots_configured, state):
+    return {"trigger": trigger, "started_at": utc_now(), "started": time.monotonic(),
+            "roots_configured": roots_configured, "roots_inaccessible": 0, "directories_inaccessible": 0,
+            "files_examined": 0, "files_failed": 0, "files_cache_hits": 0,
+            "skipped": {reason: 0 for reason in SKIP_REASONS},
+            "policy_revision": int(state.get("revision") or 0), "policy_sha256": state.get("policy_sha256") or ""}
+
+
+def record_outcome(scan, outcome):
+    if outcome == "examined":
+        scan["files_examined"] += 1
+    elif outcome == "failed":
+        scan["files_failed"] += 1
+    elif outcome == "cache_hit":
+        scan["files_cache_hits"] += 1
+    elif outcome in scan["skipped"]:
+        scan["skipped"][outcome] += 1
+
+
+def scan_summary_event(config, scan, storage):
+    """Aggregated per-cycle summary for the SIEM (rules 101123-101124). Counts only: no paths,
+    file names or content."""
+    failed_limit = limit(config, "coverage_failed_files_threshold")
+    reason = "none"
+    if scan["roots_inaccessible"] >= limit(config, "coverage_inaccessible_roots_threshold"):
+        reason = "roots_inaccessible"
+    elif scan["files_failed"] >= failed_limit:
+        reason = "read_failures"
+    elif scan["directories_inaccessible"] >= limit(config, "coverage_inaccessible_dirs_threshold"):
+        reason = "directories_inaccessible"
+    event = {"event_type": "scan_summary", "endpoint": platform.node(), "scan_trigger": scan["trigger"],
+             "scan_started_at": scan["started_at"], "scan_completed_at": utc_now(),
+             "scan_duration_ms": int((time.monotonic() - scan["started"]) * 1000),
+             "roots_configured": scan["roots_configured"], "roots_inaccessible": scan["roots_inaccessible"],
+             "directories_inaccessible": scan["directories_inaccessible"],
+             "files_examined": scan["files_examined"], "files_skipped": sum(scan["skipped"].values()),
+             "files_failed": scan["files_failed"], "files_cache_hits": scan["files_cache_hits"],
+             "policy_revision": scan["policy_revision"], "policy_sha256": scan["policy_sha256"],
+             "coverage_status": "complete" if reason == "none" else "degraded", "coverage_reason": reason,
+             "storage_status": storage["storage_status"], "storage_code": storage["storage_code"] or "none"}
+    for name, value in scan["skipped"].items():
+        event["skipped_" + name] = value
+    return event
+
+
+def api_scan_summary(event):
+    """The same cycle in the control-plane contract (POST /api/dlp/agent/ack, scanSummary)."""
+    return {"trigger": event["scan_trigger"], "startedAt": event["scan_started_at"],
+            "completedAt": event["scan_completed_at"], "durationMs": event["scan_duration_ms"],
+            "rootsConfigured": event["roots_configured"], "rootsInaccessible": event["roots_inaccessible"],
+            "directoriesInaccessible": event["directories_inaccessible"],
+            "filesExamined": event["files_examined"], "filesSkipped": event["files_skipped"],
+            "filesFailed": event["files_failed"], "cacheHits": event["files_cache_hits"],
+            "skippedByReason": {"symlink": event["skipped_symlink"], "reparsePoint": event["skipped_reparse_point"],
+                                "notRegular": event["skipped_not_regular"],
+                                "policyNotReady": event["skipped_policy_not_ready"],
+                                "vanished": event["skipped_vanished"]},
+            "policyRevision": event["policy_revision"], "storageStatus": event["storage_status"],
+            "storageCode": None if event["storage_code"] == "none" else event["storage_code"]}
+
+
+def finish_scan(config, state, scan, last):
+    """Close a cycle: report storage, keep the control-plane summary and emit the JSONL summary
+    on startup, policy change, resync, status change or every scan_summary_interval_minutes."""
+    storage = report_storage(config)
+    event = scan_summary_event(config, scan, storage)
+    state["last_scan_summary"] = api_scan_summary(event)
+    now = time.monotonic()
+    interval = limit(config, "scan_summary_interval_minutes") * 60
+    status = (event["coverage_status"], event["storage_status"])
+    if (scan["trigger"] != "periodic" or status != last.get("status") or "emitted" not in last
+            or now - last["emitted"] >= interval):
+        emit(config, event)
+        last.update({"emitted": now, "status": status})
+    return event
+
+
+def utc_now():
+    return datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
+def sha256_path(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def atomic_json(path, value):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    fd, temp = tempfile.mkstemp(prefix=".ferrispector-", dir=str(path.parent))
+    try:
+        os.fchmod(fd, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            json.dump(value, stream, separators=(",", ":"), ensure_ascii=True)
+            stream.write("\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temp, path)
+        os.chmod(path, 0o600)
+    finally:
+        try:
+            os.unlink(temp)
+        except FileNotFoundError:
+            pass
+
+
+def load_json(path):
+    with open(path, "r", encoding="utf-8") as stream:
+        return json.load(stream)
+
+
+_AGENT_IDENTITY = None
+
+
+def agent_identity():
+    """Version and platform of the installed package (manifest.json next to this script).
+
+    Declared to the console on every request so it can show which release each endpoint runs.
+    Best effort: a missing or odd manifest never stops DLP; it only omits the headers.
+    """
+    global _AGENT_IDENTITY
+    if _AGENT_IDENTITY is None:
+        identity = {}
+        try:
+            manifest = load_json(Path(__file__).resolve().with_name("manifest.json"))
+            version = str(manifest.get("productVersion", ""))
+            platform = str(manifest.get("platform", ""))
+            if re.fullmatch(r"\d{1,4}\.\d{1,4}\.\d{1,4}(-[0-9A-Za-z.-]{1,32})?", version):
+                identity["X-RabbitDLP-Agent-Version"] = version
+                if re.fullmatch(r"(windows|macos|linux)-(x64|arm64)", platform):
+                    identity["X-RabbitDLP-Platform"] = platform
+        except (OSError, ValueError, AttributeError):
+            pass
+        _AGENT_IDENTITY = identity
+    return _AGENT_IDENTITY
+
+
+def request_json(url, method="GET", token=None, body=None, known_revision=None):
+    data = None if body is None else json.dumps(body, separators=(",", ":")).encode("utf-8")
+    # The console load balancer rejects requests without a product User-Agent (seen on Windows as
+    # 403 DLP_CREDENTIAL_REJECTED); the urllib default looks like an anonymous script.
+    headers = {"Accept": "application/json",
+               "User-Agent": "RabbitDLP-Agent/1.2 (%s; agent)" % ("macOS" if sys.platform == "darwin" else "Linux")}
+    if known_revision is not None:
+        headers["X-RabbitDLP-Policy-Revision"] = str(known_revision)
+    if data is not None:
+        headers["Content-Type"] = "application/json"
+    if token:
+        headers["Authorization"] = "Bearer " + token
+        headers.update(agent_identity())
+    request = urllib.request.Request(url, data=data, headers=headers, method=method)
+    with urllib.request.urlopen(request, timeout=20) as response:
+        raw = response.read(1024 * 1024)
+    return json.loads(raw.decode("utf-8"))
+
+
+def read_fingerprints(path):
+    result = set()
+    with open(path, "r", encoding="utf-8") as stream:
+        for line in stream:
+            value = line.strip().lower()
+            if not value or value.startswith("#"):
+                continue
+            if not re.fullmatch(r"[a-f0-9]{64}", value) or len(result) >= 100000:
+                raise ValueError("fingerprint catalog invalid")
+            result.add(value)
+    return result
+
+
+def emit(config, event):
+    event.update({"integration": "qapaq_ferrispector", "observed_at": utc_now()})
+    path = Path(config["events_path"])
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        STORAGE["rotation_failed"] = not append_line(
+            str(path), json.dumps(event, separators=(",", ":"), ensure_ascii=True),
+            limit(config, "events_max_bytes"), limit(config, "events_max_files"))
+    except OSError:
+        # A full disk must not crash the service: count it and report it in the next summary/ack.
+        STORAGE["events_write_failures"] += 1
+
+
+def policy_hash(config, enabled, fingerprints, version):
+    rules_sha = hashlib.sha256(Path(config["rules_path"]).read_bytes()).hexdigest()
+    canonical = "\n".join([rules_sha, version, *sorted(enabled), *sorted(fingerprints)])
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def quarantine_exact_file(config, path, expected_hash, info):
+    root = Path(config["quarantine_path"])
+    objects = root / "objects"
+    records = root / "records"
+    objects.mkdir(parents=True, exist_ok=True, mode=0o700)
+    records.mkdir(parents=True, exist_ok=True, mode=0o700)
+    os.chmod(root, 0o700)
+    os.chmod(objects, 0o700)
+    os.chmod(records, 0o700)
+    item_id = uuid.uuid4().hex
+    object_path = objects / (item_id + ".bin")
+    record_path = records / (item_id + ".json")
+    temporary = objects / ("." + item_id + ".tmp")
+    source = path.resolve(strict=True)
+    blocked = quarantine_capacity(config, info.st_size)
+    if blocked:
+        STORAGE["quarantine_blocked"] = blocked
+        return {"status": "failed", "id": None, "code": "QUARANTINE_SPACE_LIMIT"}
+    try:
+        if sha256_path(source) != expected_hash:
+            return {"status": "failed", "id": None, "code": "FILE_CHANGED"}
+        digest = hashlib.sha256()
+        with open(source, "rb") as original, os.fdopen(os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as copy:
+            for chunk in iter(lambda: original.read(1024 * 1024), b""):
+                copy.write(chunk)
+                digest.update(chunk)
+            copy.flush()
+            os.fsync(copy.fileno())
+        if digest.hexdigest() != expected_hash:
+            temporary.unlink(missing_ok=True)
+            return {"status": "failed", "id": None, "code": "QUARANTINE_VERIFY_FAILED"}
+        os.replace(temporary, object_path)
+        manifest = {
+            "id": item_id,
+            "sha256": expected_hash,
+            "original_path": str(source),
+            "original_mode": stat.S_IMODE(info.st_mode),
+            "original_uid": info.st_uid,
+            "original_gid": info.st_gid,
+            "file_size_bytes": info.st_size,
+            "created_at": utc_now(),
+            "state": "pending-delete",
+        }
+        atomic_json(record_path, manifest)
+        current = source.stat(follow_symlinks=False)
+        if (sha256_path(source) != expected_hash or current.st_ino != info.st_ino or
+                current.st_dev != info.st_dev or current.st_size != info.st_size or current.st_mtime_ns != info.st_mtime_ns):
+            object_path.unlink(missing_ok=True)
+            record_path.unlink(missing_ok=True)
+            return {"status": "failed", "id": None, "code": "FILE_CHANGED"}
+        source.unlink()
+        manifest["state"] = "quarantined"
+        try:
+            atomic_json(record_path, manifest)
+        except OSError:
+            pass  # The pending-delete manifest is already sufficient for recovery.
+        return {"status": "quarantined", "id": item_id, "code": "QUARANTINED"}
+    except OSError:
+        temporary.unlink(missing_ok=True)
+        if not record_path.exists():
+            object_path.unlink(missing_ok=True)
+        return {"status": "failed", "id": None, "code": "QUARANTINE_IO_FAILED"}
+
+
+def restore_quarantine(config, item_id):
+    if not re.fullmatch(r"[a-f0-9]{32}", item_id):
+        raise ValueError("quarantine ID invalid")
+    root = Path(config["quarantine_path"])
+    object_path = root / "objects" / (item_id + ".bin")
+    record_path = root / "records" / (item_id + ".json")
+    record = load_json(record_path)
+    if (record.get("id") != item_id or record.get("state") not in {"pending-delete", "quarantined"}
+            or not re.fullmatch(r"[a-f0-9]{64}", str(record.get("sha256", ""))) or not object_path.is_file()):
+        raise ValueError("quarantine record invalid")
+    if sha256_path(object_path) != record["sha256"]:
+        raise ValueError("quarantined file hash mismatch")
+    destination = Path(record["original_path"])
+    parent = destination.parent
+    if not destination.is_absolute() or not parent.is_dir() or parent.is_symlink() or destination.exists() or destination.is_symlink():
+        raise FileExistsError("original destination is missing or already occupied")
+    # Reject any symlink component so a changed mount/path can't redirect the restore.
+    current = parent
+    while current != current.parent:
+        if current.is_symlink():
+            raise ValueError("original destination now traverses a symbolic link")
+        current = current.parent
+    temporary = parent / (".rabbitdlp-restore-" + item_id + ".tmp")
+    try:
+        with open(object_path, "rb") as source, os.fdopen(os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as output:
+            shutil.copyfileobj(source, output, 1024 * 1024)
+            output.flush()
+            os.fsync(output.fileno())
+        if sha256_path(temporary) != record["sha256"]:
+            raise ValueError("restored copy hash mismatch")
+        os.chmod(temporary, int(record["original_mode"]) & 0o777)
+        os.chown(temporary, int(record["original_uid"]), int(record["original_gid"]))
+        os.link(temporary, destination, follow_symlinks=False)
+        temporary.unlink()
+        object_path.unlink()
+        record_path.unlink()
+        return str(destination)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+# --- Permiso temporal (bypass) -------------------------------------------------------------
+# El administrador suspende la cuarentena de este equipo durante un tiempo acotado (el control USB
+# no aplica fuera de Windows). El plazo se mide con time.monotonic() a partir de
+# `remainingSeconds`, así un reloj del sistema desajustado no lo alarga, y vence aunque no haya
+# red. Vive solo en memoria: nunca se guarda en state.json, y tras un reinicio el agente arranca
+# con la cuarentena activa hasta que la consola vuelva a entregar el permiso.
+BYPASS_ID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+BYPASS = {"id": None, "controls": frozenset(), "deadline": 0.0, "granted_seconds": 0}
+
+
+def bypass_active(control, now=None):
+    now = time.monotonic() if now is None else now
+    return bool(BYPASS["id"]) and now < BYPASS["deadline"] and control in BYPASS["controls"]
+
+
+def _bypass_event(config, event_type, end_reason=None):
+    event = {"event_type": event_type, "endpoint": platform.node(), "bypass_id": BYPASS["id"],
+             "bypass_controls": ",".join(sorted(BYPASS["controls"]))}
+    if event_type == "bypass_started":
+        event["bypass_duration_seconds"] = BYPASS["granted_seconds"]
+    if end_reason:
+        event["bypass_end_reason"] = end_reason
+    emit(config, event)
+
+
+def end_bypass(config, state, reason):
+    if not BYPASS["id"]:
+        return
+    _bypass_event(config, "bypass_ended", reason)
+    if "quarantine" in BYPASS["controls"]:
+        # Fail closed: lo que quedó durante el permiso se vuelve a revisar y, si coincide con una
+        # huella, se pone en cuarentena.
+        state["files"] = {}
+    BYPASS.update({"id": None, "controls": frozenset(), "deadline": 0.0, "granted_seconds": 0})
+
+
+def expire_bypass(config, state, now=None):
+    now = time.monotonic() if now is None else now
+    if BYPASS["id"] and now >= BYPASS["deadline"]:
+        end_bypass(config, state, "expired")
+
+
+def update_bypass(config, state, granted, now=None):
+    now = time.monotonic() if now is None else now
+    expire_bypass(config, state, now)
+    if granted is None:
+        end_bypass(config, state, "revoked")
+        return
+    controls = granted.get("controls") if isinstance(granted, dict) else None
+    remaining = granted.get("remainingSeconds") if isinstance(granted, dict) else None
+    bypass_id = granted.get("id") if isinstance(granted, dict) else None
+    if (not isinstance(bypass_id, str) or not BYPASS_ID.fullmatch(bypass_id)
+            or isinstance(remaining, bool) or not isinstance(remaining, int) or not 1 <= remaining <= 28800
+            or not isinstance(controls, list) or not 1 <= len(controls) <= 2
+            or any(item not in ("usb", "quarantine") for item in controls)):
+        # Un permiso con formato desconocido nunca relaja controles.
+        end_bypass(config, state, "revoked")
+        diagnostic(config, "DLP_BYPASS_INVALID")
+        return
+    deadline = now + remaining
+    if BYPASS["id"] == bypass_id:
+        BYPASS["deadline"] = min(BYPASS["deadline"], deadline)  # nunca se alarga
+        return
+    end_bypass(config, state, "replaced")
+    BYPASS.update({"id": bypass_id, "controls": frozenset(controls), "deadline": deadline,
+                   "granted_seconds": remaining})
+    _bypass_event(config, "bypass_started")
+
+
+# Autoactualización (como un antivirus): la política ofrece en "update" un paquete más nuevo para esta
+# plataforma. El agente lo descarga con su credencial a la carpeta de datos, verifica el SHA-256 y el
+# manifiesto, y lanza "install-unix-endpoint.sh upgrade" del paquete nuevo fuera del servicio (el
+# instalador detiene el servicio, valida el contrato del paquete, copia y lo vuelve a arrancar). Si el
+# instalador falla, se vuelve a arrancar el servicio con la versión anterior. Reintento a las 6 horas.
+UPDATE = {"retry_at": 0.0}
+UPDATE_RETRY_SECONDS = 6 * 3600
+UPDATE_MAX_BYTES = 512 * 1024 * 1024
+UPDATE_PATH = "/api/dlp/agent/package"
+SEMVER = re.compile(r"(\d{1,4})\.(\d{1,4})\.(\d{1,4})(?:-([0-9A-Za-z.-]{1,32}))?")
+
+
+def compare_versions(left, right):
+    """>0 si left es más nueva; None si alguna no es SemVer. Una versión con sufijo (-rc) es anterior."""
+    a = SEMVER.fullmatch(left or "")
+    b = SEMVER.fullmatch(right or "")
+    if not a or not b:
+        return None
+    for index in (1, 2, 3):
+        difference = int(a.group(index)) - int(b.group(index))
+        if difference:
+            return 1 if difference > 0 else -1
+    if a.group(4) == b.group(4):
+        return 0
+    if a.group(4) is None:
+        return 1
+    if b.group(4) is None:
+        return -1
+    return -1 if a.group(4) < b.group(4) else 1
+
+
+def update_offer_valid(offer):
+    identity = agent_identity()
+    current = identity.get("X-RabbitDLP-Agent-Version")
+    agent_platform = identity.get("X-RabbitDLP-Platform")
+    if not isinstance(offer, dict) or not current or not agent_platform:
+        return False
+    newer = compare_versions(str(offer.get("productVersion", "")), current)
+    return (isinstance(offer.get("packageSha256"), str) and re.fullmatch(r"[0-9a-fA-F]{64}", offer["packageSha256"]) is not None
+            and offer.get("platform") == agent_platform and offer.get("downloadPath") == UPDATE_PATH
+            and newer is not None and newer > 0)
+
+
+def download_package(url, token, target, expected_sha256):
+    headers = {"Authorization": "Bearer " + token, "Accept": "application/zip",
+               "User-Agent": "RabbitDLP-Agent/1.2 (%s; update)" % ("macOS" if sys.platform == "darwin" else "Linux")}
+    headers.update(agent_identity())
+    request = urllib.request.Request(url, headers=headers, method="GET")
+    digest = hashlib.sha256()
+    size = 0
+    with urllib.request.urlopen(request, timeout=60) as response, open(target, "wb") as stream:
+        while True:
+            chunk = response.read(1024 * 1024)
+            if not chunk:
+                break
+            size += len(chunk)
+            if size > UPDATE_MAX_BYTES:
+                raise ValueError("UPDATE_TOO_LARGE")
+            digest.update(chunk)
+            stream.write(chunk)
+    if digest.hexdigest() != expected_sha256.lower():
+        raise ValueError("UPDATE_SHA256_MISMATCH")
+
+
+def extract_package(archive_path, destination):
+    """Extrae sin salir de la carpeta (sin rutas absolutas, '..' ni enlaces) y conserva los permisos."""
+    import zipfile
+    destination = Path(destination)
+    total = 0
+    with zipfile.ZipFile(archive_path) as archive:
+        for info in archive.infolist():
+            name = info.filename
+            parts = Path(name).parts
+            mode = (info.external_attr >> 16) & 0o170000
+            if (name.startswith("/") or "\\" in name or ".." in parts or not parts
+                    or mode not in (0, stat.S_IFREG, stat.S_IFDIR)):
+                raise ValueError("UPDATE_ARCHIVE_INVALID")
+            total += info.file_size
+            if total > UPDATE_MAX_BYTES:
+                raise ValueError("UPDATE_TOO_LARGE")
+            target = destination.joinpath(*parts)
+            if info.is_dir():
+                target.mkdir(parents=True, exist_ok=True)
+                continue
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with archive.open(info) as source, open(target, "wb") as stream:
+                shutil.copyfileobj(source, stream)
+            os.chmod(target, 0o755 if (info.external_attr >> 16) & 0o111 else 0o644)
+
+
+def upgrade_command(script, log_path):
+    """Instalador del paquete nuevo fuera del servicio; si falla, vuelve a arrancar el servicio anterior."""
+    if sys.platform == "darwin":
+        restart = "launchctl bootstrap system /Library/LaunchDaemons/io.qapaq.ferrispector.plist"
+        prefix = []
+    else:
+        restart = "systemctl start qapaq-ferrispector.service"
+        # El servicio corre aislado (ProtectSystem=strict): systemd-run lo ejecuta como unidad aparte.
+        prefix = ["systemd-run", "--quiet", "--collect", "--unit", "rabbitdlp-upgrade-%d" % int(time.time())]
+    return prefix + ["/bin/sh", "-c", '/bin/sh "$1" upgrade >"$2" 2>&1 || ' + restart, "rabbitdlp-upgrade",
+                     str(script), str(log_path)]
+
+
+def maybe_update(config, state, offer, now=None):
+    """True si lanzó la actualización. Nunca lanza una excepción: el DLP sigue con la versión actual."""
+    now = time.monotonic() if now is None else now
+    if not update_offer_valid(offer) or now < UPDATE["retry_at"]:
+        return False
+    version = offer["productVersion"]
+    sha = offer["packageSha256"].lower()
+    current = agent_identity().get("X-RabbitDLP-Agent-Version")
+    base = {"event_type": "update_started", "endpoint": platform.node(), "from_version": current,
+            "to_version": version, "agent_platform": offer["platform"]}
+    emit(config, dict(base))
+    work = Path(config["state_path"]).parent / "updates" / sha[:16]
+    UPDATE["retry_at"] = now + UPDATE_RETRY_SECONDS
+    try:
+        shutil.rmtree(work, ignore_errors=True)
+        work.mkdir(parents=True, mode=0o700)
+        archive = work / "package.zip"
+        try:
+            download_package(config["control_plane_url"].rstrip("/") + UPDATE_PATH, config["agent_credential"], archive, sha)
+        except ValueError:
+            raise
+        except Exception:
+            raise ValueError("UPDATE_DOWNLOAD_FAILED")
+        package = work / "package"
+        extract_package(archive, package)
+        manifest = load_json(package / "manifest.json")
+        if manifest.get("productVersion") != version or manifest.get("platform") != offer["platform"]:
+            raise ValueError("UPDATE_MANIFEST_MISMATCH")
+        script = package / "install-unix-endpoint.sh"
+        if not script.is_file() or not (package / "ferrispector.py").is_file():
+            raise ValueError("UPDATE_FILE_MISSING")
+        state["update_pending"] = {"from": current, "to": version}
+        atomic_json(config["state_path"], state)
+        command = upgrade_command(script, work / "upgrade.log")
+        if command[0] == "systemd-run":
+            subprocess.run(command, check=True, timeout=60, stdin=subprocess.DEVNULL,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        else:
+            subprocess.Popen(command, start_new_session=True, stdin=subprocess.DEVNULL,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return True
+    except Exception as error:
+        code = str(error) if re.fullmatch(r"UPDATE_[A-Z0-9_]{1,40}", str(error)) else "UPDATE_FAILED"
+        diagnostic(config, code, error)
+        state.pop("update_pending", None)
+        shutil.rmtree(work, ignore_errors=True)
+        emit(config, dict(base, event_type="update_failed", error_code=code))
+        return False
+
+
+def report_update(config, state):
+    """Al arrancar: la versión instalada confirma (o no) la actualización pendiente y limpia la descarga."""
+    pending = state.pop("update_pending", None)
+    shutil.rmtree(Path(config["state_path"]).parent / "updates", ignore_errors=True)
+    if not isinstance(pending, dict):
+        return
+    current = agent_identity().get("X-RabbitDLP-Agent-Version")
+    base = {"endpoint": platform.node(), "from_version": pending.get("from"), "to_version": pending.get("to"),
+            "agent_platform": agent_identity().get("X-RabbitDLP-Platform")}
+    if current == pending.get("to"):
+        emit(config, dict(base, event_type="update_applied"))
+    else:
+        emit(config, dict(base, event_type="update_failed", error_code="UPDATE_INSTALL_FAILED"))
+
+
+def sync_policy(config, state, known_revision=None):
+    # Antes de cualquier llamada de red: sin conexión el permiso vence igual.
+    expire_bypass(config, state)
+    url = config.get("control_plane_url")
+    token = config.get("agent_credential")
+    if not url or not token:
+        return state
+    try:
+        policy = request_json(url.rstrip("/") + "/api/dlp/agent/policy", token=token, known_revision=known_revision)
+        if known_revision is not None and policy.get("unchanged") is True and policy.get("revision") == known_revision:
+            return state
+        if isinstance(policy.get("policy"), dict):
+            policy = policy["policy"]
+        revision = policy.get("revision")
+        version = policy.get("policyVersion")
+        enabled = policy.get("enabledRuleIds")
+        fingerprints = policy.get("fingerprintsSha256")
+        quarantine = policy.get("quarantineExactFingerprints")
+        usb_control = policy.get("usbControl")
+        if (not isinstance(revision, int) or revision < 0 or not isinstance(version, str) or len(version) > 64
+                or not isinstance(enabled, list) or not isinstance(fingerprints, list)
+                or not isinstance(quarantine, bool) or not isinstance(usb_control, dict)
+                or not isinstance(usb_control.get("enabled"), bool)
+                or not isinstance(usb_control.get("allowedGroups"), list)
+                or len(enabled) > len(ALLOWED_RULES) or any(rule not in ALLOWED_RULES for rule in enabled)
+                or len(fingerprints) > 100000 or any(not isinstance(item, str) or not re.fullmatch(r"[a-fA-F0-9]{64}", item) for item in fingerprints)):
+            raise ValueError("policy invalid")
+        extended = policy.get("extendedEnabledRuleIds", [])
+        if not isinstance(extended, list) or any(rule != EXTENDED_RULE for rule in extended):
+            raise ValueError("unsupported extended rule")
+        enabled = sorted(set(enabled + extended))
+        fingerprints = sorted(set(item.lower() for item in fingerprints))
+        changed = (revision != state.get("revision") or version != state.get("policy_version")
+                   or enabled != state.get("enabled_rule_ids"))
+        fingerprint_file = Path(config["fingerprints_path"])
+        temp_path = str(fingerprint_file) + ".catalog"
+        with open(temp_path, "w", encoding="ascii") as stream:
+            stream.write("\n".join(fingerprints) + ("\n" if fingerprints else ""))
+        os.chmod(temp_path, 0o600)
+        os.replace(temp_path, fingerprint_file)
+        state.update({"revision": revision, "policy_version": version, "enabled_rule_ids": enabled,
+                      "quarantine_exact_fingerprints": quarantine,
+                      "policy_sha256": policy_hash(config, enabled, fingerprints, version)})
+        # Rescan before acknowledging: if the ack fails, the next sync sees the same revision as
+        # "unchanged", so clearing afterwards would leave files unscanned with the new policy.
+        if changed:
+            state["files"] = {}
+        # Permiso temporal de este equipo (una API anterior no envía el campo: sin permiso).
+        update_bypass(config, state, policy.get("bypass"))
+        state["remote_policy_ready"] = True
+        request_json(url.rstrip("/") + "/api/dlp/agent/ack", method="POST", token=token,
+                     body=ack_body(state, revision, version))
+        # Después del acuse: una API anterior no envía "update".
+        if policy.get("update"):
+            maybe_update(config, state, policy.get("update"))
+        return state
+    except urllib.error.HTTPError as error:
+        # Revoked/unknown credentials are expected after an operator revokes an endpoint;
+        # RESOURCE_UNAVAILABLE is intentionally returned as 404 to avoid an existence oracle.
+        diagnostic(config, "DLP_POLICY_UNAVAILABLE", error)
+        if error.code != 404:
+            emit(config, {"event_type": "policy_sync_error", "error_code": "DLP_POLICY_UNAVAILABLE"})
+        error.close()
+        return state
+    except Exception as error:
+        diagnostic(config, "DLP_POLICY_UNAVAILABLE", error)
+        emit(config, {"event_type": "policy_sync_error", "error_code": "DLP_POLICY_UNAVAILABLE"})
+        return state
+
+
+def heartbeat_loop(config, stop):
+    """Keep server-side liveness fresh independently of slow file scans."""
+    url = config.get("control_plane_url")
+    token = config.get("agent_credential")
+    if not url or not token:
+        return
+    next_at = time.monotonic()
+    while not stop.is_set():
+        try:
+            request_json(url.rstrip("/") + "/api/dlp/agent/heartbeat", method="POST",
+                         token=token, body={})
+        except urllib.error.HTTPError as error:
+            if error.code != 404:
+                emit(config, {"event_type": "heartbeat_error", "error_code": "DLP_HEARTBEAT_UNAVAILABLE"})
+            error.close()
+        except Exception:
+            emit(config, {"event_type": "heartbeat_error", "error_code": "DLP_HEARTBEAT_UNAVAILABLE"})
+        next_at += 30
+        if stop.wait(max(0, next_at - time.monotonic())):
+            break
+
+
+def ack_body(state, revision, version):
+    body = {"revision": revision, "policyVersion": version,
+            "usbControl": {"status": "not-applicable", "code": "NOT_WINDOWS"}}
+    # Optional and backward compatible: older APIs ignore it, invalid summaries never block the ack.
+    if EXTENDED_RULE in state.get("enabled_rule_ids", []):
+        body["extendedAppliedRuleIds"] = [EXTENDED_RULE]
+    if isinstance(state.get("last_scan_summary"), dict):
+        body["scanSummary"] = state["last_scan_summary"]
+    if BYPASS["id"] and time.monotonic() < BYPASS["deadline"]:
+        body["bypass"] = {"id": BYPASS["id"], "status": "active"}
+    return body
+
+
+def process_file(config, path, state):
+    """Scan one file. Returns its outcome for the cycle summary: examined, failed, cache_hit or
+    a skip reason from SKIP_REASONS."""
+    outcome = "examined"
+    try:
+        info = path.stat(follow_symlinks=False)
+        if path.is_symlink():
+            return "symlink"
+        if not stat.S_ISREG(info.st_mode):
+            return "not_regular"
+        signature = f"{info.st_dev}:{info.st_ino}:{info.st_size}:{info.st_mtime_ns}"
+        key = str(path)
+        if state.setdefault("files", {}).get(key) == signature:
+            return "cache_hit"
+        if config.get("control_plane_url") and not state.get("remote_policy_ready"):
+            return "policy_not_ready"
+        digest = hashlib.sha256()
+        with open(path, "rb") as stream:
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(chunk)
+        file_hash = digest.hexdigest()
+        extension = path.suffix.lower()[:24]
+        fingerprint_match = file_hash in read_fingerprints(config["fingerprints_path"])
+        fingerprint_event = None
+        if fingerprint_match:
+            fingerprint_event = {"event_type": "match", "endpoint": platform.node(),
+                                 "yara_rule_id": "QAPAQ_DLP_EXACT_FILE_FINGERPRINT", "file_sha256": file_hash,
+                                 "file_extension": extension, "file_size_bytes": info.st_size,
+                                 "policy_sha256": state["policy_sha256"]}
+        # yr 1.x: --compiled-rules is a flag and RULES_PATH is variadic, so every option must come
+        # before the two positionals; the old order made each scan fail with "unexpected argument".
+        result = subprocess.run([config["yara_path"], "scan", "--compiled-rules",
+                                 "--output-format=ndjson", "-m", "-g", config["rules_path"], str(path)],
+                                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                stderr=subprocess.DEVNULL, text=True, check=False)
+        if result.returncode:
+            outcome = "failed"
+            emit(config, {"event_type": "scan_error", "file_sha256": file_hash,
+                          "file_extension": extension, "error_code": "YARA_X_SCAN_FAILED"})
+        else:
+            for line in result.stdout.splitlines():
+                try:
+                    matched = json.loads(line)
+                    ids = {item.get("identifier") for item in matched.get("rules", []) if isinstance(item, dict)}
+                    for rule_id in sorted(ids & set(state["enabled_rule_ids"])):
+                        emit(config, {"event_type": "match", "endpoint": platform.node(),
+                                      "yara_rule_id": rule_id, "file_sha256": file_hash,
+                                      "file_extension": extension, "file_size_bytes": info.st_size,
+                                      "policy_sha256": state["policy_sha256"]})
+                except (ValueError, TypeError, AttributeError):
+                    outcome = "failed"
+                    emit(config, {"event_type": "scan_error", "file_sha256": file_hash,
+                                  "file_extension": extension, "error_code": "YARA_X_OUTPUT_INVALID"})
+        if fingerprint_event:
+            if state.get("quarantine_exact_fingerprints") and bypass_active("quarantine"):
+                # Permiso temporal: se detecta y se informa, pero el archivo no se mueve.
+                fingerprint_event.update({"quarantine_status": "bypassed", "bypass_id": BYPASS["id"]})
+            elif state.get("quarantine_exact_fingerprints"):
+                result = quarantine_exact_file(config, path, file_hash, info)
+                fingerprint_event.update({"quarantine_status": result["status"], "action_code": result["code"]})
+                if result["id"]:
+                    fingerprint_event["quarantine_id"] = result["id"]
+            else:
+                fingerprint_event["quarantine_status"] = "disabled"
+            emit(config, fingerprint_event)
+        state["files"][key] = signature
+        return outcome
+    except FileNotFoundError:
+        return "vanished"  # Deleted or renamed between listing and reading: not a coverage gap.
+    except (OSError, ValueError, subprocess.SubprocessError):
+        emit(config, {"event_type": "scan_error", "error_code": "FILE_SCAN_FAILED"})
+        return "failed"
+
+
+def walk(config, state, tick=lambda: None, scan=None):
+    scan = scan if scan is not None else new_scan("periodic", len(config["watch_roots"]), state)
+
+    def unreadable(_error):
+        scan["directories_inaccessible"] += 1
+
+    for root in config["watch_roots"]:
+        if Path(root).is_symlink() or not os.path.isdir(root) or not os.access(root, os.R_OK | os.X_OK):
+            # Unmounted volume, removed folder or lost permission: report the gap, keep running.
+            scan["roots_inaccessible"] += 1
+            continue
+        for directory, dirs, files in os.walk(root, topdown=True, onerror=unreadable, followlinks=False):
+            linked = [name for name in dirs if (Path(directory) / name).is_symlink()]
+            scan["skipped"]["symlink"] += len(linked)
+            dirs[:] = [name for name in dirs if name not in linked]
+            for name in files:
+                path = Path(directory) / name
+                record_outcome(scan, "symlink" if path.is_symlink() else process_file(config, path, state))
+                tick()
+    return scan
+
+
+def run(config_path):
+    if os.geteuid() != 0:
+        raise SystemExit("Ferrispector necesita permisos de administrador para ejecutarse como servicio.")
+    config = load_json(config_path)
+    if config.get("schema_version") != 2:
+        raise SystemExit("Configuración v1 reutiliza el token de inscripción; reinstala Ferrispector con un token nuevo.")
+    roots = config.get("watch_roots")
+    if not isinstance(roots, list) or not roots:
+        raise SystemExit("No hay carpetas aprobadas configuradas.")
+    for root in roots:
+        if not isinstance(root, str) or not Path(root).is_absolute():
+            raise SystemExit("Una carpeta aprobada no es válida.")
+    # A root that is missing now (unmounted volume, removed folder) no longer stops the service:
+    # each cycle counts it as inaccessible and reports degraded coverage (rule 101124).
+    state_path = Path(config["state_path"])
+    try:
+        state = load_json(state_path)
+    except (OSError, ValueError):
+        state = {"files": {}, "revision": 0, "policy_version": "1.0.0",
+                 "enabled_rule_ids": sorted(DEFAULT_RULES), "remote_policy_ready": not bool(config.get("control_plane_url"))}
+    if not config.get("control_plane_url"):
+        fingerprints = read_fingerprints(config["fingerprints_path"])
+        state["policy_sha256"] = policy_hash(config, state["enabled_rule_ids"], fingerprints, state.get("policy_version", "1.0.0"))
+        state["remote_policy_ready"] = True
+    os.umask(0o077)
+    report_update(config, state)
+    last_sync = [float("-inf")]
+    last_full = [float("-inf")]
+
+    def tick():
+        # Refresh policy as work allows. A separate heartbeat thread keeps liveness fresh while
+        # a large file keeps this scanner loop busy.
+        expire_bypass(config, state)
+        # Cada 5 s una consulta corta (solo la revisión); cada 30 s la política completa, que
+        # también trae el permiso temporal y la oferta de actualización.
+        if config.get("control_plane_url") and time.monotonic() - last_sync[0] >= POLICY_POLL_SECONDS:
+            full = time.monotonic() - last_full[0] >= 30
+            sync_policy(config, state, None if full else state.get("revision"))
+            if full:
+                last_full[0] = time.monotonic()
+            last_sync[0] = time.monotonic()
+
+    heartbeat_stop = threading.Event()
+    heartbeat_thread = None
+    if config.get("control_plane_url") and config.get("agent_credential"):
+        heartbeat_thread = threading.Thread(
+            target=heartbeat_loop, args=(config, heartbeat_stop),
+            name="ferrispector-heartbeat", daemon=True,
+        )
+        heartbeat_thread.start()
+    last_summary = {}
+    trigger = "startup"
+    try:
+        while True:
+            before = state.get("revision")
+            tick()
+            revision = state.get("revision")
+            if trigger == "periodic" and revision != before:
+                trigger = "policy-change"
+            scan = walk(config, state, tick, new_scan(trigger, len(roots), state))
+            finish_scan(config, state, scan, last_summary)
+            try:
+                atomic_json(state_path, state)
+            except OSError as error:
+                STORAGE["state_write_failed"] = True
+                diagnostic(config, "STATE_WRITE_FAILED", error)
+            # The next cycle is a full rescan if the policy changed while this one ran.
+            trigger = "policy-change" if state.get("revision") != revision else "periodic"
+            deadline = time.monotonic() + 30
+            while time.monotonic() < deadline:
+                time.sleep(min(POLICY_POLL_SECONDS, max(0, deadline - time.monotonic())))
+                tick()
+                if state.get("revision") != revision:
+                    trigger = "policy-change"
+                    break
+    except KeyboardInterrupt:
+        pass
+    finally:
+        heartbeat_stop.set()
+        if heartbeat_thread is not None:
+            heartbeat_thread.join(timeout=21)
+
+
+def read_token_file(path):
+    """One-shot key handed over by a graphical installer: read once, then removed."""
+    target = Path(path)
+    try:
+        info = target.lstat()
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o077:
+            raise SystemExit("El archivo temporal de la clave debe pertenecer a root y tener permisos 0600.")
+        return target.read_text(encoding="utf-8").strip()
+    finally:
+        try:
+            target.unlink()
+        except FileNotFoundError:
+            pass
+
+
+def enroll(config_path, url, token_file=None):
+    if os.geteuid() != 0:
+        raise SystemExit("Ejecuta la instalación como administrador.")
+    url = url.rstrip("/")
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme != "https" or not parsed.netloc or parsed.username or parsed.password or parsed.query or parsed.fragment:
+        raise SystemExit("La URL del servicio debe ser HTTPS y no incluir credenciales ni parámetros.")
+    if token_file:
+        token = read_token_file(token_file)
+    else:
+        token = getpass.getpass("Clave de instalación de RabbitDLP (entrada oculta, se usa una vez): ").strip()
+    if not token:
+        raise SystemExit("No se proporcionó la clave de instalación.")
+    agent_id = uuid.uuid4().hex[:16]
+    # The server accepts [A-Za-z0-9_.-]{1,128}; a name such as "Ana's MacBook" would be rejected.
+    hostname = re.sub(r"[^A-Za-z0-9_.-]", "-", platform.node()).strip("-.")[:128] or "equipo-" + agent_id[:8]
+    endpoint_credential = ""
+    try:
+        response = request_json(url + "/api/dlp/agent/enroll", method="POST", token=token,
+                                body={"hostname": hostname, "agentId": agent_id})
+        endpoint_credential = response.get("endpointCredential")
+        if (not response.get("endpointId") or not isinstance(endpoint_credential, str)
+                or not re.fullmatch(r"[A-Za-z0-9_-]{40,64}", endpoint_credential)):
+            raise ValueError("enrollment rejected")
+        config = load_json(config_path)
+        config.update({"schema_version": 2, "control_plane_url": url,
+                       "agent_credential": endpoint_credential, "agent_id": agent_id})
+        atomic_json(config_path, config)
+    except Exception:
+        token = ""
+        endpoint_credential = ""
+        raise SystemExit("No se pudo completar la inscripción. Si el equipo aparece en la consola, revócalo; crea una clave nueva e inténtalo otra vez.")
+    token = ""
+    endpoint_credential = ""
+    print("Equipo inscrito; credencial exclusiva guardada con permisos solo para administrador.")
+def main():
+    parser = argparse.ArgumentParser(description="RabbitDLP para endpoints de QAPAQ")
+    sub = parser.add_subparsers(dest="action", required=True)
+    initialize = sub.add_parser("init")
+    initialize.add_argument("--config", required=True)
+    initialize.add_argument("--release", required=True)
+    initialize.add_argument("--data", required=True)
+    initialize.add_argument("--watch-root", action="append", required=True)
+    initialize.add_argument("--control-plane-url")
+    initialize.add_argument("--enrollment-token-file")
+    service = sub.add_parser("run")
+    service.add_argument("--config", required=True)
+    enrollment = sub.add_parser("enroll")
+    enrollment.add_argument("--config", required=True)
+    enrollment.add_argument("--url", required=True)
+    enrollment.add_argument("--enrollment-token-file")
+    restore = sub.add_parser("restore")
+    restore.add_argument("--config", required=True)
+    restore.add_argument("--id", required=True)
+    listing = sub.add_parser("list")
+    listing.add_argument("--config", required=True)
+    args = parser.parse_args()
+    if args.action == "init":
+        if os.geteuid() != 0:
+            raise SystemExit("Ejecuta la instalación como administrador.")
+        roots = []
+        for value in args.watch_root:
+            path = Path(value).expanduser()
+            if not path.is_absolute() or path.is_symlink() or not path.is_dir():
+                raise SystemExit("Cada carpeta aprobada debe existir, ser absoluta y no ser un enlace simbólico.")
+            roots.append(str(path.resolve(strict=True)))
+        if len(set(roots)) != len(roots):
+            raise SystemExit("Hay carpetas aprobadas repetidas.")
+        data = Path(args.data)
+        config = {"schema_version": 2, "rules_path": str(Path(args.release) / "policy/dlp-rules.yarc"),
+                  "fingerprints_path": str(data / "fingerprints.sha256"), "events_path": str(data / "events.jsonl"),
+                  "state_path": str(data / "state.json"), "quarantine_path": str(data / "quarantine"),
+                  "yara_path": str(Path(args.release) / "bin/yr"),
+                  "watch_roots": roots, "include_subdirectories": True, "reconcile_interval_minutes": 1}
+        import shutil
+        shutil.copy2(Path(args.release, 'policy/fingerprints.sha256'), data / 'fingerprints.sha256')
+        atomic_json(args.config, config)
+        if args.control_plane_url:
+            enroll(args.config, args.control_plane_url, args.enrollment_token_file)
+        print("Configuración local creada.")
+    elif args.action == "run":
+        run(args.config)
+    elif args.action == "enroll":
+        enroll(args.config, args.url, args.enrollment_token_file)
+    elif args.action == "restore":
+        if os.geteuid() != 0:
+            raise SystemExit("La restauración necesita permisos de administrador.")
+        config = load_json(args.config)
+        try:
+            print("Restaurado:", restore_quarantine(config, args.id))
+        except (OSError, ValueError, KeyError) as error:
+            raise SystemExit("No se pudo restaurar el archivo de cuarentena: " + str(error))
+    else:
+        if os.geteuid() != 0:
+            raise SystemExit("La lista de cuarentena requiere permisos de administrador.")
+        config = load_json(args.config)
+        records = Path(config["quarantine_path"]) / "records"
+        if not records.is_dir():
+            print("No hay elementos en cuarentena.")
+            return
+        found = False
+        for record_path in sorted(records.glob("*.json")):
+            record = load_json(record_path)
+            if (not re.fullmatch(r"[a-f0-9]{32}", str(record.get("id", ""))) or
+                    not re.fullmatch(r"[a-f0-9]{64}", str(record.get("sha256", "")))):
+                raise SystemExit("El registro de cuarentena no es válido.")
+            print("\t".join((record["id"], str(record.get("state", "desconocido")),
+                             record["sha256"], str(record.get("file_size_bytes", "")),
+                             str(record.get("created_at", "")))))
+            found = True
+        if not found:
+            print("No hay elementos en cuarentena.")
+
+
+if __name__ == "__main__":
+    main()

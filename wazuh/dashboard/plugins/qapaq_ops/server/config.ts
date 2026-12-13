@@ -85,6 +85,7 @@ export const configSchema = schema.object({
     activeDirectory: integration(),
     cato: integration(),
     sophos: integration(),
+    openshift: integration(),
     aws: integration(),
     respond: integration(),
     qapaqzito: integration(),

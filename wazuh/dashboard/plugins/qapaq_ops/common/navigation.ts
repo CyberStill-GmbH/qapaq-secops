@@ -21,16 +21,36 @@ export interface NavCategory {
 }
 
 export const NAV_CATEGORIES = {
-  summary: { id: 'qapaq-nav-summary', label: 'Resumen', order: -1000, icon: 'qapaq-observability.svg' },
-  monitoring: { id: 'qapaq-nav-monitoring', label: 'Monitoreo', order: -990, icon: 'qapaq-alerts.svg' },
+  summary: {
+    id: 'qapaq-nav-summary',
+    label: 'Resumen',
+    order: -1000,
+    icon: 'qapaq-observability.svg',
+  },
+  monitoring: {
+    id: 'qapaq-nav-monitoring',
+    label: 'Monitoreo',
+    order: -990,
+    icon: 'qapaq-alerts.svg',
+  },
   investigation: {
     id: 'qapaq-nav-investigation',
     label: 'Investigación',
     order: -980,
     icon: 'qapaq-incidents.svg',
   },
-  detection: { id: 'qapaq-nav-detection', label: 'Detección', order: -970, icon: 'qapaq-sources.svg' },
-  compliance: { id: 'qapaq-nav-compliance', label: 'Cumplimiento', order: -960, icon: 'qapaq-audit.svg' },
+  detection: {
+    id: 'qapaq-nav-detection',
+    label: 'Detección',
+    order: -970,
+    icon: 'qapaq-sources.svg',
+  },
+  compliance: {
+    id: 'qapaq-nav-compliance',
+    label: 'Cumplimiento',
+    order: -960,
+    icon: 'qapaq-audit.svg',
+  },
   integrations: {
     id: 'qapaq-nav-integrations',
     label: 'Integraciones',
@@ -54,8 +74,18 @@ export interface NavPlacement {
 /** Apps visibles: categoría, orden y título. Lo que no está aquí ni en `NAV_HIDDEN` no se toca. */
 export const NAV_PLACEMENT: Readonly<Record<string, NavPlacement>> = {
   // Resumen
-  'qapaq-overview': { category: 'summary', order: 10, title: 'Resumen del SOC' },
-  'wz-home': { category: 'summary', order: 20, title: 'Resumen del SIEM' },
+  'qapaq-overview': {
+    category: 'summary',
+    order: 10,
+    title: 'Resumen del SOC',
+    tooltip: 'Alertas, integraciones y actividad reciente',
+  },
+  'wz-home': {
+    category: 'summary',
+    order: 20,
+    title: 'Resumen del SIEM',
+    tooltip: 'Estado de Wazuh y sus módulos',
+  },
   dashboards: { category: 'summary', order: 30, title: 'Paneles' },
   reporting: { category: 'summary', order: 40, title: 'Informes PDF del SIEM' },
   'reports-dashboards': { category: 'summary', order: 50, title: 'Informes programados' },
@@ -112,7 +142,7 @@ export const NAV_PLACEMENT: Readonly<Record<string, NavPlacement>> = {
   sharepoint: { category: 'integrations', order: 75, title: 'SharePoint y OneDrive' },
   docker: { category: 'integrations', order: 80, title: 'Docker' },
   // Respuesta
-  'ankay': {
+  ankay: {
     category: 'response',
     order: 10,
     title: 'Ankay',
@@ -126,7 +156,8 @@ export const NAV_PLACEMENT: Readonly<Record<string, NavPlacement>> = {
   statistics: { category: 'admin', order: 50, title: 'Estadísticas del manager' },
   logs: { category: 'admin', order: 60, title: 'Logs del manager' },
   settings: { category: 'admin', order: 70, title: 'Configuración del manager' },
-  'dashboards-settings': { category: 'admin', order: 70, title: 'Configuración del manager' },
+  'dashboards-settings': { category: 'admin', order: 75, title: 'Configuración del dashboard' },
+  'qapaq-dlp': { category: 'monitoring', order: 30, title: 'DLP en equipos' },
   'app-settings': { category: 'admin', order: 80, title: 'Ajustes de la app SIEM' },
   'server-apis': { category: 'admin', order: 90, title: 'APIs del manager' },
   'dev-tools': { category: 'admin', order: 100, title: 'Consola API del manager' },

@@ -71,12 +71,17 @@ export const ENTITY_FIELDS: Readonly<Record<EntityKind, readonly string[]>> = {
     'data.dst_ip',
     'data.cato.fields.src_ip',
     'data.cato.fields.dest_ip',
+    'data.cloudflare.http.client_ip',
     'data.cloudflare.firewall.client_ip',
     'data.cloudflare.audit.actor_ip',
     'data.bitdefender.endpoint.ip',
   ],
   project: ['data.snyk.project.name'],
-  zone: ['data.cloudflare.zone_name', 'data.cloudflare.audit.zone_name'],
+  zone: [
+    'data.cloudflare.zone_name',
+    'data.cloudflare.audit.zone_name',
+    'data.cloudflare.http.host',
+  ],
   account: [
     'data.aws.account',
     'data.cato.account_id',

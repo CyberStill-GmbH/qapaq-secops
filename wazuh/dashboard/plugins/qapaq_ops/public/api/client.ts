@@ -41,7 +41,12 @@ function isApiErrorCode(value: unknown): value is ApiErrorCode {
 function errorFrom(status: number, body: unknown): QapaqApiError {
   const parsed = (body ?? {}) as Partial<ApiErrorBody>;
   if (isApiErrorCode(parsed.code)) {
-    return new QapaqApiError(parsed.code, status, parsed.correlationId ?? null, parsed.fields ?? []);
+    return new QapaqApiError(
+      parsed.code,
+      status,
+      parsed.correlationId ?? null,
+      parsed.fields ?? [],
+    );
   }
   const code: ApiErrorCode =
     status === 401
@@ -75,6 +80,19 @@ export function buildQuery(query: Query = {}): string {
   const text = params.toString();
   return text ? `?${text}` : '';
 }
+
+/**
+ * Instaladores gráficos de RabbitDLP que sirve `GET /api/dlp/installers/:platform`
+ * (`RabbitDLP-Setup-<sistema>-<arq>.<exe|pkg|run>`). El tipo debe coincidir con
+ * `DLP_INSTALLER_MEDIA_TYPE` de la API (`apps/api/src/soc/dlp-packages.controller.ts`).
+ */
+const DOWNLOAD_FILENAME =
+  /filename="(RabbitDLP-Setup-(?:windows|macos|linux)-(?:x64|arm64)\.(?:exe|pkg|run))"/iu;
+const DOWNLOAD_MEDIA_TYPES: Readonly<Record<string, string>> = {
+  exe: 'application/vnd.microsoft.portable-executable',
+  pkg: 'application/octet-stream',
+  run: 'application/x-sh',
+};
 
 export interface QapaqApiClientOptions {
   readonly apiPrefix: string;
@@ -170,6 +188,55 @@ export class QapaqApiClient {
   public async delete<T>(path: string): Promise<T> {
     const session = await this.session();
     return this.request<T>('DELETE', path, undefined, session.csrfToken);
+  }
+
+  /** Descarga protegida de un archivo binario servido por la API QAPAQ. */
+  public async download(
+    path: string,
+  ): Promise<{ readonly blob: Blob; readonly filename: string; readonly sha256: string }> {
+    await this.session();
+    let response: Response;
+    try {
+      response = await this.fetchImpl(`${this.options.apiPrefix}${path}`, {
+        method: 'GET',
+        headers: {
+          accept: `${[...new Set(Object.values(DOWNLOAD_MEDIA_TYPES))].join(', ')}, application/json`,
+        },
+        credentials: 'same-origin',
+        cache: 'no-store',
+      });
+    } catch {
+      throw new QapaqApiError('DEPENDENCY_DEGRADED', 0, null);
+    }
+    if (!response.ok) {
+      let parsed: unknown = null;
+      try {
+        parsed = await response.json();
+      } catch {
+        parsed = null;
+      }
+      const error = errorFrom(response.status, parsed);
+      if (error.code === 'AUTH_REQUIRED' || error.code === 'SESSION_EXPIRED') {
+        this.sessionPromise = null;
+        this.options.redirect?.(this.loginUrl());
+      }
+      throw error;
+    }
+    const disposition = response.headers.get('content-disposition') ?? '';
+    const filename = DOWNLOAD_FILENAME.exec(disposition)?.[1];
+    const sha256 = response.headers.get('x-content-sha256') ?? '';
+    const contentType = (response.headers.get('content-type') ?? '').toLowerCase();
+    const extension = filename?.slice(filename.lastIndexOf('.') + 1).toLowerCase() ?? '';
+    const expectedType = DOWNLOAD_MEDIA_TYPES[extension];
+    if (
+      !filename ||
+      !expectedType ||
+      !/^[0-9a-f]{64}$/iu.test(sha256) ||
+      !contentType.includes(expectedType)
+    ) {
+      throw new QapaqApiError('DEPENDENCY_DEGRADED', response.status, null);
+    }
+    return { blob: await response.blob(), filename, sha256: sha256.toLowerCase() };
   }
 
   /** Prefijo público de la API QAPAQ (mismo origen), para sondas opcionales sin redirección. */

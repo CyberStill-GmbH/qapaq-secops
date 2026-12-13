@@ -2,7 +2,7 @@
  * Copyright QAPAQ. SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   EuiBadge,
   EuiBasicTable,
@@ -30,10 +30,13 @@ import {
   EuiTabs,
   EuiTextArea,
   EuiTitle,
+  EuiToolTip,
 } from '@elastic/eui';
 import {
   AdminSession,
+  amrText,
   CAPABILITIES,
+  LOGOUT_PATH,
   DirectorySync,
   DirectoryUser,
   DirectoryUserDetail,
@@ -48,6 +51,7 @@ import {
   ROLE_ORIGIN_LABEL,
   userState,
 } from '../../common';
+import { QapaqApiError } from '../api/client';
 import { QapaqPage, useChanges, useConsole } from './console_context';
 import { EmptyLine, ErrorCallout, HealthMark, Mono, Timestamp, useAsync } from './primitives';
 
@@ -73,11 +77,11 @@ function PermissionMissingCallout({
       title="La identidad de QAPAQ no tiene permiso de lectura de grupos en Microsoft Graph"
     >
       <p>
-        QAPAQ recibió una denegación de Graph al resolver o leer Accesos_SOC. Revisa que la identidad
-        de aplicación configurada en el API tenga GroupMember.Read.All o Group.Read.All como permiso
-        de aplicación de Microsoft Graph, con consentimiento de administrador, en el mismo registro
-        de aplicación que usa QAPAQ. El token se renovará automáticamente y el grupo se volverá a
-        resolver sin reiniciar el servicio.
+        QAPAQ recibió una denegación de Graph al resolver o leer Accesos_SOC. Revisa que la
+        identidad de aplicación configurada en el API tenga GroupMember.Read.All o Group.Read.All
+        como permiso de aplicación de Microsoft Graph, con consentimiento de administrador, en el
+        mismo registro de aplicación que usa QAPAQ. El token se renovará automáticamente y el grupo
+        se volverá a resolver sin reiniciar el servicio.
       </p>
       {diagnostic && (
         <p>
@@ -115,44 +119,59 @@ export function AccessView() {
   const canSessions = can(CAPABILITIES.sessionsRead);
   const canRoleRequests = can(CAPABILITIES.rolesRequest);
   const canReviewRoles = can(CAPABILITIES.rolesApprove) || can(CAPABILITIES.rolesApprovePrivileged);
+  const requestedTab =
+    typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('tab') : null;
   const [tab, setTab] = useState<'users' | 'sessions' | 'role-requests'>(
-    canUsers ? 'users' : canSessions ? 'sessions' : 'role-requests',
+    requestedTab === 'role-requests' && (canRoleRequests || canReviewRoles)
+      ? 'role-requests'
+      : requestedTab === 'sessions' && canSessions
+        ? 'sessions'
+        : canUsers
+          ? 'users'
+          : canSessions
+            ? 'sessions'
+            : 'role-requests',
   );
 
   return (
     <QapaqPage
       title="Usuarios y sesiones"
-      description="Admisión por Microsoft Entra ID y el grupo Accesos_SOC. Salir del grupo revoca las sesiones abiertas."
+      description="Entra quien está en el grupo Accesos_SOC de Microsoft Entra ID. Salir del grupo cierra sus sesiones abiertas."
     >
-      {!canUsers && !canSessions && !canRoleRequests && !canReviewRoles ? (
-        <EmptyLine>Tu rol no incluye la administración de accesos.</EmptyLine>
-      ) : (
-        <>
-          <EuiTabs size="s" className="qapaqTabs">
-            {canUsers && (
-              <EuiTab isSelected={tab === 'users'} onClick={() => setTab('users')}>
-                Miembros
-              </EuiTab>
+      <div lang="es-PE" translate="no">
+        {!canUsers && !canSessions && !canRoleRequests && !canReviewRoles ? (
+          <EmptyLine>Tu rol no incluye la administración de accesos.</EmptyLine>
+        ) : (
+          <>
+            <EuiTabs size="s" className="qapaqTabs">
+              {canUsers && (
+                <EuiTab isSelected={tab === 'users'} onClick={() => setTab('users')}>
+                  Miembros
+                </EuiTab>
+              )}
+              {canSessions && (
+                <EuiTab isSelected={tab === 'sessions'} onClick={() => setTab('sessions')}>
+                  Sesiones
+                </EuiTab>
+              )}
+              {(canRoleRequests || canReviewRoles) && (
+                <EuiTab
+                  isSelected={tab === 'role-requests'}
+                  onClick={() => setTab('role-requests')}
+                >
+                  Solicitudes de rol
+                </EuiTab>
+              )}
+            </EuiTabs>
+            <EuiSpacer size="m" />
+            {tab === 'users' && canUsers && <UsersPanel />}
+            {tab === 'sessions' && canSessions && <SessionsPanel />}
+            {tab === 'role-requests' && (canRoleRequests || canReviewRoles) && (
+              <RoleRequestsPanel canReviewRoles={canReviewRoles} />
             )}
-            {canSessions && (
-              <EuiTab isSelected={tab === 'sessions'} onClick={() => setTab('sessions')}>
-                Sesiones
-              </EuiTab>
-            )}
-            {(canRoleRequests || canReviewRoles) && (
-              <EuiTab isSelected={tab === 'role-requests'} onClick={() => setTab('role-requests')}>
-                Solicitudes de rol
-              </EuiTab>
-            )}
-          </EuiTabs>
-          <EuiSpacer size="m" />
-          {tab === 'users' && canUsers && <UsersPanel />}
-          {tab === 'sessions' && canSessions && <SessionsPanel />}
-          {tab === 'role-requests' && (canRoleRequests || canReviewRoles) && (
-            <RoleRequestsPanel canReviewRoles={canReviewRoles} />
-          )}
-        </>
-      )}
+          </>
+        )}
+      </div>
     </QapaqPage>
   );
 }
@@ -175,8 +194,15 @@ function UsersPanel() {
       truncateText: false,
       render: (value: string | null, user: DirectoryUser) => (
         <span className="qapaqCellTitle" data-qapaq-no-translate="">
-          <span>{value ?? 'Sin nombre'}</span>
-          <span className="qapaqCellMeta">{user.upn ?? user.oid}</span>
+          <EuiButtonEmpty
+            size="xs"
+            flush="left"
+            onClick={() => setSelected(user.oid)}
+            aria-label={`Abrir el detalle de ${value ?? user.upn ?? 'esta persona'}`}
+          >
+            {value ?? 'Sin nombre'}
+          </EuiButtonEmpty>
+          <span className="qapaqCellMeta">{user.upn ?? 'Sin cuenta en el directorio'}</span>
         </span>
       ),
       mobileOptions: { header: false },
@@ -190,7 +216,7 @@ function UsersPanel() {
     },
     {
       field: 'membership',
-      name: 'Accesos_SOC',
+      name: 'Grupo Accesos_SOC',
       render: (value: DirectoryUser['membership'], user: DirectoryUser) =>
         value === 'member' ? (
           user.isOwner ? (
@@ -373,10 +399,10 @@ function UserFlyout({ oid, onClose }: { oid: string; onClose: () => void }) {
               className="qapaqFacts"
               listItems={[
                 {
-                  title: 'Cuenta (UPN)',
+                  title: 'Cuenta',
                   description: user.upn ? <Mono>{user.upn}</Mono> : 'Sin dato',
                 },
-                { title: 'Object ID', description: <Mono>{user.oid}</Mono> },
+                { title: 'Identificador en Entra', description: <Mono>{user.oid}</Mono> },
                 {
                   title: 'Cuenta en Entra',
                   description:
@@ -387,7 +413,7 @@ function UserFlyout({ oid, onClose }: { oid: string; onClose: () => void }) {
                         : 'Deshabilitada',
                 },
                 {
-                  title: 'Accesos_SOC',
+                  title: 'Grupo Accesos_SOC',
                   description:
                     user.membership === 'member'
                       ? 'Miembro'
@@ -413,11 +439,16 @@ function UserFlyout({ oid, onClose }: { oid: string; onClose: () => void }) {
                 >
                   {user.roles.length === 0 ? 'Asignar rol' : 'Cambiar rol'}
                 </EuiButton>
-                {user.membership !== 'member' && (
+                {user.membership !== 'member' ? (
                   <p className="qapaqCellMeta">
                     Solo se pueden solicitar roles para miembros vigentes de Accesos_SOC.
                   </p>
-                )}
+                ) : user.accountEnabled !== true ? (
+                  <p className="qapaqCellMeta">
+                    La cuenta está deshabilitada o sin dato en Entra: habilítala allí para poder
+                    cambiar su rol.
+                  </p>
+                ) : null}
               </>
             )}
             <EuiSpacer size="l" />
@@ -440,7 +471,7 @@ function UserFlyout({ oid, onClose }: { oid: string; onClose: () => void }) {
                         {item.current ? ' · esta sesión' : ''}
                       </span>
                       <span className="qapaqCellMeta">
-                        {item.amr.join(' + ') || 'sin método'}
+                        {amrText(item.amr)}
                         {item.revocationReason ? ` · ${item.revocationReason}` : ''}
                       </span>
                     </span>
@@ -466,27 +497,85 @@ function UserFlyout({ oid, onClose }: { oid: string; onClose: () => void }) {
 }
 
 const ROLE_REQUEST_STATUS_LABEL: Record<RoleRequestView['status'], string> = {
-  pending_access: 'Pendiente de Acceso',
-  pending_security: 'Pendiente de Seguridad',
+  pending_access: 'Espera aprobación de Accesos',
+  pending_security: 'Espera aprobación de Seguridad',
   approved: 'Aprobada',
   rejected: 'Rechazada',
   cancelled: 'Cancelada',
 };
 
-const ROLE_REQUEST_ACTION_LABEL: Record<RoleRequestAction, string> = {
-  grant: 'Conceder',
-  revoke: 'Retirar',
-};
+/** Nombre de una persona del padrón por su identificador de Entra; el identificador en el tooltip. */
+export function PersonName({
+  oid,
+  names,
+  viewerId,
+}: {
+  oid: string;
+  names: ReadonlyMap<string, string>;
+  viewerId: string;
+}) {
+  const name = oid === viewerId ? 'Tú' : names.get(oid);
+  return (
+    <EuiToolTip content={`Identificador en Entra: ${oid}`}>
+      <span tabIndex={0} className="qapaqPerson" data-qapaq-no-translate="">
+        {name ?? 'Persona fuera del padrón'}
+      </span>
+    </EuiToolTip>
+  );
+}
+
+/** «Ana Pérez pide conceder Analista SOC a Luis Rojas». */
+export function RoleRequestSentence({
+  request,
+  names,
+  viewerId,
+}: {
+  request: RoleRequestView;
+  names: ReadonlyMap<string, string>;
+  viewerId: string;
+}) {
+  const role = ROLE_LABEL[request.role] ?? request.role;
+  return (
+    <span>
+      <PersonName oid={request.requesterOid} names={names} viewerId={viewerId} />{' '}
+      {request.requesterOid === viewerId ? 'pides' : 'pide'}{' '}
+      {request.action === 'grant' ? `conceder ${role} a` : `retirar ${role} a`}{' '}
+      <PersonName oid={request.targetOid} names={names} viewerId={viewerId} />
+    </span>
+  );
+}
+
+/** Nombres del padrón (`GET /api/admin/users`) por identificador, si el rol puede leerlo. */
+function useDirectoryNames(): ReadonlyMap<string, string> {
+  const { api, can } = useConsole();
+  const canUsers = can(CAPABILITIES.usersRead);
+  const users = useAsync(
+    () =>
+      canUsers
+        ? api.get<{ items: DirectoryUser[] }>('/admin/users')
+        : Promise.resolve({ items: [] as DirectoryUser[] }),
+    [api, canUsers],
+  );
+  return useMemo(() => {
+    const map = new Map<string, string>();
+    for (const user of users.data?.items ?? []) {
+      const name = user.displayName ?? user.upn;
+      if (name) map.set(user.oid, name);
+    }
+    return map;
+  }, [users.data]);
+}
 
 function RoleRequestsPanel({ canReviewRoles }: { canReviewRoles: boolean }) {
-  const { api, can } = useConsole();
+  const { api, can, session } = useConsole();
   const requests = useAsync(() => api.get<RoleRequestListResponse>('/admin/role-requests'), [api]);
+  const names = useDirectoryNames();
+  const [filter, setFilter] = useState<'pending' | 'all'>('pending');
   const [selected, setSelected] = useState<RoleRequestView | null>(null);
   const [items, setItems] = useState<readonly RoleRequestView[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [moreError, setMoreError] = useState<unknown>(null);
-  const canRequest = can(CAPABILITIES.rolesRequest);
   const canApproveAccess = can(CAPABILITIES.rolesApprove);
   const canApproveSecurity = can(CAPABILITIES.rolesApprovePrivileged);
 
@@ -514,6 +603,12 @@ function RoleRequestsPanel({ canReviewRoles }: { canReviewRoles: boolean }) {
 
   if (requests.error) return <ErrorCallout error={requests.error} onRetry={requests.reload} />;
   const directoryState = requests.data?.directory;
+  const isPending = (request: RoleRequestView) => request.status.startsWith('pending');
+  const pendingCount = items.filter(isPending).length;
+  const visible = filter === 'pending' ? items.filter(isPending) : [...items];
+  const securityPending = items.filter(
+    (request) => request.approvalStage === 'security' && isPending(request),
+  ).length;
 
   const columns: Array<EuiBasicTableColumn<RoleRequestView>> = [
     {
@@ -525,13 +620,8 @@ function RoleRequestsPanel({ canReviewRoles }: { canReviewRoles: boolean }) {
       name: 'Cambio solicitado',
       render: (request: RoleRequestView) => (
         <span className="qapaqCellTitle">
-          <span>
-            {ROLE_REQUEST_ACTION_LABEL[request.action]} · {ROLE_LABEL[request.role] ?? request.role}
-          </span>
-          <span className="qapaqCellMeta">
-            Solicita <Mono>{request.requesterOid}</Mono> · objetivo <Mono>{request.targetOid}</Mono>
-            {request.ticket ? ` · ${request.ticket}` : ''}
-          </span>
+          <RoleRequestSentence request={request} names={names} viewerId={session.subjectId} />
+          {request.ticket && <span className="qapaqCellMeta">Ticket {request.ticket}</span>}
         </span>
       ),
     },
@@ -540,10 +630,10 @@ function RoleRequestsPanel({ canReviewRoles }: { canReviewRoles: boolean }) {
       name: 'Etapa',
       render: (stage: RoleRequestView['approvalStage']) =>
         stage === 'security'
-          ? 'Seguridad · step-up requerido'
+          ? 'Seguridad (pide inicio de sesión reciente)'
           : stage === 'access'
-            ? 'Acceso'
-            : '—',
+            ? 'Accesos'
+            : 'Terminada',
     },
     {
       field: 'status',
@@ -564,7 +654,17 @@ function RoleRequestsPanel({ canReviewRoles }: { canReviewRoles: boolean }) {
             : request.approvalStage === 'security'
               ? canApproveSecurity
               : false;
-        if (!stageCapability || request.approvalStage === null) return null;
+        if (request.approvalStage === null) return null;
+        if (request.requesterOid === session.subjectId) {
+          return <span className="qapaqCellMeta">La revisa otra persona</span>;
+        }
+        if (!stageCapability) {
+          return (
+            <span className="qapaqCellMeta">
+              {request.approvalStage === 'security' ? 'La aprueba Seguridad' : 'La aprueba Accesos'}
+            </span>
+          );
+        }
         return (
           <EuiButtonEmpty size="xs" onClick={() => setSelected(request)}>
             Revisar
@@ -589,17 +689,18 @@ function RoleRequestsPanel({ canReviewRoles }: { canReviewRoles: boolean }) {
           </EuiButtonEmpty>
         </EuiFlexItem>
       </EuiFlexGroup>
-      {canReviewRoles && (
+      {canApproveSecurity && securityPending > 0 && (
         <>
           <EuiCallOut
             size="s"
-            color="warning"
-            iconType="alert"
-            title="El rol Administrador de plataforma requiere step-up reciente."
+            color="primary"
+            iconType="iInCircle"
+            title={`${securityPending} ${securityPending === 1 ? 'solicitud espera' : 'solicitudes esperan'} la aprobación de Seguridad.`}
           >
             <p>
-              La sesión actual no aporta evidencia de reautenticación reciente. La aprobación de esa
-              segunda etapa seguirá fallando de forma segura hasta que el login la proporcione.
+              Esa etapa pide un inicio de sesión reciente. Si al aprobar aparece el aviso de inicio
+              de sesión reciente, cierra sesión, vuelve a entrar y repite la aprobación desde esta
+              pestaña.
             </p>
           </EuiCallOut>
           <EuiSpacer size="m" />
@@ -629,22 +730,37 @@ function RoleRequestsPanel({ canReviewRoles }: { canReviewRoles: boolean }) {
           <EuiSpacer size="m" />
         </>
       )}
-      {!canRequest && canReviewRoles && (
-        <EuiCallOut size="s" color="primary" iconType="iInCircle" title="Bandeja de aprobaciones">
-          <p>
-            Las acciones disponibles dependen de tu etapa de aprobación y las valida el backend.
-          </p>
-        </EuiCallOut>
-      )}
+      <div className="qapaqSegmented" role="group" aria-label="Mostrar solicitudes">
+        <EuiButtonEmpty
+          size="s"
+          aria-pressed={filter === 'pending'}
+          isSelected={filter === 'pending'}
+          onClick={() => setFilter('pending')}
+        >
+          Pendientes ({pendingCount})
+        </EuiButtonEmpty>
+        <EuiButtonEmpty
+          size="s"
+          aria-pressed={filter === 'all'}
+          isSelected={filter === 'all'}
+          onClick={() => setFilter('all')}
+        >
+          Todas ({items.length})
+        </EuiButtonEmpty>
+      </div>
       <EuiSpacer size="s" />
       <EuiBasicTable<RoleRequestView>
-        items={[...items]}
+        items={visible}
         columns={columns}
         loading={requests.loading}
         responsive
         tableLayout="auto"
         noItemsMessage={
-          requests.loading ? 'Cargando solicitudes…' : 'No hay solicitudes pendientes.'
+          requests.loading
+            ? 'Cargando solicitudes…'
+            : filter === 'pending'
+              ? 'No hay solicitudes pendientes.'
+              : 'No hay solicitudes de rol.'
         }
       />
       {moreError != null && <ErrorCallout error={moreError} />}
@@ -658,6 +774,7 @@ function RoleRequestsPanel({ canReviewRoles }: { canReviewRoles: boolean }) {
       )}
       {selected && (
         <RoleDecisionModal
+          names={names}
           request={selected}
           onClose={() => setSelected(null)}
           onDecided={() => {
@@ -691,19 +808,35 @@ function RoleChangeModal({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [created, setCreated] = useState<string | null>(null);
+  const [applied, setApplied] = useState(false);
   const length = reason.trim().length;
   const grantRoles = current.data?.grant.roles ?? [];
   const availableRoles = (current.data?.assignableRoles ?? []).filter((value) =>
     action === 'grant' ? !user.roles.includes(value) : grantRoles.includes(value),
   );
   const roleExists = availableRoles.includes(role);
+  const optionsKey = availableRoles.join('|');
+  // El rol elegido siempre es una opción visible: si cambia la lista, se toma la primera.
+  useEffect(() => {
+    if (!availableRoles.includes(role) && availableRoles.length > 0) setRole(availableRoles[0]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [optionsKey]);
+  const blockedReason = !current.data
+    ? null
+    : !current.data.eligible
+      ? 'La cuenta no es elegible: debe ser miembro vigente de Accesos_SOC y estar habilitada.'
+      : availableRoles.length === 0
+        ? 'No hay un rol que se pueda elegir para esta acción.'
+        : length < REASON_MIN
+          ? `Escribe un motivo de al menos ${REASON_MIN} caracteres (faltan ${REASON_MIN - length}).`
+          : null;
 
   const submit = async () => {
     if (!current.data?.eligible || !roleExists || length < REASON_MIN) return;
     setBusy(true);
     setError(null);
     try {
-      const result = await api.post<{ request: RoleRequestView }>(
+      const result = await api.post<{ request: RoleRequestView | null; applied?: boolean }>(
         `/admin/users/${encodeURIComponent(user.oid)}/role-requests`,
         {
           action,
@@ -713,7 +846,12 @@ function RoleChangeModal({
           expectedRevision: current.data.grant.revision,
         },
       );
-      setCreated(result.request.id);
+      if (result.applied) {
+        setApplied(true);
+        current.reload();
+      } else if (result.request) {
+        setCreated(result.request.id);
+      }
     } catch (failure) {
       setError(failure);
     } finally {
@@ -722,20 +860,35 @@ function RoleChangeModal({
   };
 
   return (
-    <EuiModal onClose={onClose} className="qapaqModal" maxWidth={560}>
+    <EuiModal
+      onClose={onClose}
+      className="qapaqModal"
+      maxWidth={560}
+      aria-labelledby="qapaq-role-change-title"
+    >
       <EuiModalHeader>
         <EuiModalHeaderTitle>
-          <h2>{user.roles.length === 0 ? 'Asignar rol' : 'Cambiar rol'}</h2>
+          <h2 id="qapaq-role-change-title">
+            {user.roles.length === 0 ? 'Asignar rol' : 'Cambiar rol'} a{' '}
+            {user.displayName ?? user.upn ?? 'esta persona'}
+          </h2>
         </EuiModalHeaderTitle>
       </EuiModalHeader>
       <EuiModalBody>
         {error != null && <ErrorCallout error={error} />}
         {current.error && <ErrorCallout error={current.error} onRetry={current.reload} />}
-        {created ? (
+        {applied ? (
+          <EuiCallOut size="s" color="success" iconType="check" title="Rol aplicado">
+            <p>
+              El cambio ya está vigente. Si la persona tenía una sesión abierta, se cerró: el rol
+              nuevo aplica al volver a iniciar sesión.
+            </p>
+          </EuiCallOut>
+        ) : created ? (
           <EuiCallOut size="s" color="success" iconType="check" title="Solicitud registrada">
             <p>
-              La solicitud <Mono>{created}</Mono> quedó pendiente de aprobación. El rol no cambia
-              hasta que termine el flujo requerido.
+              Quedó pendiente de aprobación por otra persona (referencia <Mono>{created}</Mono>). El
+              rol no cambia hasta que se apruebe; puedes seguirla en «Solicitudes de rol».
             </p>
           </EuiCallOut>
         ) : current.data ? (
@@ -758,9 +911,10 @@ function RoleChangeModal({
                 onChange={(event) => {
                   const next = event.target.value as RoleRequestAction;
                   setAction(next);
-                  setRole(
-                    next === 'grant' ? 'qapaq.soc.analyst' : (grantRoles[0] ?? 'qapaq.soc.analyst'),
+                  const options = (current.data?.assignableRoles ?? []).filter((value) =>
+                    next === 'grant' ? !user.roles.includes(value) : grantRoles.includes(value),
                   );
+                  if (options[0]) setRole(options[0]);
                 }}
                 options={[
                   { value: 'grant', text: 'Conceder un rol' },
@@ -823,11 +977,14 @@ function RoleChangeModal({
       <EuiModalFooter>
         <EuiFlexGroup gutterSize="s" justifyContent="flexEnd" responsive={false} wrap>
           <EuiFlexItem grow={false}>
-            <EuiButtonEmpty onClick={() => (created ? onSubmitted() : onClose())} disabled={busy}>
-              {created ? 'Cerrar' : 'Cancelar'}
+            <EuiButtonEmpty
+              onClick={() => (created || applied ? onSubmitted() : onClose())}
+              disabled={busy}
+            >
+              {created || applied ? 'Cerrar' : 'Cancelar'}
             </EuiButtonEmpty>
           </EuiFlexItem>
-          {!created && (
+          {!created && !applied && (
             <EuiFlexItem grow={false}>
               <EuiButton
                 fill
@@ -835,10 +992,22 @@ function RoleChangeModal({
                 isDisabled={
                   !current.data?.eligible || current.loading || !roleExists || length < REASON_MIN
                 }
+                aria-describedby={blockedReason ? 'qapaq-role-change-blocked' : undefined}
                 onClick={submit}
               >
-                Enviar solicitud
+                {current.data?.directGrant ? 'Aplicar rol' : 'Enviar solicitud'}
               </EuiButton>
+            </EuiFlexItem>
+          )}
+          {!created && !applied && blockedReason && (
+            <EuiFlexItem grow={false} style={{ flexBasis: '100%' }}>
+              <p
+                id="qapaq-role-change-blocked"
+                className="qapaqCellMeta"
+                style={{ textAlign: 'right' }}
+              >
+                {blockedReason}
+              </p>
             </EuiFlexItem>
           )}
         </EuiFlexGroup>
@@ -849,21 +1018,24 @@ function RoleChangeModal({
 
 function RoleDecisionModal({
   request,
+  names,
   onClose,
   onDecided,
 }: {
   request: RoleRequestView;
+  names: ReadonlyMap<string, string>;
   onClose: () => void;
   onDecided: () => void;
 }) {
-  const { api, can } = useConsole();
+  const { api, can, session, basePath, notifications } = useConsole();
   const [decision, setDecision] = useState<'approve' | 'reject'>('approve');
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const length = reason.trim().length;
   const path = `/admin/role-requests/${encodeURIComponent(request.id)}/${decision}`;
-  const stepUpBlocked = request.approvalStage === 'security' && decision === 'approve';
+  const securityStage = request.approvalStage === 'security';
+  const stepUpMissing = error instanceof QapaqApiError && error.code === 'STEP_UP_REQUIRED';
   const capabilityAllowed =
     request.approvalStage === 'access'
       ? can(CAPABILITIES.rolesApprove)
@@ -874,6 +1046,14 @@ function RoleDecisionModal({
     setError(null);
     try {
       await api.post(path, { expectedRevision: request.revision, reason: reason.trim() });
+      notifications.toasts.addSuccess({
+        title:
+          decision === 'approve'
+            ? securityStage || request.approvalStage === null
+              ? 'Solicitud aprobada'
+              : 'Etapa de Accesos aprobada'
+            : 'Solicitud rechazada',
+      });
       onDecided();
     } catch (failure) {
       setError(failure);
@@ -883,34 +1063,50 @@ function RoleDecisionModal({
   };
 
   return (
-    <EuiModal onClose={onClose} className="qapaqModal" maxWidth={560}>
+    <EuiModal
+      onClose={onClose}
+      className="qapaqModal"
+      maxWidth={560}
+      aria-labelledby="qapaq-role-decision-title"
+    >
       <EuiModalHeader>
         <EuiModalHeaderTitle>
-          <h2>Revisar solicitud de rol</h2>
+          <h2 id="qapaq-role-decision-title">Revisar solicitud de rol</h2>
         </EuiModalHeaderTitle>
       </EuiModalHeader>
       <EuiModalBody>
-        {error != null && <ErrorCallout error={error} />}
-        <EuiCallOut size="s" color="primary" iconType="iInCircle" title="Cambio propuesto">
-          <p>
-            {ROLE_REQUEST_ACTION_LABEL[request.action]} {ROLE_LABEL[request.role] ?? request.role}{' '}
-            para <Mono>{request.targetOid}</Mono>. El solicitante es{' '}
-            <Mono>{request.requesterOid}</Mono>.
-          </p>
-          <p>{request.reason}</p>
-        </EuiCallOut>
-        <EuiSpacer size="m" />
-        {stepUpBlocked && (
+        {error != null && !stepUpMissing && <ErrorCallout error={error} />}
+        {stepUpMissing && (
           <EuiCallOut
             size="s"
             color="warning"
-            iconType="alert"
-            title="La aprobación requiere step-up reciente"
+            iconType="lock"
+            title="Para aprobar esta etapa necesitas un inicio de sesión reciente."
           >
             <p>
-              La sesión actual no proporciona esa evidencia. Puedes rechazarla o cerrar la ventana.
+              Cierra sesión, vuelve a entrar y repite la aprobación desde Usuarios y sesiones ›
+              Solicitudes de rol. La solicitud sigue pendiente.
             </p>
+            <EuiButton size="s" href={`${basePath}${LOGOUT_PATH}`}>
+              Cerrar sesión y volver a entrar
+            </EuiButton>
           </EuiCallOut>
+        )}
+        <EuiCallOut size="s" color="primary" iconType="iInCircle" title="Cambio propuesto">
+          <p>
+            <RoleRequestSentence request={request} names={names} viewerId={session.subjectId} />.
+          </p>
+          <p>
+            <strong>Motivo:</strong> {request.reason}
+          </p>
+          {request.ticket && <p>Ticket: {request.ticket}</p>}
+        </EuiCallOut>
+        <EuiSpacer size="m" />
+        {securityStage && !stepUpMissing && (
+          <p className="qapaqCellMeta">
+            Etapa de Seguridad: pide un inicio de sesión reciente. Si al aprobar se te pide, cierra
+            sesión, vuelve a entrar y repite la aprobación.
+          </p>
         )}
         <EuiFormRow label="Decisión" fullWidth>
           <EuiSelect
@@ -949,16 +1145,26 @@ function RoleDecisionModal({
               fill
               color={decision === 'reject' ? 'danger' : 'primary'}
               isLoading={busy}
-              isDisabled={
-                !capabilityAllowed ||
-                (stepUpBlocked && decision === 'approve') ||
-                length < REASON_MIN
-              }
+              isDisabled={!capabilityAllowed || length < REASON_MIN}
+              aria-describedby={length < REASON_MIN ? 'qapaq-role-decision-blocked' : undefined}
               onClick={submit}
             >
               {decision === 'approve' ? 'Confirmar aprobación' : 'Rechazar solicitud'}
             </EuiButton>
           </EuiFlexItem>
+          {(length < REASON_MIN || !capabilityAllowed) && (
+            <EuiFlexItem grow={false} style={{ flexBasis: '100%' }}>
+              <p
+                id="qapaq-role-decision-blocked"
+                className="qapaqCellMeta"
+                style={{ textAlign: 'right' }}
+              >
+                {!capabilityAllowed
+                  ? 'Tu rol no puede decidir esta etapa.'
+                  : `Escribe el motivo de la decisión (al menos ${REASON_MIN} caracteres; faltan ${REASON_MIN - length}).`}
+              </p>
+            </EuiFlexItem>
+          )}
         </EuiFlexGroup>
       </EuiModalFooter>
     </EuiModal>
@@ -974,6 +1180,8 @@ function SessionsPanel() {
   const [revoking, setRevoking] = useState<AdminSession | null>(null);
   const [items, setItems] = useState<readonly AdminSession[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [moreError, setMoreError] = useState<unknown>(null);
   useEffect(() => {
     if (sessions.data) {
       setItems(sessions.data.items);
@@ -984,9 +1192,17 @@ function SessionsPanel() {
 
   const loadMore = async () => {
     if (!cursor) return;
-    const next = await api.get<Page<AdminSession>>('/admin/sessions', { cursor });
-    setItems((current) => [...current, ...next.items]);
-    setCursor(next.nextCursor);
+    setLoadingMore(true);
+    setMoreError(null);
+    try {
+      const next = await api.get<Page<AdminSession>>('/admin/sessions', { cursor });
+      setItems((current) => [...current, ...next.items]);
+      setCursor(next.nextCursor);
+    } catch (error) {
+      setMoreError(error);
+    } finally {
+      setLoadingMore(false);
+    }
   };
 
   if (sessions.error) return <ErrorCallout error={sessions.error} onRetry={sessions.reload} />;
@@ -1003,7 +1219,7 @@ function SessionsPanel() {
             {session.current ? ' · esta sesión' : ''}
           </span>
           <span className="qapaqCellMeta">
-            {session.amr.join(' + ') || 'sin método'} · {session.clientIp ?? 'IP sin dato'}
+            {amrText(session.amr)} · {session.clientIp ?? 'IP sin dato'}
           </span>
         </span>
       ),
@@ -1030,7 +1246,12 @@ function SessionsPanel() {
       width: '120px',
       render: (session: AdminSession) =>
         can(CAPABILITIES.sessionsRevoke) && session.state === 'active' && !session.current ? (
-          <EuiButtonEmpty size="xs" color="danger" onClick={() => setRevoking(session)}>
+          <EuiButtonEmpty
+            size="xs"
+            color="danger"
+            onClick={() => setRevoking(session)}
+            aria-label={`Revocar la sesión de ${session.displayName ?? session.email ?? 'esta persona'}`}
+          >
             Revocar
           </EuiButtonEmpty>
         ) : null,
@@ -1051,10 +1272,11 @@ function SessionsPanel() {
             : `Sin sesiones en los últimos ${sessions.data?.windowDays ?? 7} días.`
         }
       />
+      {moreError != null && <ErrorCallout error={moreError} onRetry={loadMore} />}
       {cursor && (
         <>
           <EuiSpacer size="s" />
-          <EuiButtonEmpty size="s" onClick={loadMore}>
+          <EuiButtonEmpty size="s" isLoading={loadingMore} onClick={loadMore}>
             Cargar más
           </EuiButtonEmpty>
         </>
@@ -1082,11 +1304,12 @@ function RevokeModal({
   onClose: () => void;
   onRevoked: () => void;
 }) {
-  const { api } = useConsole();
+  const { api, notifications } = useConsole();
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const length = reason.trim().length;
+  const who = session.displayName ?? session.email ?? 'esta persona';
 
   const revoke = async () => {
     setBusy(true);
@@ -1095,6 +1318,9 @@ function RevokeModal({
       await api.post(`/admin/sessions/${encodeURIComponent(session.ref)}/revoke`, {
         reason: reason.trim(),
         expectedRevision: session.revision,
+      });
+      notifications.toasts.addSuccess({
+        title: `Sesión revocada. ${who} tendrá que volver a iniciar sesión.`,
       });
       onRevoked();
     } catch (failure) {
@@ -1105,23 +1331,35 @@ function RevokeModal({
   };
 
   return (
-    <EuiModal onClose={onClose} className="qapaqModal" maxWidth={520}>
+    <EuiModal
+      onClose={onClose}
+      className="qapaqModal"
+      maxWidth={520}
+      aria-labelledby="qapaq-revoke-title"
+    >
       <EuiModalHeader>
         <EuiModalHeaderTitle>
-          <h2>Revocar sesión</h2>
+          <h2 id="qapaq-revoke-title" data-qapaq-no-translate="">
+            Revocar la sesión de {who}
+          </h2>
         </EuiModalHeaderTitle>
       </EuiModalHeader>
       <EuiModalBody>
         {error != null && <ErrorCallout error={error} />}
         <p>
-          La persona tendrá que volver a iniciar sesión. Queda registrado en la auditoría como{' '}
-          <Mono>access.session.revoked</Mono>.
+          {who} ({session.clientIp ? `IP ${session.clientIp}` : 'IP sin dato'},{' '}
+          {amrText(session.amr).toLowerCase()}) tendrá que volver a iniciar sesión. El motivo queda
+          en Auditoría.
         </p>
         <EuiSpacer size="m" />
         <EuiFormRow
           label="Motivo"
           fullWidth
-          helpText={`${length} de ${REASON_MAX} caracteres · mínimo ${REASON_MIN}`}
+          helpText={
+            length < REASON_MIN
+              ? `Escribe al menos ${REASON_MIN} caracteres para poder revocar (faltan ${REASON_MIN - length}).`
+              : `${length} de ${REASON_MAX} caracteres`
+          }
         >
           <EuiFieldText
             fullWidth

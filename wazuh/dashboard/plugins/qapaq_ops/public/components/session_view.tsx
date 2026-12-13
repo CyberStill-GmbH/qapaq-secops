@@ -11,36 +11,41 @@ import {
   EuiText,
   EuiTitle,
 } from '@elastic/eui';
-import { ATTRIBUTION, LOGOUT_PATH, ROLE_LABEL } from '../../common';
+import { amrText, ATTRIBUTION, CAPABILITY_LABEL, LOGOUT_PATH, ROLE_LABEL } from '../../common';
 import { QapaqPage, useConsole } from './console_context';
 import { EmptyLine, Mono } from './primitives';
 
-const AMR_LABEL: Record<string, string> = {
-  mfa: 'Multifactor',
-  pwd: 'Contraseña',
-  fido: 'Passkey (FIDO2)',
-  hwk: 'Llave de hardware',
-  rsa: 'Certificado',
-  wia: 'Windows integrado',
-  ngcmfa: 'Windows Hello',
-};
+/** «Puedes: ver alertas, clasificar alertas…» en el orden del catálogo; lo desconocido al final. */
+export function capabilitySentence(capabilities: readonly string[]): string | null {
+  const known = Object.keys(CAPABILITY_LABEL).filter((code) => capabilities.includes(code));
+  const unknown = capabilities.filter((code) => !CAPABILITY_LABEL[code]);
+  const words = known.map((code) => CAPABILITY_LABEL[code]);
+  if (unknown.length > 0) {
+    words.push(
+      `${unknown.length} permiso${unknown.length === 1 ? '' : 's'} más (ver datos técnicos)`,
+    );
+  }
+  if (words.length === 0) return null;
+  return `Puedes: ${words.join(', ')}.`;
+}
 
 /** «Mi sesión» (doc 11): quién soy para QAPAQ, con qué método entré y qué puedo hacer. */
 export function SessionView({ basePath }: { basePath: string }) {
   const { session } = useConsole();
   const capabilities = [...session.capabilities].sort();
+  const sentence = capabilitySentence(session.capabilities);
 
   return (
     <QapaqPage
       title="Mi sesión"
-      description="Identidad admitida por Entra ID y autorización asignada por QAPAQ."
+      description="Quién eres para QAPAQ, cómo entraste y qué puedes hacer."
       actions={
         <EuiButton size="s" href={`${basePath}${LOGOUT_PATH}`}>
           Cerrar sesión
         </EuiButton>
       }
     >
-      <div className="qapaqReadable">
+      <div className="qapaqReadable" lang="es-PE" translate="no">
         <EuiPanel hasBorder paddingSize="m">
           <EuiDescriptionList
             type="responsiveColumn"
@@ -49,46 +54,68 @@ export function SessionView({ basePath }: { basePath: string }) {
             listItems={[
               { title: 'Nombre', description: session.displayName ?? 'Sin dato' },
               { title: 'Correo', description: session.email ?? 'Sin dato' },
-              { title: 'Identificador', description: <Mono>{session.subjectId}</Mono> },
-              { title: 'Tenant', description: <Mono>{session.tenantId}</Mono> },
               {
-                title: 'Roles',
+                title: 'Rol',
                 description:
                   session.roles.length === 0
-                    ? 'Sin rol'
+                    ? 'Sin rol: pide uno a un Administrador de plataforma.'
                     : session.roles.map((role) => ROLE_LABEL[role] ?? role).join(', '),
               },
-              {
-                title: 'Método de acceso',
-                description:
-                  session.amr.length === 0
-                    ? 'Sin dato'
-                    : session.amr.map((method) => AMR_LABEL[method] ?? method).join(' + '),
-              },
+              { title: 'Cómo entraste', description: amrText(session.amr, 'Sin dato') },
             ]}
           />
         </EuiPanel>
         <EuiSpacer size="l" />
         <EuiTitle size="xs">
-          <h2>Capacidades</h2>
+          <h2>Qué puedes hacer</h2>
         </EuiTitle>
-        <EuiText size="xs" color="subdued">
-          <p>
-            Lo que el backend te permite hacer. Cada acción se vuelve a autorizar en el servidor.
-          </p>
-        </EuiText>
         <EuiSpacer size="s" />
-        {capabilities.length === 0 ? (
-          <EmptyLine>Sin capacidades asignadas.</EmptyLine>
+        {sentence ? (
+          <EuiText size="s">
+            <p>{sentence}</p>
+          </EuiText>
         ) : (
-          <ul className="qapaqCapabilities">
-            {capabilities.map((capability) => (
-              <li key={capability}>
-                <Mono>{capability}</Mono>
-              </li>
-            ))}
-          </ul>
+          <EmptyLine>
+            Tu rol todavía no incluye ninguna acción. Pide un rol a un Administrador de plataforma.
+          </EmptyLine>
         )}
+        <EuiSpacer size="m" />
+        <details className="qapaqGuide__details">
+          <summary>Datos técnicos de la sesión</summary>
+          <EuiSpacer size="s" />
+          <EuiDescriptionList
+            type="responsiveColumn"
+            compressed
+            className="qapaqFacts"
+            listItems={[
+              { title: 'Identificador', description: <Mono>{session.subjectId}</Mono> },
+              { title: 'Organización (tenant)', description: <Mono>{session.tenantId}</Mono> },
+              {
+                title: 'Métodos (amr)',
+                description: session.amr.length ? (
+                  <Mono>{session.amr.join(' + ')}</Mono>
+                ) : (
+                  'Sin dato'
+                ),
+              },
+            ]}
+          />
+          <EuiSpacer size="s" />
+          <p className="qapaqMuted">
+            Permisos tal como los envía el servidor; cada acción se vuelve a autorizar al usarla.
+          </p>
+          {capabilities.length === 0 ? (
+            <EmptyLine>Sin permisos asignados.</EmptyLine>
+          ) : (
+            <ul className="qapaqCapabilities">
+              {capabilities.map((capability) => (
+                <li key={capability}>
+                  <Mono>{capability}</Mono>
+                </li>
+              ))}
+            </ul>
+          )}
+        </details>
         <EuiSpacer size="xl" />
         <EuiTitle size="xs">
           <h2>Acerca de QAPAQ SecOps</h2>

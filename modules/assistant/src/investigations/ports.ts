@@ -134,7 +134,8 @@ export interface InvocationReservationRequest {
   readonly reservedMicroUsd: number;
   readonly rateCardVersion: string;
   /** Techo diario del tenant (día UTC) en micro-USD estimados. */
-  readonly dailyCeilingMicroUsd: number;
+  /** Null solo para una investigación manual con excepción administrativa auditada. */
+  readonly dailyCeilingMicroUsd: number | null;
   /** Invocaciones no liberadas permitidas por trabajo. */
   readonly maxCallsPerRun: number;
 }
@@ -190,7 +191,17 @@ export interface BudgetSnapshot {
   };
 }
 
+export interface InjectionReview {
+  readonly tenantId: string;
+  readonly alertId: string;
+  readonly revision: number;
+  readonly priority: 'P1' | 'P2' | 'P3' | 'P4';
+  readonly at: Date;
+}
+
 export interface InvestigationStore {
+  recordInjection(review: InjectionReview): Promise<void>;
+  injectionAlerts(tenantId: string, alertIds: readonly string[]): Promise<readonly string[]>;
   /** Idempotente por (`tenantId`, `idempotencyKey`): la segunda vez devuelve el trabajo existente. */
   enqueue(
     draft: NewInvestigationJob,

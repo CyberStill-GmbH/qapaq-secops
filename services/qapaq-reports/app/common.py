@@ -22,6 +22,11 @@ KIND_LABELS = {
     "investigation": "Informe de investigación",
     "incident": "Informe de incidente",
     "custom": "Informe",
+    "daily": "Informe diario SOC",
+    "weekly": "Informe semanal de detección",
+    "monthly": "Informe mensual de dirección",
+    "hot": "Informe de incidente HOT",
+    "ai_quality": "Informe de calidad de IA",
 }
 
 

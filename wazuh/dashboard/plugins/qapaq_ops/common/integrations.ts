@@ -22,6 +22,7 @@ export const PROVIDER_IDS = [
   'activeDirectory',
   'cato',
   'sophos',
+  'openshift',
   'aws',
 ] as const;
 export type ProviderId = (typeof PROVIDER_IDS)[number];
@@ -37,13 +38,16 @@ export const PROVIDER_RULE_GROUPS: Readonly<Record<ProviderId, readonly string[]
   activeDirectory: ['qapaq_ad', 'qapaq_identity'],
   cato: ['qapaq_cato'],
   sophos: ['qapaq_sophos'],
+  openshift: ['qapaq_openshift'],
   aws: ['aws'],
 };
 
 /** Filtro KQL de los grupos de un proveedor (`rule.groups: "a"` o `rule.groups: ("a" or "b")`). */
 export function providerGroupsKql(id: ProviderId): string {
   const groups = PROVIDER_RULE_GROUPS[id].map((group) => `"${group}"`);
-  return groups.length === 1 ? `rule.groups: ${groups[0]}` : `rule.groups: (${groups.join(' or ')})`;
+  return groups.length === 1
+    ? `rule.groups: ${groups[0]}`
+    : `rule.groups: (${groups.join(' or ')})`;
 }
 
 /** Servicios de la plataforma que no son proveedores de eventos. */
@@ -90,7 +94,7 @@ export interface IntegrationSpec {
 }
 
 /** Dashboards guardados QAPAQ (wazuh/dashboard/saved-objects/qapaq-provider-dashboards.ndjson). */
-export const PROVIDER_DASHBOARDS: Readonly<Record<ProviderId, string>> = {
+export const PROVIDER_DASHBOARDS: Readonly<Record<Exclude<ProviderId, 'openshift'>, string>> = {
   office365: 'qapaq-dashboard-microsoft-365',
   sharepoint: 'qapaq-dashboard-sharepoint-onedrive',
   activeDirectory: 'qapaq-dashboard-active-directory',
@@ -198,7 +202,8 @@ export const INTEGRATIONS: readonly IntegrationSpec[] = [
       'Señales de identidad de Entra ID: inicios de sesión de riesgo y escalada de privilegios',
       'Miembros del grupo de admisión al SOC (Microsoft Graph)',
     ],
-    interval: 'Tiempo real (agentes en los DC); auditoría de Entra ID cada 1 min (módulo office365)',
+    interval:
+      'Tiempo real (agentes en los DC); auditoría de Entra ID cada 1 min (módulo office365)',
     ruleRange: '101300–101307 (+ identidad 101205–101207)',
     ruleGroup: 'qapaq_ad',
     policy:
@@ -211,7 +216,12 @@ export const INTEGRATIONS: readonly IntegrationSpec[] = [
       'Enrolar los controladores de dominio con WAZUH_AGENT_GROUP=domain-controllers.',
       'La auditoría de Entra ID llega por la integración Microsoft 365 (Audit.AzureActiveDirectory).',
     ],
-    links: [{ label: 'Dashboard Active Directory', href: dashboardHref('qapaq-dashboard-active-directory') }],
+    links: [
+      {
+        label: 'Dashboard Active Directory',
+        href: dashboardHref('qapaq-dashboard-active-directory'),
+      },
+    ],
   },
   {
     id: 'cato',
@@ -256,6 +266,23 @@ export const INTEGRATIONS: readonly IntegrationSpec[] = [
       'Si no hay eventos, revisar el tenant ID y la región de datos asignada por Sophos.',
     ],
     links: [{ label: 'Dashboard Sophos Central', href: dashboardHref('qapaq-dashboard-sophos') }],
+  },
+  {
+    id: 'openshift',
+    name: 'Red Hat OpenShift',
+    vendor: 'Red Hat',
+    monogram: 'OCP',
+    summary: 'Auditoría de la API del clúster remitida a Wazuh.',
+    collects: ['Eventos de auditoría de las API de Kubernetes y OpenShift'],
+    interval: 'Según el envío del clúster',
+    ruleRange: null,
+    ruleGroup: 'qapaq_openshift',
+    policy: 'Lectura de telemetría indexada en Wazuh.',
+    permissions: [],
+    nextSteps: [
+      'Configurar el envío de auditoría y verificar que Wazuh indexe eventos del grupo qapaq_openshift.',
+    ],
+    links: [],
   },
   {
     id: 'aws',

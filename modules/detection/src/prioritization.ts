@@ -17,12 +17,18 @@
  *   (`CORRELATED_ENTITY`) y cadena de compromiso de cuenta (`ATTACK_CHAIN`); comparación de
  *   identidades y activos sin distinguir mayúsculas, porque los UPN de Entra no las
  *   distinguen y una diferencia de capitalización no puede apagar un ajuste.
- * - 1.2.0: contexto declarado por el SIEM. Sus reglas de prioridad consultan las listas
- *   de activos e identidades y lo dejan escrito
- *   en grupos `qapaq_ctx_*`; aquí cuentan como el mismo reason code que la lista propia, una
- *   sola vez. Nuevos códigos `SENSITIVE_WORKSTATION` y `OFF_HOURS`, que solo conoce el SIEM,
- *   y `PROVIDER_TUNED_DOWN`: si el SIEM rebajó una regla por ruido conocido, el contexto ya se
- *   evaluó allí y el núcleo no la vuelve a subir.
+ * - 1.2.0 (2026-11-25, docs/detection-engineering/07): una alerta del proveedor de severidad
+ *   media o menor solo se promueve con contexto de negocio o de ataque
+ *   (`PROMOTION_CONTEXT_REASONS`). Antes, todo nivel de origen 4–7 (medium = 40 ≥ 35) abría una
+ *   alerta P3 por sí solo, y la repetición del mismo ruido sumaba puntos en vez de agrupar.
+ *   Los puntajes y prioridades no cambian; cambia qué se promueve (`isPromotable`).
+ * - 1.3.0 (2026-12-07): un hallazgo DLP de endpoint (reglas 101110–101112: dato sensible,
+ *   credencial o copia exacta de un documento protegido) es exposición de datos confirmada por
+ *   contenido, no ruido del SIEM. Suma `DATA_EXPOSURE` (+15), que cuenta como contexto de
+ *   promoción: un dato sensible (medio) abre P3 y una credencial o copia exacta (alta) abre P2,
+ *   que recibe análisis con modelo y aviso inmediato. La salud del agente no cambia.
+ * - 1.4.0 (2026-12-08): operaciones críticas de remittance (reglas 102071–102074) son P1 y no se silencian
+ *   por ventanas de mantenimiento o reglas benignas: cada llamada exige atención humana.
  */
 
 import type { SecurityEvent } from '@qapaq/contracts';
@@ -30,7 +36,7 @@ import type { SecurityEvent } from '@qapaq/contracts';
 import type { CorrelationSignal } from './correlation.js';
 
 export const PRIORITIZATION_RULESET_ID = 'qapaq.detection.prioritization' as const;
-export const PRIORITIZATION_RULESET_VERSION = '1.2.0' as const;
+export const PRIORITIZATION_RULESET_VERSION = '1.5.0' as const;
 
 export const PRIORITIES = ['P1', 'P2', 'P3', 'P4'] as const;
 export type Priority = (typeof PRIORITIES)[number];
@@ -44,13 +50,15 @@ export const REASON_CODES = [
   'REPEATED_ACTIVITY',
   'CORRELATED_ENTITY',
   'ATTACK_CHAIN',
+  'DATA_EXPOSURE',
   'EXTERNAL_EXPOSURE',
   'SENSITIVE_WORKSTATION',
   'OFF_HOURS',
-  'PROVIDER_TUNED_DOWN',
+  'HIGH_IMPACT_API_OPERATION',
   'MAINTENANCE_WINDOW',
   'KNOWN_BENIGN',
   'INFORMATIONAL_ONLY',
+  'PROVIDER_TUNED_DOWN',
 ] as const;
 export type ReasonCode = (typeof REASON_CODES)[number];
 
@@ -111,6 +119,52 @@ export const PRIORITY_THRESHOLDS = Object.freeze({ P1: 85, P2: 65, P3: 35 });
 /** Umbral de promoción a alerta SOC. Por debajo, el evento permanece consultable. */
 export const PROMOTION_THRESHOLD = PRIORITY_THRESHOLDS.P3;
 
+/** Severidades que se promueven por sí solas al superar el umbral (nivel de origen ≥ 8). */
+const SELF_PROMOTING_SEVERITIES: ReadonlySet<SecurityEvent['severity']['normalized']> = new Set([
+  'high',
+  'critical',
+]);
+
+/**
+ * Ajustes que cuentan como contexto para promover una alerta media o menor (1.2.0). No incluye
+ * `REPEATED_ACTIVITY` (repetir el mismo ruido no lo vuelve incidente) ni `EXTERNAL_EXPOSURE`
+ * (en las fuentes del borde todo activo está expuesto: no distingue nada).
+ */
+export const PROMOTION_CONTEXT_REASONS: ReadonlySet<ReasonCode> = new Set<ReasonCode>([
+  'BREAK_GLASS_IDENTITY',
+  'PRIVILEGED_IDENTITY',
+  'CRITICAL_ASSET',
+  'SUCCESSFUL_INTRUSION',
+  'CORRELATED_ENTITY',
+  'ATTACK_CHAIN',
+  'DATA_EXPOSURE',
+]);
+
+/**
+ * Reglas de hallazgos DLP de endpoint (Ferrispector, `detections/dlp/ferrispector-findings`).
+ * Solo hallazgos de contenido: las reglas de salud del agente (101113 en adelante) siguen el camino
+ * normal y necesitan su propio contexto para abrir alerta.
+ */
+export const DLP_FINDING_RULE_IDS: ReadonlySet<string> = new Set(['101110', '101111', '101112']);
+const DLP_FINDING_LABEL: Readonly<Record<string, string>> = Object.freeze({
+  '101110': 'dato sensible',
+  '101111': 'credencial',
+  '101112': 'copia exacta de un documento protegido',
+});
+
+/**
+ * ¿Abre alerta? Supera el umbral, no está suprimida y, si su severidad es media o menor, trae
+ * al menos un ajuste de contexto. Lo que no se promueve sigue consultable como evento.
+ */
+export function isPromotable(
+  severity: SecurityEvent['severity']['normalized'],
+  outcome: PrioritizationOutcome,
+): boolean {
+  if (outcome.suppressed || outcome.score < PROMOTION_THRESHOLD) return false;
+  if (SELF_PROMOTING_SEVERITIES.has(severity)) return true;
+  return outcome.reasons.some((reason) => PROMOTION_CONTEXT_REASONS.has(reason.code));
+}
+
 /**
  * Grupos de regla con los que el SIEM declara contexto ya verificado contra sus listas.
  * Son contrato con las reglas de prioridad del SIEM (docs/security/agents/03-matriz-priorizacion.md).
@@ -125,6 +179,7 @@ export const PROVIDER_CONTEXT_GROUPS = Object.freeze({
 });
 
 const REPEAT_THRESHOLD = 5;
+const PER_CALL_HIGH_IMPACT_RULE_IDS = new Set(['102071', '102072', '102073', '102074']);
 /** Alertas distintas sobre la misma entidad que justifican subir la atención. */
 const CORRELATION_THRESHOLD = 3;
 
@@ -168,11 +223,21 @@ export function prioritize(
 ): PrioritizationOutcome {
   const reasons: Reason[] = [];
   const base = BASE_SCORE[event.severity.normalized];
+  const ruleId = event.detection?.rule?.id;
+  const perCallHighImpact = ruleId !== undefined && PER_CALL_HIGH_IMPACT_RULE_IDS.has(ruleId);
   reasons.push({
     code: 'BASE_SEVERITY',
     delta: base,
     detail: `Severidad normalizada ${event.severity.normalized} (origen ${event.severity.originalLabel}).`,
   });
+  if (perCallHighImpact) {
+    reasons.push({
+      code: 'HIGH_IMPACT_API_OPERATION',
+      // El score se limita a 100; este ajuste lleva cualquier severidad normalizada a P1.
+      delta: 100,
+      detail: `La regla ${ruleId} identifica una llamada a un endpoint crítico de remittance que requiere revisión individual.`,
+    });
+  }
 
   const identities = identityKeys(event);
   const resources = resourceKeys(event);
@@ -186,7 +251,6 @@ export function prioritize(
     });
   }
   const groups = new Set(event.detection?.rule?.groups ?? []);
-  const ruleId = event.detection?.rule?.id;
   const declaredBy = `la regla ${ruleId ?? 'sin id'} del SIEM la verificó contra su lista`;
   // El SIEM rebajó la regla por ruido conocido después de evaluar el contexto: volver a
   // sumarlo aquí desharía ese ajuste. Break-glass y cadenas siguen aplicando.
@@ -288,10 +352,19 @@ export function prioritize(
     });
   }
 
+  if (ruleId && DLP_FINDING_RULE_IDS.has(ruleId)) {
+    reasons.push({
+      code: 'DATA_EXPOSURE',
+      delta: 15,
+      detail: `Hallazgo DLP de endpoint (regla ${ruleId}): ${DLP_FINDING_LABEL[ruleId]} en un archivo del equipo.`,
+    });
+  }
+
   let suppressed = false;
   // Ni una regla benigna ni una ventana de mantenimiento silencian una cuenta break-glass
-  // ni una cadena de compromiso: son justamente lo que un atacante haría coincidir.
-  const suppressible = !breakGlass && !correlation?.chain;
+  // ni una cadena de compromiso: son justamente lo que un atacante haría coincidir. Las
+  // operaciones de remittance también son no suprimibles por requisito de una alerta por llamada.
+  const suppressible = !breakGlass && !correlation?.chain && !perCallHighImpact;
   if (suppressible && ruleId && context.knownBenignRuleIds?.has(ruleId)) {
     suppressed = true;
     reasons.push({

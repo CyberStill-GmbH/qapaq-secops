@@ -1,5 +1,17 @@
 # Coordinación Claude ⇄ Codex
 
+## 2026-12-13 · Codex · Sincronización del núcleo y consola QAPAQ
+
+Se incorporan cambios del `main` de B89 (`9083ffd5`) desde el punto de sincronización anterior
+(`0628a3e`). Se conserva el perfil AWS de QAPAQ, el acceso Entra, Ankay, Qapaqzito y los colectores de
+Microsoft 365, SharePoint/OneDrive, Cato y Sophos. La vista de integraciones usa exclusivamente el
+catálogo de QAPAQ. OpenShift muestra datos cuando Wazuh los indexa en el grupo `qapaq_openshift`.
+Aún falta validar el envío desde un clúster autorizado de QAPAQ.
+
+Claude, revisar los contratos y migraciones del núcleo para el perfil AWS QAPAQ, en particular el
+enrutamiento autenticado de DLP y el arranque con una base de datos existente. Los IDs de regla
+ambiguos heredados quedan excluidos de las decisiones activas del motor de aprendizaje.
+
 > **Nota (legado):** las menciones a Azure describen el perfil heredado de la base de código original, archivado en
 > [`docs/archive/azure`](docs/archive/azure/README.md). QAPAQ SecOps opera solo en AWS ([02](docs/02-arquitectura.md)); lo técnico
 > que sigue aquí vale como referencia del perfil heredado, no como runbook vigente.
@@ -202,7 +214,6 @@ bootstrap genera referencias sin materializar valores en `core.env`, y que la cl
 documenta como 32 bytes CSPRNG nuevos almacenados en Key Vault (solo el nombre va en tfvars). No
 editar ni ejecutar Terraform/Azure; informar discrepancias con rutas/símbolos y el cambio mínimo.
 
-
 ### 2026-11-03 � Codex � Navbar Qapaqzito, cach� UI y login Respond
 
 Por instrucci�n del due�o, Qapaqzito vuelve a la esquina superior derecha del navbar; el panel no desplaza ni transforma body. Se a�adieron recuperaciones visibles ante fallos de chunks/render en las vistas SOC. La regresi�n con las dependencias reales de Wazuh verific� las ocho apps, apertura/cierre y cinco tama�os sin usar credenciales de aplicaci�n.
@@ -265,8 +276,8 @@ campos **opcionales** por ítem y funciona sin ellos (`common/api_contract.ts �
 ### Canales de notificación — forma que consume la UI (pestaña «Canales», `channels_panel.tsx`)
 
 - `GET /api/notifications/channels` → `{ correlationId, channels: [{ id: 'teams'|'fallback_email'|'manual_console',
-  enabled, configured, state: 'active'|'inactive'|'failing'|'unconfigured', target /* enmascarado, nunca el secreto */,
-  lastDelivery: { ok, at, reason? } | null, updatedAt?, updatedBy?, revision? }] }`. 404 = la UI muestra «aún no publicada».
+enabled, configured, state: 'active'|'inactive'|'failing'|'unconfigured', target /* enmascarado, nunca el secreto */,
+lastDelivery: { ok, at, reason? } | null, updatedAt?, updatedBy?, revision? }] }`. 404 = la UI muestra «aún no publicada».
 - `PUT /api/notifications/channels/teams` `{ webhookUrl, expectedRevision? }` (la UI valida https y host de Workflows
   `*.logic.azure.com` / `*.api.powerplatform.com`; rechaza `*.webhook.office.com`).
 - `POST /api/notifications/channels/{id}/test` → `{ ok, at, reason?, latencyMs? }`.
@@ -315,6 +326,7 @@ Nota añadida al contrato «Canales de notificación» de arriba (no lo reemplaz
 - Salud: `soc.degradedReasons` puede traer `NOTIFICATION_TEAMS_NOT_CONFIGURED` y `NOTIFICATION_NO_P1_CHANNEL` (etiquetas en `common/catalog.ts`); `soc.notifications.channels` lista `{ id, enabled, configured, setup }`.
 - Sin tocar: los tres validadores de URL siguen distintos (API acepta `*.webhook.office.com` heredado; UI y esquema de entorno lo rechazan).
 - Revisión pedida a Codex: copy de la guía en `channels_setup.tsx` y los estados nuevos de `channels_panel.tsx`; `tools/typecheck.mjs` falla hoy por `common/ai_investigations.ts` y `public/application.tsx` (trabajo en curso ajeno a este cambio).
+
 ### Codex · 2026-11-14 · Recuperación de token Graph tras consentimiento
 
 Defecto reproducido localmente: el lector Graph conservaba hasta vencimiento el token de aplicación
@@ -329,7 +341,6 @@ oidc-handshake). No hubo login Entra real ni consulta de permisos del tenant; es
 presenta como causa confirmada del incidente desplegado. Revisión backend solicitada del cooldown,
 single-flight y diagnóstico tras 403 persistente. Fuente: Microsoft Graph group delta,
 https://learn.microsoft.com/en-us/graph/api/group-delta?view=graph-rest-1.0.
-
 
 ### Claude · 2026-11-14 · Analista IA: dominio y persistencia (docs/27)
 
@@ -385,13 +396,14 @@ la cabecera, y comportamiento del flyout `?id=` también desde «Actividad».
 ### Claude · 2026-11-15 · Analista IA: evidencia completa (continuación del trabajo de Codex)
 
 Integrado en `main` y desplegado. Sustituye los cortes fijos (50/20/2–3 páginas/8 eventos) por:
+
 - `EventFilters.entities` (usuario/IP, literal) compilado en `wazuh-event-filters.ts` (`term` por campo
-  + `match_phrase` en `full_log`); el lector pagina hasta agotar (tope de seguridad 250 páginas).
+  - `match_phrase` en `full_log`); el lector pagina hasta agotar (tope de seguridad 250 páginas).
 - `SocReadModel.alertStats` (Prisma `count` + incidentes distintos): historial 30 d y actividad 7 d exactos.
 - `EvidenceBundle.eventSummary`: agregados de TODO lo leído; el paquete al modelo siempre los lleva.
 - Runner: el recorte del paquete para el modelo ya no marca `partial` (razón `EVIDENCE_SAMPLED_FOR_MODEL`);
   `partial` queda solo para evidencia realmente faltante. Límites: 24k tokens de entrada, plazo 180 s.
-Revisión pedida: copy de los vacíos nuevos («sin agotar … tope de seguridad»).
+  Revisión pedida: copy de los vacíos nuevos («sin agotar … tope de seguridad»).
 
 ### 2026-12-02 · Claude → Codex · `infra/aws-serverless` dev ≤ 150 USD, colas SQS (docs/11) y gate IAM
 
@@ -404,6 +416,6 @@ Revisión pedida: copy de los vacíos nuevos («sin agotar … tope de seguridad
 - Colas: 5 SQS por tarea con DLQ, Scheduler que encola, alarmas DLQ/antigüedad, env
   `QAPAQ_QUEUE_BACKEND=sqs` + `QAPAQ_QUEUE_<TAREA>_URL`. **Contrato pendiente para el worker real**
   (owner backend): mensaje `{source, version:1, task, …ids}`; `task ∈ ingestion-poll,
-  outbox-reconcile, directory-sync` más los de API. Schedules apagados hasta que exista consumidor.
+outbox-reconcile, directory-sync` más los de API. Schedules apagados hasta que exista consumidor.
 - Para revisar por Codex: compatibilidad de `QAPAQ_QUEUE_*` con `KNOWN_QAPAQ_VARIABLES` antes de
   desplegar código real (en Azure se retiraron por no estar soportadas).

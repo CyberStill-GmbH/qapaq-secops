@@ -87,7 +87,11 @@ describe('C-12 normalización de alertas Wazuh', () => {
         category: 'malware',
         product: 'GravityZone',
       },
-      { groups: ['qapaq_provider', 'cloudflare', 'qapaq_waf'], category: 'web', product: 'Cloudflare' },
+      {
+        groups: ['qapaq_provider', 'cloudflare', 'qapaq_waf'],
+        category: 'web',
+        product: 'Cloudflare',
+      },
     ];
     for (const item of cases) {
       const outcome = normalizeWazuhAlert(
@@ -109,6 +113,43 @@ describe('C-12 normalización de alertas Wazuh', () => {
       expect(outcome.event.provenance.ingestionPath[0]).toMatchObject({
         kind: 'origin',
         product: item.product,
+      });
+    }
+  });
+
+  it.each([
+    { group: 'bitbucket', product: 'Bitbucket Cloud', ruleId: '102032' },
+    { group: 'jira', product: 'Jira Cloud', ruleId: '102052' },
+  ])('conserva el origen Atlassian en alertas de $product', ({ group, product, ruleId }) => {
+    const outcome = normalizeWazuhAlert(
+      alert({
+        rule: {
+          id: ruleId,
+          level: 12,
+          description: 'QAPAQ proveedor sintético',
+          groups: ['qapaq_provider', group, 'qapaq_privilege_change'],
+        },
+        data:
+          group === 'jira'
+            ? { jira: { audit: { created: '2026-09-29T13:00:00Z', remote_ip: '192.0.2.5' } } }
+            : {},
+      }),
+      context,
+    );
+    expect(outcome.status).toBe('normalized');
+    if (outcome.status !== 'normalized') return;
+    expect(outcome.event.category).toEqual(['configuration', 'iam']);
+    expect(outcome.event.provenance.ingestionPath[0]).toMatchObject({
+      kind: 'origin',
+      vendor: 'Atlassian',
+      product,
+    });
+    if (group === 'jira') {
+      expect(outcome.event.occurredAt).toBe('2026-09-29T13:00:00.000Z');
+      expect(outcome.event.entities?.resources).toContainEqual({
+        kind: 'ip',
+        id: '192.0.2.5',
+        type: 'source',
       });
     }
   });
@@ -144,6 +185,31 @@ describe('C-12 normalización de alertas Wazuh', () => {
     expect(outcome.event.severity.originalScale).toBe('provider-level-0-15');
     expect(outcome.event.category).toEqual(['authentication']);
     expect(outcome.event.outcome).toBe('failure');
+  });
+
+  it('quita grupos repetidos en vez de mandar la alerta a cuarentena (hallazgos DLP 1011xx)', () => {
+    // El manager concatena el `<group>` del fichero con los grupos de la regla: así llegan
+    // los hallazgos de Ferrispector, con `qapaq_endpoint` dos veces.
+    const outcome = normalizeWazuhAlert(
+      alert({
+        rule: {
+          id: '101111',
+          level: 8,
+          description: 'QAPAQ DLP: Ferrispector encontró una credencial guardada en un archivo.',
+          groups: ['windows', 'sysmon', 'qapaq_endpoint', 'qapaq_dlp', 'qapaq_endpoint'],
+        },
+      }),
+      context,
+    );
+
+    expect(outcome.status).toBe('normalized');
+    if (outcome.status !== 'normalized') return;
+    expect(outcome.event.detection.rule.groups).toEqual([
+      'windows',
+      'sysmon',
+      'qapaq_endpoint',
+      'qapaq_dlp',
+    ]);
   });
 
   it('cae en unclassified cuando ningún grupo del proveedor es conocido', () => {

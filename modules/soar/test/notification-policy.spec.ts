@@ -4,7 +4,11 @@ import { InMemoryAuditStore } from '@qapaq/audit';
 import type { OutboxMessageDraft } from '@qapaq/soc';
 
 import { dispatchMessage, type DispatchDependencies } from '../src/dispatcher.js';
-import { ConsoleFallbackChannel, InMemoryAttemptStore, InMemoryOutbox } from '../src/memory-stores.js';
+import {
+  ConsoleFallbackChannel,
+  InMemoryAttemptStore,
+  InMemoryOutbox,
+} from '../src/memory-stores.js';
 import { groupKeyFor, type NotificationEnricher } from '../src/notification-context.js';
 import { runSuppressedDigest } from '../src/notification-digest.js';
 import { DEFAULT_NOTIFICATION_POLICY, decideNotification } from '../src/notification-policy.js';
@@ -18,12 +22,24 @@ describe('política de ruido · decisión', () => {
   it('P1/P2 frescos salen de inmediato; P3/P4 van al resumen', () => {
     for (const priority of ['P1', 'P2'] as const) {
       expect(
-        decideNotification({ priority, incident: false, occurredAt: NOW, now: NOW, history: HISTORY }),
+        decideNotification({
+          priority,
+          incident: false,
+          occurredAt: NOW,
+          now: NOW,
+          history: HISTORY,
+        }),
       ).toMatchObject({ kind: 'notify', occurrences: 1, late: false, reminderOf: null });
     }
     for (const priority of ['P3', 'P4'] as const) {
       expect(
-        decideNotification({ priority, incident: false, occurredAt: NOW, now: NOW, history: HISTORY }),
+        decideNotification({
+          priority,
+          incident: false,
+          occurredAt: NOW,
+          now: NOW,
+          history: HISTORY,
+        }),
       ).toEqual({ kind: 'suppress', reason: 'digest', coveredBy: null });
     }
   });
@@ -39,7 +55,10 @@ describe('política de ruido · decisión', () => {
         history: { ...HISTORY, lastNotified: last },
       }),
     ).toEqual({ kind: 'suppress', reason: 'grouped', coveredBy: 'a1' });
-    const old = { id: 'a1', at: new Date(NOW.getTime() - DEFAULT_NOTIFICATION_POLICY.quietPeriodMs.P2 - 1) };
+    const old = {
+      id: 'a1',
+      at: new Date(NOW.getTime() - DEFAULT_NOTIFICATION_POLICY.quietPeriodMs.P2 - 1),
+    };
     expect(
       decideNotification({
         priority: 'P2',
@@ -54,15 +73,30 @@ describe('política de ruido · decisión', () => {
   it('una P2 atrasada (backlog tras una caída) va al resumen; una P1 sale rotulada tardía', () => {
     const occurredAt = new Date(NOW.getTime() - 8 * 3_600_000);
     expect(
-      decideNotification({ priority: 'P2', incident: false, occurredAt, now: NOW, history: HISTORY }),
+      decideNotification({
+        priority: 'P2',
+        incident: false,
+        occurredAt,
+        now: NOW,
+        history: HISTORY,
+      }),
     ).toMatchObject({ kind: 'suppress', reason: 'stale_backlog' });
     expect(
-      decideNotification({ priority: 'P1', incident: false, occurredAt, now: NOW, history: HISTORY }),
+      decideNotification({
+        priority: 'P1',
+        incident: false,
+        occurredAt,
+        now: NOW,
+        history: HISTORY,
+      }),
     ).toMatchObject({ kind: 'notify', late: true });
   });
 
   it('respeta el tope por hora para P2, no para P1', () => {
-    const history = { ...HISTORY, immediateLastHour: DEFAULT_NOTIFICATION_POLICY.maxImmediatePerHour };
+    const history = {
+      ...HISTORY,
+      immediateLastHour: DEFAULT_NOTIFICATION_POLICY.maxImmediatePerHour,
+    };
     expect(
       decideNotification({ priority: 'P2', incident: false, occurredAt: NOW, now: NOW, history }),
     ).toMatchObject({ kind: 'suppress', reason: 'rate_limited' });
@@ -81,7 +115,12 @@ describe('política de ruido · decisión', () => {
     expect(key).toMatch(/^g_[0-9a-f]{24}$/u);
     expect(key).not.toContain('rodrigo');
     expect(
-      groupKeyFor({ messageType: 'soc.alert.escalated', aggregateType: 'alert', aggregateId: 'x', ruleId: '100510' }),
+      groupKeyFor({
+        messageType: 'soc.alert.escalated',
+        aggregateType: 'alert',
+        aggregateId: 'x',
+        ruleId: '100510',
+      }),
     ).not.toBe(groupKeyFor({ aggregateType: 'alert', aggregateId: 'x', ruleId: '100510' }));
   });
 });
@@ -106,7 +145,7 @@ describe('ráfaga tras una caída (incidente 2026-11-10)', () => {
   let now: Date;
   let sequence: number;
 
-  // 20 alertas de la misma regla del monitor (101810, qapaq-api-1 caído), ocurridas durante 8 h y
+  // 20 alertas de la misma regla del monitor (102110, qapaq-api-1 caído), ocurridas durante 8 h y
   // procesadas de golpe al volver la API, más una P2 fresca de otra regla.
   const occurredAt = (index: number) => new Date(NOW.getTime() - (8 * 60 - index * 20) * 60_000);
   const enricher: NotificationEnricher = {
@@ -188,7 +227,9 @@ describe('ráfaga tras una caída (incidente 2026-11-10)', () => {
   it('20 alertas atrasadas de la misma regla no abren 20 tarjetas: una sola sale como resumen', async () => {
     const codes = [];
     for (let index = 0; index < 20; index += 1) {
-      codes.push((await dispatchMessage(dependencies(), message(index, '101810', occurredAt(index)))).code);
+      codes.push(
+        (await dispatchMessage(dependencies(), message(index, '102110', occurredAt(index)))).code,
+      );
     }
     // La única fresca (ocurrida hace < 60 min) sale; el resto es atraso o queda agrupado con ella.
     expect(codes.filter((code) => code === 'delivered').length).toBeLessThanOrEqual(1);
@@ -204,7 +245,11 @@ describe('ráfaga tras una caída (incidente 2026-11-10)', () => {
       consoleBaseUrl: 'https://dev.security.qapaq.pe',
     });
     expect(digest?.status).toBe('sent');
-    expect(digest?.delivery?.[0]).toMatchObject({ channel: 'teams', outcome: 'accepted', httpStatus: 202 });
+    expect(digest?.delivery?.[0]).toMatchObject({
+      channel: 'teams',
+      outcome: 'accepted',
+      httpStatus: 202,
+    });
     // Total de tarjetas: ≤ 1 inmediata + 1 resumen (antes: 20).
     expect(transport.calls.length).toBeLessThanOrEqual(2);
     expect(await attempts.listUndigested('t1', 100)).toHaveLength(0);
@@ -236,7 +281,10 @@ describe('ráfaga tras una caída (incidente 2026-11-10)', () => {
     // Una segunda alerta del mismo grupo dentro de la ventana queda agrupada, no sale.
     const second = await dispatchMessage(dependencies(), message(2, '100510', NOW));
     expect(second.code).toBe('suppressed');
-    expect(second.attempt).toMatchObject({ suppressionReason: 'grouped', supersededBy: result.attempt?.id });
+    expect(second.attempt).toMatchObject({
+      suppressionReason: 'grouped',
+      supersededBy: result.attempt?.id,
+    });
     expect(transport.calls).toHaveLength(1);
   });
 });
@@ -280,7 +328,12 @@ describe('una misma acción con varias reglas (incidente 2026-11-13)', () => {
       }),
   };
 
-  function message(index: number, ruleId: string, priority: 'P1' | 'P2', entities: string[]): OutboxMessageDraft {
+  function message(
+    index: number,
+    ruleId: string,
+    priority: 'P1' | 'P2',
+    entities: string[],
+  ): OutboxMessageDraft {
     return {
       messageId: `00000000-0000-4000-9000-${index.toString().padStart(12, '0')}`,
       tenantId: 't1',
@@ -289,7 +342,13 @@ describe('una misma acción con varias reglas (incidente 2026-11-13)', () => {
       messageType: 'soc.alert.created',
       schemaVersion: '1.0.0',
       idempotencyKey: `entra-${index}`,
-      payload: { title: `QAPAQ Entra: consentimiento (${ruleId})`, priority, ruleId, entities, occurredAt: NOW.toISOString() },
+      payload: {
+        title: `QAPAQ Entra: consentimiento (${ruleId})`,
+        priority,
+        ruleId,
+        entities,
+        occurredAt: NOW.toISOString(),
+      },
       availableAt: NOW,
     };
   }
@@ -322,12 +381,21 @@ describe('una misma acción con varias reglas (incidente 2026-11-13)', () => {
 
   it('tres reglas del mismo usuario y fuente salen como un solo aviso y no se repiten en el resumen', async () => {
     const results = [
-      await dispatchMessage(dependencies(), message(1, '100710', 'P2', ['user:fr@qapaq.pe', 'ip:203.0.113.7'])),
-      await dispatchMessage(dependencies(), message(2, '100711', 'P2', ['ip:203.0.113.8', 'user:fr@qapaq.pe'])),
+      await dispatchMessage(
+        dependencies(),
+        message(1, '100710', 'P2', ['user:fr@qapaq.pe', 'ip:203.0.113.7']),
+      ),
+      await dispatchMessage(
+        dependencies(),
+        message(2, '100711', 'P2', ['ip:203.0.113.8', 'user:fr@qapaq.pe']),
+      ),
       await dispatchMessage(dependencies(), message(3, '100712', 'P2', ['user:fr@qapaq.pe'])),
     ];
     expect(results.map((result) => result.code)).toEqual(['delivered', 'suppressed', 'suppressed']);
-    expect(results[1]!.attempt).toMatchObject({ suppressionReason: 'grouped', supersededBy: results[0]!.attempt?.id });
+    expect(results[1]!.attempt).toMatchObject({
+      suppressionReason: 'grouped',
+      supersededBy: results[0]!.attempt?.id,
+    });
     expect(transport.calls).toHaveLength(1);
 
     now = new Date(NOW.getTime() + DEFAULT_NOTIFICATION_POLICY.digestFlushMs + 1);
@@ -345,17 +413,36 @@ describe('una misma acción con varias reglas (incidente 2026-11-13)', () => {
 
   it('una P1 del mismo usuario sí avisa aunque ya saliera una P2 (escalada)', async () => {
     await dispatchMessage(dependencies(), message(1, '100710', 'P2', ['user:fr@qapaq.pe']));
-    const p1 = await dispatchMessage(dependencies(), message(2, '100799', 'P1', ['user:fr@qapaq.pe']));
+    const p1 = await dispatchMessage(
+      dependencies(),
+      message(2, '100799', 'P1', ['user:fr@qapaq.pe']),
+    );
     expect(p1.code).toBe('delivered');
     expect(transport.calls).toHaveLength(2);
   });
 
   it('otro usuario u otra fuente forman su propio grupo', () => {
-    const base = { aggregateType: 'alert' as const, aggregateId: 'a', ruleId: '100710', priority: 'P2' };
+    const base = {
+      aggregateType: 'alert' as const,
+      aggregateId: 'a',
+      ruleId: '100710',
+      priority: 'P2',
+    };
     const fr = groupKeyFor({ ...base, entityKeys: ['user:fr@qapaq.pe'], sourceId: 'entra' });
-    expect(groupKeyFor({ ...base, ruleId: '100711', entityKeys: ['ip:1.2.3.4', 'user:FR@qapaq.pe'], sourceId: 'entra' })).toBe(fr);
-    expect(groupKeyFor({ ...base, entityKeys: ['user:otra@qapaq.pe'], sourceId: 'entra' })).not.toBe(fr);
-    expect(groupKeyFor({ ...base, entityKeys: ['user:fr@qapaq.pe'], sourceId: 'm365' })).not.toBe(fr);
+    expect(
+      groupKeyFor({
+        ...base,
+        ruleId: '100711',
+        entityKeys: ['ip:1.2.3.4', 'user:FR@qapaq.pe'],
+        sourceId: 'entra',
+      }),
+    ).toBe(fr);
+    expect(
+      groupKeyFor({ ...base, entityKeys: ['user:otra@qapaq.pe'], sourceId: 'entra' }),
+    ).not.toBe(fr);
+    expect(groupKeyFor({ ...base, entityKeys: ['user:fr@qapaq.pe'], sourceId: 'm365' })).not.toBe(
+      fr,
+    );
     // Solo IP: no hay actor, se conserva la agrupación por regla + entidades.
     expect(groupKeyFor({ ...base, entityKeys: ['ip:1.2.3.4'], sourceId: 'entra' })).not.toBe(
       groupKeyFor({ ...base, ruleId: '100711', entityKeys: ['ip:1.2.3.4'], sourceId: 'entra' }),

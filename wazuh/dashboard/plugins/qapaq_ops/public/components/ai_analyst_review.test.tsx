@@ -37,7 +37,12 @@ import {
   ReviewViewer,
   threatSummary,
 } from './ai_analyst_model';
-import { AiReviewInboxRow, AiReviewPanelView, reviewAlertId } from './ai_analyst_review';
+import {
+  AiReviewInboxRow,
+  AiReviewPanelView,
+  ReviewBriefing,
+  reviewAlertId,
+} from './ai_analyst_review';
 
 const NOW = Date.parse('2026-11-15T15:00:00.000Z');
 const ME = 'oid-me';
@@ -70,7 +75,14 @@ function run(overrides: Record<string, unknown> = {}): AiRunDetail {
       citations: [],
       verified: false,
     },
-    alert: { status: 'new', assigneeId: null, assignedToYou: false, verdict: null, incidentId: null, incidentByAnalyst: false },
+    alert: {
+      status: 'new',
+      assigneeId: null,
+      assignedToYou: false,
+      verdict: null,
+      incidentId: null,
+      incidentByAnalyst: false,
+    },
     ...overrides,
   });
   if (!detail) throw new Error('fixture');
@@ -139,7 +151,7 @@ function fakeApi(options: { failAt?: number } = {}) {
           name === 'assign'
             ? (body.assigneeId as string)
             : name === 'acknowledge'
-              ? current.assigneeId ?? ME
+              ? (current.assigneeId ?? ME)
               : current.assigneeId,
         verdict: name === 'triage' ? (body.verdict as Alert['verdict']) : current.verdict,
       };
@@ -154,14 +166,22 @@ describe('revisión pendiente: solo mientras la alerta necesita a una persona', 
     expect(isPendingReview(run())).toBe(true);
     expect(isPendingReview(run({ alert: null }))).toBe(true);
     expect(isAlertHandled(null)).toBe(false);
-    expect(isPendingReview(run({ alert: { status: 'closed', verdict: 'false_positive' } }))).toBe(false);
-    expect(isPendingReview(run({ alert: { status: 'acknowledged', incidentId: 'inc-1' } }))).toBe(false);
+    expect(isPendingReview(run({ alert: { status: 'closed', verdict: 'false_positive' } }))).toBe(
+      false,
+    );
+    expect(isPendingReview(run({ alert: { status: 'acknowledged', incidentId: 'inc-1' } }))).toBe(
+      false,
+    );
     // Un incidente que abrió el propio analista no cuenta como atención humana.
     expect(
-      isPendingReview(run({ alert: { status: 'acknowledged', incidentId: 'inc-1', incidentByAnalyst: true } })),
+      isPendingReview(
+        run({ alert: { status: 'acknowledged', incidentId: 'inc-1', incidentByAnalyst: true } }),
+      ),
     ).toBe(true);
     // Reconocer o asignar no basta: la alerta sigue esperando una decisión.
-    expect(isPendingReview(run({ alert: { status: 'acknowledged', assigneeId: 'oi***' } }))).toBe(true);
+    expect(isPendingReview(run({ alert: { status: 'acknowledged', assigneeId: 'oi***' } }))).toBe(
+      true,
+    );
     expect(isPendingReview(run({ status: 'completed' }))).toBe(false);
     expect(needsAttention(run({ alert: { status: 'closed' } }))).toBe(false);
     expect(needsAttention(run({ status: 'failed', alert: { status: 'closed' } }))).toBe(true);
@@ -173,7 +193,11 @@ describe('revisión pendiente: solo mientras la alerta necesita a una persona', 
         run({ id: 'pending' }),
         run({ id: 'closed', alert: { status: 'closed' } }),
         run({ id: 'incident', alert: { status: 'acknowledged', incidentId: 'inc-2' } }),
-        run({ id: 'old', finishedAt: '2026-11-10T10:00:00.000Z', updatedAt: '2026-11-10T10:00:00.000Z' }),
+        run({
+          id: 'old',
+          finishedAt: '2026-11-10T10:00:00.000Z',
+          updatedAt: '2026-11-10T10:00:00.000Z',
+        }),
         run({ id: 'old-failed', status: 'failed', finishedAt: '2026-11-10T10:00:00.000Z' }),
       ],
       now: NOW,
@@ -193,18 +217,24 @@ describe('revisión pendiente: solo mientras la alerta necesita a una persona', 
     ];
     expect(reviewInbox(runs).map((item) => item.id)).toEqual(['p1-old', 'p1-new', 'p3']);
     // La vista rápida filtra sin reordenar; la bandeja ordena con `reviewInbox`.
-    expect(filterRuns(runs, { ...EMPTY_FILTERS, view: 'attention' }).map((item) => item.id)).toEqual([
-      'p3',
-      'p1-new',
-      'p1-old',
-    ]);
+    expect(
+      filterRuns(runs, { ...EMPTY_FILTERS, view: 'attention' }).map((item) => item.id),
+    ).toEqual(['p3', 'p1-new', 'p1-old']);
     expect(filterRuns(runs, { ...EMPTY_FILTERS, view: 'failed' })).toEqual([]);
   });
 });
 
 describe('contrato: estado actual de la alerta en la investigación', () => {
   it('se normaliza en estricto; ausente o sin estado queda en null (sin dato)', () => {
-    expect(normalizeRunAlert({ status: 'triaged', assigneeId: 'jp***', assignedToYou: true, verdict: 'benign', incidentId: null })).toEqual({
+    expect(
+      normalizeRunAlert({
+        status: 'triaged',
+        assigneeId: 'jp***',
+        assignedToYou: true,
+        verdict: 'benign',
+        incidentId: null,
+      }),
+    ).toEqual({
       status: 'triaged',
       assigneeId: 'jp***',
       assignedToYou: true,
@@ -212,7 +242,9 @@ describe('contrato: estado actual de la alerta en la investigación', () => {
       incidentId: null,
       incidentByAnalyst: false,
     });
-    expect(normalizeRunAlert({ status: 'raro', verdict: 'otro', assignedToYou: 'sí' })).toMatchObject({
+    expect(
+      normalizeRunAlert({ status: 'raro', verdict: 'otro', assignedToYou: 'sí' }),
+    ).toMatchObject({
       status: 'unknown',
       verdict: 'unknown',
       assignedToYou: false,
@@ -243,13 +275,23 @@ describe('acciones de revisión por los endpoints de alertas existentes', () => 
   it('«falso positivo y cerrar» sobre una alerta nueva: reconocer → triar → cerrar, encadenando revisiones', async () => {
     const { api, calls } = fakeApi();
     const plan = falsePositivePlan(alert(), ALL);
-    expect(plan).toEqual({ steps: [{ name: 'acknowledge' }, { name: 'triage' }, { name: 'close' }], blocked: null });
+    expect(plan).toEqual({
+      steps: [{ name: 'acknowledge' }, { name: 'triage' }, { name: 'close' }],
+      blocked: null,
+    });
     const note = falsePositiveNote(run());
-    const closed = await runAlertSteps(api, alert(), plan.steps, { subjectId: ME, verdict: 'false_positive', note });
+    const closed = await runAlertSteps(api, alert(), plan.steps, {
+      subjectId: ME,
+      verdict: 'false_positive',
+      note,
+    });
     expect(closed.status).toBe('closed');
     expect(calls.map((call) => [call.path, call.body])).toEqual([
       ['/alerts/a-1/commands', { name: 'acknowledge', expectedRevision: 4 }],
-      ['/alerts/a-1/commands', { name: 'triage', expectedRevision: 5, verdict: 'false_positive', note }],
+      [
+        '/alerts/a-1/commands',
+        { name: 'triage', expectedRevision: 5, verdict: 'false_positive', note },
+      ],
       ['/alerts/a-1/commands', { name: 'close', expectedRevision: 6, note }],
     ]);
   });
@@ -260,10 +302,16 @@ describe('acciones de revisión por los endpoints de alertas existentes', () => 
     set(taken);
     const plan = falsePositivePlan(taken, ALL);
     expect(plan.steps.map((step) => step.name)).toEqual(['assign', 'triage', 'close']);
-    await runAlertSteps(api, taken, plan.steps, { subjectId: ME, verdict: 'false_positive', note: 'Nota suficiente.' });
+    await runAlertSteps(api, taken, plan.steps, {
+      subjectId: ME,
+      verdict: 'false_positive',
+      note: 'Nota suficiente.',
+    });
     expect(calls[0].body).toEqual({ name: 'assign', expectedRevision: 4, assigneeId: ME });
     // Ya triada como falso positivo o benigna: solo se cierra, con la nota.
-    expect(falsePositivePlan(alert({ status: 'triaged', verdict: 'benign' }), ALL).steps).toEqual([{ name: 'close' }]);
+    expect(falsePositivePlan(alert({ status: 'triaged', verdict: 'benign' }), ALL).steps).toEqual([
+      { name: 'close' },
+    ]);
   });
 
   it('un fallo a mitad conserva lo aplicado y lo informa', async () => {
@@ -278,7 +326,7 @@ describe('acciones de revisión por los endpoints de alertas existentes', () => 
     expect((failure as AlertStepError).completed).toBe(1);
     expect((failure as AlertStepError).partial.status).toBe('acknowledged');
     expect(((failure as AlertStepError).failure as QapaqApiError).message).toBe(
-      'El elemento cambió mientras trabajaba en él. Vuelva a cargarlo.',
+      'Alguien cambió este elemento mientras trabajabas. Recárgalo y repite el cambio.',
     );
   });
 
@@ -311,17 +359,26 @@ describe('acciones de revisión por los endpoints de alertas existentes', () => 
     expect(reviewNoteValid(note)).toBe(true);
     expect(reviewNoteValid('corta')).toBe(false);
     expect(reviewNoteValid('x'.repeat(2001))).toBe(false);
-    const long = falsePositiveNote(run({ result: { summary: 'y'.repeat(5000), verdict: 'inconclusive' } }));
+    const long = falsePositiveNote(
+      run({ result: { summary: 'y'.repeat(5000), verdict: 'inconclusive' } }),
+    );
     expect(long.length).toBe(2000);
-    expect(falsePositiveNote({ id: 'r', result: null })).toBe('Falso positivo confirmado tras revisar el expediente r del Analista IA.');
+    expect(falsePositiveNote({ id: 'r', result: null })).toBe(
+      'Falso positivo confirmado tras revisar el expediente r del Analista IA.',
+    );
   });
 });
 
 describe('capacidades: se oculta lo que el API rechazaría y se explica lo que no aplica', () => {
   it('sin capacidad la acción no se muestra', () => {
     const readOnly = reviewActions(alert(), viewer([CAPABILITIES.alertsRead]));
-    expect(Object.values(readOnly).every((action) => !action.visible && !action.enabled)).toBe(true);
-    const triageOnly = reviewActions(alert(), viewer([CAPABILITIES.alertsRead, CAPABILITIES.alertsTriage]));
+    expect(Object.values(readOnly).every((action) => !action.visible && !action.enabled)).toBe(
+      true,
+    );
+    const triageOnly = reviewActions(
+      alert(),
+      viewer([CAPABILITIES.alertsRead, CAPABILITIES.alertsTriage]),
+    );
     expect(triageOnly.assign.visible).toBe(false);
     expect(triageOnly.open_incident.visible).toBe(false);
     expect(triageOnly.acknowledge).toEqual({ visible: true, enabled: true, reason: null });
@@ -336,19 +393,20 @@ describe('capacidades: se oculta lo que el API rechazaría y se explica lo que n
       enabled: false,
       reason: 'La alerta está asignada a otra persona y tu cuenta no puede reasignarla.',
     });
-    expect(reviewActions(taken, ALL).acknowledge.reason).toBe('La alerta ya está reconocida.');
-    expect(reviewActions(alert({ status: 'acknowledged', assigneeId: ME }), ALL).assign.reason).toBe(
-      'Ya la tienes asignada.',
-    );
+    expect(reviewActions(taken, ALL).acknowledge.reason).toBe('La alerta ya está en revisión.');
+    expect(
+      reviewActions(alert({ status: 'acknowledged', assigneeId: ME }), ALL).assign.reason,
+    ).toBe('Ya la tienes asignada.');
     const linked = reviewActions(alert({ status: 'acknowledged', incidentId: 'inc-1' }), ALL);
     expect(linked.open_incident.enabled).toBe(false);
     expect(linked.close_false_positive.reason).toContain('incidente');
     const closed = reviewActions(alert({ status: 'closed' }), ALL);
     expect(closed.close_false_positive.reason).toBe('La alerta ya está cerrada.');
     expect(closed.assign.reason).toBe('La alerta está cerrada: ya no se reasigna.');
-    expect(reviewActions(alert({ status: 'triaged', verdict: 'true_positive' }), ALL).close_false_positive.reason).toBe(
-      'La alerta ya se trió como verdadero positivo.',
-    );
+    expect(
+      reviewActions(alert({ status: 'triaged', verdict: 'true_positive' }), ALL)
+        .close_false_positive.reason,
+    ).toBe('La alerta ya se clasificó como verdadero positivo.');
   });
 
   it('el panel muestra el estado de la alerta y solo los botones permitidos', () => {
@@ -363,31 +421,47 @@ describe('capacidades: se oculta lo que el API rechazaría y se explica lo que n
       />,
     );
     expect(markup).toContain('Tu revisión');
-    expect(markup).toContain('Reconocida');
+    expect(markup).toContain('En revisión');
     expect(markup).toContain('Analista IA');
-    expect(markup).toContain('Confirmar: falso positivo y cerrar');
-    expect(markup).toContain('La alerta está asignada a otra persona y tu cuenta no puede reasignarla.');
+    expect(markup).toContain('Es falso positivo…');
+    expect(markup).toContain(
+      'La alerta está asignada a otra persona y tu cuenta no puede reasignarla.',
+    );
     expect(markup).toContain('Marcar revisada sin cambios');
     expect(markup).not.toContain('Asignármela');
-    expect(markup).not.toContain('Confirmar amenaza: abrir incidente');
+    expect(markup).not.toContain('Es una amenaza…');
     expect(markup).toContain('data-test-subj="qapaqAiReview-open"');
   });
 
   it('con todos los permisos ofrece las cinco acciones; sin alerts.read solo lo explica', () => {
     const markup = renderToStaticMarkup(
-      <AiReviewPanelView run={run()} alert={alert()} canReadAlert viewer={ALL} basePath="" headingId="h" />,
+      <AiReviewPanelView
+        run={run()}
+        alert={alert()}
+        canReadAlert
+        viewer={ALL}
+        basePath=""
+        headingId="h"
+      />,
     );
     for (const label of [
       'Asignármela',
-      'Confirmar: falso positivo y cerrar',
-      'Confirmar amenaza: abrir incidente',
+      'Es falso positivo…',
+      'Es una amenaza…',
       'Marcar revisada sin cambios',
       'Abrir alerta',
     ]) {
       expect(markup).toContain(label);
     }
     const blind = renderToStaticMarkup(
-      <AiReviewPanelView run={run()} alert={null} canReadAlert={false} viewer={viewer([])} basePath="" headingId="h" />,
+      <AiReviewPanelView
+        run={run()}
+        alert={null}
+        canReadAlert={false}
+        viewer={viewer([])}
+        basePath=""
+        headingId="h"
+      />,
     );
     expect(blind).toContain('Tu cuenta no puede ver alertas');
     expect(blind).not.toContain('Asignármela');
@@ -396,7 +470,16 @@ describe('capacidades: se oculta lo que el API rechazaría y se explica lo que n
   it('formulario de cierre con la nota precargada y confirmación tras actuar', () => {
     const note = falsePositiveNote(run());
     const form = renderToStaticMarkup(
-      <AiReviewPanelView run={run()} alert={alert()} canReadAlert viewer={ALL} basePath="" headingId="h" mode="close" note={note} />,
+      <AiReviewPanelView
+        run={run()}
+        alert={alert()}
+        canReadAlert
+        viewer={ALL}
+        basePath=""
+        headingId="h"
+        mode="close"
+        note={note}
+      />,
     );
     expect(form).toContain('Nota de cierre');
     expect(form).toContain('Cerrar como falso positivo');
@@ -429,7 +512,7 @@ describe('capacidades: se oculta lo que el API rechazaría y se explica lo que n
         error={new QapaqApiError('RESOURCE_UNAVAILABLE', 404, 'c-1')}
       />,
     );
-    expect(markup).toContain('El recurso solicitado no está disponible para su cuenta.');
+    expect(markup).toContain('No encontramos este elemento o tu rol no puede verlo.');
   });
 });
 
@@ -437,15 +520,120 @@ describe('bandeja de revisión', () => {
   it('cada fila ofrece revisar en línea e investigar en el expediente', () => {
     const markup = renderToStaticMarkup(
       <ul>
-        <AiReviewInboxRow run={run()} basePath="/b" now={NOW} expanded={false} onToggle={() => undefined} onSelect={() => undefined} />
+        <AiReviewInboxRow
+          run={run()}
+          basePath="/b"
+          now={NOW}
+          expanded={false}
+          onToggle={() => undefined}
+          onSelect={() => undefined}
+        />
       </ul>,
     );
     expect(markup).toContain('Revisar aquí');
     expect(markup).toContain('aria-expanded="false"');
     expect(markup).toContain('href="/b/app/qapaq-ai-analyst?id=run-1"');
-    expect(markup).toContain('Investigar');
+    expect(markup).toContain('Ver expediente');
     expect(markup).toContain('Nueva · sin asignar');
     expect(reviewAlertId(run())).toBe('a-1');
-    expect(reviewAlertId({ subject: { kind: 'candidate', id: 'c', title: '' }, alertIds: ['x', 'y'] })).toBeNull();
+    expect(
+      reviewAlertId({ subject: { kind: 'candidate', id: 'c', title: '' }, alertIds: ['x', 'y'] }),
+    ).toBeNull();
+  });
+});
+
+describe('decidir sin sesgo y con la conclusión a la vista', () => {
+  const buttonFor = (markup: string, id: string) =>
+    new RegExp(`<button[^>]*data-test-subj="qapaqAiReview-${id}"[^>]*>`, 'u').exec(markup)?.[0] ??
+    '';
+
+  it('se destaca la acción que coincide con la conclusión de la IA, nunca cerrar por defecto', () => {
+    const render = (verdict: string) =>
+      renderToStaticMarkup(
+        <AiReviewPanelView
+          run={run({ verdict })}
+          alert={alert()}
+          canReadAlert
+          viewer={ALL}
+          basePath=""
+          headingId="h"
+        />,
+      );
+    const threat = render('likely_true_positive');
+    expect(buttonFor(threat, 'open_incident')).toContain('data-emphasis="true"');
+    expect(buttonFor(threat, 'close_false_positive')).toContain('data-emphasis="false"');
+    const benign = render('likely_false_positive');
+    expect(buttonFor(benign, 'close_false_positive')).toContain('data-emphasis="true"');
+    expect(buttonFor(benign, 'open_incident')).toContain('data-emphasis="false"');
+    const unsure = render('inconclusive');
+    expect(unsure).not.toContain('data-emphasis="true"');
+  });
+
+  it('en la bandeja muestra resumen, vacíos y citas, y no deja cerrar mientras lee el expediente', () => {
+    const detail = run({
+      result: {
+        summary: 'Inicio de sesión desde un país nuevo sin otras señales.',
+        verdict: 'inconclusive',
+        confidence: 'low',
+        facts: [],
+        inferences: [],
+        gaps: ['Sin registros de VPN', 'Sin historial del usuario'],
+        nextSteps: [],
+        citations: [],
+        verified: false,
+      },
+    });
+    const ready = renderToStaticMarkup(
+      <AiReviewPanelView
+        run={detail}
+        alert={alert()}
+        canReadAlert
+        viewer={ALL}
+        basePath="/b"
+        headingId="h"
+        compact
+        briefing={<ReviewBriefing run={detail} result={detail.result} basePath="/b" />}
+      />,
+    );
+    expect(ready).toContain('Inicio de sesión desde un país nuevo');
+    expect(ready).toContain('Vacíos: 2 puntos sin verificar');
+    expect(ready).toContain('Citas sin verificar');
+    expect(ready).toContain('Ver expediente completo');
+    expect(ready.indexOf('Inicio de sesión')).toBeLessThan(ready.indexOf('Es falso positivo…'));
+    expect(buttonFor(ready, 'close_false_positive')).not.toContain('disabled');
+
+    const loading = renderToStaticMarkup(
+      <AiReviewPanelView
+        run={run()}
+        alert={alert()}
+        canReadAlert
+        viewer={ALL}
+        basePath="/b"
+        headingId="h"
+        compact
+        briefingReady={false}
+        briefing={<ReviewBriefing run={run()} result={undefined} basePath="/b" />}
+      />,
+    );
+    expect(loading).toContain('Leyendo el expediente');
+    expect(buttonFor(loading, 'close_false_positive')).toContain('disabled');
+  });
+
+  it('lo hecho se anuncia dentro de la región de estado', () => {
+    const done = renderToStaticMarkup(
+      <AiReviewPanelView
+        run={run()}
+        alert={alert({ status: 'closed', verdict: 'false_positive', assigneeId: ME })}
+        canReadAlert
+        viewer={ALL}
+        basePath=""
+        headingId="h"
+        done={REVIEW_DONE_TEXT.close_false_positive}
+      />,
+    );
+    expect(done).toMatch(
+      /role="status"><span class="qapaqAiSrOnly">Alerta cerrada como falso positivo/u,
+    );
+    expect(done).toContain('tabindex="-1"');
   });
 });
