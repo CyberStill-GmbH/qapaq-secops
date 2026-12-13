@@ -29,7 +29,7 @@
   ],
   "detection_interval": {
     "period": {
-      "interval": 5,
+      "interval": 10,
       "unit": "Minutes"
     }
   },
