@@ -11,7 +11,8 @@ export const RULE_SOURCE_RANGES: readonly RuleSourceRange[] = Object.freeze([
   { from: 101400, to: 101449, source: 'bitdefender' },
   { from: 101450, to: 101499, source: 'snyk' },
   { from: 101500, to: 101549, source: 'cloudflare' },
-  { from: 101550, to: 101599, source: 'sophos' },
+  { from: 101550, to: 101569, source: 'sophos' },
+  { from: 101570, to: 101599, source: 'cato' },
   { from: 101600, to: 101699, source: 'aws' },
   { from: 101700, to: 101709, source: 'm365' },
   { from: 101710, to: 101719, source: 'aws' },
@@ -22,4 +23,5 @@ export const RULE_SOURCE_RANGES: readonly RuleSourceRange[] = Object.freeze([
   { from: 101770, to: 101799, source: 'reserved' },
   { from: 101800, to: 101899, source: 'network' },
   { from: 101900, to: 101979, source: 'sharepoint' },
+  { from: 102100, to: 102179, source: 'platform' },
 ]);

@@ -123,8 +123,10 @@ def snyk_event(severity="critical", problems=("CVE-2020-0003",), fixable="false"
             "project": {"name": project}}}
 
 
-def test_snyk_inline_enrichment(cache_dir):
+def test_snyk_inline_enrichment(cache_dir, monkeypatch):
     snyk = load_snyk()
+    load_intel = snyk.vulnprio.load_intel
+    monkeypatch.setattr(snyk.vulnprio, "load_intel", lambda directory: load_intel(directory, now=NOW))
     events = [snyk_event(), snyk_event(problems=("CVE-2021-44228",)), snyk_event(project="web/portal.example", problems=("CVE-2023-0001",))]
     assert snyk.enrich_events(events, {"vulnprio_dir": str(cache_dir)}) == 3
     assert [e["qapaq"]["vuln"]["priority"] for e in events] == ["P4", "P1", "P1"]
