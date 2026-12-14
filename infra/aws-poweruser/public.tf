@@ -16,15 +16,6 @@ resource "aws_route_table_association" "public_b" {
 }
 
 # --- Certificado -------------------------------------------------------------
-# DNS del dominio: en Route 53 de esta cuenta (route53_zone_id) o externo (route53_zone_id = ""),
-# p. ej. qapaq.pe en Optical IP. En modo externo Terraform no crea registros: el output
-# dns_records_for_parent_zone lista lo que hay que crear (CNAME del sitio, A de agentes y CNAME de
-# validación de ACM). Mientras tls_self_signed = true el ALB sirve un certificado autofirmado;
-# con los registros publicados se pasa a false y el ALB usa el certificado público de ACM.
-
-locals {
-  route53_dns = var.route53_zone_id != ""
-}
 
 resource "aws_acm_certificate" "soc" {
   domain_name       = var.domain_name
@@ -35,9 +26,9 @@ resource "aws_acm_certificate" "soc" {
 }
 
 resource "aws_route53_record" "acm_validation" {
-  for_each = local.route53_dns ? {
+  for_each = {
     for o in aws_acm_certificate.soc.domain_validation_options : o.domain_name => o
-  } : {}
+  }
   zone_id         = var.route53_zone_id
   name            = each.value.resource_record_name
   type            = each.value.resource_record_type
@@ -47,47 +38,15 @@ resource "aws_route53_record" "acm_validation" {
 }
 
 resource "aws_acm_certificate_validation" "soc" {
-  count                   = var.tls_self_signed ? 0 : 1
   certificate_arn         = aws_acm_certificate.soc.arn
-  validation_record_fqdns = local.route53_dns ? [for r in aws_route53_record.acm_validation : r.fqdn] : null
-}
-
-resource "tls_private_key" "self_signed" {
-  count     = var.tls_self_signed ? 1 : 0
-  algorithm = "RSA"
-  rsa_bits  = 2048
-}
-
-resource "tls_self_signed_cert" "soc" {
-  count                 = var.tls_self_signed ? 1 : 0
-  private_key_pem       = tls_private_key.self_signed[0].private_key_pem
-  dns_names             = [var.domain_name]
-  validity_period_hours = 2160
-  allowed_uses          = ["key_encipherment", "digital_signature", "server_auth"]
-  subject {
-    common_name  = var.domain_name
-    organization = "QAPAQ SecOps"
-  }
-}
-
-resource "aws_acm_certificate" "self_signed" {
-  count            = var.tls_self_signed ? 1 : 0
-  private_key      = tls_private_key.self_signed[0].private_key_pem
-  certificate_body = tls_self_signed_cert.soc[0].cert_pem
-  lifecycle {
-    create_before_destroy = true
-  }
-}
-
-locals {
-  alb_certificate_arn = var.tls_self_signed ? aws_acm_certificate.self_signed[0].arn : aws_acm_certificate_validation.soc[0].certificate_arn
+  validation_record_fqdns = [for r in aws_route53_record.acm_validation : r.fqdn]
 }
 
 # --- Grupos de seguridad -------------------------------------------------------
 
 resource "aws_security_group" "alb" {
   name        = "${var.name}-alb"
-  description = "QAPAQ SecOps public ALB"
+  description = "B89 SOC public ALB"
   vpc_id      = aws_vpc.this.id
   tags        = { Name = "${var.name}-alb" }
 }
@@ -150,9 +109,6 @@ resource "aws_s3_bucket_ownership_controls" "alb_logs" {
   }
 }
 
-# AWS limita los logs de Application Load Balancer a SSE-S3; SSE-KMS haría fallar la entrega.
-# Revalidar si ELB amplía sus opciones de cifrado antes de esta fecha.
-#trivy:ignore:AVD-AWS-0132:exp:2027-01-03
 resource "aws_s3_bucket_server_side_encryption_configuration" "alb_logs" {
   bucket = aws_s3_bucket.alb_logs.id
   rule {
@@ -209,9 +165,6 @@ resource "aws_s3_bucket_policy" "alb_logs" {
 
 # --- ALB ---------------------------------------------------------------------
 
-# El servicio debe aceptar analistas por Internet; ACM/TLS y WAF protegen este edge público.
-# Revalidar el diseño de acceso antes de esta fecha.
-#trivy:ignore:AVD-AWS-0053:exp:2027-01-03
 resource "aws_lb" "soc" {
   name                       = "${var.name}-alb"
   load_balancer_type         = "application"
@@ -258,7 +211,7 @@ resource "aws_lb_listener" "https" {
   port              = 443
   protocol          = "HTTPS"
   ssl_policy        = "ELBSecurityPolicy-TLS13-1-2-2021-06"
-  certificate_arn   = local.alb_certificate_arn
+  certificate_arn   = aws_acm_certificate_validation.soc.certificate_arn
 
   default_action {
     type             = "forward"
@@ -279,66 +232,6 @@ resource "aws_lb_listener" "http" {
       status_code = "HTTP_301"
     }
   }
-}
-
-# --- ACME HTTP-01 ------------------------------------------------------------
-# Let's Encrypt valida por http://<host>/.well-known/acme-challenge/. Ese único prefijo se reenvía
-# al puerto 80 del nodo (nginx temporal qapaq-acme en la primera emisión; el edge en renovaciones);
-# todo lo demás sigue redirigiendo a HTTPS. Sin esto la primera emisión nunca puede completarse,
-# porque el target HTTPS no está sano hasta tener certificado.
-
-resource "aws_lb_target_group" "acme" {
-  name        = "${var.name}-acme"
-  port        = 80
-  protocol    = "HTTP"
-  vpc_id      = aws_vpc.this.id
-  target_type = "instance"
-
-  health_check {
-    protocol = "HTTP"
-    path     = "/.well-known/acme-challenge/"
-    matcher  = "200-404"
-  }
-}
-
-resource "aws_lb_target_group_attachment" "acme" {
-  target_group_arn = aws_lb_target_group.acme.arn
-  target_id        = aws_instance.soc.id
-  port             = 80
-}
-
-resource "aws_lb_listener_rule" "acme" {
-  listener_arn = aws_lb_listener.http.arn
-  priority     = 10
-
-  condition {
-    path_pattern {
-      values = ["/.well-known/acme-challenge/*"]
-    }
-  }
-
-  action {
-    type             = "forward"
-    target_group_arn = aws_lb_target_group.acme.arn
-  }
-}
-
-resource "aws_vpc_security_group_egress_rule" "alb_to_node_acme" {
-  security_group_id            = aws_security_group.alb.id
-  description                  = "ALB hacia el nodo: solo desafio ACME HTTP-01"
-  ip_protocol                  = "tcp"
-  from_port                    = 80
-  to_port                      = 80
-  referenced_security_group_id = aws_security_group.soc.id
-}
-
-resource "aws_vpc_security_group_ingress_rule" "node_acme_from_alb" {
-  security_group_id            = aws_security_group.soc.id
-  description                  = "HTTP 80 solo desde el ALB (desafio ACME)"
-  ip_protocol                  = "tcp"
-  from_port                    = 80
-  to_port                      = 80
-  referenced_security_group_id = aws_security_group.alb.id
 }
 
 # --- WAFv2 -------------------------------------------------------------------
@@ -394,8 +287,10 @@ resource "aws_wafv2_web_acl" "soc" {
       block {}
     }
     statement {
+      # 2000/5 min bloqueaba (403) a la oficina: la consola sondea y varios analistas comparten
+      # una IP pública. 10 000/5 min sigue cortando inundaciones (2026-11-18).
       rate_based_statement {
-        limit              = 2000
+        limit              = 10000
         aggregate_key_type = "IP"
       }
     }

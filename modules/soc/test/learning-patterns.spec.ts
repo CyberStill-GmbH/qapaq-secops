@@ -8,8 +8,8 @@
 
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { capabilitiesForRoles, type Actor } from '@qapaq/access';
-import { collidingRuleKeys } from '@qapaq/detection';
+import { capabilitiesForRoles, type Actor } from '@b89/access';
+import { collidingRuleKeys } from '@b89/detection';
 
 import { createAlert, type Alert } from '../src/alert.js';
 import type { AlertClosureRecord, ClosureReason, ClosureOrigin } from '../src/closure.js';
@@ -173,12 +173,7 @@ describe('etapa D · aprobación A+B y separación de funciones', () => {
 
   it('rechaza servicio, no designado, quien cerró alertas de origen y la misma persona dos veces', () => {
     expect(
-      checkApproval(
-        pattern(),
-        'svc:qapaq-ai-analyst',
-        [...APPROVERS, 'svc:qapaq-ai-analyst'],
-        null,
-      ),
+      checkApproval(pattern(), 'svc:b89-ai-analyst', [...APPROVERS, 'svc:b89-ai-analyst'], null),
     ).toEqual({
       ok: false,
       code: 'SERVICE_IDENTITY',
@@ -227,12 +222,11 @@ describe('etapa D · compuertas de preparación (precondiciones en ejecución)',
     expect(evaluateReadiness(pattern(), readySnapshot(overrides))).toContain(blocker);
   });
 
-  it('bloquea las colisiones heredadas sin bloquear las reglas de red renumeradas', () => {
+  it('la lista de colisiones de @b89/detection está vacía y ya no bloquea las reglas 1018xx', () => {
     // Hasta 2026-11-25 el monitor de plataforma reutilizaba 42 IDs 1018xx (renumerado a 1021xx).
     // El bloqueo en sí lo cubre el caso RULE_ID_COLLISION de arriba.
     const keys = collidingRuleKeys();
-    expect(keys.has('aws:101600')).toBe(true);
-    expect(keys.has('bitdefender:101400')).toBe(true);
+    expect([...keys]).toEqual([]);
     expect(
       evaluateReadiness(
         pattern({ ruleKey: 'network:101830' }),
@@ -244,7 +238,7 @@ describe('etapa D · compuertas de preparación (precondiciones en ejecución)',
   it('solo cuentan aprobadores humanos distintos', () => {
     const snapshot = readinessSnapshotFrom({
       closureReasonRequired: true,
-      approvers: ['lead-a', ' lead-a ', 'svc:qapaq-soc-learning', ''],
+      approvers: ['lead-a', ' lead-a ', 'svc:b89-soc-learning', ''],
       closedAlertsWithoutOrigin: 0,
       sourceCoverage: new Map(),
       collidingRuleKeys: new Set(),
@@ -316,8 +310,8 @@ function lead(subjectId: string): Actor {
     subjectId,
     tenantId: TENANT,
     sessionId: `sess-${subjectId}`,
-    roles: ['qapaq.soc.lead'],
-    capabilities: capabilitiesForRoles(['qapaq.soc.lead']),
+    roles: ['b89.soc.lead'],
+    capabilities: capabilitiesForRoles(['b89.soc.lead']),
   };
 }
 
@@ -511,8 +505,8 @@ describe('etapa D · ciclo completo en memoria', () => {
 
     const analyst: Actor = {
       ...lead('lead-a'),
-      roles: ['qapaq.soc.analyst'],
-      capabilities: capabilitiesForRoles(['qapaq.soc.analyst']),
+      roles: ['b89.soc.analyst'],
+      capabilities: capabilitiesForRoles(['b89.soc.analyst']),
     };
     const denied = await approveLearningPattern(deps, {
       actor: analyst,

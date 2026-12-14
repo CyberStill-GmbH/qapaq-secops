@@ -1,5 +1,5 @@
 /**
- * Cuentas demo adicionales (`QAPAQ_DEMO_ACCOUNTS`): una por rol, con las mismas reglas que la
+ * Cuentas demo adicionales (`B89_DEMO_ACCOUNTS`): una por rol, con las mismas reglas que la
  * excepción demo del administrador (demo-admin-login.spec.ts). Se comprueba sobre HTTP real que
  * cada cuenta obtiene exactamente su rol, que la sesión única es por cuenta (el login de un agente
  * no expulsa al administrador), que una contraseña no abre otra cuenta, que ninguna cuenta demo
@@ -9,8 +9,8 @@
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { ConfigurationError } from '@qapaq/configuration';
-import type { InMemorySoc } from '@qapaq/soc';
+import { ConfigurationError } from '@b89/configuration';
+import type { InMemorySoc } from '@b89/soc';
 
 import {
   DemoAdminLogin,
@@ -21,12 +21,12 @@ import {
 import { buildApi } from '../src/bootstrap.js';
 import type { SecOpsRuntime } from '../src/runtime/secops-runtime.js';
 
-const ADMIN = 'admin@qapaq.pe';
+const ADMIN = 'admin@b89.io';
 const ADMIN_PASSWORD = 'contraseña-admin-demo-larga';
 const ACCOUNTS = [
-  { username: 'analista@qapaq.pe', role: 'qapaq.soc.analyst', password: 'contraseña-analista-larga' },
-  { username: 'lider@qapaq.pe', role: 'qapaq.soc.lead', password: 'contraseña-lider-soc-larga' },
-  { username: 'auditor@qapaq.pe', role: 'qapaq.auditor', password: 'contraseña-auditor-larga' },
+  { username: 'analista@b89.io', role: 'b89.soc.analyst', password: 'contraseña-analista-larga' },
+  { username: 'lider@b89.io', role: 'b89.soc.lead', password: 'contraseña-lider-soc-larga' },
+  { username: 'auditor@b89.io', role: 'b89.auditor', password: 'contraseña-auditor-larga' },
 ] as const;
 
 const hashes = new Map<string, string>();
@@ -50,12 +50,12 @@ function accountsJson(overrides: { username?: string; role?: string; hash?: stri
 
 function demoEnvironment(overrides: Record<string, string | undefined> = {}) {
   return {
-    QAPAQ_PROFILE: 'test',
-    QAPAQ_DEMO_ADMIN_LOGIN_ENABLED: 'true',
-    QAPAQ_DEMO_ADMIN_LOGIN_UNTIL: new Date(Date.now() + 7 * 86_400_000).toISOString(),
-    QAPAQ_DEMO_ADMIN_USERNAME: ADMIN,
-    QAPAQ_DEMO_ADMIN_PASSWORD_HASH: hashes.get(ADMIN),
-    QAPAQ_DEMO_ACCOUNTS: accountsJson(),
+    B89_PROFILE: 'test',
+    B89_DEMO_ADMIN_LOGIN_ENABLED: 'true',
+    B89_DEMO_ADMIN_LOGIN_UNTIL: new Date(Date.now() + 7 * 86_400_000).toISOString(),
+    B89_DEMO_ADMIN_USERNAME: ADMIN,
+    B89_DEMO_ADMIN_PASSWORD_HASH: hashes.get(ADMIN),
+    B89_DEMO_ACCOUNTS: accountsJson(),
     ...overrides,
   };
 }
@@ -92,7 +92,7 @@ function submit(built: Built, username: string, password: string, remoteAddress:
 function cookiePairOf(response: { headers: Record<string, unknown> }): string {
   const header = response.headers['set-cookie'];
   const cookies = Array.isArray(header) ? (header as string[]) : header ? [header as string] : [];
-  return cookies.find((cookie) => cookie.startsWith('qapaq_session='))?.split(';', 1)[0] ?? '';
+  return cookies.find((cookie) => cookie.startsWith('b89_session='))?.split(';', 1)[0] ?? '';
 }
 
 function authErrorOf(response: { headers: Record<string, unknown> }): string | null {
@@ -119,11 +119,11 @@ describe('arranque con cuentas demo adicionales', () => {
   it('un hash scrypt inválido en una cuenta impide arrancar sin citarlo', async () => {
     const weak = `$scrypt$ln=14,r=8,p=1$${'A'.repeat(22)}$${'B'.repeat(43)}`;
     const failure = await buildApi(
-      demoEnvironment({ QAPAQ_DEMO_ACCOUNTS: accountsJson([{ hash: weak }]) }),
+      demoEnvironment({ B89_DEMO_ACCOUNTS: accountsJson([{ hash: weak }]) }),
       () => {},
     ).catch((error: unknown) => error);
     expect(failure).toBeInstanceOf(ConfigurationError);
-    expect(failure).toMatchObject({ code: 'CONFIG_VALUE_INVALID', path: 'QAPAQ_DEMO_ACCOUNTS' });
+    expect(failure).toMatchObject({ code: 'CONFIG_VALUE_INVALID', path: 'B89_DEMO_ACCOUNTS' });
     expect(JSON.stringify(failure)).not.toContain(weak);
   });
 
@@ -132,19 +132,19 @@ describe('arranque con cuentas demo adicionales', () => {
       username: ADMIN,
       passwordHash: hashes.get(ADMIN)!,
       until: new Date(Date.now() + 86_400_000),
-      issuer: 'urn:qapaq:demo-admin-password',
+      issuer: 'urn:b89:demo-admin-password',
       audience: 'aud',
       tenantId: 'tenant',
       profile: 'test' as const,
     };
     const hash = hashes.get(ACCOUNTS[0].username)!;
     for (const accounts of [
-      [{ username: 'a1@qapaq.pe', role: 'qapaq.access.approver', passwordHash: hash }],
-      [{ username: 'a1@qapaq.pe', role: 'qapaq.security.approver', passwordHash: hash }],
-      [{ username: ADMIN, role: 'qapaq.soc.analyst', passwordHash: hash }],
+      [{ username: 'a1@b89.io', role: 'b89.access.approver', passwordHash: hash }],
+      [{ username: 'a1@b89.io', role: 'b89.security.approver', passwordHash: hash }],
+      [{ username: ADMIN, role: 'b89.soc.analyst', passwordHash: hash }],
       Array.from({ length: 9 }, (_, index) => ({
-        username: `a${index}@qapaq.pe`,
-        role: 'qapaq.soc.analyst',
+        username: `a${index}@b89.io`,
+        role: 'b89.soc.analyst',
         passwordHash: hash,
       })),
     ]) {
@@ -170,7 +170,7 @@ describe('acceso con cuentas demo por rol', () => {
     const body = JSON.parse((await session(built, pair, ip)).body);
     expect(body).toMatchObject({
       subjectId: demoAdminSubjectOf(ADMIN),
-      roles: ['qapaq.platform.admin'],
+      roles: ['b89.platform.admin'],
       amr: ['pwd'],
     });
   });
@@ -203,11 +203,11 @@ describe('acceso con cuentas demo por rol', () => {
       // SoD: ninguna cuenta demo resuelve solicitudes de rol.
       expect(body.capabilities).not.toContain('roles.approve');
       expect(body.capabilities).not.toContain('roles.approve.privileged');
-      if (account.role === 'qapaq.auditor') {
+      if (account.role === 'b89.auditor') {
         expect(body.capabilities).not.toContain('incidents.write');
         expect(body.capabilities).toContain('audit.verify');
       }
-      if (account.role === 'qapaq.soc.analyst') {
+      if (account.role === 'b89.soc.analyst') {
         expect(body.capabilities).not.toContain('incidents.close');
         expect(body.capabilities).not.toContain('audit.read');
       }
@@ -253,7 +253,7 @@ describe('acceso con cuentas demo por rol', () => {
       [ACCOUNTS[0].username, ACCOUNTS[1].password],
       [ACCOUNTS[2].username, ADMIN_PASSWORD],
       [ADMIN, ACCOUNTS[1].password],
-      ['otra@qapaq.pe', ACCOUNTS[0].password],
+      ['otra@b89.io', ACCOUNTS[0].password],
     ] as const) {
       const response = await submit(built, username, password, officeIp());
       expect(cookiePairOf(response)).toBe('');
@@ -263,14 +263,14 @@ describe('acceso con cuentas demo por rol', () => {
 
   it('el código emitido para una cuenta firma solo su sujeto y su rol', () => {
     const login = demoLoginOf(built.runtime);
-    const lead = login.accounts.find((account) => account.role === 'qapaq.soc.lead')!;
+    const lead = login.accounts.find((account) => account.role === 'b89.soc.lead')!;
     const code = login.issueCode('nonce', 'verifier', new Date(), lead);
     const jwt = login.exchange(code, 'verifier', new Date());
     const claims = JSON.parse(Buffer.from(jwt.split('.')[1]!, 'base64url').toString('utf8'));
     expect(claims).toMatchObject({
       sub: lead.subjectId,
-      roles: ['qapaq.soc.lead'],
-      preferred_username: 'lider@qapaq.pe',
+      roles: ['b89.soc.lead'],
+      preferred_username: 'lider@b89.io',
       amr: ['pwd'],
     });
   });
@@ -283,7 +283,7 @@ describe('acceso con cuentas demo por rol', () => {
       subjectId: demoAccountSubjectOf(ACCOUNTS[0].username, ACCOUNTS[0].role),
       tenantId: built.runtime.tenantId,
       state: 'active',
-      roles: ['qapaq.platform.admin'],
+      roles: ['b89.platform.admin'],
       scopes: [],
       capabilities: new Set(),
       amr: ['pwd'],
@@ -293,7 +293,7 @@ describe('acceso con cuentas demo por rol', () => {
       clientIp: '10.20.0.1',
       revision: 1,
     });
-    const response = await session(built, `qapaq_session=${id}`, '10.20.0.1');
+    const response = await session(built, `b89_session=${id}`, '10.20.0.1');
     expect(response.statusCode).toBe(401);
     expect(await built.runtime.sessions.byId(id)).toMatchObject({
       state: 'revoked',

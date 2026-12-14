@@ -17,7 +17,7 @@ import { promisify } from 'node:util';
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { capabilitiesForRoles, type Actor } from '@qapaq/access';
+import { capabilitiesForRoles, type Actor } from '@b89/access';
 import {
   candidateId,
   FINGERPRINT_COMPONENTS,
@@ -27,7 +27,7 @@ import {
   type FingerprintComponents,
   type GuardSignals,
   type Reason,
-} from '@qapaq/detection';
+} from '@b89/detection';
 
 import { PostgresSocPersistence } from '../src/infrastructure/postgres-soc.js';
 import {
@@ -68,7 +68,7 @@ function components(overrides: Partial<Record<string, string | null>> = {}): Fin
     parentImage: 'c:\\windows\\system32\\svchost.exe',
     commandLine: 'agent.exe --job nightly',
     sha256: 'ab'.repeat(32),
-    destination: 'backup.qapaq.io',
+    destination: 'backup.b89.io',
     destinationPort: '443',
     ...overrides,
   } as FingerprintComponents;
@@ -269,7 +269,7 @@ describe.skipIf(!databaseUrl)('canarios del motor sobre PostgreSQL real (doc 16)
 
   beforeAll(async () => {
     const parsed = new URL(databaseUrl!);
-    const name = `qapaq_canary_${process.pid}_${Date.now()}`.toLowerCase();
+    const name = `b89_canary_${process.pid}_${Date.now()}`.toLowerCase();
     const adminUrl = new URL(parsed);
     adminUrl.pathname = '/postgres';
     const admin = new Client(adminUrl.toString());
@@ -394,7 +394,7 @@ describe.skipIf(!databaseUrl)('canarios del motor sobre PostgreSQL real (doc 16)
       priority: 'P4',
       score: 20,
       reasons: [{ code: 'BASE_SEVERITY', delta: 20, detail: 'low' }, ...extra],
-      rulesetId: 'qapaq.detection.prioritization',
+      rulesetId: 'b89.detection.prioritization',
       rulesetVersion: '1.1.0',
       occurredAt,
       createdAt: occurredAt,
@@ -494,8 +494,8 @@ describe.skipIf(!databaseUrl)('canarios del motor sobre PostgreSQL real (doc 16)
       subjectId: 'ana',
       tenantId: TENANT,
       sessionId: 's',
-      roles: ['qapaq.soc.analyst'],
-      capabilities: capabilitiesForRoles(['qapaq.soc.analyst']),
+      roles: ['b89.soc.analyst'],
+      capabilities: capabilitiesForRoles(['b89.soc.analyst']),
     };
     const resolved = await resolveLearningReview(deps, {
       actor: analyst,
@@ -579,8 +579,8 @@ describe.skipIf(!databaseUrl)('canarios del motor sobre PostgreSQL real (doc 16)
         subjectId: 'beto',
         tenantId: TENANT,
         sessionId: 's',
-        roles: ['qapaq.soc.analyst'],
-        capabilities: capabilitiesForRoles(['qapaq.soc.analyst']),
+        roles: ['b89.soc.analyst'],
+        capabilities: capabilitiesForRoles(['b89.soc.analyst']),
       },
       decisionId: outcome.decision.id,
       reason: 'Canario: reversión de prueba.',

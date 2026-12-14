@@ -25,7 +25,7 @@ import {
   type GuardSignals,
   type Priority,
   type SignalClass,
-} from '@qapaq/detection';
+} from '@b89/detection';
 
 import type { Alert } from './alert.js';
 import type { LearningPattern } from './learning-pattern.js';

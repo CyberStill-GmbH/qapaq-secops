@@ -8,7 +8,7 @@ import workspaceManifest from '../../package.json' with { type: 'json' };
 
 const root = resolve(import.meta.dirname, '../..');
 const environment = new IntegrationEnvironment({ profile: 'postgres', repositoryRoot: root });
-const databaseCommand = 'pnpm --filter @qapaq/database test';
+const databaseCommand = 'pnpm --filter @b89/database test';
 const socCommand =
   'pnpm exec vitest run --config vitest.integration.config.ts modules/soc/test/postgres-soc.integration.spec.ts';
 let databaseExitCode: number | null = null;
@@ -47,7 +47,7 @@ try {
     throw new Error(failure);
   }
   databaseExitCode = await runSuite(
-    ['--filter', '@qapaq/database', 'test'],
+    ['--filter', '@b89/database', 'test'],
     runtime.postgres.connectionString,
   );
   if (databaseExitCode !== 0) failure = 'Suite PostgreSQL C-04/C-24 falló';

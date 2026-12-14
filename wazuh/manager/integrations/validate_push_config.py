@@ -24,12 +24,12 @@ def validate_template(template_path: Path, hostname: str) -> None:
     root = ET.fromstring(rendered)
     integrations = [
         node for node in root.findall("integration")
-        if node.findtext("name") == "custom-qapaq"
+        if node.findtext("name") == "custom-b89"
     ]
     if len(integrations) != 1:
-        raise ValueError("expected exactly one custom-qapaq integration")
+        raise ValueError("expected exactly one custom-b89 integration")
     integration = integrations[0]
-    if integration.findtext("api_key") != "QAPAQ_SECRET_FILE_V1":
+    if integration.findtext("api_key") != "B89_SECRET_FILE_V1":
         raise ValueError("integration must use the non-secret file marker")
     expected_url = f"https://{hostname}/api/ingest/wazuh"
     if integration.findtext("hook_url") != expected_url:
@@ -37,8 +37,8 @@ def validate_template(template_path: Path, hostname: str) -> None:
     if integration.findtext("level") != "3":
         raise ValueError("Wazuh push minimum level must be 3")
     groups = {group.strip() for group in (integration.findtext("group") or "").split(",")}
-    if not {"qapaq_provider", "office365"}.issubset(groups):
-        raise ValueError("Wazuh push must include QAPAQ provider and Office 365 groups")
+    if not {"b89_provider", "office365"}.issubset(groups):
+        raise ValueError("Wazuh push must include B89 provider and Office 365 groups")
 
 
 def main(argv: list[str]) -> int:

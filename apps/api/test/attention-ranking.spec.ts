@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import type { Alert } from '@qapaq/soc';
+import type { Alert } from '@b89/soc';
 
 import { describeAttention, rankAttention } from '../src/soc/attention-ranking.js';
 import {
@@ -19,7 +19,7 @@ function alert(overrides: Partial<Alert> & { id: string }): Alert {
     tenantId: 't',
     candidateId: 'c',
     eventRecordId: 'e',
-    title: 'QAPAQ M365: algo',
+    title: 'B89 M365: algo',
     priority: 'P3',
     score: 50,
     reasons: [],
@@ -46,7 +46,7 @@ const risk: EntityRiskSnapshot = {
   byKey: parseEntityRisk({
     items: [
       {
-        key: 'user:Victima@qapaq.pe',
+        key: 'user:Victima@b89.example',
         score: 82.4,
         sources: ['aws', 'm365', 'pam', 'sudo'],
         candidateIds: ['rc_1'],
@@ -61,7 +61,7 @@ describe('orden por atención', () => {
   it('una P3 sobre una entidad de alto riesgo supera a una P3 sin riesgo y explica el porqué', () => {
     const hot = alert({
       id: 'hot',
-      entityKeys: ['user:victima@qapaq.pe'],
+      entityKeys: ['user:victima@b89.example'],
       relatedAlertIds: ['a', 'b'],
     });
     const cold = alert({ id: 'cold', occurredAt: new Date('2026-11-13T11:00:00Z') });
@@ -75,7 +75,7 @@ describe('orden por atención', () => {
 
   it('la prioridad sigue mandando: P1 sin riesgo supera a P3 con riesgo alto', () => {
     const p1 = alert({ id: 'p1', priority: 'P1' });
-    const p3 = alert({ id: 'p3', entityKeys: ['user:victima@qapaq.pe'] });
+    const p3 = alert({ id: 'p3', entityKeys: ['user:victima@b89.example'] });
     expect(rankAttention([p3, p1], risk, 2).map((r) => r.alert.id)).toEqual(['p1', 'p3']);
   });
 
@@ -83,8 +83,8 @@ describe('orden por atención', () => {
     const chain = alert({
       id: 'chain',
       priority: 'P2',
-      ruleId: 'qapaq-correlator:credential-to-privilege',
-      entityKeys: ['user:victima@qapaq.pe'],
+      ruleId: 'b89-correlator:credential-to-privilege',
+      entityKeys: ['user:victima@b89.example'],
       reasons: [
         { code: 'ATTACK_CHAIN', detail: 'Etapa 1: fallos de autenticación' },
         { code: 'ATTACK_CHAIN', detail: 'Etapa 2: acceso' },

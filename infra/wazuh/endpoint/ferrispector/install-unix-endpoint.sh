@@ -10,13 +10,13 @@ case "$(uname -m)" in arm64|aarch64) ARCH=arm64 ;; x86_64|amd64) ARCH=x64 ;; *) 
 PYTHON="$(command -v python3 || true)"
 [ -n "$PYTHON" ] || { echo "Se requiere Python 3 instalado." >&2; exit 1; }
 SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)"
-DEST=/opt/qapaq/ferrispector
-DATA=/var/lib/qapaq/ferrispector
+DEST=/opt/b89/ferrispector
+DATA=/var/lib/b89/ferrispector
 CONFIG="$DATA/config.json"
 DIAG_DESKTOP=/usr/share/applications/rabbitdlp-diagnostico.desktop
 DIAG_APP="/Applications/Diagnóstico de RabbitDLP.app"
-MARK_BEGIN='<!-- QAPAQ:FERRISPECTOR:BEGIN -->'
-MARK_END='<!-- QAPAQ:FERRISPECTOR:END -->'
+MARK_BEGIN='<!-- B89:FERRISPECTOR:BEGIN -->'
+MARK_END='<!-- B89:FERRISPECTOR:END -->'
 
 wazuh_config() {
   if [ "$OS" = macos ]; then printf '%s' /Library/Ossec/etc/ossec.conf; else printf '%s' /var/ossec/etc/ossec.conf; fi
@@ -45,13 +45,13 @@ PY
 
 if [ "$ACTION" = remove ]; then
   if [ "$OS" = macos ]; then
-    launchctl bootout system/io.qapaq.ferrispector >/dev/null 2>&1 || true
-    rm -f /Library/LaunchDaemons/io.qapaq.ferrispector.plist
+    launchctl bootout system/io.b89.ferrispector >/dev/null 2>&1 || true
+    rm -f /Library/LaunchDaemons/io.b89.ferrispector.plist
   else
-    systemctl disable --now qapaq-ferrispector.service >/dev/null 2>&1 || true
-    rm -f /etc/systemd/system/qapaq-ferrispector.service.d/watch-roots.conf
-    rmdir /etc/systemd/system/qapaq-ferrispector.service.d 2>/dev/null || true
-    rm -f /etc/systemd/system/qapaq-ferrispector.service
+    systemctl disable --now b89-ferrispector.service >/dev/null 2>&1 || true
+    rm -f /etc/systemd/system/b89-ferrispector.service.d/watch-roots.conf
+    rmdir /etc/systemd/system/b89-ferrispector.service.d 2>/dev/null || true
+    rm -f /etc/systemd/system/b89-ferrispector.service
     systemctl daemon-reload
   fi
   rm -f "$DIAG_DESKTOP"
@@ -100,7 +100,7 @@ fi
 [ -f "$SCRIPT_DIR/policy/dlp-rules.yarc" ] || { echo "Faltan las reglas compiladas del paquete." >&2; exit 1; }
 [ -f "$SCRIPT_DIR/manifest.json" ] || { echo "Falta manifest.json; verifica que el paquete sea oficial para esta plataforma." >&2; exit 1; }
 [ -f "$SCRIPT_DIR/package_contract.py" ] || { echo "Falta package_contract.py; el paquete no es un candidato vigente." >&2; exit 1; }
-# Contrato compartido con los constructores (esquema qapaq.rabbitdlp.package-manifest/1):
+# Contrato compartido con los constructores (esquema b89.rabbitdlp.package-manifest/1):
 # plataforma, arquitectura y hashes del motor, reglas y huellas, antes de tocar el equipo.
 "$PYTHON" -I "$SCRIPT_DIR/package_contract.py" check "$SCRIPT_DIR" "$OS" "$ARCH"
 [ -f "$(wazuh_config)" ] || { echo "Instala y conecta primero el agente Wazuh; no se modificó el equipo." >&2; exit 1; }
@@ -147,18 +147,18 @@ DESKTOP
 
 stop_service() {
   if [ "$OS" = macos ]; then
-    launchctl bootout system/io.qapaq.ferrispector >/dev/null 2>&1 || true
+    launchctl bootout system/io.b89.ferrispector >/dev/null 2>&1 || true
   else
-    systemctl stop qapaq-ferrispector.service >/dev/null 2>&1 || true
+    systemctl stop b89-ferrispector.service >/dev/null 2>&1 || true
   fi
 }
 
 start_service() {
   if [ "$OS" = macos ]; then
-    launchctl bootstrap system /Library/LaunchDaemons/io.qapaq.ferrispector.plist
+    launchctl bootstrap system /Library/LaunchDaemons/io.b89.ferrispector.plist
   else
     # The sandbox is read-only except for agent state and explicitly enrolled watch roots.
-    dropin=/etc/systemd/system/qapaq-ferrispector.service.d
+    dropin=/etc/systemd/system/b89-ferrispector.service.d
     install -d -m 0755 "$dropin"
     "$PYTHON" -I - "$CONFIG" "$dropin/watch-roots.conf" <<'PY'
 import json, os, pathlib, sys
@@ -177,7 +177,7 @@ temporary.write_text("\n".join(lines) + "\n")
 os.replace(temporary, path)
 PY
     systemctl daemon-reload
-    systemctl enable --now qapaq-ferrispector.service
+    systemctl enable --now b89-ferrispector.service
   fi
 }
 
@@ -187,9 +187,9 @@ if [ "$ACTION" = upgrade ]; then
   [ "$#" -eq 0 ] || { echo "upgrade no admite opciones: conserva las carpetas y la inscripción actuales." >&2; exit 2; }
   [ -f "$CONFIG" ] || { echo "RabbitDLP no está instalado en este equipo; usa install." >&2; exit 1; }
   if [ "$OS" = macos ]; then
-    [ -f /Library/LaunchDaemons/io.qapaq.ferrispector.plist ] || { echo "Falta el servicio de RabbitDLP; reinstala con remove e install." >&2; exit 1; }
+    [ -f /Library/LaunchDaemons/io.b89.ferrispector.plist ] || { echo "Falta el servicio de RabbitDLP; reinstala con remove e install." >&2; exit 1; }
   else
-    [ -f /etc/systemd/system/qapaq-ferrispector.service ] || { echo "Falta el servicio de RabbitDLP; reinstala con remove e install." >&2; exit 1; }
+    [ -f /etc/systemd/system/b89-ferrispector.service ] || { echo "Falta el servicio de RabbitDLP; reinstala con remove e install." >&2; exit 1; }
   fi
   stop_service
   install_release_files
@@ -237,28 +237,28 @@ if begin not in text:
     if "</ossec_config>" not in text: raise SystemExit("Wazuh ossec.conf no contiene el cierre esperado.")
     text=text.replace("</ossec_config>", block+"</ossec_config>", 1)
 ET.fromstring(text)
-path.with_suffix(path.suffix+".qapaq-backup").write_text(path.read_text(encoding='utf-8'), encoding='utf-8')
+path.with_suffix(path.suffix+".b89-backup").write_text(path.read_text(encoding='utf-8'), encoding='utf-8')
 path.write_text(text, encoding='utf-8')
 PY
 
 if [ "$OS" = macos ]; then
-  cat > /Library/LaunchDaemons/io.qapaq.ferrispector.plist <<PLIST
+  cat > /Library/LaunchDaemons/io.b89.ferrispector.plist <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-<key>Label</key><string>io.qapaq.ferrispector</string>
+<key>Label</key><string>io.b89.ferrispector</string>
 <key>ProgramArguments</key><array><string>$PYTHON</string><string>$DEST/ferrispector.py</string><string>run</string><string>--config</string><string>$CONFIG</string></array>
 <key>RunAtLoad</key><true/><key>KeepAlive</key><true/><key>ThrottleInterval</key><integer>30</integer>
 <key>WorkingDirectory</key><string>$DATA</string>
-<key>StandardOutPath</key><string>/var/log/qapaq-ferrispector.log</string>
-<key>StandardErrorPath</key><string>/var/log/qapaq-ferrispector.log</string>
+<key>StandardOutPath</key><string>/var/log/b89-ferrispector.log</string>
+<key>StandardErrorPath</key><string>/var/log/b89-ferrispector.log</string>
 </dict></plist>
 PLIST
-  chmod 0644 /Library/LaunchDaemons/io.qapaq.ferrispector.plist
+  chmod 0644 /Library/LaunchDaemons/io.b89.ferrispector.plist
 else
-  cat > /etc/systemd/system/qapaq-ferrispector.service <<UNIT
+  cat > /etc/systemd/system/b89-ferrispector.service <<UNIT
 [Unit]
-Description=QAPAQ RabbitDLP local endpoint DLP
+Description=B89 RabbitDLP local endpoint DLP
 After=network-online.target wazuh-agent.service
 Wants=network-online.target
 

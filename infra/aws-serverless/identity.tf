@@ -2,16 +2,16 @@
 #
 # Para evitar ciclos (CloudFront → API → Lambda → Cognito/CloudFront), la configuración no
 # secreta que necesita la app se publica en SSM Parameter Store bajo /<project>/<env>/ y la
-# Lambda solo recibe esa ruta base (QAPAQ_CONFIG_SSM_PATH). Los secretos van por ARN.
+# Lambda solo recibe esa ruta base (B89_CONFIG_SSM_PATH). Los secretos van por ARN.
 
 locals {
   entra_enabled  = var.entra_tenant_id != "" && var.entra_client_id != ""
   cognito_domain = var.cognito_domain_prefix != "" ? var.cognito_domain_prefix : "${local.name}-${local.suffix}"
   cognito_groups = {
-    "qapaq.soc.analyst"    = { precedence = 30, description = "Analista SOC" }
-    "qapaq.soc.lead"       = { precedence = 20, description = "Líder SOC (aprueba acciones de respuesta)" }
-    "qapaq.auditor"        = { precedence = 40, description = "Auditor de solo lectura" }
-    "qapaq.platform.admin" = { precedence = 10, description = "Administrador de plataforma" }
+    "b89.soc.analyst"    = { precedence = 30, description = "Analista SOC" }
+    "b89.soc.lead"       = { precedence = 20, description = "Líder SOC (aprueba acciones de respuesta)" }
+    "b89.auditor"        = { precedence = 40, description = "Auditor de solo lectura" }
+    "b89.platform.admin" = { precedence = 10, description = "Administrador de plataforma" }
   }
   app_base_url  = var.domain_name != "" ? "https://${var.domain_name}" : "https://${aws_cloudfront_distribution.main.domain_name}"
   callback_urls = concat(["${local.app_base_url}/api/auth/callback"], var.cognito_callback_urls)
@@ -161,10 +161,11 @@ locals {
     "db/reader-endpoint"           = aws_rds_cluster.main.reader_endpoint
     "db/name"                      = aws_rds_cluster.main.database_name
     "db/master-secret-arn"         = aws_rds_cluster.main.master_user_secret[0].secret_arn
-    "db/iam-user"                  = "qapaq_app"
+    "db/iam-user"                  = "b89_app"
     "audit/bucket"                 = module.bucket_audit.id
     "audit/kms-key-arn"            = aws_kms_key.audit.arn
     "events/bus-name"              = aws_cloudwatch_event_bus.security.name
+    "events/ingest-queue-url"      = aws_sqs_queue.ingest.url
     "respond/state-machine-arn"    = aws_sfn_state_machine.respond.arn
     "respond/approvals-topic-arn"  = aws_sns_topic.approvals.arn
     "wazuh/indexer-url"            = "https://${aws_instance.wazuh.private_ip}:9200"
@@ -174,15 +175,8 @@ locals {
   }
 }
 
-locals {
-  app_config_queues = merge(
-    { for k, q in aws_sqs_queue.work : "queues/${k}/url" => q.url },
-    { for k, q in aws_sqs_queue.dlq : "queues/${k}/dlq-url" => q.url },
-  )
-}
-
 resource "aws_ssm_parameter" "app_config" {
-  for_each = merge(local.app_config, local.app_config_queues)
+  for_each = local.app_config
 
   name  = "${local.ssm_prefix}/${each.key}"
   type  = "String"

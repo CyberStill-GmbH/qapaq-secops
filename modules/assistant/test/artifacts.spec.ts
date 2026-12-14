@@ -8,7 +8,7 @@ import {
   artifactRefOf,
   safeArtifactFilename,
 } from '../src/artifacts.js';
-import { QAPAQZITO_SYSTEM_PROMPT } from '../src/prompt.js';
+import { BUNNY_SYSTEM_PROMPT } from '../src/prompt.js';
 
 const ana = { tenantId: 't1', ownerId: 'ana' };
 const luis = { tenantId: 't1', ownerId: 'luis' };
@@ -19,17 +19,17 @@ function vaultAt(clock: { now: Date }, store = new InMemoryArtifactStore()) {
   return { store, vault: new ArtifactVault(store, () => clock.now) };
 }
 
-describe('archivos generados por Qapaqzito', () => {
+describe('archivos generados por Bunny', () => {
   it('guarda con hash, tamaño, tipo y vigencia de 24 h', async () => {
     const clock = { now: new Date('2026-11-13T17:00:00Z') };
     const { vault } = vaultAt(clock);
     const meta = await vault.create(ana, {
-      filename: 'QAPAQ-informe-alertas-2026-11-13-1200',
+      filename: 'B89-informe-alertas-2026-11-13-1200',
       format: 'pdf',
       title: 'Informe',
       content: bytes(),
     });
-    expect(meta.filename).toBe('QAPAQ-informe-alertas-2026-11-13-1200.pdf');
+    expect(meta.filename).toBe('B89-informe-alertas-2026-11-13-1200.pdf');
     expect(meta.contentType).toBe('application/pdf');
     expect(meta.size).toBe(bytes().byteLength);
     expect(meta.sha256).toMatch(/^[0-9a-f]{64}$/u);
@@ -117,18 +117,18 @@ describe('archivos generados por Qapaqzito', () => {
     expect(safeArtifactFilename('Informe ñandú "crítico"\r\n', 'xlsx')).toBe(
       'Informe-nandu-critico.xlsx',
     );
-    expect(safeArtifactFilename('', 'csv')).toBe('QAPAQ-informe.csv');
+    expect(safeArtifactFilename('', 'csv')).toBe('B89-informe.csv');
     expect(safeArtifactFilename('reporte.pdf', 'pdf')).toBe('reporte.pdf');
     expect(safeArtifactFilename('x'.repeat(500), 'pdf').length).toBeLessThanOrEqual(124);
   });
 });
 
-describe('prompt de Qapaqzito · informes', () => {
+describe('prompt de Bunny · informes', () => {
   it('indica usar generate_report ante informe/reporte/PDF/Excel/CSV y no pegar tablas', () => {
-    expect(QAPAQZITO_SYSTEM_PROMPT).toContain('generate_report');
-    expect(QAPAQZITO_SYSTEM_PROMPT).toContain('informe, reporte, PDF, Excel o CSV');
-    expect(QAPAQZITO_SYSTEM_PROMPT).toContain('no pegues tablas largas en el chat');
-    expect(QAPAQZITO_SYSTEM_PROMPT).toContain('identificador de la página actual');
-    expect(QAPAQZITO_SYSTEM_PROMPT).toContain('adjunto');
+    expect(BUNNY_SYSTEM_PROMPT).toContain('generate_report');
+    expect(BUNNY_SYSTEM_PROMPT).toContain('informe, reporte, PDF, Excel o CSV');
+    expect(BUNNY_SYSTEM_PROMPT).toContain('no pegues tablas largas en el chat');
+    expect(BUNNY_SYSTEM_PROMPT).toContain('identificador de la página actual');
+    expect(BUNNY_SYSTEM_PROMPT).toContain('adjunto');
   });
 });

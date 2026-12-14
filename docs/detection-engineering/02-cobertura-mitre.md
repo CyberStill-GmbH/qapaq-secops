@@ -5,25 +5,25 @@ Parte de [17 · Ingeniería de detección](../17-ingenieria-de-deteccion.md). In
 
 ## Cómo se mide
 
-`detections/tools/qapaq_detections.py coverage` lee **el XML de todas las reglas QAPAQ** del catálogo (incluido el
+`detections/tools/b89_detections.py coverage` lee **el XML de todas las reglas B89** del catálogo (incluido el
 paquete AWS de otro owner si está en el árbol) y de `detections/*/*/rule.xml`, extrae `<mitre><id>`, lo cruza con
-[`detections/mitre/attack-qapaq.json`](../../detections/mitre/attack-qapaq.json) (técnica → tácticas, ATT&CK
+[`detections/mitre/attack-b89.json`](../../detections/mitre/attack-b89.json) (técnica → tácticas, ATT&CK
 Enterprise v16) y produce:
 
 - resumen **antes / con** el programa (reglas, técnicas, padres, tácticas);
 - matriz por táctica con las reglas de cada técnica;
-- brechas: cada técnica priorizada para el entorno QAPAQ queda **cubierta**, **parcial** (solo la técnica padre o
+- brechas: cada técnica priorizada para el entorno B89 queda **cubierta**, **parcial** (solo la técnica padre o
   una subtécnica hermana) o **brecha**, con el bloqueo que la mantiene abierta;
 - con `--official <ruleset/rules>`, cuántas reglas del ruleset oficial de Wazuh mapean cada técnica.
 
-La cobertura por reglas **no** prueba detección: una regla sin datos no ve nada. El dashboard «QAPAQ · Cobertura
+La cobertura por reglas **no** prueba detección: una regla sin datos no ve nada. El dashboard «B89 · Cobertura
 MITRE ATT&CK» muestra lo que efectivamente dispara (campo `rule.mitre.*` de las alertas).
 
 ## Resultado (2026-11-04)
 
 | Métrica | Antes del programa | Con el programa |
 | --- | ---: | ---: |
-| Reglas QAPAQ | 137 | 161 |
+| Reglas B89 | 137 | 161 |
 | Reglas con técnica MITRE | 93 | 117 |
 | Técnicas y subtécnicas | 49 | 60 |
 | Técnicas padre | 32 | 33 |
@@ -34,7 +34,7 @@ Nuevas: `T1021.004`, `T1053.003`, `T1053.006`, `T1078.003`, `T1098.004`, `T1098.
 distribuido). Movimiento lateral pasa a tener cobertura (SSH). **Descubrimiento** sigue en cero: necesita eventos
 de lectura (CloudTrail read-only, Graph), que hoy no se ingieren por costo.
 
-Prioridades para QAPAQ (58 técnicas): **Alta** 20 cubiertas, 8 brechas · **Media** 14 cubiertas, 1 parcial, 10
+Prioridades para B89 (58 técnicas): **Alta** 20 cubiertas, 8 brechas · **Media** 14 cubiertas, 1 parcial, 10
 brechas · **Baja** 3 cubiertas, 4 brechas.
 
 ## Brechas por entorno y qué las cierra
@@ -51,6 +51,6 @@ brechas · **Baja** 3 cubiertas, 4 brechas.
 ## Mantenimiento
 
 - Cada PR que agrega o cambia `<mitre>` regenera el informe y las vistas (la CI avisa si quedan viejos).
-- `attack-qapaq.json` se revisa con cada versión de ATT&CK; una técnica nueva en una regla exige agregarla ahí (lint).
+- `attack-b89.json` se revisa con cada versión de ATT&CK; una técnica nueva en una regla exige agregarla ahí (lint).
 - Las prioridades se revisan trimestralmente con el Líder SOC (inteligencia de amenazas del sector financiero
   peruano, incidentes propios y resultados de caza).

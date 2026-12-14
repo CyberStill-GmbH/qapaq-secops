@@ -1,4 +1,4 @@
-// Equivalente compilado de wazuh/dashboard/patches/wazuh-dashboard/0001-loading-splash-qapaq.patch
+// Equivalente compilado de wazuh/dashboard/patches/wazuh-dashboard/0001-loading-splash-b89.patch
 // para la imagen local (repack, sin build desde fuente). Falla si un patrón no aparece
 // exactamente una vez: así un cambio de Wazuh rompe el build en vez de dejar la pantalla a medias.
 //   node patch-splash.cjs /usr/share/wazuh-dashboard/src/core/server/rendering/views
@@ -16,14 +16,14 @@ function patch(file, edits) {
     s = s.replace(from, to);
   }
   fs.writeFileSync(p, s);
-  console.log(`splash QAPAQ: ${file} parcheado (${edits.length} cambios)`);
+  console.log(`splash B89: ${file} parcheado (${edits.length} cambios)`);
 }
 
 patch('styles.js', [
   [
     'fondo blanco',
     /(\.osdWelcomeView \{\s*line-height: 1\.5;\s*)background-color: \$\{themeDefinition\.ouiHeaderBackgroundColor\};/,
-    '$1/* QAPAQ: la pantalla de carga siempre es negra (#080808) */\n            background: #080808;\n            background-color: #080808;',
+    '$1/* B89: la pantalla de carga siempre es blanca */\n            background: #ffffff;\n            background-color: #ffffff;',
   ],
   [
     'contenedor grande',
@@ -38,25 +38,25 @@ patch('styles.js', [
   [
     'overlay del splash (patch 0001, commit 5733a77)',
     '          @keyframes osdProgress {',
-    `          .qapaqSplashOverlay {
+    `          .b89SplashOverlay {
             position: fixed;
             inset: 0;
             z-index: 100000;
             display: flex;
             align-items: center;
             justify-content: center;
-            background: #080808;
+            background: #ffffff;
             pointer-events: none;
-            animation: qapaqSplashHold 2200ms ease-out forwards;
+            animation: b89SplashHold 2200ms ease-out forwards;
           }
 
-          .qapaqSplashOverlayImg {
+          .b89SplashOverlayImg {
             height: min(28vh, 180px);
             max-width: min(70vw, 280px);
             width: auto;
           }
 
-          @keyframes qapaqSplashHold {
+          @keyframes b89SplashHold {
             0%, 78% {
               opacity: 1;
               visibility: visible;
@@ -69,7 +69,7 @@ patch('styles.js', [
           }
 
           @media (prefers-reduced-motion: reduce) {
-            .qapaqSplashOverlay {
+            .b89SplashOverlay {
               animation-duration: 1200ms;
             }
           }
@@ -77,9 +77,9 @@ patch('styles.js', [
           @keyframes osdProgress {`,
   ],
   [
-    'barra de progreso QAPAQ',
+    'barra de progreso B89',
     "background-color: ${darkMode ? '#1BA9F5' : '#006DE4'};",
-    'background: #c49a5a;',
+    'background: linear-gradient(90deg, #ff5899, #ff5841 55%, #ffc136);',
   ],
 ]);
 
@@ -89,11 +89,11 @@ patch('template.js', [
     /, i18n\('core\.ui\.welcomeMessage', \{[\s\S]*?defaultMessage: 'Loading \.\.\.'\s*\}\)/,
     '',
   ],
-  ['mask-icon', 'color: "#003553"', 'color: "#080808"'],
+  ['mask-icon', 'color: "#003553"', 'color: "#101014"'],
   [
     'overlay del splash (patch 0001, commit 5733a77)',
     /(\(0, _react\.createElement\)\('osd-injected-metadata', \{\s*data: JSON\.stringify\(injectedMetadata\)\s*\}\),)/,
-    '$1 /*#__PURE__*/_react.default.createElement("div", { className: "qapaqSplashOverlay", "aria-hidden": "true" }, ' +
-      '/*#__PURE__*/_react.default.createElement("img", { className: "qapaqSplashOverlayImg", src: logos.AnimatedMark.url, alt: "", loading: "eager" })),',
+    '$1 /*#__PURE__*/_react.default.createElement("div", { className: "b89SplashOverlay", "aria-hidden": "true" }, ' +
+      '/*#__PURE__*/_react.default.createElement("img", { className: "b89SplashOverlayImg", src: logos.AnimatedMark.url, alt: "", loading: "eager" })),',
   ],
 ]);

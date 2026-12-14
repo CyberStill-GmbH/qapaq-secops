@@ -1,6 +1,6 @@
-# QAPAQ SecOps · metadatos de detección (estándar: docs/detection-engineering/01-ciclo-de-vida.md#metadatos)
+# B89 SOC · metadatos de detección (estándar: docs/detection-engineering/01-ciclo-de-vida.md#metadatos)
 # Visibilidad de red: docs/18. Pruebas: infra/wazuh/network/tests/run-network-tests.sh (decoders propios).
-id: QAPAQ-DET-NET-007
+id: B89-DET-NET-007
 title: Conexiones e inicios de sesión con IPs de reputación pública
 source: network
 use_case: threat-intel
@@ -8,13 +8,13 @@ status: testing
 version: 1.0.0
 owner: network-visibility
 reviewers:
-- qapaq.soc.lead
+- b89.soc.lead
 created: '2026-11-09'
 updated: '2026-11-09'
 hypothesis: Un login, una conexión entrante o un destino de salida en Spamhaus DROP, Feodo Tracker o la lista de
   nodos Tor es una señal fuerte sin servicios pagos.
 data_sources:
-- listas CDB qapaq-ti-blocklist y qapaq-ti-tor (timer diario del host)
+- listas CDB b89-ti-blocklist y b89-ti-tor (timer diario del host)
 - SSH, edge, command monitoring y auditd
 rules:
   file: detections/network/threat-intel/rule.xml
@@ -28,7 +28,7 @@ rules:
   - 101864
   - 101867
   - 101866
-  installed_as: etc/rules/qapaq_soc_network_threat_intel.xml
+  installed_as: etc/rules/b89_soc_network_threat_intel.xml
 mitre:
 - technique: T1078
   tactic: defense-evasion

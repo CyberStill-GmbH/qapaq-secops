@@ -14,8 +14,8 @@ import type {
   IpActivityReport,
   ProviderRecord,
   SecurityEventProvider,
-} from '@qapaq/connectors';
-import type { SecurityEvent } from '@qapaq/contracts';
+} from '@b89/connectors';
+import type { SecurityEvent } from '@b89/contracts';
 
 import type { RecordConversion } from './ingestion-poller.js';
 

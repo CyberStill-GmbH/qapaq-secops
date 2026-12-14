@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Genera el hash scrypt de la contraseña de la excepción demo del administrador
- * (`QAPAQ_DEMO_ADMIN_PASSWORD_HASH`, docs/04-identidad-y-acceso.md).
+ * (`B89_DEMO_ADMIN_PASSWORD_HASH`, docs/04-identidad-y-acceso.md).
  *
  * Uso:
  *   node scripts/dev/hash-demo-admin-password.mjs            # pide la contraseña dos veces, sin eco

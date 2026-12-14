@@ -62,9 +62,7 @@ describe('versión del agente DLP', () => {
 
   it('un valor mal formado se descarta sin rechazar el latido', async () => {
     const { controller, credential } = await enrolled();
-    await expect(
-      controller.heartbeatAgent(versioned(credential, '1.2.0; DROP TABLE', 'windows-x64')),
-    ).resolves.toMatchObject({
+    await expect(controller.heartbeatAgent(versioned(credential, '1.2.0; DROP TABLE', 'windows-x64'))).resolves.toMatchObject({
       endpointId: expect.any(String),
     });
     expect((await controller.listEndpoints(console())).items[0]?.agent).toBeNull();
@@ -73,19 +71,10 @@ describe('versión del agente DLP', () => {
   it('valida versión y plataforma declaradas', () => {
     const parse = (version: string, platform?: string) =>
       reportedAgentVersion(versioned('x'.repeat(43), version, platform));
-    expect(parse('1.2.0', 'macos-arm64')).toEqual({
-      agentVersion: '1.2.0',
-      agentPlatform: 'macos-arm64',
-    });
-    expect(parse('1.2.0-rc.1', 'WINDOWS-X64')).toEqual({
-      agentVersion: '1.2.0-rc.1',
-      agentPlatform: 'windows-x64',
-    });
+    expect(parse('1.2.0', 'macos-arm64')).toEqual({ agentVersion: '1.2.0', agentPlatform: 'macos-arm64' });
+    expect(parse('1.2.0-rc.1', 'WINDOWS-X64')).toEqual({ agentVersion: '1.2.0-rc.1', agentPlatform: 'windows-x64' });
     // Plataforma desconocida: se guarda la versión, no la plataforma.
-    expect(parse('1.2.0', 'solaris-sparc')).toEqual({
-      agentVersion: '1.2.0',
-      agentPlatform: undefined,
-    });
+    expect(parse('1.2.0', 'solaris-sparc')).toEqual({ agentVersion: '1.2.0', agentPlatform: undefined });
     expect(parse('1.2')).toBeUndefined();
     expect(parse('01.2.0')).toBeUndefined();
     expect(parse(`1.2.0-${'a'.repeat(40)}`)).toBeUndefined();

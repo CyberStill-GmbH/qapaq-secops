@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Bitdefender GravityZone Cloud API (JSON-RPC) → JSONL for Wazuh. Read-only.
 
-What the QAPAQ key can call (verified 2026-11-03): Network, Quarantine, Accounts, Companies,
+What the B89 key can call (verified 2026-11-03): Network, Quarantine, Accounts, Companies,
 Policies, Reports. Not allowed: Push, Licensing, Packages, Integrations. ``incidents`` answers
 "company does not have access to the EDR feature", so incidents are not collected.
 
@@ -26,7 +26,7 @@ from datetime import timedelta
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "common"))
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from qapaq_collector import (  # noqa: E402
+from b89_collector import (  # noqa: E402
     ProviderError,
     bounded_ids,
     http_json,
@@ -60,7 +60,7 @@ class GravityZone:
         if self.calls and self.pause:
             time.sleep(self.pause)  # GravityZone throttles bursts per key
         self.calls += 1
-        body = {"jsonrpc": "2.0", "method": method, "params": params, "id": f"qapaq-{self.calls}"}
+        body = {"jsonrpc": "2.0", "method": method, "params": params, "id": f"b89-{self.calls}"}
         status, payload = http_json(
             "POST", f"{self.base}/v1.0/jsonrpc/{service}", {"Authorization": self.auth}, body, opener=self.opener
         )
@@ -134,7 +134,7 @@ def fingerprint(view: dict) -> str:
 
 def envelope(event_type: str, payload_key: str, payload: dict, now: str) -> dict:
     return {
-        "qapaq": {"vendor": "bitdefender", "source": "gravityzone", "event_type": event_type, "collected_at": now},
+        "b89": {"vendor": "bitdefender", "source": "gravityzone", "event_type": event_type, "collected_at": now},
         "bitdefender": {payload_key: payload, "event_type": event_type},
     }
 
@@ -212,10 +212,38 @@ def collect(config: dict, state: dict, client: GravityZone | None = None) -> tup
     return events, next_state
 
 
+def client_from(config: dict) -> GravityZone:
+    base = config.get("api_base") or REGION_BASES.get(str(config.get("region", "us")))
+    if not base:
+        raise ProviderError("GravityZone region is not supported", code="config_invalid")
+    return GravityZone(base, read_secret(pathlib.Path(config["api_key_file"])))
+
+
+def probe(config: dict, client: GravityZone | None = None) -> None:
+    """Read-only auth/permission check: ``general.getApiKeyDetails`` (no data, any key may call it).
+
+    When the response lists the enabled APIs, a key without ``Network`` cannot read endpoints:
+    that is a permission denial, not a network fault.
+    """
+    client = client or client_from(config)
+    details = client.call("general", "getApiKeyDetails", {})
+    enabled = details.get("enabledApis") if isinstance(details, dict) else None
+    if isinstance(enabled, list) and enabled:
+        names = {str(name).casefold() for name in enabled}
+        if "network" not in names:
+            raise ProviderError("GravityZone key lacks the Network API", 403, auth="denied")
+
+
+def watermark(state: dict) -> str | None:
+    value = state.get("last_snapshot")
+    return value if isinstance(value, str) and value else None
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", required=True, type=pathlib.Path)
-    return run_collector("qapaq-bitdefender", parser.parse_args().config, collect)
+    return run_collector("b89-bitdefender", parser.parse_args().config, collect, source_id="bitdefender",
+                         vendor="bitdefender", source="gravityzone", probe=probe, watermark=watermark)
 
 
 if __name__ == "__main__":

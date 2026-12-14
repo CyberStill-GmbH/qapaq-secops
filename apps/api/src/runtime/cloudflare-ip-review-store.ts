@@ -1,4 +1,8 @@
-export const CLOUDFLARE_IP_REVIEW_STATES = ['legitimate', 'investigating', 'suspicious'] as const;
+export const CLOUDFLARE_IP_REVIEW_STATES = [
+  'legitimate',
+  'investigating',
+  'suspicious',
+] as const;
 export type CloudflareIpReviewState = (typeof CLOUDFLARE_IP_REVIEW_STATES)[number];
 
 export interface CloudflareIpReviewRecord {
@@ -14,7 +18,10 @@ export interface CloudflareIpReviewRecord {
 
 export interface CloudflareIpReviewStore {
   list(tenantId: string, limit: number): Promise<readonly CloudflareIpReviewRecord[]>;
-  put(record: CloudflareIpReviewRecord, expectedRevision: number): Promise<boolean>;
+  put(
+    record: CloudflareIpReviewRecord,
+    expectedRevision: number,
+  ): Promise<boolean>;
 }
 
 /** In-memory adapter for development and API specs; production uses the PostgreSQL adapter. */

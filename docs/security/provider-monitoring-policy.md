@@ -1,4 +1,4 @@
-# Política de monitoreo QAPAQ por proveedor
+# Política de monitoreo B89 por proveedor
 
 Actualizada: 2026-11-03. Perfil: fintech. Esta política es operativa y no constituye certificación PCI ni afirmación de alcance de datos de tarjeta.
 
@@ -9,16 +9,16 @@ Actualizada: 2026-11-03. Perfil: fintech. Esta política es operativa y no consti
 - **P3:** actividad sospechosa aislada, hallazgos medios, cambios legítimos aún sin ticket relacionado y fallos de autenticación sin éxito posterior.
 - **P4:** eventos informativos, bloqueos automáticos y hallazgos bajos.
 
-La salud de conectores se supervisa aparte de la amenaza: permiso revocado, API 401/403, timeout o ausencia de eventos genera estado de fuente degradada; no se convierte en un incidente de intrusión. Toda respuesta automática queda fuera de estos collectors y requiere el flujo de aprobación QAPAQ.
+La salud de conectores se supervisa aparte de la amenaza: permiso revocado, API 401/403, timeout o ausencia de eventos genera estado de fuente degradada; no se convierte en un incidente de intrusión. Toda respuesta automática queda fuera de estos collectors y requiere el flujo de aprobación B89.
 
-## Estado observado en QAPAQ AWS
+## Estado observado en B89 AWS
 
 - **Cloudflare:** token autenticado y acceso de lectura al Audit Logs v2. La cuenta observada fue 6126f578ae768eec4a97c5c64542aaa6. El collector procesa auditoría de cambios de la cuenta; no ingiere eventos WAF de tráfico. Para estos últimos se requiere Logpush/servicio y destino configurado.
-- **Snyk:** el token leyó la organización QAPAQ y sus issues. La organización disponible fue 77db995d-f615-4272-80c7-97c85113e685. El collector conserva estado de paginación/duplicados y reporta issues activos; no recibe código fuente ni archivos del proyecto.
+- **Snyk:** el token leyó la organización B89 y sus issues. La organización disponible fue 77db995d-f615-4272-80c7-97c85113e685. El collector conserva estado de paginación/duplicados y reporta issues activos; no recibe código fuente ni archivos del proyecto.
 - **Bitdefender GravityZone:** la API key responde 403 en getIncidentsList. La documentación del proveedor indica que hace falta habilitar ese API para la key y tener licencia/suscripción de Incidents. El collector reporta la fuente degradada; no afirmamos que reciba incidentes hasta que la llamada devuelva 200.
 - **Microsoft 365:** client credentials consigue token, pero la Management Activity API devuelve 401 al listar suscripciones. El módulo Office 365 de Wazuh no está configurado en el manager. Se requiere Application permission ActivityFeed.Read con consentimiento admin, acceso de Management Activity API y Unified Audit Log activo. Hasta que la prueba de lectura responda 200, el health poll no equivale a ingestión de auditoría.
 - **AWS:** el host EC2 no tiene instance profile. GuardDuty y Security Hub CSPM no están suscritos en la cuenta consultada. CloudTrail muestra una referencia organizacional cuyo estado no se puede consultar desde este principal. Las credenciales disponibles son una sesión CLI y no se copian como secreto de ejecución. Para ingestión continua se necesita un rol de lectura asignado por administración de AWS o una ruta de eventos autorizada.
-- **Qapaqzito:** QAPAQ conecta con DeepSeek usando la key presente bajo QAPAQ_CLAUDE_API en el entorno local. El host usa el nombre de runtime QAPAQ_QAPAQZITO_API_KEY y el modelo deepseek-flash. Qapaqzito no entrega herramientas con permisos de escritura; sus consultas al SOC heredan la autorización de la sesión.
+- **Bunny:** B89 conecta con DeepSeek usando la key presente bajo B89_CLAUDE_API en el entorno local. El host usa el nombre de runtime B89_BUNNY_API_KEY y el modelo deepseek-flash. Bunny no entrega herramientas con permisos de escritura; sus consultas al SOC heredan la autorización de la sesión.
 
 ## Reglas e interpretación por proveedor
 

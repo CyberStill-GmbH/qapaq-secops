@@ -1,0 +1,198 @@
+// B89 SOC identity layer for OpenSearch Dashboards 2.19.6.
+// Brand accents never replace Wazuh's operational severity and state semantics.
+$b89Bg: #080808;
+$b89Surface: #0d0d0f;
+$b89Raised: #131315;
+$b89Line: #29292d;
+$b89LineStrong: #49494e;
+$b89Text: #f4f4f5;
+$b89Text2: #b0b0b5;
+$b89Coral: #c49a5a;
+$b89Fuchsia: #d6b27a;
+$b89Yellow: #e0bd80;
+$b89Blue: #119cff;
+$b89Ease: cubic-bezier(0.16, 1, 0.3, 1);
+$b89IsDark: lightness($euiColorEmptyShade) < 50%;
+
+:root {
+  --b89-brand-coral: #{$b89Coral};
+  --b89-brand-fuchsia: #{$b89Fuchsia};
+  --b89-brand-yellow: #{$b89Yellow};
+  --b89-brand-lime: #d0e870;
+  --b89-brand-turquoise: #00dfc2;
+  --b89-brand-blue: #{$b89Blue};
+  --b89-brand-lavender: #cdcced;
+  --b89-font-sans: 'Segoe UI', Inter, 'Helvetica Neue', Arial, sans-serif;
+  // Tonos de salud (HealthMark): el tema oscuro usa estos; el claro los oscurece abajo.
+  --b89-tone-ok: #5fb98a;
+  --b89-tone-warn: #d8c35c;
+  --b89-tone-fail: #ff5f57;
+  --b89-tone-neutral: #8f8f95;
+  --b89-tone-info: #8fb3d9;
+  --b89-focus-ring: #{$b89Blue};
+}
+
+html,
+body,
+button,
+input,
+select,
+textarea,
+.euiBody,
+.euiText,
+.euiTitle {
+  font-family: 'Segoe UI', Inter, 'Helvetica Neue', Arial, sans-serif;
+}
+
+::selection {
+  background-color: rgba($b89Fuchsia, 0.34);
+  color: inherit;
+}
+
+@if $b89IsDark {
+  :root {
+    color-scheme: dark;
+  }
+
+  body,
+  .app-wrapper,
+  .euiPage,
+  .euiPageBody {
+    background-color: $b89Bg;
+  }
+
+  .euiHeader,
+  .euiHeader--dark,
+  .euiHeader--default {
+    background-color: $b89Bg;
+    border-bottom: 1px solid $b89Line;
+    box-shadow: none;
+  }
+
+  .euiHeader::after {
+    position: absolute;
+    right: 0;
+    bottom: -1px;
+    left: 0;
+    height: 2px;
+    background: linear-gradient(90deg, $b89Fuchsia, $b89Coral 55%, $b89Yellow);
+    content: '';
+    pointer-events: none;
+  }
+
+  .euiHeaderLogo__text,
+  .euiHeaderLink,
+  .euiHeaderSectionItemButton {
+    color: $b89Text2;
+  }
+
+  .euiCollapsibleNav,
+  .euiFlyout.euiCollapsibleNav {
+    background-color: $b89Surface;
+    border-right: 1px solid $b89Line;
+  }
+
+  .euiCollapsibleNavGroup {
+    border-color: $b89Line;
+  }
+
+  .euiCollapsibleNav .euiListGroupItem-isActive {
+    box-shadow: inset 3px 0 0 $b89Fuchsia;
+    background-color: $b89Raised;
+  }
+
+  .euiCollapsibleNav .euiListGroupItem-isActive .euiListGroupItem__label {
+    color: $b89Text;
+    font-weight: 700;
+  }
+
+  .euiFlyout,
+  .euiModal,
+  .euiPopover__panel,
+  .euiContextMenuPanel {
+    background-color: $b89Surface;
+    border-color: $b89Line;
+  }
+
+  .euiHorizontalRule {
+    background-color: $b89Line;
+  }
+
+  .osdLoadingIndicator__bar,
+  .euiProgress--indeterminate.euiProgress--accent::before {
+    background: linear-gradient(90deg, $b89Fuchsia, $b89Coral, $b89Yellow);
+  }
+
+  * {
+    scrollbar-color: $b89LineStrong transparent;
+  }
+} @else {
+  :root {
+    color-scheme: light;
+    // ≥ 3:1 sobre blanco para glifos, bordes y el anillo de foco (WCAG 1.4.11).
+    --b89-tone-ok: #1f7a4d;
+    --b89-tone-warn: #8a6d00;
+    --b89-tone-fail: #c4302b;
+    --b89-tone-neutral: #6b6b72;
+    --b89-tone-info: #2f6ca3;
+    --b89-focus-ring: #006bb8;
+  }
+
+  .euiHeader,
+  .euiHeader--default,
+  .euiHeader--dark {
+    border-bottom: 1px solid #e8e5ed;
+    box-shadow: none;
+  }
+
+  .euiHeader::after {
+    position: absolute;
+    right: 0;
+    bottom: -1px;
+    left: 0;
+    height: 2px;
+    background: linear-gradient(90deg, $b89Fuchsia, $b89Coral 55%, $b89Yellow);
+    content: '';
+    pointer-events: none;
+  }
+
+  .euiListGroupItem-isActive {
+    box-shadow: inset 3px 0 0 $b89Fuchsia;
+  }
+}
+
+:focus-visible {
+  outline: 2px solid var(--b89-focus-ring, #{$b89Blue});
+  outline-offset: 2px;
+}
+
+.b89App {
+  animation: b89AppEnter 200ms $b89Ease both;
+}
+
+@keyframes b89AppEnter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .b89App,
+  .b89App *,
+  .b89App *::before,
+  .b89App *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .b89App {
+    animation: none;
+  }
+}

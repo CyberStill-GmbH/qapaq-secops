@@ -1,5 +1,5 @@
 /**
- * Historial de conversaciones de Qapaqzito (dominio, sin frameworks).
+ * Historial de conversaciones de Bunny (dominio, sin frameworks).
  *
  * Reglas que cualquier adaptador debe cumplir:
  * - **Aislamiento absoluto por dueño** (`tenantId` + `ownerId`): todas las operaciones reciben al
@@ -30,7 +30,7 @@ export const CONVERSATION_LIMITS = Object.freeze({
 });
 
 export type MessageTone = 'error' | 'notice';
-/** Valoración de la persona sobre una respuesta de Qapaqzito (👍/👎). */
+/** Valoración de la persona sobre una respuesta de Bunny (👍/👎). */
 export type MessageFeedback = 'up' | 'down';
 export const MESSAGE_FEEDBACK: readonly MessageFeedback[] = ['up', 'down'];
 export const FEEDBACK_REASONS = ['citation', 'verdict', 'omission', 'clarity', 'other'] as const;
@@ -63,7 +63,7 @@ export interface StoredMessage {
   /** Archivos generados en este mensaje (informes); pueden haber vencido al releer. */
   readonly artifacts?: readonly ArtifactRef[];
   readonly tone?: MessageTone;
-  /** Valoración de la respuesta (solo mensajes de Qapaqzito). */
+  /** Valoración de la respuesta (solo mensajes de Bunny). */
   readonly feedback?: MessageFeedback;
   readonly feedbackReason?: FeedbackReason;
   readonly createdAt: Date;
@@ -144,8 +144,8 @@ export interface ConversationStore {
   /** Cambia el título sin alterar el orden. `false` si no existe o es ajena. */
   rename?(owner: ConversationOwner, id: string, title: string): Promise<boolean>;
   /**
-   * Guarda (o quita, con `null`) la valoración de una respuesta de Qapaqzito sin alterar el orden.
-   * `false` si la conversación o el mensaje no existen, son ajenos o el mensaje no es de Qapaqzito.
+   * Guarda (o quita, con `null`) la valoración de una respuesta de Bunny sin alterar el orden.
+   * `false` si la conversación o el mensaje no existen, son ajenos o el mensaje no es de Bunny.
    */
   setFeedback?(
     owner: ConversationOwner,
@@ -241,7 +241,7 @@ function summaryOf(conversation: StoredConversation): ConversationSummary {
 }
 
 /** Adaptador en memoria (desarrollo y pruebas). Mismas reglas que el durable. */
-/** Mensajes con la valoración aplicada, o `undefined` si el mensaje no existe o no es de Qapaqzito. */
+/** Mensajes con la valoración aplicada, o `undefined` si el mensaje no existe o no es de Bunny. */
 export function withFeedback(
   messages: readonly StoredMessage[],
   messageId: string,
@@ -253,15 +253,12 @@ export function withFeedback(
   if (!target || target.role !== 'assistant') return undefined;
   const { feedback: _previous, feedbackReason: _reason, ...rest } = target;
   const next = [...messages];
-  next[index] = feedback
-    ? { ...rest, feedback, ...(reason ? { feedbackReason: reason } : {}) }
-    : rest;
+  next[index] = feedback ? { ...rest, feedback, ...(reason ? { feedbackReason: reason } : {}) } : rest;
   return next;
 }
 
 export class InMemoryConversationStore implements ConversationStore {
-  public readonly feedbackChanges: (FeedbackChange &
-    ConversationOwner & { id: string; messageId: string })[] = [];
+  public readonly feedbackChanges: (FeedbackChange & ConversationOwner & { id: string; messageId: string })[] = [];
   private readonly rows = new Map<string, StoredConversation>();
 
   private owned(owner: ConversationOwner, id: string): StoredConversation | undefined {
@@ -368,14 +365,7 @@ export class InMemoryConversationStore implements ConversationStore {
     if (!next) return false;
     const previous = row.messages.find((message) => message.id === messageId)!;
     if ((previous.feedback ?? null) === feedback && previous.feedbackReason === reason) return true;
-    this.feedbackChanges.push({
-      ...owner,
-      id,
-      messageId,
-      rating: feedback,
-      reason: reason ?? null,
-      at,
-    });
+    this.feedbackChanges.push({ ...owner, id, messageId, rating: feedback, reason: reason ?? null, at });
     this.rows.set(id, { ...row, messages: next });
     return true;
   }

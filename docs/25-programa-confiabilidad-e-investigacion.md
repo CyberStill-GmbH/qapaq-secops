@@ -2,7 +2,7 @@
 
 > Estado: auditoria inicial completada el 2026-11-11. El release live `20261112T182253-7624`
 > reporta API y correlador Go healthy. El push de Manager está habilitado, pero falla TLS por CA
-> ausente en `custom-qapaq` y no existe receipt; por tanto no se acredita entrega push. Siguen faltando
+> ausente en `custom-b89` y no existe receipt; por tanto no se acredita entrega push. Siguen faltando
 > canario Wazuh end-to-end, fixture M365 autorizada, medición de falsos positivos sobre corpus SOC,
 > aceptación real de notificaciones y validación funcional/browser de la UI. Ningún objetivo de este
 > programa se declara entregado por el healthcheck del release.
@@ -12,21 +12,21 @@
 
 La revisión de runtime del release `20261112T182253-7624` distingue el estado del proceso de la
 entrega funcional de eventos. Los hallazgos live de salud son API **healthy** y correlador Go
-**healthy**. El Wazuh Manager tiene la integración `custom-qapaq` activada, pero su llamada HTTPS al
+**healthy**. El Wazuh Manager tiene la integración `custom-b89` activada, pero su llamada HTTPS al
 edge falla por CA no configurada en el entorno de la integración Python. No aparece un receipt en
 la inbox, consistente con que la petición no completó el handshake TLS ni alcanzó el endpoint API.
 El push, por tanto, **no está entregando alertas** en este release. El pull de Indexer de 60 s sigue
-siendo la ruta de reconciliación, según `QAPAQ_INGESTION_INTERVAL`; no se debe llamar a esto entrega
+siendo la ruta de reconciliación, según `B89_INGESTION_INTERVAL`; no se debe llamar a esto entrega
 instantánea end-to-end.
 
 | Componente | Estado probado | Lo que no demuestra / siguiente gate |
 | --- | --- | --- |
-| API QAPAQ | Healthy en el release live | No acredita recepción push ni nuevas alertas persistidas; para eso hace falta un receipt y un evento sintético visible en SOC. |
-| Wazuh Manager `custom-qapaq` | Integración activada; error TLS por CA ausente | Instalar/configurar la CA que valida el certificado del edge para el runtime Python del Manager; probar handshake desde el contenedor y reintentar evento sintético hasta observar el receipt. |
+| API B89 | Healthy en el release live | No acredita recepción push ni nuevas alertas persistidas; para eso hace falta un receipt y un evento sintético visible en SOC. |
+| Wazuh Manager `custom-b89` | Integración activada; error TLS por CA ausente | Instalar/configurar la CA que valida el certificado del edge para el runtime Python del Manager; probar handshake desde el contenedor y reintentar evento sintético hasta observar el receipt. |
 | Inbox push PostgreSQL | Código, migración y pruebas locales presentes | No hay receipt del release live; no asumir que la ruta push llega a PostgreSQL mientras el Manager no complete TLS y `/api/ingest/wazuh` no confirme `202`. |
-| Correlador Go (`services/qapaq-correlator`) | Servicio Compose separado, healthy live; expone endpoints internos `/healthz`, `/readyz`, `/metrics` | El healthcheck `/healthz` confirma proceso, no el `readyz` ni reducción medida de falsos positivos. Verificar readiness/métricas live y usar corpus SOC adjudicado para evaluar FP. |
-| Cintel (`services/cintel-worker/vendor/cintel`) | Código Python del CLI está presente en el árbol local | **No conectado ni desplegado como servicio QAPAQ**: no hay Dockerfile, entrypoint worker, servicio Compose, API, cola ni workflow para Cintel. `docs/security/cintel-integracion-qapaq.md` mantiene pendiente la autorización de licencia y los gates de aislamiento/privacidad. |
-| Cola y workers | El perfil EC2 define API + PostgreSQL; inbox/outbox y sus despachadores viven en el proceso API | No hay servicio worker BullMQ/SQS independiente en el Compose EC2; `apps/worker` sigue siendo lifecycle-only. Shuffle/Orborus crea workers de Ankay, un subsistema distinto y no un worker de Cintel ni de informes. |
+| Correlador Go (`services/b89-correlator`) | Servicio Compose separado, healthy live; expone endpoints internos `/healthz`, `/readyz`, `/metrics` | El healthcheck `/healthz` confirma proceso, no el `readyz` ni reducción medida de falsos positivos. Verificar readiness/métricas live y usar corpus SOC adjudicado para evaluar FP. |
+| Cintel (`services/cintel-worker/vendor/cintel`) | Código Python del CLI está presente en el árbol local | **No conectado ni desplegado como servicio B89**: no hay Dockerfile, entrypoint worker, servicio Compose, API, cola ni workflow para Cintel. `docs/security/cintel-integracion-b89.md` mantiene pendiente la autorización de licencia y los gates de aislamiento/privacidad. |
+| Cola y workers | El perfil EC2 define API + PostgreSQL; inbox/outbox y sus despachadores viven en el proceso API | No hay servicio worker BullMQ/SQS independiente en el Compose EC2; `apps/worker` sigue siendo lifecycle-only. Shuffle/Orborus crea workers de B89 Respond, un subsistema distinto y no un worker de Cintel ni de informes. |
 
 La ruta para corregir el bloqueo push es validar la cadena TLS que presenta el edge y configurar en
 el Manager el almacén de CA que usa `urllib`/Python; no desactivar verificación TLS. Después se debe
@@ -46,13 +46,13 @@ una liberacion y validacion controladas.
 
 | Orden | Bloque | Hallazgo auditado | Criterio para cerrar |
 | --- | --- | --- | --- |
-| 1 | Ingesta push durable | `POST /api/ingest/wazuh` solo despierta el pull; si el evento no esta indexado puede esperar el ciclo de 60 s. El perfil activo no puede usar SQS/IAM. | El endpoint confirma `202` solo despues del commit en una inbox PostgreSQL. Consumidor con lease/fencing, reintentos y estado terminal procesa un hint minimo y consulta el documento original en Indexer; la promocion usa el normalizador actual para compartir identidad con pull. Pruebas cubren HMAC, replay, commit-antes-de-202, duplicados concurrentes, crash/retry y push/pull superpuestos. Tiempos servidor: `t0` ingreso autenticado a API, `t1` commit inbox, `t2` alerta persistida. Objetivo interno inicial p95(t1-t0)<1 s y p95(t2-t0)<10 s con 10 eventos/s sostenidos por 10 min y burst de 50 eventos/s por 60 s; esto mide el subsistema QAPAQ, no Manager-a-alerta. Medir origen-a-alerta en canario con skew de reloj y fijar umbral tras linea base; no publicar SLO antes de medir. |
+| 1 | Ingesta push durable | `POST /api/ingest/wazuh` solo despierta el pull; si el evento no esta indexado puede esperar el ciclo de 60 s. El perfil activo no puede usar SQS/IAM. | El endpoint confirma `202` solo despues del commit en una inbox PostgreSQL. Consumidor con lease/fencing, reintentos y estado terminal procesa un hint minimo y consulta el documento original en Indexer; la promocion usa el normalizador actual para compartir identidad con pull. Pruebas cubren HMAC, replay, commit-antes-de-202, duplicados concurrentes, crash/retry y push/pull superpuestos. Tiempos servidor: `t0` ingreso autenticado a API, `t1` commit inbox, `t2` alerta persistida. Objetivo interno inicial p95(t1-t0)<1 s y p95(t2-t0)<10 s con 10 eventos/s sostenidos por 10 min y burst de 50 eventos/s por 60 s; esto mide el subsistema B89, no Manager-a-alerta. Medir origen-a-alerta en canario con skew de reloj y fijar umbral tras linea base; no publicar SLO antes de medir. |
 | 2 | Frescura y observabilidad end-to-end | No hay medicion live del retraso por etapa ni canario que pruebe entrega de extremo a extremo. | Cada evento de canario registra tiempos de origen, ingreso, persistencia y notificacion. Panel/alerta por fuente muestra lag p50/p95/p99, edad del ultimo evento, backlog, reintentos y fallos. Mantener los objetivos como internos hasta medir una linea base representativa. |
 | 3 | Notificaciones fiables | El outbox tiene lease y reintentos; P1 y P2 recientes se priorizan, P2 >1 h y P3/P4 se difieren por politica. Sin salud live del canal no se conoce la causa de avisos ausentes. | Preservar: P1 inmediato con agrupacion repetida de 30 min y sin tope horario; primer P2 menor de 1 h inmediato, P2 >1 h a digest, P3/P4 digest cada 6 h y flush de atrasos hasta 15 min. P2 respeta el tope actual de 12 envios inmediatos/h. Reintentos: maximo 5, base 2 s, exponencial hasta 5 min y timeout por llamada de 10 s. Medir p95 desde outbox durable a HTTP 2xx del proveedor <30 s bajo carga sana documentada; 2xx significa aceptado por proveedor, no leido por usuario. Canario solo en destino sandbox autorizado y fallo terminal visible con owner de escalacion. |
 | 4 | Investigacion M365 enviada/recibida | La proyección previa omitía Message IDs y destinatarios y exponía `_source`; ahora existe DTO scrubbed con metadata opcional allowlisted y pivote por ID exacto. No se acredita hilo, dirección ni cobertura de tenant. | Fixtures sintéticos cubren parser, grupos por ID exacto y UI, pero no prueban qué campos emite el tenant real. Comparar el esquema con muestra aprobada/redactada y validar privacidad. Si no cubre el caso, propietario de datos aprueba contrato, permiso mínimo, retención y redacción antes de Graph subscriptions/delta. No leer cuerpo ni adjuntos por defecto; tiempo cercano no prueba causalidad. |
 | 5 | Correlador y falsos positivos | Se añadieron conteos TP/FP/revisados/no revisados, ventana y truncamiento del feed en API/Prometheus/report. No hay corpus etiquetado ni medición de calidad; `reductionFactor` no equivale a precisión. | Unidad: candidato de correlación/cluster adjudicado por analistas. Reportar precisión/recall sobre candidatos etiquetados y FP por 1k eventos fuente elegibles; TP/FP/ambiguo tienen etiquetas reproducibles y desconocidos se reportan aparte. Corpus inicial: 90 días, mínimo 200 candidatos adjudicados y 20 TP y 20 FP por familia de detección relevante; si falta volumen, continuar shadow mode. Split temporal, baseline versionado y TP preservados. P1 nunca se auto-suprime. No cambiar el matcher sin corpus: la secuencia actual admite empates de timestamps por resolución de segundos; imponer orden estricto puede descartar señales. |
 | 6 | Acceso de owners SOC | Se confirmó que una caché local de owner de 60 s podía conservar el rol tras una baja confirmada. `directoryOwnerSource` ya no mantiene caché y consulta el roster durable en cada autenticación tras el primer sync; Graph queda como fallback previo a la primera confirmación. | Tras una baja confirmada en el roster durable, el siguiente login debe denegarse en todas las réplicas. Evidencia local reportada: API build PASS y 18/18 pruebas de `directory-sync` + `directory-activation`. Falta prueba HTTP/multi-réplica con PostgreSQL y validar permisos/entorno. Medir tiempo máximo de revocación antes de cerrar. |
-| 7 | Informes e investigacion progresiva | Se implementó consulta paginada completa y export local CSV, XLSX OOXML auténtico y expediente HTML imprimible como PDF, con progreso, cancelación y retry. Falta job/artefacto durable y renderer PDF server-side. Qapaqzito emite hitos SSE, no fragmentos de texto. | Trabajo durable de reporte, distinto del streaming de Qapaqzito, con estados queued/running/succeeded/failed/cancelled/expired, permisos, paginación, cancelación y reintentos. Límite inicial propuesto: 10.000 eventos, 50 MiB por artefacto y 5 min de ejecución; rechazar o dividir con progreso visible. PDF/XLSX server-side incluye UTC canónico y hora America/Lima de presentación, filtros, fuentes, referencias/hash, redacción y auditoría; pruebas golden visuales y de descarga/ACL. Los fragmentos de texto de Qapaqzito solo se habilitan tras probar el redactor incremental con casos adversariales. |
+| 7 | Informes e investigacion progresiva | Se implementó consulta paginada completa y export local CSV, XLSX OOXML auténtico y expediente HTML imprimible como PDF, con progreso, cancelación y retry. Falta job/artefacto durable y renderer PDF server-side. Bunny emite hitos SSE, no fragmentos de texto. | Trabajo durable de reporte, distinto del streaming de Bunny, con estados queued/running/succeeded/failed/cancelled/expired, permisos, paginación, cancelación y reintentos. Límite inicial propuesto: 10.000 eventos, 50 MiB por artefacto y 5 min de ejecución; rechazar o dividir con progreso visible. PDF/XLSX server-side incluye UTC canónico y hora America/Lima de presentación, filtros, fuentes, referencias/hash, redacción y auditoría; pruebas golden visuales y de descarga/ACL. Los fragmentos de texto de Bunny solo se habilitan tras probar el redactor incremental con casos adversariales. |
 
 ## Punto 1 · ingesta push durable en el perfil vigente
 
@@ -114,7 +114,7 @@ Indexer o promoción persistida de una alerta. Por ello no cierra el gate de can
 acredita un SLO desplegado. La generación observada fue 659,91 s. La corrida smoke complementaria
 procesó 300/300, p95 commit 9,92 ms y p95 sintético 44 ms.
 
-Reproducción usada: `pnpm.cmd --filter @qapaq/api exec tsx --conditions=development
+Reproducción usada: `pnpm.cmd --filter @b89/api exec tsx --conditions=development
 scripts/measure-wazuh-push-load.ts acceptance`. Entorno: Node.js 24.21.0, pnpm 12.4.2,
 PostgreSQL 18.6 en contenedor Docker local sobre host Windows; no se capturaron CPU/RAM ni carga
 externa, así que estos valores no son una línea base generalizable. El checkout partía de
@@ -123,7 +123,7 @@ trabajo local, sin commit ni despliegue.
 
 La integración `platform/database/test/postgres-c20.integration.spec.ts`, ejecutada en una base
 temporal separada dentro del mismo PostgreSQL aislado, pasó 1 archivo y 7/7 pruebas. Comando:
-`pnpm.cmd --filter @qapaq/database exec vitest run --config vitest.config.ts
+`pnpm.cmd --filter @b89/database exec vitest run --config vitest.config.ts
 test/postgres-c20.integration.spec.ts`. El spec aplicó migraciones a su base propia y la eliminó;
 no usó ni modificó la inbox del benchmark. Esto verifica el contrato PostgreSQL C-20 local y no
 demuestra aceptación de notificaciones en Teams ni despliegue.
@@ -155,14 +155,14 @@ de persistir el checkpoint puede volver a leerla.
 
 No usar una cola de AWS en el perfil actual sin cambiar de arquitectura y obtener permisos IAM.
 Una futura migracion serverless puede adoptar SQS y DLQ, pero los consumidores seguiran siendo
-idempotentes: la entrega de una cola no sustituye la deduplicacion durable de QAPAQ.
+idempotentes: la entrega de una cola no sustituye la deduplicacion durable de B89.
 
 **Contrato de firma emisor/API:** ambos serializan los tres campos en orden fijo
 `alertId`, `managerName`, `occurredAt`, UTF-8, sin espacios; Python no ordena claves
 alfabéticamente. El fixture compartido `tests/fixtures/wazuh-push-hmac-vector.json` fija bytes,
 secreto sintético, timestamp y HMAC. El test Python confirma que el emisor genera esos bytes y el
 test API verifica esa misma firma antes de aceptar el hint. Validación local: `python -m unittest
-wazuh.manager.integrations.tests.test_custom_qapaq` (10/10) y `pnpm.cmd exec vitest run
+wazuh.manager.integrations.tests.test_custom_b89` (10/10) y `pnpm.cmd exec vitest run
 apps/api/test/wazuh-push.controller.spec.ts --config vitest.config.ts --configLoader native
 --pool=threads --maxWorkers=1` (6/6). El vector prueba compatibilidad del contrato, no conectividad
 ni activación de la integración en Wazuh.
@@ -172,14 +172,14 @@ ni activación de la integración en Wazuh.
 ### 2 · Frescura y observabilidad
 
 - El normalizador separa `occurredAt` (timestamp del evento fuente), `observedAt` (`collectedAt`
-  del documento al consultarlo en Indexer) y `receivedAt` (hora del runtime QAPAQ al normalizarlo).
+  del documento al consultarlo en Indexer) y `receivedAt` (hora del runtime B89 al normalizarlo).
   La inbox conserva aparte `received_at` del commit durable del hint; por ello los hitos no se
   deben mezclar ni etiquetar como un único «tiempo real».
 - `GET /api/sources/health` y la vista Salud de fuentes exponen percentiles p50/p95/p99 del lag
   `newestEventAt → completedAt` de hasta 50 observaciones recientes, además del tamaño de muestra,
   hora de medición y muestras con skew. Solo entran polls exitosos no vacíos; timestamps futuros
   se cuentan como skew y se excluyen del percentil. Este lag no separa espera de indexación,
-  transferencia, cola ni latencia del Manager a la alerta QAPAQ.
+  transferencia, cola ni latencia del Manager a la alerta B89.
 - La salud operativa agrega métricas inbox `received_at → processed_at` de receipts procesadas en
   una ventana de 24 h y muestra p50/p95/p99, conteos/edad pendientes, terminales y leases vencidos
   en la vista Operaciones. Esta instrumentación está en prueba: no hay medición en el entorno
@@ -194,7 +194,7 @@ ni activación de la integración en Wazuh.
   resultados duplicate/not_promoted; su nombre no equivale a «alerta creada». No separa el primer
   momento en que el documento se vuelve visible en Indexer ni prueba que SOC haya persistido una
   alerta nueva. `SourceHealth` mide `newestEventAt → completedAt` de polls no vacíos, no
-  Manager→QAPAQ ni el tiempo de indexación. Los tres tramos son señales parciales, no una latencia
+  Manager→B89 ni el tiempo de indexación. Los tres tramos son señales parciales, no una latencia
   end-to-end.
 - La inbox es deployment-scoped y su tabla no tiene `tenant_id`; el controlador solo consulta y
   devuelve estas métricas si `sourceHealth.key.tenantId === actor.tenantId`. Para un actor de otro
@@ -291,7 +291,7 @@ el release live, y no cambia la emisión del correlador.
   mismo conjunto seleccionado, evitando que una entidad oculta siga filtrando la timeline. El agente
   reportó **20/20 pruebas del plugin**; esto verifica comportamiento de UI/código local, no datos M365
   reales ni autorización en el tenant.
-- Cuando la alerta QAPAQ no tiene `_id` de Indexer, la ruta de documento de origen busca por regla,
+- Cuando la alerta B89 no tiene `_id` de Indexer, la ruta de documento de origen busca por regla,
   descripción y ventana de ±5 min; si no hay hit, relaja la descripción y elige el timestamp más
   cercano por regla. No exige una coincidencia única, así que es un fallback heurístico y no prueba
   que el documento sea el origen exacto. La timeline relacionada busca por
@@ -316,7 +316,7 @@ vive en la sesión del analista, no tiene reanudación tras cerrar navegador y n
 durable. El contrato siguiente sigue siendo la decisión pendiente para informes de producción.
 
 **Dependencias Python:** ReportLab 5.0.1 y XlsxWriter 3.2.9 se importan en el Python 3.14 local,
-pero no son dependencias bloqueadas de QAPAQ. `services/cintel-worker/vendor` declara ReportLab como
+pero no son dependencias bloqueadas de B89. `services/cintel-worker/vendor` declara ReportLab como
 rango y pertenece a un paquete interno de otra finalidad/licencia; no se reutiliza como worker de
 informes ni se invoca como subprocess por request. Antes de agregar Python se requiere imagen base
 con digest fijado, lock reproducible con hashes, escaneo de dependencias, licencia y build CI. La
@@ -360,7 +360,7 @@ implementacion ni evidencia desplegada.
 opcionales como `MailboxOwnerUPN`, `recipientList` (hasta 1000) e identificadores
 `InternetMessageId`/`NetworkMessageId` en ciertos esquemas/eventos. El parser/proyección local ya
 permite estos campos de forma opcional y acotada, pero no hay muestra del tenant que pruebe cuáles
-eventos/campos se emiten. Por tanto, QAPAQ aún no demuestra envío/recepción ni hilo. Referencias:
+eventos/campos se emiten. Por tanto, B89 aún no demuestra envío/recepción ni hilo. Referencias:
 [esquema oficial de Office 365 Management Activity API](https://learn.microsoft.com/en-us/office/office-365-management-api/office-365-management-activity-api-schema).
 `Mail.ReadBasic.All` es un permiso de aplicacion con admin consent para propiedades basicas de
 todos los buzones, sin body/preview/attachments; la autorizacion puede restringirse con Exchange
@@ -369,7 +369,7 @@ limites y retencion: [referencia oficial de permisos Microsoft Graph](https://le
 
 ### Avance local de paginación e informes de investigación (2026-11-11)
 
-- `GET /api/qapaq_ops/investigation/related` entrega páginas de 100 eventos por `search_after` dentro
+- `GET /api/b89_ops/investigation/related` entrega páginas de 100 eventos por `search_after` dentro
   de un PIT de 2 minutos, ordenadas por timestamp descendente y `_shard_doc` ascendente. El cursor
   opaco conserva el PIT, posición y fingerprint SHA-256 de entidades/ancla/ventana/exclusión; el
   servidor rechaza filtros alterados. Las páginas del mismo PIT reflejan el snapshot mientras ese PIT
@@ -421,8 +421,8 @@ el codigo local previo de la conversacion no cuenta como release.
 
 ### 5 - Calidad del correlador
 
-Actualización local del 2026-11-12: `reviewCoverage` es la fracción de candidatos `qapaq-correlator`
-materializados como alertas QAPAQ en la ventana de ocurrencia que ya tienen veredicto
+Actualización local del 2026-11-12: `reviewCoverage` es la fracción de candidatos `b89-correlator`
+materializados como alertas B89 en la ventana de ocurrencia que ya tienen veredicto
 `true_positive`, `false_positive`, `benign` o `duplicate`:
 `(TP + FP + benign + duplicate) / candidatos materializados como alertas`. `duplicate` cuenta como
 decisión humana revisada, pero no se suma a TP/FP ni alimenta propuestas de supresión. El JSON expone
@@ -432,9 +432,9 @@ y con feed truncado es `null` con `INCOMPLETE`. Prometheus publica el ratio solo
 disponible; la ausencia del sample significa que no hay una medición válida. Esta cobertura mide qué
 parte se revisó, no la calidad de las decisiones: no es precisión (`TP / (TP + FP)`), tasa de falsos
 positivos (`FP / (FP + TN)`) ni recall (`TP / (TP + FN)`), y no demuestra reducción de falsos
-positivos. En `qapaq_correlator_feedback_alerts{verdict="false_positive"}`, el contador agrupa los
+positivos. En `b89_correlator_feedback_alerts{verdict="false_positive"}`, el contador agrupa los
 veredictos `false_positive` y `benign`, conforme a `IsFalsePositive`; no es un conteo puro de FP para
-evaluación de calidad. El HELP de `qapaq_correlator_review_coverage` enumera TP, FP, benign y duplicate;
+evaluación de calidad. El HELP de `b89_correlator_review_coverage` enumera TP, FP, benign y duplicate;
 duplicate cuenta como revisado, no como TP/FP ni como evidencia de supresión.
 
 - Se añadieron conteos TP, FP, revisados y no revisados, ventana y truncamiento del feed en API,
@@ -442,7 +442,7 @@ duplicate cuenta como revisado, no como TP/FP ni como evidencia de supresión.
   por fecha de adjudicacion y ventana, con filtro de futuro. El runner declara como ventana efectiva
   el mínimo entre la política y el `FeedbackLookback` realmente consultado (696 h por defecto), en vez
   de rotular como 30 días un feed que trae 29.
-- Se implementó `services/qapaq-correlator/cmd/evaluate-corpus`, un CLI offline para comparar dos
+- Se implementó `services/b89-correlator/cmd/evaluate-corpus`, un CLI offline para comparar dos
   versiones congeladas con un holdout temporal adjudicado. Valida esquema estricto, ids duplicados,
   versiones distintas, fechas, hash de snapshot y límites; separa ejemplos de calibración y ambiguos;
   calcula matriz de confusión, precision/recall, FP/1.000 por familia y delta baseline/candidate.
@@ -457,10 +457,10 @@ El cambio local añade una dimensión de readiness independiente para el feed de
 pendiente de deploy y no forma parte del release live descrito arriba. Una vez desplegado, `/readyz`
 expondrá estado, edad y timestamp del último refresh exitoso. `feedbackStatus` distinguirá `pending`,
 `ready`, `failed` y `stale`; una falla reciente o un refresh más viejo que
-`max(3 × QAPAQ_CORRELATOR_FEEDBACK_INTERVAL, 30 s)` degradará también la readiness general. El intervalo
-predeterminado es 60 s. Prometheus publicará `qapaq_correlator_feedback_ready`,
-`qapaq_correlator_feedback_status`, edad, timestamp del último éxito y
-`qapaq_correlator_feedback_refresh_errors_total`; si nunca hubo éxito, no inventará edad ni timestamp.
+`max(3 × B89_CORRELATOR_FEEDBACK_INTERVAL, 30 s)` degradará también la readiness general. El intervalo
+predeterminado es 60 s. Prometheus publicará `b89_correlator_feedback_ready`,
+`b89_correlator_feedback_status`, edad, timestamp del último éxito y
+`b89_correlator_feedback_refresh_errors_total`; si nunca hubo éxito, no inventará edad ni timestamp.
 Esto hará visible la salud del refresh, pero no modifica emisión, matcher ni auto-supresión.
 
 ### 6 - Acceso de owners SOC y privacidad de investigacion
@@ -482,12 +482,12 @@ Esto hará visible la salud del refresh, pero no modifica emisión, matcher ni a
 
 #### Evidencia de callback, Graph y rutas admin (2026-11-11)
 
-- El callback combina roles de token/deploy con el rol calculado para el OID; no requiere claim `groups` si la consulta de owners devuelve al usuario. Ser owner y ser miembro de un grupo listado en `QAPAQ_ADMIN_GROUP_IDS` son rutas distintas. `Group.Read.All` puede cubrir los lectores configurados, igual que el permiso mínimo documentado `GroupMember.Read.All`, pero la aplicación debe obtener el app role en un token `.default` con admin consent.
-- La resolución por nombre requiere `QAPAQ_DIRECTORY_SYNC=graph`, secreto de cliente y un nombre único; un ID configurado evita esa búsqueda. La activación fallida se reintenta sin reinicio. Se corrigió el comentario del template que recomendaba solo `GroupMember.Read.All` y exigía reiniciar.
+- El callback combina roles de token/deploy con el rol calculado para el OID; no requiere claim `groups` si la consulta de owners devuelve al usuario. Ser owner y ser miembro de un grupo listado en `B89_ADMIN_GROUP_IDS` son rutas distintas. `Group.Read.All` puede cubrir los lectores configurados, igual que el permiso mínimo documentado `GroupMember.Read.All`, pero la aplicación debe obtener el app role en un token `.default` con admin consent.
+- La resolución por nombre requiere `B89_DIRECTORY_SYNC=graph`, secreto de cliente y un nombre único; un ID configurado evita esa búsqueda. La activación fallida se reintenta sin reinicio. Se corrigió el comentario del template que recomendaba solo `GroupMember.Read.All` y exigía reiniciar.
 - `GET /api/admin/users` requiere `users.read`; la edición de grants exige roster y que el objetivo sea miembro elegible. Un owner no recibe permiso de aprobación por ser owner; se conservan las capacidades de aprobación y SoD declaradas.
 - Los tests de Graph y role grants usan respuestas sintéticas. No prueban consentimiento, app roles efectivos, client secret, tenant/grupo/owner reales, roster desplegado ni PostgreSQL; no se modificaron esos recursos. No se amplió la política de autorización. El clasificador actual reserva `DIRECTORY_PERMISSION_MISSING` para HTTP 403 con `Authorization_RequestDenied`; los demás 401/403 son `DIRECTORY_FORBIDDEN`. Ante un fallo, distinguir también grupo pendiente/resolución fallida, `NO_ROLE_ASSIGNED`, MFA, token y política de red. Quedan abiertos test HTTP con PostgreSQL/replicas y validación desplegada después de actualizar la release.
-- **Sondeo read-only del runtime (2026-11-12):** el token app-only se emitió correctamente para el tenant y el client ID configurado por QAPAQ, pero no contenía `GroupMember.Read.All` ni `Group.Read.All`; `GET /groups` devolvió 403 `Authorization_RequestDenied`. Esto explica que aún no se resuelva ningún nombre de grupo. No demuestra que el consentimiento no exista en otro registro de aplicación; comprobar el app role y admin consent en el mismo registro que usa el API. El nombre de `Accesos_SOC` no puede confirmarse ni descartarse hasta que esa consulta funcione. El diagnóstico detallado de Graph quedó implementado localmente; aún debe desplegarse.
-- **Bug corregido localmente:** `createRoleGrantResolver` capturaba `directory.groupId` al construirse, antes de que `lazyOwnerSource` activara el ID obtenido por nombre. Un miembro cuya pertenencia debía otorgar admin por `QAPAQ_ADMIN_GROUP_IDS` seguía sin rol después de la resolución. El cálculo ahora consulta `groupId` por login; `role-grants.spec.ts` incluye regresión para transición de ID ausente a resuelto. El acceso de owner directo usa `owners()` y es una ruta separada. La suite `role-grants` se ejecutó fuera del sandbox: 28/28 pruebas aprobadas. Esto no sustituye la prueba HTTP/multi-réplica con PostgreSQL ni valida el tenant.
+- **Sondeo read-only del runtime (2026-11-12):** el token app-only se emitió correctamente para el tenant y el client ID configurado por B89, pero no contenía `GroupMember.Read.All` ni `Group.Read.All`; `GET /groups` devolvió 403 `Authorization_RequestDenied`. Esto explica que aún no se resuelva ningún nombre de grupo. No demuestra que el consentimiento no exista en otro registro de aplicación; comprobar el app role y admin consent en el mismo registro que usa el API. El nombre de `Accesos_SOC` no puede confirmarse ni descartarse hasta que esa consulta funcione. El diagnóstico detallado de Graph quedó implementado localmente; aún debe desplegarse.
+- **Bug corregido localmente:** `createRoleGrantResolver` capturaba `directory.groupId` al construirse, antes de que `lazyOwnerSource` activara el ID obtenido por nombre. Un miembro cuya pertenencia debía otorgar admin por `B89_ADMIN_GROUP_IDS` seguía sin rol después de la resolución. El cálculo ahora consulta `groupId` por login; `role-grants.spec.ts` incluye regresión para transición de ID ausente a resuelto. El acceso de owner directo usa `owners()` y es una ruta separada. La suite `role-grants` se ejecutó fuera del sandbox: 28/28 pruebas aprobadas. Esto no sustituye la prueba HTTP/multi-réplica con PostgreSQL ni valida el tenant.
 
 | Comprobación | Evidencia local | Evidencia externa pendiente |
 | --- | --- | --- |
@@ -501,7 +501,7 @@ Esto hará visible la salud del refresh, pero no modifica emisión, matcher ni a
 
 - No hay job durable de reporte, worker desplegado para reports ni artifact store/ACL. `apps/worker`
   sigue siendo lifecycle-only; no convertirlo en motor de informes de forma implicita. La consulta
-  de investigacion vive en `qapaq_ops` y usa `asCurrentUser` contra Wazuh Indexer; moverla a API con
+  de investigacion vive en `b89_ops` y usa `asCurrentUser` contra Wazuh Indexer; moverla a API con
   credenciales de servicio saltaria ese scope de lectura hasta disenar autorizacion y artefactos.
 - **Entrega browser-side local:** `InvestigationReportActions` vuelve a consultar las paginas
   completas con el cursor vinculado a los mismos filtros, en la sesion actual de OSD, y recoge solo
@@ -524,7 +524,7 @@ Esto hará visible la salud del refresh, pero no modifica emisión, matcher ni a
   navegador ofrece File System Access, escribe el libro por bloques al archivo local elegido; la
   descarga Blob en memoria es la alternativa de hasta 50 MiB. Las filas autorizadas se mantienen en
   memoria durante la consulta. CSV se descarga como Blob y PDF es una vista HTML local que se imprime
-  desde el navegador; no hay reanudación durable, job server-side ni artefacto protegido por QAPAQ.
+  desde el navegador; no hay reanudación durable, job server-side ni artefacto protegido por B89.
 - Ante una página temporalmente no disponible, la exportación reintenta hasta dos veces con espera
   breve y cancelable; si no se recupera, falla sin descargar resultados parciales. Esto mejora la
   tolerancia del cliente, pero no reemplaza el diagnóstico de la respuesta del Indexer ni prueba su
@@ -544,7 +544,7 @@ Esto hará visible la salud del refresh, pero no modifica emisión, matcher ni a
   de origen, rechazo de ACL, HTML/XML escapado, metadata opcional, OOXML/XLSX, progreso monotónico y
   cancelación durante serialización; la API cliente reenvía `AbortSignal`. No hay despliegue ni
   validación contra dashboard/Indexer autorizado. En la revisión inicial el typecheck oficial del
-  plugin no se había ejecutado por falta de `QAPAQ_TOOLS_DIR`; la validación posterior se registra al
+  plugin no se había ejecutado por falta de `B89_TOOLS_DIR`; la validación posterior se registra al
   final de este documento.
 
 
@@ -553,7 +553,7 @@ Esto hará visible la salud del refresh, pero no modifica emisión, matcher ni a
 - Corrida final: `pnpm.cmd exec vitest run --config vitest.config.ts --configLoader native --pool=threads --maxWorkers=1 --testTimeout=30000` PASS,
   94 archivos y 1.161 pruebas. El primer intento sandbox no pudo crear procesos hijos; la repetición
   con permisos de ejecución y un worker terminó verde.
-- `python apps/api/scripts/generate-qapaqzito-knowledge.py --check` PASS; API build PASS; database y
+- `python apps/api/scripts/generate-bunny-knowledge.py --check` PASS; API build PASS; database y
   SOAR typechecks PASS; `go test ./...` PASS y `gofmt` aplicado. La suite Wazuh Python pasó 17/17;
   el receptor AWS pasó 11 pruebas y omitió 1 que requiere OpenSSL. `bash -n` pasó en los seis
   scripts de despliegue/activación modificados.
@@ -566,18 +566,18 @@ Esto hará visible la salud del refresh, pero no modifica emisión, matcher ni a
 
 - Los workflows mutadores del nodo demo, Terraform demo y control de costos comparten un único grupo
   de concurrencia GitHub no cancelable. `ship.sh` prepara una release única fuera de la ruta activa; el host toma un
-  `flock` no bloqueante para cambiar el symlink `/opt/qapaq/src` y ejecutar `deploy-host.sh`. Las
+  `flock` no bloqueante para cambiar el symlink `/opt/b89/src` y ejecutar `deploy-host.sh`. Las
   invocaciones directas al script adquieren el mismo lock; un fallo restaura la release anterior.
   GitHub mantiene como máximo un pendiente por grupo, así que una nueva ejecución pendiente puede
   sustituir a otra pendiente; el grupo evita solapamiento activo, pero no es una cola durable.
   Al migrar por primera vez desde un directorio real, moverlo a `releases/legacy-*` precede al
-  cambio al symlink y deja una breve ausencia de `/opt/qapaq/src`; el lock serializa escritores, no
+  cambio al symlink y deja una breve ausencia de `/opt/b89/src`; el lock serializa escritores, no
   oculta esa transición a lectores externos al deploy.
 - El backend Terraform PowerUser sigue apuntando a `061098277310` y
   `aws-poweruser/dev/terraform.tfstate`; los workflows de demo siguen autorizando
   `123456789012`. Estos destinos no se unifican y el lock S3 de Terraform no serializa SSH/SSM.
 - Inspección AWS de solo lectura (2026-11-12): STS confirmó `061098277310`; la instancia
-  `qapaq-soc-dev-node` está `running`, no hay operaciones CloudFormation activas ni comandos SSM
+  `b89-soc-dev-node` está `running`, no hay operaciones CloudFormation activas ni comandos SSM
   recientes. La instancia no está registrada en SSM, así que no se puede descartar un deploy SSH
   manual ni conocer su proceso activo. La cuenta demo `123456789012` no se inspeccionó. No iniciar
   otro deploy hasta confirmar el proceso y host exactos; el mecanismo local todavía no se validó
@@ -595,41 +595,41 @@ Esto hará visible la salud del refresh, pero no modifica emisión, matcher ni a
   PostgreSQL ni de OpenSearch/Wazuh.
 - `pnpm.cmd exec tsx scripts/ci/c04-evidence.ts`: PASS con PostgreSQL 18.6 fijado por digest
   `sha256:86c951e05bf56c93d95d397747fb8820ac76cc3bedb78f43abd83eedbe3666ae`; 13 archivos/86 pruebas
-  de `@qapaq/database`, suite y cleanup PASS, cero contenedores de prueba remanentes. Evidencia local:
+  de `@b89/database`, suite y cleanup PASS, cero contenedores de prueba remanentes. Evidencia local:
   `artifacts/integration/c06-5fe80484-73f0-4fe0-a215-494036647606/environment-evidence.json`.
 - `python .github/ci/test_workflow.py`: PASS, 12 pruebas. `go test ./...` PASS en `golang:1.23.12-bookworm`.
-- Después de los fixes de Qapaqzito y la investigación, `pnpm.cmd test:unit` volvió a pasar: 94 archivos,
-  1.170 pruebas. El build de API, typecheck de `@qapaq/assistant`, `prisma validate` y
+- Después de los fixes de Bunny y la investigación, `pnpm.cmd test:unit` volvió a pasar: 94 archivos,
+  1.170 pruebas. El build de API, typecheck de `@b89/assistant`, `prisma validate` y
   `git diff --check` también pasaron.
 - Se corrigieron los controles de paginación de investigación para invocar el callback; las dos
   pruebas nuevas de handler pasan con React y un adaptador OUI mínimo. `readOwners()` pide solo el OID
   para no exigir propiedades de perfil que no son necesarias para conceder acceso SOC; sincronización,
   roles y activación pasan 30/30. Esto no reemplaza una prueba contra Graph del tenant real.
-- Qapaqzito ya no desenmascara, persiste ni devuelve bloques internos `thinking`; el avance visible sigue
-  siendo actividad curada de herramientas. La migración `20261112120000_remove_qapaqzito_thinking` limpia
+- Bunny ya no desenmascara, persiste ni devuelve bloques internos `thinking`; el avance visible sigue
+  siendo actividad curada de herramientas. La migración `20261112120000_remove_bunny_thinking` limpia
   filas históricas. Pruebas focalizadas/API 47/47 y PostgreSQL de conversación/migración 6/6.
-- Los ZIP de `qapaq_ops` y `qapaq_i18n` compilaron con las dependencias cacheadas y fijadas de OSD 2.19.6:
-  `qapaqOps-2.19.6.zip` SHA-256 `9eb3805e5fa40e14410e1e61dd79120a977cbed59be24c31a5d26680f0fe444`,
-  `qapaqI18n-2.19.6.zip` SHA-256 `e28ca99c79f0a3da63d0785ae6c8dc67969040efe2ac9bdf0f33a6863fb3f5a9`. Es un build de
+- Los ZIP de `b89_ops` y `b89_i18n` compilaron con las dependencias cacheadas y fijadas de OSD 2.19.6:
+  `b89Ops-2.19.6.zip` SHA-256 `9eb3805e5fa40e14410e1e61dd79120a977cbed59be24c31a5d26680f0fe444`,
+  `b89I18n-2.19.6.zip` SHA-256 `e28ca99c79f0a3da63d0785ae6c8dc67969040efe2ac9bdf0f33a6863fb3f5a9`. Es un build de
   plugin, no evidencia de render o interacción en el dashboard desplegado.
 - Estas pruebas no equivalen a canario Wazuh→Indexer→SOC, tenant M365 real, aceptación Teams, varias
   réplicas ni medición de falsos positivos con corpus adjudicado. Tampoco prueban la consola publicada.
-- En la comprobación actual de credenciales, `qapaq` está vencida, `default` falla firma y el perfil
+- En la comprobación actual de credenciales, `b89` está vencida, `default` falla firma y el perfil
   autenticado `qapaq-demo` corresponde a otra cuenta (`955200662475`); no se usó para acceder a
   `061098277310` ni para desplegar.
 
 ## Estado operativo posterior (2026-11-12)
 
-La release `20261112T154837-f241` está activa en el nodo dev existente: `/opt/qapaq/src` apunta a esa
-release, los contenedores dashboard/API/edge están `running` y el bundle instalado de `qapaqOps`
+La release `20261112T154837-f241` está activa en el nodo dev existente: `/opt/b89/src` apunta a esa
+release, los contenedores dashboard/API/edge están `running` y el bundle instalado de `b89Ops`
 contiene los marcadores `Canales`, `Sin prueba reciente` y `fallback_email`. Desde el host, el edge
-responde HTTP 200 en `/qapaq/login` y `/health/live`. Falta una navegación autenticada para validar el
+responde HTTP 200 en `/b89/login` y `/health/live`. Falta una navegación autenticada para validar el
 render y las acciones después del login. El CLI de Windows no abrió EIC; el CLI Linux 2.40.1 del
 toolbox local sí permitió esa inspección. El despliegue fue directo desde un worktree local sin
 commit/push a `main`. El detalle de evidencia y límites está en el
 [registro de cambios](22-registro-de-cambios.md#2026-11-12--estado-posterior-release-dev-activada-y-ui-pendiente-de-smoke-visual).
 
-Validación repetida del worktree: Vitest unitario 95 archivos/1.172 pruebas PASS; plugin `qapaq_ops`
+Validación repetida del worktree: Vitest unitario 95 archivos/1.172 pruebas PASS; plugin `b89_ops`
 16 archivos/137 pruebas PASS; PostgreSQL aislado con `scripts/ci/c04-evidence.ts` 13 archivos/86
 pruebas PASS; `go test ./...` en Go 1.23.12 PASS; checks del workflow 12/12 PASS. Estas corridas
 validan componentes y contratos, no prueban el navegador autenticado ni los proveedores reales.
@@ -641,7 +641,7 @@ límites funcionales vigentes se describen en las secciones anteriores.
 ### Typecheck oficial del plugin (2026-11-12)
 
 El typecheck del plugin se ejecutó con OSD 2.19.6 y sus dependencias reales, usando el volumen Docker
-`qapaq-osd-build:/work` en `node:18.19.0` y `QAPAQ_TOOLS_DIR=/work/osd`. Se alineó el script con el path
+`b89-osd-build:/work` en `node:18.19.0` y `B89_TOOLS_DIR=/work/osd`. Se alineó el script con el path
 real del OUI 1.19.0 instalado como `@elastic/eui`; el compilador TypeScript 4.0.2 pasó. También pasó
 el runner `plugin_helpers` de OSD 2.19.6 y el conjunto del plugin (16 archivos/137 pruebas). El ZIP
 local se regeneró, pero esta validación no desplegó ese artefacto ni comprueba el render autenticado.
@@ -689,13 +689,13 @@ del proveedor. La métrica de Operaciones calcula outbox→HTTP 2xx usando únic
 tras la corrección. HTTP 2xx significa aceptación de Microsoft, no publicación final del Workflow ni lectura
 humana. Falta medir p50/p95/p99 con tráfico y validar un canario autorizado.
 
-### Exportación de informes de Qapaqzito (2026-11-12)
+### Exportación de informes de Bunny (2026-11-12)
 
 El prompt del asistente ahora explica que cada respuesta tiene **Crear informe**, que Excel se descarga
 como `.xlsx` y que PDF abre una vista imprimible para **Guardar como PDF** en el navegador. El modelo no
 puede iniciar la descarga por chat. Los expedientes de investigación requieren una alerta/evento citado y
 la sesión reúne evidencia con los permisos de la persona; si no hay cita, se puede exportar solo la respuesta.
-Se documentó el flujo y su progreso/cancelación en [15 · Qapaqzito](15-qapaqzito-asistente.md). La exportación
+Se documentó el flujo y su progreso/cancelación en [15 · Bunny](15-bunny-asistente.md). La exportación
 existente no se convirtió en generación PDF server-side.
 
 ### Evidencia M365 por mensaje en PDF/XLSX (2026-11-12)
@@ -710,21 +710,21 @@ El generador OOXML ahora admite un destino de escritura asíncrono. Con File Sys
 
 El navegador que no ofrece selector/escritura directa conserva Blob, limitado a 50 MiB y mostrado como alternativa con memoria completa. PDF va llenando una vista HTML local por lotes de filas y abre el diálogo de impresión cuando termina; no produce un PDF parcial/incremental ni usa renderer server-side. No hay job durable, reanudación ni almacenamiento de artefactos.
 
-La respuesta de Qapaqzito debe dirigir a **Crear informe** y no negar que exista esa función. La persona elige **Solo respuesta de Qapaqzito** o un expediente desde una alerta/evento citado; el segundo consulta evidencia con su propia sesión. El estado final distingue la vista imprimible del libro Excel y explica que el PDF se guarda desde el navegador. Los errores de consulta se muestran como acceso denegado, Indexer no disponible o respuesta inconsistente; no se descarga un parcial.
+La respuesta de Bunny debe dirigir a **Crear informe** y no negar que exista esa función. La persona elige **Solo respuesta de Bunny** o un expediente desde una alerta/evento citado; el segundo consulta evidencia con su propia sesión. El estado final distingue la vista imprimible del libro Excel y explica que el PDF se guarda desde el navegador. Los errores de consulta se muestran como acceso denegado, Indexer no disponible o respuesta inconsistente; no se descarga un parcial.
 
-Validación local del worktree (2026-11-12): plugin `qapaq_ops` 20/20 archivos y 160/160 pruebas; assistant/Qapaqzito 2/2 archivos y 33/33 pruebas; typecheck OSD 2.19.6 con TypeScript 4.0.2, OUI 1.19.0 y React 16.14 OK; Prettier y `git diff --check` OK. Sin verificación visual, canario autenticado ni despliegue de estas modificaciones.
+Validación local del worktree (2026-11-12): plugin `b89_ops` 20/20 archivos y 160/160 pruebas; assistant/Bunny 2/2 archivos y 33/33 pruebas; typecheck OSD 2.19.6 con TypeScript 4.0.2, OUI 1.19.0 y React 16.14 OK; Prettier y `git diff --check` OK. Sin verificación visual, canario autenticado ni despliegue de estas modificaciones.
 
 ### Contrato de notificaciones consumido por la bandeja
 
-`GET /api/notifications` entrega el contexto en propiedades superiores (`title`, `summary`, `whyItMatters`, `nextStep`, `source`, `sourceId`, `entity`, `ruleId`, `alertId`) y la evidencia en `delivery[]`. El contrato del plugin conserva compatibilidad con `subject`/`deliveries`. `DeliveryEvidence.outcome=accepted` significa aceptación HTTP por el canal, no entrega a una persona ni lectura. La bandeja presenta esa semántica, muestra contexto enmascarado aunque falte `alertId`, filtra únicamente estados que admiten acuse y llama `POST /api/notifications/:id/acknowledge` desde **Acusar recibo del último intento**. El acuse registra actor y hora en QAPAQ y solo se admite para `sent`, `indeterminate` y `fallback`.
+`GET /api/notifications` entrega el contexto en propiedades superiores (`title`, `summary`, `whyItMatters`, `nextStep`, `source`, `sourceId`, `entity`, `ruleId`, `alertId`) y la evidencia en `delivery[]`. El contrato del plugin conserva compatibilidad con `subject`/`deliveries`. `DeliveryEvidence.outcome=accepted` significa aceptación HTTP por el canal, no entrega a una persona ni lectura. La bandeja presenta esa semántica, muestra contexto enmascarado aunque falte `alertId`, filtra únicamente estados que admiten acuse y llama `POST /api/notifications/:id/acknowledge` desde **Acusar recibo del último intento**. El acuse registra actor y hora en B89 y solo se admite para `sent`, `indeterminate` y `fallback`.
 
 Si falta `alertId`, la bandeja presenta el resumen, origen, prioridad, entidad enmascarada, regla y hora que el contexto sí incluya, más el ID lógico del aviso. No fabrica una alerta ni habilita investigación sin evidencia enlazada. **Solo requieren acuse** excluye `failed`, `suppressed` y `superseded`.
 
 ## Punto 1 · CA explícita para Wazuh push (2026-11-12; cambio local, sin deploy)
 
-`custom-qapaq.py` exige `QAPAQ_INGEST_CA_FILE`, valida que la ruta sea legible y crea el contexto TLS con ese bundle explicito. No busca rutas CA alternativas ni desactiva la verificacion del certificado/hostname. `compose.qapaq.yaml` monta el bundle del host `/etc/ssl/certs/ca-certificates.crt` como solo lectura en Manager. `deploy-host.sh`, `deploy-respond.sh` y `deploy-provider-monitoring.sh` fallan antes del primer uso de Compose si falta el bundle. El bundle publico del sistema valida la cadena edge de Certbot; URL, certificado, rotacion y secretos HMAC no cambian.
+`custom-b89.py` exige `B89_INGEST_CA_FILE`, valida que la ruta sea legible y crea el contexto TLS con ese bundle explicito. No busca rutas CA alternativas ni desactiva la verificacion del certificado/hostname. `compose.b89.yaml` monta el bundle del host `/etc/ssl/certs/ca-certificates.crt` como solo lectura en Manager. `deploy-host.sh`, `deploy-respond.sh` y `deploy-provider-monitoring.sh` fallan antes del primer uso de Compose si falta el bundle. El bundle publico del sistema valida la cadena edge de Certbot; URL, certificado, rotacion y secretos HMAC no cambian.
 
-Contrato observado: `infra/aws-poweruser/main.tf` declara que el stack no tiene rol IAM y conserva secretos en `/opt/qapaq/secrets`. Esta raiz Terraform no lee Secrets Manager ni entrega la CA. El certificado edge se gestiona con Certbot desde `deploy-host.sh`; el trust bundle publico del host evita permisos AWS nuevos. Las pruebas cubren falta de config/mount y TLS estricto. Pendiente: deploy por el carril autorizado, verificar handshake dentro de `wazuh.manager` y completar canario con `202`, receipt, promocion y alerta visible. El runtime live aun no tiene entrega push confirmada.
+Contrato observado: `infra/aws-poweruser/main.tf` declara que el stack no tiene rol IAM y conserva secretos en `/opt/b89/secrets`. Esta raiz Terraform no lee Secrets Manager ni entrega la CA. El certificado edge se gestiona con Certbot desde `deploy-host.sh`; el trust bundle publico del host evita permisos AWS nuevos. Las pruebas cubren falta de config/mount y TLS estricto. Pendiente: deploy por el carril autorizado, verificar handshake dentro de `wazuh.manager` y completar canario con `202`, receipt, promocion y alerta visible. El runtime live aun no tiene entrega push confirmada.
 
 ### Acuse de notificación y AuditEvent atómicos (2026-11-12)
 
@@ -736,11 +736,11 @@ Las pruebas HTTP cubren éxito, duplicado concurrente y rollback de auditoría. 
 
 El colector del informe distingue las respuestas HTTP permanentes de una caída transitoria: `401/403` termina como falta de acceso; `400/404/422` y otros 4xx permanentes terminan como consulta rechazada, sin reintento; los errores de transporte, `429` y fallos transitorios conservan el máximo de tres intentos. Se evita que una validación del endpoint se presente al analista como «Indexer sin respuesta». El mensaje heredado que recomienda reducir la ventana no está en el código actual y evidencia un bundle de frontend anterior todavía servido por el dashboard.
 
-Validación local: plugin `qapaq_ops`, 21 archivos y 167 pruebas aprobadas. Sin despliegue ni consulta de logs de la instancia, no se afirma que el Indexer live esté recuperado. Para verificarlo se requiere publicar el artefacto de dashboard actualizado y repetir la exportación autenticada; si la consulta sigue fallando, correlacionar la hora con los logs del plugin/Indexer.
+Validación local: plugin `b89_ops`, 21 archivos y 167 pruebas aprobadas. Sin despliegue ni consulta de logs de la instancia, no se afirma que el Indexer live esté recuperado. Para verificarlo se requiere publicar el artefacto de dashboard actualizado y repetir la exportación autenticada; si la consulta sigue fallando, correlacionar la hora con los logs del plugin/Indexer.
 
 ## 2026-11-12 · Reintentos acotados del emisor Wazuh
 
-`custom-qapaq` ahora realiza hasta tres intentos para fallos de red, timeout y respuestas HTTP 408/425/429/5xx, con timeout de 2 s por llamada y backoff de 250/500 ms. Cada intento vuelve a firmar el mismo hint minimizado con timestamp fresco; el receptor deduplica por manager + alertId para cubrir respuestas perdidas tras commit. Errores 4xx permanentes y TLS/CA inválida no se reintentan; el pull sigue como recuperación final. El objetivo es recuperar fallos transitorios sin convertir la integración Wazuh en cola durable.
+`custom-b89` ahora realiza hasta tres intentos para fallos de red, timeout y respuestas HTTP 408/425/429/5xx, con timeout de 2 s por llamada y backoff de 250/500 ms. Cada intento vuelve a firmar el mismo hint minimizado con timestamp fresco; el receptor deduplica por manager + alertId para cubrir respuestas perdidas tras commit. Errores 4xx permanentes y TLS/CA inválida no se reintentan; el pull sigue como recuperación final. El objetivo es recuperar fallos transitorios sin convertir la integración Wazuh en cola durable.
 
 Validación local: `python -m pytest wazuh/manager/integrations/tests -q -p no:cacheprovider` pasó 22 pruebas y 19 subtests. Aún falta desplegar y medir el handshake, `202`, receipt durable, promoción y alerta visible; la prueba local no acredita entrega live.
 
@@ -748,7 +748,7 @@ Validación local: `python -m pytest wazuh/manager/integrations/tests -q -p no:c
 
 `GET /api/operations/health` expone ahora `expiredProcessing` y `oldestExpiredLeaseAgeSeconds` para la cola de salida. Las subconsultas se ejecutan en un solo round-trip y usan `soc_outbox_messages_pending_health_idx` y `soc_outbox_messages_processing_lease_health_idx`, índices parciales por tenant/estado para excluir filas publicadas. `OUTBOX_LEASE_EXPIRED` degrada la sección SOC mientras haya claims vencidos. La UI muestra la edad solo cuando el conteo es mayor que cero. Este indicador hace visibles claims abandonados, pero no mide la antigüedad de un lease todavía activo ni la latencia de entrega al proveedor.
 
-Las pruebas locales API/SOC pasaron 128/128; `qapaq_ops`, 169/169; y los typechecks de API, SOC y database pasaron. La integración PostgreSQL pasó 15/15 en PostgreSQL 18.6 efímero, ligado a loopback y retirado al terminar; cubrió leases activos/vencidos, aislamiento de tenant y `EXPLAIN` usando los dos índices parciales.
+Las pruebas locales API/SOC pasaron 128/128; `b89_ops`, 169/169; y los typechecks de API, SOC y database pasaron. La integración PostgreSQL pasó 15/15 en PostgreSQL 18.6 efímero, ligado a loopback y retirado al terminar; cubrió leases activos/vencidos, aislamiento de tenant y `EXPLAIN` usando los dos índices parciales.
 
 ## 2026-11-13 · Informe de investigación: escritura y límites del expediente
 
@@ -756,7 +756,7 @@ En los navegadores con File System Access, el informe relacionado de investigaci
 
 Los grupos de correo por ID exacto limitan la lista exportada y el conjunto temporal a 100 destinatarios distintos por mensaje. El informe cuenta hasta 101 para señalar el exceso sin retener el resto; el indicador de recorte distingue una lista completa de un mínimo conocido. La fuente también puede limitar destinatarios por evento, así que no se presenta un total global del mensaje cuando el DTO señala truncamiento. PDF sigue siendo una vista HTML local que se completa por lotes y usa el diálogo de impresión del navegador; no se ofrece como descarga PDF server-side ni como PDF parcial en streaming.
 
-Verificación local de esta edición: suite `qapaq_ops` 21 archivos y 169 pruebas PASS; el typecheck OSD 2.19.6 pasó en Node 18.19.0 con las dependencias fijadas en el volumen Docker (`QAPAQ_TOOLS_DIR=/work/osd`); Prettier y `git diff --check` PASS. `go test ./...` pasó en `golang:1.23.12-bookworm`. Sin verificación visual ni despliegue del bundle.
+Verificación local de esta edición: suite `b89_ops` 21 archivos y 169 pruebas PASS; el typecheck OSD 2.19.6 pasó en Node 18.19.0 con las dependencias fijadas en el volumen Docker (`B89_TOOLS_DIR=/work/osd`); Prettier y `git diff --check` PASS. `go test ./...` pasó en `golang:1.23.12-bookworm`. Sin verificación visual ni despliegue del bundle.
 
 ## 2026-11-13 · Flujo verificable de evidencia, investigación y respuesta
 
@@ -771,7 +771,7 @@ el almacenamiento ni el motor de reglas de Wazuh.
 | --- | --- | --- |
 | Indexer → correlador Go | HTTP 200 parcial o sin estructura de resultados puede tratarse como consulta completa; al agotar páginas por poll se vuelve a comenzar sin cursor | Rechazar respuestas incompletas, mantener ventana/cursor entre polls y avanzar la marca de tiempo solo al terminar. Probar error parcial, recuperación y eventos con el mismo timestamp |
 | Outbox → aviso operativo | Con concurrencia uno, una excepción abandona los demás mensajes reclamados; el backoff parte del inicio de un envío lento | Aislar fallos por mensaje, conservar error observable y calcular el siguiente intento desde la finalización fallida. Probar tandas seriales/paralelas y timeout lento |
-| Qapaqzito → expediente del equipo | Un gráfico toma el primer número de cada fila y puede mezclar métricas; un error de acceso puede parecer ausencia de evidencia | Selección explícita de métrica, coherencia de vista/PDF/XLSX, alcance visible, controles estables durante exportación y cancelación. No entregar un expediente parcial como completo |
+| Bunny → expediente del equipo | Un gráfico toma el primer número de cada fila y puede mezclar métricas; un error de acceso puede parecer ausencia de evidencia | Selección explícita de métrica, coherencia de vista/PDF/XLSX, alcance visible, controles estables durante exportación y cancelación. No entregar un expediente parcial como completo |
 | Cliente MCP → consultas SOC | El endpoint externo no registra cada invocación de herramienta en la cadena de auditoría | Auditar autorización antes de consultar y resultado antes de devolver datos, con actor/correlación y nombre permitido; sin argumentos ni contenido. Si falla la auditoría, no devolver la evidencia |
 
 ### Funcionalidad concreta: investigar una alerta con evidencia íntegra
@@ -786,7 +786,7 @@ flowchart LR
   A --> O[Outbox durable]
   O --> N[Aviso con resultado de canal]
   N --> H[Acuse y revisión humana]
-  A --> B[Qapaqzito con permisos del analista]
+  A --> B[Bunny con permisos del analista]
   M[Cliente MCP autorizado] --> U[Auditoría de consulta]
   U --> B
   B --> E[Expediente con alcance y referencias]
@@ -820,7 +820,7 @@ y generación de artefactos durables deben quedar registradas con el resultado f
 
 Implementados: validaci?n de respuestas completas y cursor continuable del correlador, estado
 `catching_up` y cobertura temporal; aislamiento de fallos por aviso y backoff desde el final del
-fallo; selecci?n coherente de m?trica, evidencia y alcance de informes Qapaqzito. El checkpoint Go
+fallo; selecci?n coherente de m?trica, evidencia y alcance de informes Bunny. El checkpoint Go
 es en memoria: un reinicio reconstruye la ventana de backfill, no conserva un cursor durable.
 La paginaci?n sin snapshot no garantiza una vista inmutable del Indexer.
 
@@ -835,7 +835,7 @@ midi? reducci?n de falsos positivos. Por instrucci?n del usuario, el despliegue 
 
 Las tarjetas del resumen muestran directamente eventos altos/cr?ticos de las ?ltimas 24 horas,
 ordenados por nivel y fecha, con t?tulo, regla, equipo, hora y enlace al evento exacto en Discover.
-Incluyen filtro de cr?ticas (escala QAPAQ: nivel >= 12), b?squeda sobre filas cargadas y lista con
+Incluyen filtro de cr?ticas (escala B89: nivel >= 12), b?squeda sobre filas cargadas y lista con
 scroll accesible. La consulta completa mantiene el servicio, severidad y ventana seleccionados.
 El bloque aparece tambi?n en las tarjetas de integraciones.
 
@@ -846,7 +846,7 @@ el conjunto SIEM y SharePoint puede estar tambi?n en M365: no deben sumarse las 
 excluyentes. Las cifras de Snyk conservan su sem?ntica de hallazgos; la lista nueva indica eventos 24 h.
 Un fallo parcial, timeout o falta de estructura no se muestra como cero. La ausencia de permiso y la
 indisponibilidad se distinguen. No se inventa estado de respuesta en eventos SIEM ni se equipara su
-severidad a la prioridad P1/P2 de la cola QAPAQ.
+severidad a la prioridad P1/P2 de la cola B89.
 
 La actualizaci?n utiliza el ciclo existente del resumen y su bot?n Actualizar. La lista completa abre
 Discover para paginar todos los resultados; el filtro de texto de la tarjeta solo busca los cargados.
@@ -872,7 +872,7 @@ Verificaci?n posterior: Docker disponible; typecheck OSD aprobado con TypeScript
 
 ## 2026-11-15 ? Correcciones de integridad del triaje
 
-Pol?tica `qapaq-analyst-2026-11-15.1`: la cobertura incompleta precede a las salidas baratas de P3/P4;
+Pol?tica `b89-analyst-2026-11-15.1`: la cobertura incompleta precede a las salidas baratas de P3/P4;
 un P1 ligado a un incidente sigue siendo elegible para an?lisis. Las fuentes de alertas relacionadas
 y las t?cticas del riesgo de entidad participan en la decisi?n de nivel. El historial benigno no
 prevalece sobre fuentes/t?cticas m?ltiples ni casos hist?ricos abiertos. Una fuente degradada no
@@ -889,10 +889,10 @@ operativa ni valida el proveedor Claude real. La recopilaci?n durable y reanudab
 p?ginas a?n requiere implementaci?n; este bloque corrige decisiones y evita falsos completos,
 pero no elimina los l?mites del lector ni acredita un despliegue.
 
-### Informes del analista con marca QAPAQ (2026-11-15)
+### Informes del analista con marca B89 (2026-11-15)
 
 El expediente y el resumen del periodo ofrecen **Guardar como PDF** en lugar de descargar Markdown.
-Preparan una vista imprimible A4 con el símbolo oficial QAPAQ, cabecera, color coral, tablas y referencias.
+Preparan una vista imprimible A4 con el símbolo oficial B89, cabecera, color coral, tablas y referencias.
 El contenido conserva las advertencias de cobertura; exportar no convierte una investigación parcial
 en completa. El texto de evidencia se escapa para impedir HTML ejecutable o imágenes externas.
 

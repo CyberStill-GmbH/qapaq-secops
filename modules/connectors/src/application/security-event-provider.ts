@@ -80,13 +80,13 @@ export type SourceDataSelector =
   | { readonly kind: 'rule_group'; readonly value: string }
   | {
       readonly kind: 'field';
-      readonly field: 'office365.subscription' | 'qapaq.source';
+      readonly field: 'office365.subscription' | 'b89.source';
       readonly values: readonly string[];
     }
   | { readonly kind: 'agents' };
 
 export interface SourceSignalSpec {
-  /** Id QAPAQ de la fuente. */
+  /** Id B89 de la fuente. */
   readonly id: string;
   /** `source_id` de los latidos de su collector (vacío: la fuente no tiene latido). */
   readonly heartbeatIds: readonly string[];

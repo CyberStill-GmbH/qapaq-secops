@@ -11,7 +11,7 @@ import {
   type SecurityEvent,
   type SecurityEventCategory,
   type SecurityEventValidationError,
-} from '@qapaq/contracts';
+} from '@b89/contracts';
 
 import { deterministicUuid7 } from './deterministic-id.js';
 import { projectWazuhObservables } from './wazuh-observables.js';
@@ -44,18 +44,18 @@ import {
  *   workload, objeto, resultado y extensión `microsoft.office365`; además `data.srcip`
  *   como recurso IP para cualquier alerta. Un evento 1.0.0 almacenado sigue siendo válido:
  *   el cambio es aditivo dentro del contrato 1.0.0.
- * - 1.2.0: proveedores integrados por los collectors QAPAQ (wazuh/provider-ingestion):
+ * - 1.2.0: proveedores integrados por los collectors B89 (wazuh/provider-ingestion):
  *   Bitdefender GravityZone, Snyk, Cloudflare y AWS. Sus grupos (`bitdefender`, `snyk`,
- *   `cloudflare`, `qapaq_*`) tienen categoría, y el proveedor de origen viaja como primer salto
+ *   `cloudflare`, `b89_*`) tienen categoría, y el proveedor de origen viaja como primer salto
  *   `origin` de `provenance.ingestionPath`. Aditivo, como 1.1.0.
  * - 1.3.0: Office 365 proyecta metadatos opcionales de correo bajo allowlist, con tope de
  *   50 destinatarios y sin Parameters, ModifiedProperties, cuerpo o adjuntos.
- * - 1.4.0: extensión `qapaq.observables` v1 (aprendizaje SOC · etapa B): proceso, proceso padre,
+ * - 1.4.0: extensión `b89.observables` v1 (aprendizaje SOC · etapa B): proceso, proceso padre,
  *   línea de comando normalizada y redactada, hashes, destino y MITRE, solo si el decoder los
  *   trae. Aditivo dentro del contrato 1.0.0, como 1.1.0.
  * - 1.5.0: origen Atlassian por grupo de regla y metadatos acotados de auditoría de Jira.
- * - 1.6.0: grupos `remittance` y `qapaq_remittance_*` se clasifican como API; los rechazos
- *   `qapaq_remittance_failed_call` normalizan el resultado como fallo. Aditivo al contrato.
+ * - 1.6.0: grupos `remittance` y `b89_remittance_*` se clasifican como API; los rechazos
+ *   `b89_remittance_failed_call` normalizan el resultado como fallo. Aditivo al contrato.
  */
 
 export const WAZUH_MAPPING_ID = 'wazuh.alerts' as const;
@@ -233,30 +233,30 @@ const CATEGORY_BY_GROUP: Readonly<Record<string, SecurityEventCategory>> = Objec
   mssql: 'database',
   mysql: 'database',
   postgresql: 'database',
-  // Collectors QAPAQ (wazuh/provider-ingestion/rules): grupo del proveedor + grupo `qapaq_*`.
+  // Collectors B89 (wazuh/provider-ingestion/rules): grupo del proveedor + grupo `b89_*`.
   bitdefender: 'host',
-  qapaq_endpoint_status: 'host',
-  qapaq_containment: 'host',
-  qapaq_malware: 'malware',
-  qapaq_hygiene: 'configuration',
-  qapaq_defense_evasion: 'configuration',
+  b89_endpoint_status: 'host',
+  b89_containment: 'host',
+  b89_malware: 'malware',
+  b89_hygiene: 'configuration',
+  b89_defense_evasion: 'configuration',
   snyk: 'vulnerability',
-  qapaq_vulnerability: 'vulnerability',
+  b89_vulnerability: 'vulnerability',
   cloudflare: 'network',
   bitbucket: 'configuration',
   jira: 'configuration',
-  qapaq_privilege_change: 'iam',
-  qapaq_waf: 'web',
-  qapaq_attack: 'intrusion_detection',
-  qapaq_audit: 'configuration',
-  qapaq_dns_change: 'configuration',
-  qapaq_persistence: 'iam',
-  qapaq_impact: 'configuration',
+  b89_privilege_change: 'iam',
+  b89_waf: 'web',
+  b89_attack: 'intrusion_detection',
+  b89_audit: 'configuration',
+  b89_dns_change: 'configuration',
+  b89_persistence: 'iam',
+  b89_impact: 'configuration',
   aws: 'api',
   amazon: 'api',
   remittance: 'api',
-  qapaq_remittance_api: 'api',
-  qapaq_remittance_failed_call: 'api',
+  b89_remittance_api: 'api',
+  b89_remittance_failed_call: 'api',
 });
 
 /**
@@ -297,7 +297,7 @@ const FAILURE_GROUPS = new Set([
   'authentication_failed',
   'authentication_failures',
   'invalid_login',
-  'qapaq_remittance_failed_call',
+  'b89_remittance_failed_call',
 ]);
 
 function reason(code: NormalizationErrorCode, message: string, path: string): NormalizationReason {
@@ -569,11 +569,13 @@ export function normalizeWazuhAlert(
   }
 
   // El manager concatena los grupos del `<group>` del fichero con los de la regla, así que
-  // uno puede repetirse (p. ej. `qapaq_endpoint` en las reglas DLP 1011xx). El contrato exige
+  // uno puede repetirse (p. ej. `b89_endpoint` en las reglas DLP 1011xx). El contrato exige
   // grupos únicos: sin quitar duplicados, todo el evento acabaría en cuarentena.
   const groups = Array.isArray(rule['groups'])
     ? [
-        ...new Set(rule['groups'].filter((group): group is string => typeof group === 'string')),
+        ...new Set(
+          rule['groups'].filter((group): group is string => typeof group === 'string'),
+        ),
       ].slice(0, 32)
     : [];
 
@@ -653,7 +655,7 @@ export function normalizeWazuhAlert(
           product: 'Wazuh',
           instanceId: context.instanceId,
         },
-        { kind: 'adapter', vendor: 'QAPAQ', product: 'QAPAQ SecOps' },
+        { kind: 'adapter', vendor: 'B89', product: 'B89 SecOps' },
       ]),
     },
     ...(Object.keys(extensions).length > 0 ? { extensions } : {}),

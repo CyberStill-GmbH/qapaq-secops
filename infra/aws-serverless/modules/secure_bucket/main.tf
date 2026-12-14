@@ -2,8 +2,6 @@
 # política TLS-only (mezclable con additional_policy_json), ciclo de vida y Object Lock opcional.
 
 terraform {
-  required_version = ">= 1.9.0"
-
   required_providers {
     aws = {
       source  = "hashicorp/aws"

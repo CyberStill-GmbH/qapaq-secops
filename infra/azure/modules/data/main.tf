@@ -28,7 +28,7 @@ resource "azurerm_postgresql_flexible_server" "this" {
 
 
 resource "azurerm_postgresql_flexible_server_database" "app" {
-  name      = "qapaq_secops"
+  name      = "b89_secops"
   server_id = azurerm_postgresql_flexible_server.this.id
   collation = "en_US.utf8"
   charset   = "UTF8"
@@ -40,7 +40,7 @@ resource "azurerm_postgresql_flexible_server_database" "app" {
 
 
 resource "azurerm_postgresql_flexible_server_database" "queue" {
-  name      = "qapaq_jobs"
+  name      = "b89_jobs"
   server_id = azurerm_postgresql_flexible_server.this.id
   collation = "en_US.utf8"
   charset   = "UTF8"
@@ -113,7 +113,7 @@ resource "azurerm_storage_container" "siem_release" {
 # Excepción temporal: CI publica bundles no confidenciales por OIDC desde runners
 # GitHub-hosted con egress dinámico. El endpoint exige Entra/RBAC; no hay claves
 # compartidas ni acceso anónimo. Reemplazar por runner privado antes del vencimiento.
-#trivy:ignore:AZU-0012:exp:2027-01-03
+#trivy:ignore:AZU-0012:exp:2026-11-20
 resource "azurerm_storage_account" "siem_release" {
   name                              = var.release_storage_name
   resource_group_name               = var.resource_group_name

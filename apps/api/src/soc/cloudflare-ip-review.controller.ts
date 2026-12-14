@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { isIP } from 'node:net';
 import { Body, Controller, Get, Header, Inject, Put, Query, Req } from '@nestjs/common';
 
-import { recordAudit } from '@qapaq/audit';
+import { recordAudit } from '@b89/audit';
 import { ApiError } from '../http/api-error.js';
 import type { IncomingRequest } from '../http/http-contracts.js';
 import type {
@@ -141,11 +141,7 @@ export class CloudflareIpReviewController {
       outcome: 'succeeded',
       correlationId,
       reason: comment,
-      metadata: {
-        state: String(state),
-        revision: record.revision,
-        expiresAt: expiresAt.toISOString(),
-      },
+      metadata: { state: String(state), revision: record.revision, expiresAt: expiresAt.toISOString() },
     });
 
     return { correlationId, review: reviewView(record, now) };

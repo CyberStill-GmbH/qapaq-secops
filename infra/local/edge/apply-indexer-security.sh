@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Versión LOCAL de wazuh/indexer/security/apply-security.sh para wazuh-docker single-node:
-# activa el dominio de proxy auth QAPAQ (x-proxy-user / x-proxy-roles) en el indexer, crea los
-# roles QAPAQ y fusiona sus mapeos. Idempotente.
+# activa el dominio de proxy auth B89 (x-proxy-user / x-proxy-roles) en el indexer, crea los
+# roles B89 y fusiona sus mapeos. Idempotente.
 #
 #   bash infra/local/edge/apply-indexer-security.sh
 #
 # Diferencia con producción: el que afirma identidad ante el indexer es el contenedor del
-# dashboard, con IP fija 172.30.89.10 (compose.wazuh-dashboard-qapaq.yaml), no 127.0.0.1. Copia de seguridad en
+# dashboard, con IP fija 172.30.89.10 (compose.wazuh-dashboard-b89.yaml), no 127.0.0.1. Copia de seguridad en
 # infra/local/edge/.security-backup/<fecha> (se restaura con: securityadmin -cd <dir>).
 # Variables: INDEXER_CONTAINER (single-node-wazuh.indexer-1), INDEXER_ADMIN_PASSWORD (SecretPassword).
 set -euo pipefail
@@ -30,10 +30,10 @@ stamp="$(date -u +%Y%m%dT%H%M%SZ)"
 backup="$here/.security-backup/$stamp"
 mkdir -p "$backup"
 host_backup="$(cygpath -w "$backup" 2>/dev/null || echo "$backup")"
-docker exec "$c" rm -rf /tmp/qapaq-sec
-docker exec "$c" mkdir -p /tmp/qapaq-sec/backup
-secadmin -backup /tmp/qapaq-sec/backup >/dev/null
-docker cp "$c:/tmp/qapaq-sec/backup/." "$host_backup"
+docker exec "$c" rm -rf /tmp/b89-sec
+docker exec "$c" mkdir -p /tmp/b89-sec/backup
+secadmin -backup /tmp/b89-sec/backup >/dev/null
+docker cp "$c:/tmp/b89-sec/backup/." "$host_backup"
 [ -s "$backup/config.yml" ] || { echo "backup sin config.yml" >&2; exit 1; }
 echo "backup en $backup"
 
@@ -42,7 +42,7 @@ host_sec="$(cygpath -w "$sec" 2>/dev/null || echo "$sec")"
 import sys, yaml
 backup, sec = sys.argv[1:3]
 live = yaml.safe_load(open(f'{backup}/config.yml', encoding='utf-8'))
-ours = yaml.safe_load(open(f'{sec}/config.qapaq.yml', encoding='utf-8'))
+ours = yaml.safe_load(open(f'{sec}/config.b89.yml', encoding='utf-8'))
 dyn = live.setdefault('config', {}).setdefault('dynamic', {})
 http = dict(ours['config']['dynamic']['http'])
 http['xff'] = dict(http['xff'])
@@ -50,13 +50,13 @@ http['xff'] = dict(http['xff'])
 http['xff']['internalProxies'] = r'172\.30\.89\.10'
 dyn.setdefault('http', {}).update(http)
 authc = dyn.setdefault('authc', {})
-authc['qapaq_proxy_auth_domain'] = ours['config']['dynamic']['authc']['qapaq_proxy_auth_domain']
+authc['b89_proxy_auth_domain'] = ours['config']['dynamic']['authc']['b89_proxy_auth_domain']
 if 'basic_internal_auth_domain' in authc:
     authc['basic_internal_auth_domain']['order'] = max(1, authc['basic_internal_auth_domain'].get('order', 1))
 yaml.safe_dump(live, open(f'{backup}/config.merged.yml', 'w', encoding='utf-8'), sort_keys=False)
 
 rm = yaml.safe_load(open(f'{backup}/roles_mapping.yml', encoding='utf-8')) or {}
-add = yaml.safe_load(open(f'{sec}/roles_mapping.qapaq.yml', encoding='utf-8')) or {}
+add = yaml.safe_load(open(f'{sec}/roles_mapping.b89.yml', encoding='utf-8')) or {}
 for name, inc in add.items():
     if name == '_meta':
         continue
@@ -68,23 +68,23 @@ for name, inc in add.items():
 yaml.safe_dump(rm, open(f'{backup}/roles_mapping.merged.yml', 'w', encoding='utf-8'), sort_keys=False)
 
 roles = yaml.safe_load(open(f'{backup}/roles.yml', encoding='utf-8')) or {}
-for name, body in (yaml.safe_load(open(f'{sec}/roles.qapaq.yml', encoding='utf-8')) or {}).items():
+for name, body in (yaml.safe_load(open(f'{sec}/roles.b89.yml', encoding='utf-8')) or {}).items():
     if name != '_meta':
         roles[name] = body
 yaml.safe_dump(roles, open(f'{backup}/roles.merged.yml', 'w', encoding='utf-8'), sort_keys=False)
 PY
 
-for f in config roles roles_mapping; do docker cp "$host_backup/$f.merged.yml" "$c:/tmp/qapaq-sec/$f.yml"; done
-docker exec -u 0 "$c" chmod -R a+r /tmp/qapaq-sec
+for f in config roles roles_mapping; do docker cp "$host_backup/$f.merged.yml" "$c:/tmp/b89-sec/$f.yml"; done
+docker exec -u 0 "$c" chmod -R a+r /tmp/b89-sec
 # Orden: roles antes que los mapeos que los referencian.
-secadmin -f /tmp/qapaq-sec/roles.yml -t roles >/dev/null
-secadmin -f /tmp/qapaq-sec/roles_mapping.yml -t rolesmapping >/dev/null
-secadmin -f /tmp/qapaq-sec/config.yml -t config >/dev/null
-echo 'config, roles y rolesmapping QAPAQ cargados'
+secadmin -f /tmp/b89-sec/roles.yml -t roles >/dev/null
+secadmin -f /tmp/b89-sec/roles_mapping.yml -t rolesmapping >/dev/null
+secadmin -f /tmp/b89-sec/config.yml -t config >/dev/null
+echo 'config, roles y rolesmapping B89 cargados'
 
 # Autoprueba desde la red Docker (como el dashboard): admin por basic y proxy auth.
 docker exec "$c" curl -sk -o /dev/null -w 'basic admin → %{http_code}\n' -u "admin:$pw" https://127.0.0.1:9200/_plugins/_security/authinfo
 docker exec single-node-wazuh.dashboard-1 curl -sk -u "kibanaserver:kibanaserver" -o /dev/null -w 'kibanaserver → %{http_code}\n' https://wazuh.indexer:9200/_plugins/_security/authinfo
-docker exec single-node-wazuh.dashboard-1 curl -sk -H 'x-proxy-user: qapaq-selftest' -H 'x-proxy-roles: qapaq.platform.admin' \
+docker exec single-node-wazuh.dashboard-1 curl -sk -H 'x-proxy-user: b89-selftest' -H 'x-proxy-roles: b89.platform.admin' \
   -H 'x-forwarded-for: 10.9.9.9' https://wazuh.indexer:9200/_plugins/_security/authinfo
 echo

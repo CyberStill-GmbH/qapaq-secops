@@ -1,26 +1,26 @@
 /**
  * Texto legible de los hallazgos RabbitDLP (reglas Wazuh 101110–101112) para los avisos de
- * Teams/correo y para Qapaqzito. La regla Wazuh describe el hallazgo con el ID técnico del detector
- * («regla QAPAQ_CRED_GITHUB_TOKEN») y con el nombre interno del agente (Ferrispector); el analista
+ * Teams/correo y para Bunny. La regla Wazuh describe el hallazgo con el ID técnico del detector
+ * («regla B89_CRED_GITHUB_TOKEN») y con el nombre interno del agente (Ferrispector); el analista
  * necesita saber qué tipo de dato se encontró, por qué importa y qué hacer primero.
  *
- * Las etiquetas son las mismas que muestra la consola (qapaq_ops common/dlp_evidence.ts).
+ * Las etiquetas son las mismas que muestra la consola (b89_ops common/dlp_evidence.ts).
  */
 
 export const DLP_DETECTOR_LABEL: Readonly<Record<string, string>> = Object.freeze({
-  QAPAQ_CRED_PRIVATE_KEY_PEM: 'claves privadas (PEM, SSH)',
-  QAPAQ_CRED_GITHUB_TOKEN: 'tokens de GitHub',
-  QAPAQ_CRED_SLACK_TOKEN: 'tokens de Slack',
-  QAPAQ_CRED_GOOGLE_API_KEY: 'claves de API de Google',
-  QAPAQ_CRED_AZURE_STORAGE_KEY: 'claves de Azure Storage',
-  QAPAQ_CRED_OPENAI_API_KEY: 'claves de API de OpenAI',
-  QAPAQ_CRED_AWS_ACCESS_KEY_PAIR: 'claves de acceso de AWS',
-  QAPAQ_SECRET_DATABASE_CONNECTION: 'conexiones a bases de datos con contraseña',
-  QAPAQ_SECRET_CREDENTIAL_ASSIGNMENT: 'contraseñas escritas en archivos',
-  QAPAQ_PII_PERU_DNI_CONTEXTUAL: 'números de DNI',
-  QAPAQ_PII_EIGHT_DIGITS: 'números de ocho dígitos (posible DNI)',
-  QAPAQ_PII_PERU_RUC_CONTEXTUAL: 'números de RUC',
-  QAPAQ_DLP_EXACT_FILE_FINGERPRINT: 'copia de un documento protegido',
+  B89_CRED_PRIVATE_KEY_PEM: 'claves privadas (PEM, SSH)',
+  B89_CRED_GITHUB_TOKEN: 'tokens de GitHub',
+  B89_CRED_SLACK_TOKEN: 'tokens de Slack',
+  B89_CRED_GOOGLE_API_KEY: 'claves de API de Google',
+  B89_CRED_AZURE_STORAGE_KEY: 'claves de Azure Storage',
+  B89_CRED_OPENAI_API_KEY: 'claves de API de OpenAI',
+  B89_CRED_AWS_ACCESS_KEY_PAIR: 'claves de acceso de AWS',
+  B89_SECRET_DATABASE_CONNECTION: 'conexiones a bases de datos con contraseña',
+  B89_SECRET_CREDENTIAL_ASSIGNMENT: 'contraseñas escritas en archivos',
+  B89_PII_PERU_DNI_CONTEXTUAL: 'números de DNI',
+  B89_PII_EIGHT_DIGITS: 'números de ocho dígitos (posible DNI)',
+  B89_PII_PERU_RUC_CONTEXTUAL: 'números de RUC',
+  B89_DLP_EXACT_FILE_FINGERPRINT: 'copia de un documento protegido',
 });
 
 const FINDINGS: Readonly<Record<string, { why: string; next: string }>> = Object.freeze({
@@ -43,19 +43,17 @@ export function isDlpFindingRule(ruleId: string | null | undefined): boolean {
 }
 
 /** Por qué importa y primer paso de un hallazgo DLP, o `undefined` si la regla no es 101110–101112. */
-export function dlpFindingExplanation(
-  ruleId: string | null | undefined,
-): { why: string; next: string } | undefined {
+export function dlpFindingExplanation(ruleId: string | null | undefined): { why: string; next: string } | undefined {
   return ruleId ? FINDINGS[ruleId] : undefined;
 }
 
 /**
- * «QAPAQ DLP: Ferrispector encontró una credencial … (regla QAPAQ_CRED_GITHUB_TOKEN).»
- * → «QAPAQ DLP: RabbitDLP encontró una credencial … (tokens de GitHub).»
+ * «B89 DLP: Ferrispector encontró una credencial … (regla B89_CRED_GITHUB_TOKEN).»
+ * → «B89 DLP: RabbitDLP encontró una credencial … (tokens de GitHub).»
  * Un detector desconocido se deja tal cual: es mejor un ID que perder el dato.
  */
 export function readableDlpTitle(title: string): string {
-  if (!title.startsWith('QAPAQ DLP:')) return title;
+  if (!title.startsWith('B89 DLP:')) return title;
   return title
     .replace(/\bFerrispector\b/gu, 'RabbitDLP')
     .replace(/\(regla ([A-Z0-9_]{3,80})\)/gu, (whole, detector: string) => {
@@ -74,7 +72,7 @@ const sha256 = (value: unknown): string | null => {
   return candidate && /^[0-9a-f]{64}$/iu.test(candidate) ? candidate.toLowerCase() : null;
 };
 
-/** Datos estructurados de un hallazgo DLP para Qapaqzito: solo metadatos, nunca contenido. */
+/** Datos estructurados de un hallazgo DLP para Bunny: solo metadatos, nunca contenido. */
 export interface DlpFindingFacts {
   readonly ruleId: string;
   readonly kind: 'dato sensible' | 'credencial' | 'copia de documento protegido';
@@ -99,27 +97,20 @@ const KIND: Readonly<Record<string, DlpFindingFacts['kind']>> = {
 
 /**
  * Hechos de un hallazgo a partir del documento Wazuh (`rule.id` 101110–101112 y `data.*` de
- * qapaq_ferrispector). `raw` puede faltar (rol sin events.read_raw o evento no encontrado): entonces
+ * b89_ferrispector). `raw` puede faltar (rol sin events.read_raw o evento no encontrado): entonces
  * solo se devuelve lo que da la regla.
  */
-export function dlpFindingFacts(
-  ruleId: string | null | undefined,
-  raw?: unknown,
-): DlpFindingFacts | null {
+export function dlpFindingFacts(ruleId: string | null | undefined, raw?: unknown): DlpFindingFacts | null {
   const explanation = dlpFindingExplanation(ruleId);
   if (!ruleId || !explanation) return null;
   const data = obj(obj(raw)['data']);
   const integration = text(data['integration']);
-  const usable = !integration || integration === 'qapaq_ferrispector';
+  const usable = !integration || integration === 'b89_ferrispector';
   const pick = <T>(value: T | null): T | null => (usable ? value : null);
   const detector = pick(text(data['yara_rule_id'], 80));
   const rawSize = data['file_size_bytes'];
   const size =
-    typeof rawSize === 'number'
-      ? rawSize
-      : typeof rawSize === 'string' && /^\d{1,15}$/u.test(rawSize)
-        ? Number(rawSize)
-        : null;
+    typeof rawSize === 'number' ? rawSize : typeof rawSize === 'string' && /^\d{1,15}$/u.test(rawSize) ? Number(rawSize) : null;
   return {
     ruleId,
     kind: KIND[ruleId]!,

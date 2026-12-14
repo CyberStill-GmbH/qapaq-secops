@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it, vi } from 'vitest';
-import { ArtifactVault, InMemoryArtifactStore } from '@qapaq/assistant';
+import { ArtifactVault, InMemoryArtifactStore } from '@b89/assistant';
 
 import {
   buildReportTool,
@@ -32,7 +32,7 @@ function alert(id: string, priority: string, title: string, occurredAt: string, 
     status: 'new',
     assigneeId: null,
     occurredAt,
-    entities: [{ ref: 'ent_x', kind: 'user', label: 'ana@qapaq.pe' }],
+    entities: [{ ref: 'ent_x', kind: 'user', label: 'ana@b89.example' }],
     reasons: [{ code: 'R1', detail: 'Volumen anómalo' }],
     relatedAlertIds: [],
     ...extra,
@@ -61,7 +61,7 @@ function setup(options: {
     get: options.get,
     capabilities: new Set(options.capabilities ?? ['alerts.read', 'incidents.read', 'events.read']),
     displayName: 'Ana Analista',
-    consoleBaseUrl: 'https://soc.qapaq.pe/',
+    consoleBaseUrl: 'https://soc.b89.example/',
     now: () => NOW,
     reports: options.reports,
     vault,
@@ -78,12 +78,12 @@ const alertsGet: InternalGet = async (url) => {
     // Como la API real: `priority` filtra en el servidor.
     const priority = new URLSearchParams(url.slice(url.indexOf('?') + 1)).get('priority');
     const items = [
-      alert('a-4', 'P1', 'QAPAQ Cloudflare: oleada', '2026-11-13T15:00:00Z'),
-      alert('a-3', 'P2', 'QAPAQ Snyk: vulnerabilidad', '2026-11-13T02:00:00Z', {
+      alert('a-4', 'P1', 'B89 Cloudflare: oleada', '2026-11-13T15:00:00Z'),
+      alert('a-3', 'P2', 'B89 Snyk: vulnerabilidad', '2026-11-13T02:00:00Z', {
         status: 'closed',
       }),
-      alert('a-2', 'P1', 'QAPAQ Cloudflare: oleada', '2026-11-12T20:00:00Z'),
-      alert('a-1', 'P3', 'QAPAQ AWS: CloudTrail', '2026-10-01T20:00:00Z'),
+      alert('a-2', 'P1', 'B89 Cloudflare: oleada', '2026-11-12T20:00:00Z'),
+      alert('a-1', 'P3', 'B89 AWS: CloudTrail', '2026-10-01T20:00:00Z'),
     ].filter((item) => !priority || item['priority'] === priority);
     return { status: 200, body: { items, nextCursor: null } };
   }
@@ -104,7 +104,7 @@ describe('generate_report · kind=alerts', () => {
       title: 'Informe semanal',
       scope: { from: '2026-11-06T00:00:00Z', to: '2026-11-13T17:00:00Z', priorities: ['P1', 'P2'] },
       narrative: {
-        executiveSummary: 'Resumen de <script>alert(1)</script> ana@qapaq.pe con datos reales',
+        executiveSummary: 'Resumen de <script>alert(1)</script> ana@b89.example con datos reales',
         findings: 'Dos P1 de Cloudflare.',
       },
     });
@@ -119,11 +119,11 @@ describe('generate_report · kind=alerts', () => {
       attached: true,
     });
     const text = JSON.stringify(outcome.data);
-    expect(text).not.toContain('ana@qapaq.pe');
+    expect(text).not.toContain('ana@b89.example');
     expect(text).not.toContain('Informe semanal');
     expect(text.length).toBeLessThan(400);
     expect((outcome.data as { filename: string }).filename).toBe(
-      'QAPAQ-informe-alertas-2026-11-13-1200.pdf',
+      'B89-informe-alertas-2026-11-13-1200.pdf',
     );
 
     const spec = specs[0]!;
@@ -134,7 +134,7 @@ describe('generate_report · kind=alerts', () => {
       title: 'Informe semanal',
       generatedBy: 'Ana Analista',
       timeZone: 'America/Lima',
-      classification: 'Confidencial · uso interno QAPAQ',
+      classification: 'Confidencial · uso interno B89',
       period: { from: '2026-11-06T00:00:00.000Z', to: '2026-11-13T17:00:00.000Z' },
     });
     expect(spec.kpis.length).toBeLessThanOrEqual(8);
@@ -146,7 +146,7 @@ describe('generate_report · kind=alerts', () => {
     const [summary, findings] = spec.sections;
     expect(summary).toMatchObject({ type: 'markdown', heading: 'Resumen ejecutivo' });
     expect((summary as { body: string }).body).not.toContain('<script>');
-    expect((summary as { body: string }).body).toContain('ana@qapaq.pe');
+    expect((summary as { body: string }).body).toContain('ana@b89.example');
     expect(findings).toMatchObject({ type: 'markdown', heading: 'Hallazgos' });
     const bar = spec.sections.find(
       (section) => section.type === 'chart' && section.chart === 'bar',
@@ -156,11 +156,11 @@ describe('generate_report · kind=alerts', () => {
     expect(primary).toMatchObject({ type: 'table', heading: 'Alertas' });
     const rows = (primary as { rows: Record<string, unknown>[] }).rows;
     expect(rows.map((row) => row['priority'])).toEqual(['P1', 'P2', 'P1']);
-    expect(rows[0]?.['link']).toBe('https://soc.qapaq.pe/app/qapaq-alerts?id=a-4&investigate=1');
+    expect(rows[0]?.['link']).toBe('https://soc.b89.example/app/b89-alerts?id=a-4&investigate=1');
     expect(
       spec.sections.some((s) => s.type === 'table' && s.heading === 'Reglas más frecuentes'),
     ).toBe(true);
-    expect(spec.sources[0]).toContain('QAPAQ SecOps API');
+    expect(spec.sources[0]).toContain('B89 SOC API');
 
     // El archivo quedó guardado para la persona.
     expect(stored).toHaveLength(1);
@@ -171,10 +171,10 @@ describe('generate_report · kind=alerts', () => {
   it('miles de P3 recientes no tapan las P1/P2 del periodo (incidente 2026-11-13)', async () => {
     const { client, specs } = fakeReports();
     const p3 = Array.from({ length: 200 }, (_, index) =>
-      alert(`p3-${index}`, 'P3', 'QAPAQ M365: actividad', '2026-11-13T16:00:00Z'),
+      alert(`p3-${index}`, 'P3', 'B89 M365: actividad', '2026-11-13T16:00:00Z'),
     );
     const older = Array.from({ length: 40 }, (_, index) =>
-      alert(`p2-${index}`, 'P2', 'QAPAQ SharePoint: descarga masiva', '2026-11-10T12:00:00Z'),
+      alert(`p2-${index}`, 'P2', 'B89 SharePoint: descarga masiva', '2026-11-10T12:00:00Z'),
     );
     const get: InternalGet = async (url) => {
       const query = new URLSearchParams(url.slice(url.indexOf('?') + 1));
@@ -247,7 +247,7 @@ describe('generate_report · investigation e incident', () => {
           alert: alert(
             'a-9',
             'P1',
-            'QAPAQ Microsoft 365: inicio sospechoso',
+            'B89 Microsoft 365: inicio sospechoso',
             '2026-11-13T15:00:00Z',
             {
               relatedAlertIds: ['a-8'],
@@ -259,7 +259,7 @@ describe('generate_report · investigation e incident', () => {
     if (url === '/api/alerts/a-8') {
       return {
         status: 200,
-        body: { alert: alert('a-8', 'P2', 'QAPAQ Entra: MFA', '2026-11-13T14:40:00Z') },
+        body: { alert: alert('a-8', 'P2', 'B89 Entra: MFA', '2026-11-13T14:40:00Z') },
       };
     }
     if (url.startsWith('/api/events?')) {
@@ -274,7 +274,7 @@ describe('generate_report · investigation e incident', () => {
               category: 'authentication',
               outcome: 'failure',
               title: 'Login fallido',
-              identities: [{ kind: 'user', principal: 'ana@qapaq.pe' }],
+              identities: [{ kind: 'user', principal: 'ana@b89.example' }],
               resources: [],
             },
             {
@@ -284,7 +284,7 @@ describe('generate_report · investigation e incident', () => {
               category: 'network',
               outcome: 'success',
               title: 'Otro usuario',
-              identities: [{ kind: 'user', principal: 'luis@qapaq.pe' }],
+              identities: [{ kind: 'user', principal: 'luis@b89.example' }],
               resources: [],
             },
           ],
@@ -350,7 +350,7 @@ describe('generate_report · investigation e incident', () => {
     expect(outcome.ok).toBe(true);
     if (!outcome.ok) return;
     expect(outcome.citations).toEqual([
-      { kind: 'alert', id: 'a-9', label: 'QAPAQ Microsoft 365: inicio sospechoso' },
+      { kind: 'alert', id: 'a-9', label: 'B89 Microsoft 365: inicio sospechoso' },
     ]);
     const spec = specs[0]!;
     const events = spec.sections.find(
@@ -364,9 +364,9 @@ describe('generate_report · investigation e incident', () => {
       items: { title: string }[];
     };
     expect(timeline.items.map((item) => item.title)).toEqual([
-      'Alerta: QAPAQ Entra: MFA',
+      'Alerta: B89 Entra: MFA',
       'Evento: Login fallido',
-      'Alerta: QAPAQ Microsoft 365: inicio sospechoso',
+      'Alerta: B89 Microsoft 365: inicio sospechoso',
     ]);
     expect(spec.kpis.find((kpi) => kpi.label === 'Eventos relacionados')?.value).toBe('1');
   });
@@ -434,8 +434,8 @@ describe('cliente del servicio de informes', () => {
 
   it('sin URL o token está apagado', () => {
     expect(createReportsClient({})).toBeUndefined();
-    expect(createReportsClient({ QAPAQ_REPORTS_URL: 'http://reports:8090' })).toBeUndefined();
-    expect(createReportsClient({ QAPAQ_REPORTS_TOKEN: 'x'.repeat(20) })).toBeUndefined();
+    expect(createReportsClient({ B89_REPORTS_URL: 'http://reports:8090' })).toBeUndefined();
+    expect(createReportsClient({ B89_REPORTS_TOKEN: 'x'.repeat(20) })).toBeUndefined();
   });
 
   it('envía bearer a /render y devuelve bytes, tipo y páginas', async () => {
@@ -443,11 +443,11 @@ describe('cliente del servicio de informes', () => {
       async () =>
         new Response(PDF, {
           status: 200,
-          headers: { 'content-type': 'application/pdf', 'x-qapaq-report-pages': '4' },
+          headers: { 'content-type': 'application/pdf', 'x-b89-report-pages': '4' },
         }),
     );
     const client = createReportsClient(
-      { QAPAQ_REPORTS_URL: 'http://reports:8090/', QAPAQ_REPORTS_TOKEN: 'secret-token-value-123' },
+      { B89_REPORTS_URL: 'http://reports:8090/', B89_REPORTS_TOKEN: 'secret-token-value-123' },
       fetchMock,
     )!;
     const result = await client.render(spec);
@@ -472,7 +472,7 @@ describe('cliente del servicio de informes', () => {
     ] as const) {
       const fetchMock = vi.fn(async () => new Response('{}', { status }));
       const client = createReportsClient(
-        { QAPAQ_REPORTS_URL: 'http://reports:8090', QAPAQ_REPORTS_TOKEN: 'secret-token-value-123' },
+        { B89_REPORTS_URL: 'http://reports:8090', B89_REPORTS_TOKEN: 'secret-token-value-123' },
         fetchMock,
       )!;
       await expect(client.render(spec)).rejects.toMatchObject({ code });
@@ -482,14 +482,14 @@ describe('cliente del servicio de informes', () => {
 
   it('red caída y tiempo agotado se distinguen', async () => {
     const down = createReportsClient(
-      { QAPAQ_REPORTS_URL: 'http://reports:8090', QAPAQ_REPORTS_TOKEN: 'secret-token-value-123' },
+      { B89_REPORTS_URL: 'http://reports:8090', B89_REPORTS_TOKEN: 'secret-token-value-123' },
       async () => {
         throw new TypeError('fetch failed');
       },
     )!;
     await expect(down.render(spec)).rejects.toMatchObject({ code: 'UNREACHABLE' });
     const slow = createReportsClient(
-      { QAPAQ_REPORTS_URL: 'http://reports:8090', QAPAQ_REPORTS_TOKEN: 'secret-token-value-123' },
+      { B89_REPORTS_URL: 'http://reports:8090', B89_REPORTS_TOKEN: 'secret-token-value-123' },
       (_url, init) =>
         new Promise((_resolve, reject) => {
           init.signal.addEventListener('abort', () => reject(new DOMException('x', 'AbortError')));

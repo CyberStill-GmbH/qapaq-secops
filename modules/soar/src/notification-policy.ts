@@ -103,7 +103,7 @@ export function decideNotification(input: {
   };
 }
 
-/** Lee la política desde variables `QAPAQ_NOTIFY_*` ya validadas (minutos enteros). */
+/** Lee la política desde variables `B89_NOTIFY_*` ya validadas (minutos enteros). */
 export function notificationPolicyFrom(values: {
   readonly quietP1Minutes?: number;
   readonly quietP2Minutes?: number;

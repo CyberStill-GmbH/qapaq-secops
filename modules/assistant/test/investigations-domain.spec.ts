@@ -38,7 +38,7 @@ describe('vulnerabilidad', () => {
   it('KEV y expuesta: problema real y urgente, con el CVE, el activo y qué hacer', () => {
     const evidence = subjectBundle('vulnerability', {
       cve: 'CVE-2026-125350',
-      asset: 'qapaq_services:quoter-webapp/Dockerfile',
+      asset: 'b89_services:quoter-webapp/Dockerfile',
       kev: 'true',
       epss: '0.42',
       reason: 'kev,expuesta',
@@ -102,11 +102,11 @@ describe('plataforma', () => {
 });
 
 describe('integridad de archivos y rootcheck', () => {
-  it('cambio en una ruta sensible es señal de riesgo; en releases de QAPAQ, actividad habitual', () => {
+  it('cambio en una ruta sensible es señal de riesgo; en releases de B89, actividad habitual', () => {
     const sensitive = explainDomain(subjectBundle('file_integrity', { path: '/etc/sudoers', event: 'modified' }))!;
     expect(sensitive.risk.map((signal) => signal.code)).toContain('SENSITIVE_PATH');
     const expected = explainDomain(
-      subjectBundle('file_integrity', { path: '/opt/qapaq/releases/2026/app.js', event: 'added' }),
+      subjectBundle('file_integrity', { path: '/opt/b89/releases/2026/app.js', event: 'added' }),
     )!;
     expect(expected.benign.map((signal) => signal.code)).toContain('EXPECTED_PATH');
     expect(expected.whatHappened).toMatch(/se creó/u);

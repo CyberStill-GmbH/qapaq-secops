@@ -18,7 +18,7 @@ from unittest.mock import MagicMock, patch
 
 
 BOOTSTRAP_PATH = pathlib.Path(__file__).with_name("bootstrap-siem.py")
-SPEC = importlib.util.spec_from_file_location("qapaq_siem_bootstrap", BOOTSTRAP_PATH)
+SPEC = importlib.util.spec_from_file_location("b89_siem_bootstrap", BOOTSTRAP_PATH)
 assert SPEC is not None and SPEC.loader is not None
 BOOTSTRAP = importlib.util.module_from_spec(SPEC)
 with patch.dict(sys.modules, {"pwd": types.ModuleType("pwd")}):
@@ -31,9 +31,7 @@ class InstallerOutputTests(unittest.TestCase):
             release = pathlib.Path(temporary_directory)
             installer = release / "install.sh"
             installer.write_text("#!/usr/bin/env bash\nexit 1\n", encoding="utf-8")
-            (release / "manifest.json").write_text(
-                '{"debianPackages":{"wazuh-manager":"4.14.8-1"}}\n', encoding="utf-8"
-            )
+            (release / "manifest.json").write_text('{"debianPackages":{}}\n', encoding="utf-8")
             captured_output = io.StringIO()
             completed = SimpleNamespace(
                 returncode=17,
@@ -62,9 +60,9 @@ class InstallerOutputTests(unittest.TestCase):
             self.assertIn("código 17", captured_output.getvalue())
             self.assertIs(run_installer.call_args.kwargs["stdout"], BOOTSTRAP.subprocess.DEVNULL)
             self.assertIs(run_installer.call_args.kwargs["stderr"], BOOTSTRAP.subprocess.DEVNULL)
-            self.assertEqual(run_installer.call_args.kwargs["env"]["QAPAQ_O365_TENANT_ID"], "11111111-1111-4111-8111-111111111111")
-            self.assertEqual(run_installer.call_args.kwargs["env"]["QAPAQ_O365_CLIENT_ID"], "22222222-2222-4222-8222-222222222222")
-            self.assertNotIn("QAPAQ_O365_CLIENT_SECRET", run_installer.call_args.kwargs["env"])
+            self.assertEqual(run_installer.call_args.kwargs["env"]["B89_O365_TENANT_ID"], "11111111-1111-4111-8111-111111111111")
+            self.assertEqual(run_installer.call_args.kwargs["env"]["B89_O365_CLIENT_ID"], "22222222-2222-4222-8222-222222222222")
+            self.assertNotIn("B89_O365_CLIENT_SECRET", run_installer.call_args.kwargs["env"])
 
 
 class ProviderIngestionValidationTests(unittest.TestCase):
@@ -74,7 +72,7 @@ class ProviderIngestionValidationTests(unittest.TestCase):
             "artifact_sha256": "a" * 64,
             "artifact_url": "https://releases.blob.core.windows.net/private/bundle.tar.gz",
             "identity_client_id": "managed-identity-client-id",
-            "key_vault_uri": "https://kv-qapaq-test.vault.azure.net/",
+            "key_vault_uri": "https://kv-b89-test.vault.azure.net/",
             "office365": {
                 "tenant_id": "11111111-1111-4111-8111-111111111111",
                 "client_id": "22222222-2222-4222-8222-222222222222",
@@ -86,7 +84,7 @@ class ProviderIngestionValidationTests(unittest.TestCase):
                 "wazuh-install-files.tar.b64": "wazuh-install-files-tar-b64",
             },
             "core_secret_names": {
-                "QAPAQ_ENTRA_CLIENT_SECRET": "entra-client-secret",
+                "B89_ENTRA_CLIENT_SECRET": "entra-client-secret",
             },
             "data_disk_size_gb": 128,
         }
@@ -112,50 +110,50 @@ class ProviderIngestionValidationTests(unittest.TestCase):
     def test_accepts_postgres_with_matching_secret_names_and_references(self) -> None:
         config = self._base_config()
         config["core_environment"] = {
-            "QAPAQ_SOC_PERSISTENCE": "postgres",
-            "QAPAQ_POSTGRES_PASSWORD_REF": "secret://keyvault/qapaq-postgres-password",
-            "QAPAQ_ENTITY_REF_KEY_REF": "secret://keyvault/qapaq-entity-ref-key",
+            "B89_SOC_PERSISTENCE": "postgres",
+            "B89_POSTGRES_PASSWORD_REF": "secret://keyvault/b89-postgres-password",
+            "B89_ENTITY_REF_KEY_REF": "secret://keyvault/b89-entity-ref-key",
         }
         config["core_secret_names"].update({
-            "QAPAQ_POSTGRES_PASSWORD": "qapaq-postgres-password",
-            "QAPAQ_ENTITY_REF_KEY": "qapaq-entity-ref-key",
+            "B89_POSTGRES_PASSWORD": "b89-postgres-password",
+            "B89_ENTITY_REF_KEY": "b89-entity-ref-key",
         })
 
         loaded = self._load_config(config)
 
-        self.assertEqual(loaded["core_environment"]["QAPAQ_SOC_PERSISTENCE"], "postgres")
+        self.assertEqual(loaded["core_environment"]["B89_SOC_PERSISTENCE"], "postgres")
 
     def test_rejects_postgres_without_password_secret_mapping(self) -> None:
         config = self._base_config()
-        config["core_environment"] = {"QAPAQ_SOC_PERSISTENCE": "postgres"}
-        config["core_secret_names"]["QAPAQ_ENTITY_REF_KEY"] = "qapaq-entity-ref-key"
+        config["core_environment"] = {"B89_SOC_PERSISTENCE": "postgres"}
+        config["core_secret_names"]["B89_ENTITY_REF_KEY"] = "b89-entity-ref-key"
 
         self._assert_config_rejected(config, "persistencia PostgreSQL requiere referencias Key Vault")
 
     def test_rejects_postgres_without_entity_reference_key_mapping(self) -> None:
         config = self._base_config()
-        config["core_environment"] = {"QAPAQ_SOC_PERSISTENCE": "postgres"}
-        config["core_secret_names"]["QAPAQ_POSTGRES_PASSWORD"] = "qapaq-postgres-password"
+        config["core_environment"] = {"B89_SOC_PERSISTENCE": "postgres"}
+        config["core_secret_names"]["B89_POSTGRES_PASSWORD"] = "b89-postgres-password"
 
         self._assert_config_rejected(config, "persistencia PostgreSQL requiere referencias Key Vault")
 
     def test_rejects_core_reference_that_does_not_match_secret_mapping(self) -> None:
         config = self._base_config()
         config["core_environment"] = {
-            "QAPAQ_POSTGRES_PASSWORD_REF": "secret://keyvault/unmapped-password",
+            "B89_POSTGRES_PASSWORD_REF": "secret://keyvault/unmapped-password",
         }
-        config["core_secret_names"]["QAPAQ_POSTGRES_PASSWORD"] = "qapaq-postgres-password"
-        config["core_secret_names"]["QAPAQ_ENTITY_REF_KEY"] = "qapaq-entity-ref-key"
+        config["core_secret_names"]["B89_POSTGRES_PASSWORD"] = "b89-postgres-password"
+        config["core_secret_names"]["B89_ENTITY_REF_KEY"] = "b89-entity-ref-key"
 
         self._assert_config_rejected(config, "la referencia Core no coincide")
 
     def test_rejects_plaintext_entity_key_and_teams_url_in_bootstrap_config(self) -> None:
         secret_values = (
-            ("QAPAQ_ENTITY_REF_KEY", "synthetic-entity-key-must-not-enter-bootstrap", "qapaq-entity-ref-key"),
+            ("B89_ENTITY_REF_KEY", "synthetic-entity-key-must-not-enter-bootstrap", "b89-entity-ref-key"),
             (
-                "QAPAQ_TEAMS_WORKFLOW_URL",
+                "B89_TEAMS_WORKFLOW_URL",
                 "https://example.invalid/workflows/demo?sig=synthetic",
-                "qapaq-teams-workflow-url",
+                "b89-teams-workflow-url",
             ),
         )
         for key, value, secret_name in secret_values:
@@ -170,11 +168,11 @@ class ProviderIngestionValidationTests(unittest.TestCase):
 
     def test_rejects_plaintext_secret_before_bootstrap_key_vault_access(self) -> None:
         secret_values = (
-            ("QAPAQ_ENTITY_REF_KEY", "synthetic-entity-key-must-not-enter-bootstrap", "qapaq-entity-ref-key"),
+            ("B89_ENTITY_REF_KEY", "synthetic-entity-key-must-not-enter-bootstrap", "b89-entity-ref-key"),
             (
-                "QAPAQ_TEAMS_WORKFLOW_URL",
+                "B89_TEAMS_WORKFLOW_URL",
                 "https://example.invalid/workflows/demo?sig=synthetic",
-                "qapaq-teams-workflow-url",
+                "b89-teams-workflow-url",
             ),
         )
         for key, value, secret_name in secret_values:
@@ -236,8 +234,8 @@ class ProviderIngestionValidationTests(unittest.TestCase):
 
     def test_materializes_optional_teams_reference_only_as_root_only_file(self) -> None:
         config = self._base_config()
-        config["wazuh_secret_names"]["qapaq-teams-workflow-url"] = "teams-workflow"
-        config["core_secret_names"]["QAPAQ_TEAMS_WORKFLOW_URL"] = "core-teams-workflow"
+        config["wazuh_secret_names"]["b89-teams-workflow-url"] = "teams-workflow"
+        config["core_secret_names"]["B89_TEAMS_WORKFLOW_URL"] = "core-teams-workflow"
         expected_url = "https://prod-01.westus.logic.azure.com/workflows/synthetic?sig=not-real"
         with tempfile.TemporaryDirectory() as temporary:
             root = pathlib.Path(temporary)
@@ -250,15 +248,15 @@ class ProviderIngestionValidationTests(unittest.TestCase):
                                     with patch.object(BOOTSTRAP.os, "O_NOFOLLOW", 0, create=True):
                                         BOOTSTRAP.materialize_secrets(config)
 
-            secret_file = root / "secrets" / "qapaq-teams-workflow-url"
+            secret_file = root / "secrets" / "b89-teams-workflow-url"
             self.assertEqual(secret_file.read_text(encoding="utf-8"), expected_url)
             core_environment = (root / "core" / "core.env").read_text(encoding="utf-8")
-            self.assertIn('QAPAQ_ENTRA_CLIENT_SECRET_REF="secret://keyvault/entra-client-secret"', core_environment)
-            self.assertIn('QAPAQ_TEAMS_WORKFLOW_URL_REF="secret://keyvault/core-teams-workflow"', core_environment)
-            self.assertIn('QAPAQ_SECRET_PROVIDER_TYPE="azure-key-vault"', core_environment)
-            self.assertIn('QAPAQ_SECRET_PROVIDER_ENDPOINT="https://kv-qapaq-test.vault.azure.net"', core_environment)
+            self.assertIn('B89_ENTRA_CLIENT_SECRET_REF="secret://keyvault/entra-client-secret"', core_environment)
+            self.assertIn('B89_TEAMS_WORKFLOW_URL_REF="secret://keyvault/core-teams-workflow"', core_environment)
+            self.assertIn('B89_SECRET_PROVIDER_TYPE="azure-key-vault"', core_environment)
+            self.assertIn('B89_SECRET_PROVIDER_ENDPOINT="https://kv-b89-test.vault.azure.net"', core_environment)
             self.assertIn('AZURE_CLIENT_ID="managed-identity-client-id"', core_environment)
-            self.assertNotIn("QAPAQ_ENTRA_CLIENT_SECRET=", core_environment)
+            self.assertNotIn("B89_ENTRA_CLIENT_SECRET=", core_environment)
             self.assertNotIn(expected_url, core_environment)
             fetched_names = {call.args[2] for call in get_secret.call_args_list}
             self.assertNotIn("entra-client-secret", fetched_names)
@@ -269,46 +267,6 @@ class ProviderIngestionValidationTests(unittest.TestCase):
 
 
 class InstallerIdempotencyTests(unittest.TestCase):
-    @staticmethod
-    def _prepare_data_root(data_root: pathlib.Path) -> None:
-        data_root.mkdir()
-        for name in ("manager", "indexer", "dashboard"):
-            (data_root / name).mkdir()
-
-    def _check_first_install(
-        self,
-        data_root: pathlib.Path,
-        statuses: dict[str, str] | None = None,
-        versions: dict[str, str] | None = None,
-        services: dict[str, str] | None = None,
-        core_root: pathlib.Path | None = None,
-    ) -> bool:
-        statuses = statuses or {}
-        versions = versions or {}
-        services = services or {}
-        release = data_root.parent / ("c" * 64)
-        release.mkdir()
-        expected_manager_version = "4.14.8-1"
-        (release / "manifest.json").write_text(
-            json.dumps({"debianPackages": {"wazuh-manager": expected_manager_version}}), encoding="utf-8"
-        )
-
-        def fake_run(command: list[str], **_kwargs: object) -> SimpleNamespace:
-            if command[0] == "dpkg-query":
-                package = command[-1]
-                status = statuses.get(package, "")
-                version = versions.get(package, expected_manager_version)
-                output = f"{status}|{version}" if status else ""
-                return SimpleNamespace(returncode=0 if status else 1, stdout=output)
-            if command[0] == "systemctl":
-                return SimpleNamespace(returncode=0, stdout=services.get(command[-1], "inactive"))
-            raise AssertionError(command)
-
-        with patch.object(BOOTSTRAP, "DATA_ROOT", data_root), patch.object(
-            BOOTSTRAP, "CORE_ROOT", core_root or data_root.parent / "qapaq-core"
-        ), patch.object(BOOTSTRAP.subprocess, "run", side_effect=fake_run):
-            return BOOTSTRAP.installer_required(release, expected_manager_version)
-
     def test_same_recorded_release_skips_the_one_shot_installer(self) -> None:
         with tempfile.TemporaryDirectory() as temporary_directory:
             data_root = pathlib.Path(temporary_directory)
@@ -351,95 +309,35 @@ class InstallerIdempotencyTests(unittest.TestCase):
 
         self.assertEqual(failure.exception.code, 1)
 
-    def test_config_files_only_residual_manager_is_recoverable_on_empty_host(self) -> None:
+    def test_existing_manager_package_blocks_first_boot_reinstall(self) -> None:
         with tempfile.TemporaryDirectory() as temporary_directory:
-            data_root = pathlib.Path(temporary_directory) / "data"
-            self._prepare_data_root(data_root)
+            data_root = pathlib.Path(temporary_directory)
+            release = data_root / ("c" * 64)
+            release.mkdir()
 
-            self.assertTrue(self._check_first_install(data_root, {"wazuh-manager": "config-files"}))
+            with patch.object(BOOTSTRAP, "DATA_ROOT", data_root):
+                with patch.object(BOOTSTRAP, "package_registered", side_effect=lambda name: name == "wazuh-manager"):
+                    with self.assertRaises(SystemExit) as failure:
+                        BOOTSTRAP.installer_required(release)
 
-    def test_installed_wazuh_package_blocks_first_boot_reinstall(self) -> None:
-        with tempfile.TemporaryDirectory() as temporary_directory:
-            data_root = pathlib.Path(temporary_directory) / "data"
-            self._prepare_data_root(data_root)
-
-            with self.assertRaises(SystemExit):
-                self._check_first_install(data_root, {"wazuh-manager": "installed"})
-
-    def test_wrong_version_manager_config_files_residue_blocks_recovery(self) -> None:
-        with tempfile.TemporaryDirectory() as temporary_directory:
-            data_root = pathlib.Path(temporary_directory) / "data"
-            self._prepare_data_root(data_root)
-
-            with self.assertRaises(SystemExit):
-                self._check_first_install(
-                    data_root,
-                    {"wazuh-manager": "config-files"},
-                    {"wazuh-manager": "4.14.7-1"},
-                )
-
-    def test_partial_or_other_package_residue_blocks_first_boot_reinstall(self) -> None:
-        scenarios = (
-            {"wazuh-manager": "half-installed"},
-            {"wazuh-manager": "config-files", "wazuh-indexer": "config-files"},
-            {"wazuh-manager": "config-files", "filebeat": "unpacked"},
-        )
-        for statuses in scenarios:
-            with self.subTest(statuses=statuses), tempfile.TemporaryDirectory() as temporary_directory:
-                data_root = pathlib.Path(temporary_directory) / "data"
-                self._prepare_data_root(data_root)
-
-                with self.assertRaises(SystemExit):
-                    self._check_first_install(data_root, statuses)
+            self.assertEqual(failure.exception.code, 1)
 
     def test_unmarked_wazuh_data_blocks_first_boot_reinstall(self) -> None:
         with tempfile.TemporaryDirectory() as temporary_directory:
-            data_root = pathlib.Path(temporary_directory) / "data"
-            self._prepare_data_root(data_root)
+            data_root = pathlib.Path(temporary_directory)
+            release = data_root / ("d" * 64)
+            release.mkdir()
             manager_data = data_root / "manager"
+            manager_data.mkdir()
             (manager_data / "state.db").write_text("preserve", encoding="utf-8")
 
-            with self.assertRaises(SystemExit):
-                self._check_first_install(data_root, {"wazuh-manager": "config-files"})
+            with patch.object(BOOTSTRAP, "DATA_ROOT", data_root):
+                with patch.object(BOOTSTRAP, "package_registered", return_value=False):
+                    with self.assertRaises(SystemExit) as failure:
+                        BOOTSTRAP.installer_required(release)
 
+            self.assertEqual(failure.exception.code, 1)
             self.assertEqual((manager_data / "state.db").read_text(encoding="utf-8"), "preserve")
-
-    def test_durable_secret_or_unknown_file_blocks_without_removing_it(self) -> None:
-        with tempfile.TemporaryDirectory() as temporary_directory:
-            data_root = pathlib.Path(temporary_directory) / "data"
-            self._prepare_data_root(data_root)
-            secret_dir = data_root / "secrets"
-            secret_dir.mkdir()
-            secret_file = secret_dir / "wazuh-install-files.tar"
-            secret_file.write_text("preserve", encoding="utf-8")
-
-            with self.assertRaises(SystemExit):
-                self._check_first_install(data_root, {"wazuh-manager": "config-files"})
-
-            self.assertEqual(secret_file.read_text(encoding="utf-8"), "preserve")
-
-    def test_active_service_blocks_residual_package_recovery(self) -> None:
-        with tempfile.TemporaryDirectory() as temporary_directory:
-            data_root = pathlib.Path(temporary_directory) / "data"
-            self._prepare_data_root(data_root)
-
-            with self.assertRaises(SystemExit):
-                self._check_first_install(
-                    data_root,
-                    {"wazuh-manager": "config-files"},
-                    services={"wazuh-manager": "active"},
-                )
-
-    def test_existing_core_blocks_residual_package_recovery(self) -> None:
-        with tempfile.TemporaryDirectory() as temporary_directory:
-            root = pathlib.Path(temporary_directory)
-            data_root = root / "data"
-            self._prepare_data_root(data_root)
-            core_root = root / "qapaq-core"
-            core_root.mkdir()
-
-            with self.assertRaises(SystemExit):
-                self._check_first_install(data_root, {"wazuh-manager": "config-files"}, core_root=core_root)
 
 
 class DataDiskFormattingTests(unittest.TestCase):
@@ -511,7 +409,7 @@ class DataDiskFormattingTests(unittest.TestCase):
             with patch.object(BOOTSTRAP, "run") as command:
                 BOOTSTRAP.ensure_ext4_or_format("/dev/sdc", 128 * 1024**3)
 
-        command.assert_called_once_with("mkfs.ext4", "-m", "1", "-L", "qapaq-siem-data", "/dev/sdc")
+        command.assert_called_once_with("mkfs.ext4", "-m", "1", "-L", "b89-siem-data", "/dev/sdc")
 
 
 class DebianArtifactMetadataTests(unittest.TestCase):
@@ -523,13 +421,13 @@ class DebianArtifactMetadataTests(unittest.TestCase):
                 "managerDeb": "manager.deb",
                 "indexerDeb": "indexer.deb",
                 "filebeatDeb": "filebeat.deb",
-                "qapaqDashboardDeb": "dashboard.deb",
+                "b89DashboardDeb": "dashboard.deb",
             },
             "debianPackages": {
                 "wazuh-manager": "4.14.8-1",
                 "wazuh-indexer": "4.14.8-1",
                 "filebeat": "7.10.2-2",
-                "wazuh-dashboard": "4.14.8-1qapaq1",
+                "wazuh-dashboard": "4.14.8-1b891",
             },
         }
         for artifact in self.manifest["artifacts"].values():
@@ -547,7 +445,7 @@ class DebianArtifactMetadataTests(unittest.TestCase):
             ("filebeat.deb", "Package"): "filebeat",
             ("filebeat.deb", "Version"): "7.10.2-2",
             ("dashboard.deb", "Package"): "wazuh-dashboard",
-            ("dashboard.deb", "Version"): "4.14.8-1qapaq1",
+            ("dashboard.deb", "Version"): "4.14.8-1b891",
         }
         expected.update(
             {
@@ -588,7 +486,7 @@ class DebianArtifactMetadataTests(unittest.TestCase):
     def test_invalid_package_metadata_blocks_main_before_install(self) -> None:
         with tempfile.TemporaryDirectory() as temporary_directory:
             root = pathlib.Path(temporary_directory)
-            bundle_root = root / "qapaq-siem-release"
+            bundle_root = root / "b89-siem-release"
             (bundle_root / "packages").mkdir(parents=True)
             (bundle_root / "install.sh").write_text(
                 "#!/usr/bin/env bash\n# Test payload; must never execute.\nexit 0\n",
@@ -598,8 +496,8 @@ class DebianArtifactMetadataTests(unittest.TestCase):
                 "managerDeb": "packages/manager.deb",
                 "indexerDeb": "packages/indexer.deb",
                 "filebeatDeb": "packages/filebeat.deb",
-                "qapaqDashboardDeb": "packages/dashboard.deb",
-                "qapaqCoreArchive": "packages/qapaq-core.tar.gz",
+                "b89DashboardDeb": "packages/dashboard.deb",
+                "b89CoreArchive": "packages/b89-core.tar.gz",
             }
             for relative_path in artifact_paths.values():
                 (bundle_root / relative_path).write_bytes(b"test artifact")
@@ -607,7 +505,7 @@ class DebianArtifactMetadataTests(unittest.TestCase):
                 "wazuh-manager": "4.14.8-1",
                 "wazuh-indexer": "4.14.8-1",
                 "filebeat": "7.10.2-2",
-                "wazuh-dashboard": "4.14.8-1qapaq1",
+                "wazuh-dashboard": "4.14.8-1b891",
             }
             file_paths = ["install.sh", *artifact_paths.values()]
             manifest = {
@@ -618,10 +516,10 @@ class DebianArtifactMetadataTests(unittest.TestCase):
                     "wazuhFilebeat": "4.14.8",
                     "wazuhDashboard": "4.14.8",
                     "openSearchDashboards": "2.19.6",
-                    "qapaqCoreNode": "24.21.0",
+                    "b89CoreNode": "24.21.0",
                 },
-                "qapaqDashboardPackage": "4.14.8-1qapaq1",
-                "qapaqCoreSourceCommit": "a" * 12,
+                "b89DashboardPackage": "4.14.8-1b891",
+                "b89CoreSourceCommit": "a" * 12,
                 "debianPackages": package_versions,
                 "artifacts": artifact_paths,
                 "files": {
@@ -680,8 +578,8 @@ class RuntimeHealthTests(unittest.TestCase):
             if call.args[:3] == ("systemctl", "is-active", "--quiet")
         }
         self.assertIn("filebeat", checked_services)
-        self.assertIn("qapaq-core-worker", checked_services)
-        self.assertIn("qapaq-core-api", checked_services)
+        self.assertIn("b89-core-worker", checked_services)
+        self.assertIn("b89-core-api", checked_services)
 
     def test_missing_systemd_service_fails_before_readiness_check(self) -> None:
         def service_missing(*args: str, **_kwargs: object) -> None:

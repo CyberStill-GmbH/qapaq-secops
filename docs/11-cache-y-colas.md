@@ -49,7 +49,7 @@ Antes de decidir qué cambia, el estado real del repositorio:
 | Ingesta push y cloud-native | Endpoint `ingest/wazuh` y reglas de EventBridge | Lambda normalizadora | Dedupe por `_id` / id del evento; DLQ |
 | `directory-sync` (grupo SOC de Graph) | Scheduler cada 5 min | Lambda, concurrencia 1 | Al terminar invalida el padrón y dispara revocaciones |
 | `history-restore` (warm/cold) | API, tras aprobación | Lambda o Step Functions | Clave = hash de los índices a restaurar; un solo trabajo por clave. La restauración dura minutos: Step Functions encaja mejor que una Lambda de 15 min |
-| `ankay` | API, tras aprobación | **Step Functions Standard** (no SQS) | Ver [07](07-deteccion-ml-y-soar.md) y [13](13-ankay-qapaq.md) |
+| `b89-respond` | API, tras aprobación | **Step Functions Standard** (no SQS) | Ver [07](07-deteccion-ml-y-soar.md) y [13](13-b89-respond.md) |
 
 Límites a respetar: Lambda dura máximo 15 min, SQS retiene mensajes hasta 14 días y SQS es
 *at-least-once* (el consumidor debe ser idempotente).
@@ -61,7 +61,7 @@ entre invocaciones, y eso cambia qué se necesita:
 
 | # | Punto | Antes | Ahora |
 | --- | --- | --- | --- |
-| 1 | Handshake OIDC (state, nonce, verifier) | Valkey, `GETDEL`, 10 min | **Lo asume Cognito** (flujo con PKCE). Si QAPAQ conserva el flujo propio, **DynamoDB con TTL** y escritura condicional de un solo uso |
+| 1 | Handshake OIDC (state, nonce, verifier) | Valkey, `GETDEL`, 10 min | **Lo asume Cognito** (flujo con PKCE). Si B89 conserva el flujo propio, **DynamoDB con TTL** y escritura condicional de un solo uso |
 | 2 | Lockout y rate limit de login | Valkey `INCR`+`EXPIRE` | Cognito/WAF (límite de tasa en el borde); contadores de lockout propios, si hacen falta, en **DynamoDB con TTL** |
 | 3 | Sesión → actor (cada `introspect`) | Valkey, 5 s, DEL al revocar | Ruta caliente. Primero **Aurora directo** con consulta por clave (medir). Si no alcanza: **DynamoDB TTL** (5 s) o **ElastiCache Serverless (Valkey)** opcional. La revocación borra la entrada |
 | 4 | Cambios en vivo (pub/sub) | Valkey pub/sub | Sin pub/sub: el long-poll consulta la secuencia de auditoría ([08](08-frontend-unificado.md)). Si la carga lo exige, ElastiCache Serverless |

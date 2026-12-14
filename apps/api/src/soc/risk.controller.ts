@@ -1,5 +1,5 @@
 /**
- * Riesgo por entidad (servicio `qapaq-correlator`), de solo lectura para la consola y Qapaqzito.
+ * Riesgo por entidad (servicio `b89-correlator`), de solo lectura para la consola y Bunny.
  *
  * El correlador no publica puertos: esta API lo consulta por la red Docker privada con su token
  * de lectura y entrega una proyección con la misma sesión y capacidades que `/api/alerts`
@@ -139,7 +139,7 @@ export class RiskController {
       signal: c['signal'],
       stages: list(c['stages']),
       memberCount: c['memberCount'],
-      qapaqAlertIds: list(c['qapaqAlertIds']),
+      b89AlertIds: list(c['b89AlertIds']),
       sources: list(c['sources']),
       tactics: list(c['tactics']),
       firstSeen: c['firstSeen'],
@@ -211,10 +211,7 @@ export class RiskController {
     const open = await this.runtime.soc.listAlerts({ tenantId: actor.tenantId, status: 'open' });
     const risk = await this.lookup().snapshot();
     const reviews = this.runtime.governedAssistant
-      ? await this.runtime.analyst?.store.injectionAlerts(
-          actor.tenantId,
-          open.items.map((alert) => alert.id),
-        )
+      ? await this.runtime.analyst?.store.injectionAlerts(actor.tenantId, open.items.map(alert => alert.id))
       : [];
     const reviewIds = new Set(reviews);
     const ranked = rankAttention(open.items, risk, limit, reviewIds);
@@ -228,9 +225,7 @@ export class RiskController {
           score: attention.attentionScore,
           why: attention.why,
           entityRisk: attention.entityRisk,
-          ...(reviewIds.has(alert.id)
-            ? { reviewReason: 'PROMPT_INJECTION', humanReviewRequired: true }
-            : {}),
+          ...(reviewIds.has(alert.id) ? { reviewReason: 'PROMPT_INJECTION', humanReviewRequired: true } : {}),
         },
       })),
     };

@@ -1,8 +1,8 @@
 /**
  * Adaptador PostgreSQL del Analista IA. Se publica como subpath
- * (`@qapaq/assistant/postgres-investigations`) para que el runtime en memoria no cargue Prisma.
+ * (`@b89/assistant/postgres-investigations`) para que el runtime en memoria no cargue Prisma.
  *
- * Traduce entre el dominio y las filas planas de `@qapaq/database/ai-investigation-store`. Al leer,
+ * Traduce entre el dominio y las filas planas de `@b89/database/ai-investigation-store`. Al leer,
  * los catálogos cerrados (estado, etapa, nivel, tipo de acción…) se validan: un valor fuera de
  * catálogo es un error de integridad, no se adivina.
  */
@@ -11,14 +11,14 @@ import {
   closeDatabaseClient,
   createDatabaseClient,
   type DatabaseConnectionOptions,
-} from '@qapaq/database';
+} from '@b89/database';
 import {
   PrismaAiInvestigationStore,
   type AiInvestigationActionRow,
   type AiInvestigationEventRow,
   type AiInvestigationInvocationRow,
   type AiInvestigationJobRow,
-} from '@qapaq/database/ai-investigation-store';
+} from '@b89/database/ai-investigation-store';
 
 import {
   ACTION_KINDS,
@@ -271,16 +271,11 @@ class PostgresAnalystSettingsStore implements AnalystSettingsStore {
 }
 
 export class PostgresInvestigationStore implements InvestigationStore {
-  public recordInjection(
-    review: Parameters<InvestigationStore['recordInjection']>[0],
-  ): Promise<void> {
+  public recordInjection(review: Parameters<InvestigationStore['recordInjection']>[0]): Promise<void> {
     return this.store.recordInjection(review);
   }
 
-  public injectionAlerts(
-    tenantId: string,
-    alertIds: readonly string[],
-  ): Promise<readonly string[]> {
+  public injectionAlerts(tenantId: string, alertIds: readonly string[]): Promise<readonly string[]> {
     return this.store.injectionAlerts(tenantId, alertIds);
   }
   /** Ajustes del analista sobre la misma conexión. */
@@ -613,8 +608,7 @@ export class PostgresInvestigationStore implements InvestigationStore {
       }
       queued += row.total;
       byPriority[oneOf(INVESTIGATION_PRIORITIES, row.priority, 'priority')] += row.total;
-      if (row.oldest && (!oldestQueuedAt || row.oldest < oldestQueuedAt))
-        oldestQueuedAt = row.oldest;
+      if (row.oldest && (!oldestQueuedAt || row.oldest < oldestQueuedAt)) oldestQueuedAt = row.oldest;
     }
     const byInference = { none: 0, economy: 0, advanced: 0 };
     const byStatus: Partial<Record<InvestigationStatus, number>> = {};
@@ -653,10 +647,7 @@ export class PostgresInvestigationStore implements InvestigationStore {
     }));
   }
 
-  public async existingKeys(
-    tenantId: string,
-    keys: readonly string[],
-  ): Promise<ReadonlySet<string>> {
+  public async existingKeys(tenantId: string, keys: readonly string[]): Promise<ReadonlySet<string>> {
     return new Set(await this.store.existingKeys(tenantId, keys));
   }
 }

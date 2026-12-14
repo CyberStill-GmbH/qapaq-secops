@@ -90,9 +90,6 @@ resource "aws_vpc_security_group_ingress_rule" "wazuh_from_lambda" {
   referenced_security_group_id = aws_security_group.lambda.id
 }
 
-# Wazuh debe consumir HTTPS de AWS y proveedores; egress limitado al puerto 443.
-# Revalidar la necesidad de salida pública antes de esta fecha.
-#trivy:ignore:AVD-AWS-0104:exp:2027-01-03
 resource "aws_vpc_security_group_egress_rule" "wazuh_https" {
   security_group_id = aws_security_group.wazuh.id
   description       = "HTTPS saliente (paquetes Wazuh, APIs AWS)"
@@ -102,8 +99,6 @@ resource "aws_vpc_security_group_egress_rule" "wazuh_https" {
   cidr_ipv4         = "0.0.0.0/0"
 }
 
-# Solo para espejos de paquetes Ubuntu que aún no ofrecen HTTPS.
-#trivy:ignore:AVD-AWS-0104:exp:2027-01-03
 resource "aws_vpc_security_group_egress_rule" "wazuh_http" {
   security_group_id = aws_security_group.wazuh.id
   description       = "HTTP saliente (espejos apt de Ubuntu)"
@@ -207,14 +202,6 @@ resource "aws_instance" "wazuh" {
 
   associate_public_ip_address = false
 
-  # Familias burstable (t4g): "standard" fija el costo (sin cargos por créditos excedentes).
-  dynamic "credit_specification" {
-    for_each = startswith(var.wazuh_instance_type, "t") ? [1] : []
-    content {
-      cpu_credits = var.wazuh_cpu_credits
-    }
-  }
-
   user_data = templatefile("${path.module}/templates/wazuh-bootstrap.sh.tftpl", {
     aws_region              = local.region
     wazuh_version           = var.wazuh_version
@@ -245,14 +232,13 @@ resource "aws_instance" "wazuh" {
   }
 
   tags = {
-    Name                    = "${local.name}-wazuh"
-    (local.agent_tag_key)   = "disabled"
-    "${var.project}-backup" = "wazuh-daily"
+    Name                     = "${local.name}-wazuh"
+    "${local.agent_tag_key}" = "disabled"
+    "${var.project}-backup"  = "wazuh-daily"
   }
 
   lifecycle {
-    # associate_public_ip_address: con la EIP asociada AWS lo reporta true y forzaría reemplazo.
-    ignore_changes = [ami, user_data, associate_public_ip_address]
+    ignore_changes = [ami, user_data]
   }
 
   depends_on = [aws_secretsmanager_secret_version.agent_registration, aws_iam_role_policy.wazuh]

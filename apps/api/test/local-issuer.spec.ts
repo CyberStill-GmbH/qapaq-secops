@@ -2,7 +2,7 @@
  * Emisor local de desarrollo: el `oid` de sus personas sintéticas debe poder guardarse en una
  * sesión durable. `access_sessions.subject_oid` tiene un CHECK con el formato GUID de Entra
  * (migración 20261013150000_s5_session_oid); un `oid` libre rompía el login local con
- * `QAPAQ_SOC_PERSISTENCE=postgres`.
+ * `B89_SOC_PERSISTENCE=postgres`.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -15,7 +15,7 @@ const SUBJECT_OID_FORMAT = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-
 describe('LocalDevelopmentIssuer', () => {
   const issuer = new LocalDevelopmentIssuer({
     issuer: 'https://login.example/local/v2.0',
-    audience: 'qapaq-secops-local',
+    audience: 'b89-secops-local',
     tenantId: 'local-development',
     profile: 'development',
   });

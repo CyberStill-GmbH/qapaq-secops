@@ -2,7 +2,7 @@
  * Cliente de reputación de IP contra AbuseIPDB (`GET /api/v2/check`, reportes de 90 días).
  *
  * - Solo IP públicas: privadas, reservadas, de documentación, loopback y multicast nunca salen.
- * - Clave en `QAPAQ_ABUSEIPDB_API_KEY` (secreto); nunca se registra ni viaja en errores.
+ * - Clave en `B89_ABUSEIPDB_API_KEY` (secreto); nunca se registra ni viaja en errores.
  * - Caché en memoria con TTL (por defecto 6 h) y tope de entradas: el plan gratuito permite
  *   1000 consultas al día y la misma IP aparece en muchas alertas.
  * - Un 429 abre un enfriamiento hasta `Retry-After` (o 15 min) en el que no se llama al proveedor.
@@ -267,15 +267,15 @@ export function virusTotalReport(ip: string, body: unknown, at: Date): IpReputat
 }
 
 /**
- * Cliente desde el entorno: AbuseIPDB si hay `QAPAQ_ABUSEIPDB_API_KEY`; si no, VirusTotal con
- * `QAPAQ_VIRUSTOTAL_API_KEY` (plan gratuito: 4/min, por eso la caché de 6 h); `undefined` sin clave.
+ * Cliente desde el entorno: AbuseIPDB si hay `B89_ABUSEIPDB_API_KEY`; si no, VirusTotal con
+ * `B89_VIRUSTOTAL_API_KEY` (plan gratuito: 4/min, por eso la caché de 6 h); `undefined` sin clave.
  */
 export function abuseIpdbFromEnvironment(
   environment: Readonly<Record<string, string | undefined>>,
 ): IpReputationLookup | undefined {
-  const apiKey = environment['QAPAQ_ABUSEIPDB_API_KEY']?.trim();
+  const apiKey = environment['B89_ABUSEIPDB_API_KEY']?.trim();
   if (apiKey) return createAbuseIpdbClient({ apiKey });
-  const vtKey = environment['QAPAQ_VIRUSTOTAL_API_KEY']?.trim();
+  const vtKey = environment['B89_VIRUSTOTAL_API_KEY']?.trim();
   if (vtKey) return createAbuseIpdbClient({ apiKey: vtKey, provider: 'virustotal' });
   return undefined;
 }

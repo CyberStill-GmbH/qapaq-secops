@@ -5,9 +5,9 @@ RabbitDLP está activo en este equipo. La tarea RabbitDLP inicia el detector loc
 
 El grupo inicial del agente Wazuh es default. Si eliges un grupo personalizado, créalo primero en el administrador Wazuh.
 
-Administra equipos y reglas en DLP de endpoints de QAPAQ. RabbitDLP genera alertas para coincidencias de contenido. Puede poner en cuarentena copias exactas de huellas aprobadas y bloquear el almacenamiento USB de cuentas no autorizadas si el SOC activa Device Control y los equipos cumplen los requisitos de Microsoft Defender.
+Administra equipos y reglas en DLP de endpoints de B89. RabbitDLP genera alertas para coincidencias de contenido. Puede poner en cuarentena copias exactas de huellas aprobadas y bloquear el almacenamiento USB de cuentas no autorizadas si el SOC activa Device Control y los equipos cumplen los requisitos de Microsoft Defender.
 
-Si la instalación falla, consulta C:\ProgramData\QAPAQ\RabbitDLP\Logs\install-last-error.txt. El registro MSI de Wazuh, si se generó, está en la misma carpeta. Los archivos de diagnóstico solo son accesibles para SYSTEM y Administradores.
+Si la instalación falla, consulta C:\ProgramData\B89\RabbitDLP\Logs\install-last-error.txt. El registro MSI de Wazuh, si se generó, está en la misma carpeta. Los archivos de diagnóstico solo son accesibles para SYSTEM y Administradores.
 
 Las carpetas locales de Cloud Files, como Documentos dentro de OneDrive, se admiten si las seleccionas explícitamente. RabbitDLP no sigue enlaces simbólicos o junctions genéricos y omite archivos que Windows marca como puntos de reanálisis para evitar descargar archivos solo en la nube.
 

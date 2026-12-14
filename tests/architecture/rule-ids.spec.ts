@@ -3,7 +3,7 @@
  *
  * 1. `detections/catalog.yaml#id_ranges` no tiene rangos solapados ni invertidos.
  * 2. `modules/detection/src/rule-sources.generated.ts` está al día con el catálogo.
- * 3. Ningún ID de regla QAPAQ (≥ 100000) se define en dos archivos de reglas distintos.
+ * 3. Ningún ID de regla B89 (≥ 100000) se define en dos archivos de reglas distintos.
  *
  * El punto 3 tuvo una deuda conocida: el monitor de plataforma reutilizaba el rango 1018xx de las
  * detecciones de red (42 IDs). Se corrigió el 2026-11-25 renumerando el monitor a 102100-102179;
@@ -20,17 +20,12 @@ import { COLLIDING_RULE_IDS, RULE_SOURCE_RANGES } from '../../modules/detection/
 
 const ROOT = resolve(import.meta.dirname, '../..');
 
-/** Colisiones heredadas. Una colisiÃ³n nueva se corrige en el archivo dueÃ±o. */
-const KNOWN_COLLISIONS: Readonly<Record<string, readonly number[]>> = Object.freeze({
-  'infra/wazuh/finance/rules/qapaq_finance_rules.xml|wazuh/provider-ingestion/rules/qapaq_bitdefender_rules.xml':
-    [101400, 101401, 101402, 101403, 101404, 101410, 101411],
-  'infra/wazuh/priority/rules/qapaq_priority_rules.xml|wazuh/aws-events/rules/qapaq_aws_rules.xml':
-    [
-      101600, 101601, 101602, 101603, 101605, 101606, 101607, 101608, 101609, 101610, 101611,
-      101612, 101613, 101615, 101620, 101621, 101622, 101623, 101624, 101625, 101640, 101641,
-      101642, 101643, 101644, 101645, 101646,
-    ],
-});
+/**
+ * Colisiones aceptadas: ninguna. Hasta 2026-11-25 `wazuh/platform-monitoring` usaba 42 IDs del
+ * rango `network` (101800–101875); se renumeró a 102100–102179 (catalog.yaml#id_ranges).
+ * Una colisión nueva se corrige renumerando en el dueño, no añadiéndola aquí.
+ */
+const KNOWN_COLLISIONS: Readonly<Record<string, readonly number[]>> = Object.freeze({});
 
 function ruleFiles(): readonly string[] {
   return execFileSync('git', ['ls-files', '*.xml'], { cwd: ROOT, encoding: 'utf8' })
@@ -39,7 +34,7 @@ function ruleFiles(): readonly string[] {
     .filter(Boolean);
 }
 
-/** IDs QAPAQ definidos por archivo; ignora comentarios y `overwrite="yes"` (redefinición deliberada). */
+/** IDs B89 definidos por archivo; ignora comentarios y `overwrite="yes"` (redefinición deliberada). */
 function definedIds(file: string): readonly number[] {
   const text = readFileSync(resolve(ROOT, file), 'utf8').replace(/<!--[\s\S]*?-->/gu, '');
   const ids: number[] = [];
@@ -88,7 +83,7 @@ describe('T5 · rangos e IDs de regla', () => {
     }
   });
 
-  it('ningún ID QAPAQ se define en dos archivos de reglas (salvo la deuda conocida, exacta)', () => {
+  it('ningún ID B89 se define en dos archivos de reglas (salvo la deuda conocida, exacta)', () => {
     const owners = new Map<number, Set<string>>();
     for (const file of ruleFiles()) {
       for (const id of definedIds(file)) {
@@ -106,7 +101,7 @@ describe('T5 · rangos e IDs de regla', () => {
     for (const ids of Object.values(collisions)) ids.sort((left, right) => left - right);
     expect(
       collisions,
-      'IDs de regla QAPAQ repetidos entre archivos. Una colisión nueva debe resolverse renumerando; ' +
+      'IDs de regla B89 repetidos entre archivos. Una colisión nueva debe resolverse renumerando; ' +
         'si se corrigió la deuda conocida, retírela de KNOWN_COLLISIONS.',
     ).toEqual(KNOWN_COLLISIONS);
   });

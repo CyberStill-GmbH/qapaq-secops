@@ -13,16 +13,13 @@ import { buildSocTools } from '../src/assistant/soc-tools.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../..');
 
-describe('configuración de Qapaqzito', () => {
+describe('configuración de Bunny', () => {
   it('está apagado por defecto', () => {
     expect(loadAssistantConfig({})).toEqual({ enabled: false });
   });
 
   it('en Bedrock antepone el prefijo anthropic. al modelo y exige región', () => {
-    const config = loadAssistantConfig({
-      QAPAQ_QAPAQZITO_ENABLED: 'true',
-      AWS_REGION: 'us-east-1',
-    });
+    const config = loadAssistantConfig({ B89_BUNNY_ENABLED: 'true', AWS_REGION: 'us-east-1' });
     expect(config).toMatchObject({
       enabled: true,
       provider: 'bedrock',
@@ -30,43 +27,38 @@ describe('configuración de Qapaqzito', () => {
       effort: 'medium',
       redactPii: true,
     });
-    expect(() => loadAssistantConfig({ QAPAQ_QAPAQZITO_ENABLED: 'true' })).toThrow(
-      AssistantConfigError,
-    );
+    expect(() => loadAssistantConfig({ B89_BUNNY_ENABLED: 'true' })).toThrow(AssistantConfigError);
   });
 
   it('el proveedor anthropic exige clave y respeta el modelo y el esfuerzo', () => {
     expect(() =>
-      loadAssistantConfig({
-        QAPAQ_QAPAQZITO_ENABLED: 'true',
-        QAPAQ_QAPAQZITO_PROVIDER: 'anthropic',
-      }),
+      loadAssistantConfig({ B89_BUNNY_ENABLED: 'true', B89_BUNNY_PROVIDER: 'anthropic' }),
     ).toThrow(AssistantConfigError);
     expect(
       loadAssistantConfig({
-        QAPAQ_QAPAQZITO_ENABLED: 'true',
-        QAPAQ_QAPAQZITO_PROVIDER: 'anthropic',
-        QAPAQ_QAPAQZITO_API_KEY: 'k',
-        QAPAQ_QAPAQZITO_MODEL: 'claude-sonnet-5-5',
-        QAPAQ_QAPAQZITO_EFFORT: 'low',
-        QAPAQ_QAPAQZITO_REDACT_PII: 'false',
+        B89_BUNNY_ENABLED: 'true',
+        B89_BUNNY_PROVIDER: 'anthropic',
+        B89_BUNNY_API_KEY: 'k',
+        B89_BUNNY_MODEL: 'claude-sonnet-5-5',
+        B89_BUNNY_EFFORT: 'low',
+        B89_BUNNY_REDACT_PII: 'false',
       }),
     ).toMatchObject({ model: 'claude-sonnet-5-5', effort: 'low', redactPii: false });
   });
 
   it('rechaza valores inválidos', () => {
     for (const env of [
-      { QAPAQ_QAPAQZITO_ENABLED: 'si' },
-      { QAPAQ_QAPAQZITO_ENABLED: 'true', AWS_REGION: 'x', QAPAQ_QAPAQZITO_EFFORT: 'enorme' },
-      { QAPAQ_QAPAQZITO_ENABLED: 'true', AWS_REGION: 'x', QAPAQ_QAPAQZITO_MODEL: 'a b' },
-      { QAPAQ_QAPAQZITO_ENABLED: 'true', AWS_REGION: 'x', QAPAQ_QAPAQZITO_RATE_LIMIT: '0' },
+      { B89_BUNNY_ENABLED: 'si' },
+      { B89_BUNNY_ENABLED: 'true', AWS_REGION: 'x', B89_BUNNY_EFFORT: 'enorme' },
+      { B89_BUNNY_ENABLED: 'true', AWS_REGION: 'x', B89_BUNNY_MODEL: 'a b' },
+      { B89_BUNNY_ENABLED: 'true', AWS_REGION: 'x', B89_BUNNY_RATE_LIMIT: '0' },
     ]) {
       expect(() => loadAssistantConfig(env)).toThrow(AssistantConfigError);
     }
   });
 });
 
-describe('cancelación del SSE de Qapaqzito', () => {
+describe('cancelación del SSE de Bunny', () => {
   it('aborta y libera el pump ante cierre abrupto, pero preserva el cierre completado', () => {
     const listeners = new Set<() => void>();
     const raw = {
@@ -94,7 +86,7 @@ describe('cancelación del SSE de Qapaqzito', () => {
 });
 
 describe('adaptador de Claude', () => {
-  const config = loadAssistantConfig({ QAPAQ_QAPAQZITO_ENABLED: 'true', AWS_REGION: 'us-east-1' });
+  const config = loadAssistantConfig({ B89_BUNNY_ENABLED: 'true', AWS_REGION: 'us-east-1' });
   if (!config.enabled) throw new Error('config');
 
   it('traduce la petición al formato de la API y la respuesta al dominio', async () => {
@@ -160,9 +152,9 @@ describe('adaptador de Claude', () => {
     'pasa la señal de cancelación al SDK de %s',
     async (provider) => {
       const providerConfig = loadAssistantConfig({
-        QAPAQ_QAPAQZITO_ENABLED: 'true',
+        B89_BUNNY_ENABLED: 'true',
         ...(provider === 'anthropic'
-          ? { QAPAQ_QAPAQZITO_PROVIDER: 'anthropic', QAPAQ_QAPAQZITO_API_KEY: 'test-key' }
+          ? { B89_BUNNY_PROVIDER: 'anthropic', B89_BUNNY_API_KEY: 'test-key' }
           : { AWS_REGION: 'us-east-1' }),
       });
       if (!providerConfig.enabled) throw new Error('config');
@@ -275,7 +267,7 @@ describe('adaptador de Claude', () => {
 });
 
 describe('herramientas del SOC', () => {
-  const analyst = { roles: ['qapaq.soc.analyst'], capabilities: ['alerts.read', 'incidents.read'] };
+  const analyst = { roles: ['b89.soc.analyst'], capabilities: ['alerts.read', 'incidents.read'] };
 
   it('solo ofrece las herramientas que el rol puede usar, en orden estable', () => {
     const build = () =>
@@ -355,13 +347,9 @@ describe('herramientas del SOC', () => {
         status: 200,
         body: {
           items: [
-            alert(
-              'a-3',
-              'QAPAQ Cloudflare: oleada distribuida contra pagos',
-              '2026-11-05T14:12:00Z',
-            ),
-            alert('a-2', 'QAPAQ Snyk: vulnerabilidad crítica', '2026-11-04T10:00:00Z'),
-            alert('a-1', 'QAPAQ Cloudflare: auditoría', '2026-10-01T10:00:00Z', '10.0.0.7'),
+            alert('a-3', 'B89 Cloudflare: oleada distribuida contra pagos', '2026-11-05T14:12:00Z'),
+            alert('a-2', 'B89 Snyk: vulnerabilidad crítica', '2026-11-04T10:00:00Z'),
+            alert('a-1', 'B89 Cloudflare: auditoría', '2026-10-01T10:00:00Z', '10.0.0.7'),
           ],
           nextCursor: null,
         },
@@ -398,7 +386,7 @@ describe('herramientas del SOC', () => {
 
   it('entity_activity agrega en el Indexer los eventos de una IP y no pagina filas crudas', async () => {
     const urls: string[] = [];
-    const actor = { roles: ['qapaq.soc.analyst'], capabilities: ['alerts.read', 'events.read'] };
+    const actor = { roles: ['b89.soc.analyst'], capabilities: ['alerts.read', 'events.read'] };
     const tools = buildSocTools(async (url) => {
       urls.push(url);
       if (url.startsWith('/api/alerts?'))
@@ -413,8 +401,8 @@ describe('herramientas del SOC', () => {
             firstSeenAt: '2026-11-01T00:00:00.000Z',
             lastSeenAt: '2026-11-02T00:00:00.000Z',
             byRule: { buckets: [{ key: '101510', count: 250_000 }], omittedCount: 0 },
-            byCategory: { buckets: [{ key: 'qapaq_waf', count: 250_000 }], omittedCount: 0 },
-            byHost: { buckets: [{ key: 'api.qapaq.io', count: 250_000 }], omittedCount: 0 },
+            byCategory: { buckets: [{ key: 'b89_waf', count: 250_000 }], omittedCount: 0 },
+            byHost: { buckets: [{ key: 'api.b89.io', count: 250_000 }], omittedCount: 0 },
             byAction: { buckets: [{ key: 'block', count: 250_000 }], omittedCount: 0 },
             byCountry: { buckets: [{ key: 'PE', count: 250_000 }], omittedCount: 0 },
             byPath: { buckets: [{ key: '/login', count: 250_000 }], omittedCount: 0 },
@@ -444,7 +432,7 @@ describe('herramientas del SOC', () => {
 
   it('get_alert_context une la alerta, su regla con MITRE y runbook, y el evento de origen', async () => {
     const lead = {
-      roles: ['qapaq.soc.lead'],
+      roles: ['b89.soc.lead'],
       capabilities: ['alerts.read', 'events.read', 'events.read_raw'],
     };
     const tools = buildSocTools(async (url) => {
@@ -454,7 +442,7 @@ describe('herramientas del SOC', () => {
           body: {
             alert: {
               id: 'a-3',
-              title: 'QAPAQ Cloudflare: oleada distribuida contra pagos.qapaq.pe: 50+ bloqueos',
+              title: 'B89 Cloudflare: oleada distribuida contra pagos.b89.pe: 50+ bloqueos',
               priority: 'P1',
               occurredAt: '2026-11-05T14:12:00Z',
               rawRef: 'raw:rec-1',
@@ -493,7 +481,7 @@ describe('herramientas del SOC', () => {
     }, analyst);
     const result = await tools
       .find((t) => t.name === 'get_entity_risk')
-      ?.run({ type: 'user', value: 'ana@qapaq.pe' });
+      ?.run({ type: 'user', value: 'ana@b89.io' });
     expect(urls[0]).toBe('/api/risk/entities?top=100&type=user');
     expect(result).toMatchObject({ ok: true, data: { available: false } });
   });
@@ -519,7 +507,7 @@ describe('herramientas del SOC', () => {
             score: 71,
             lastSeen: '2026-11-05T14:12:00Z',
           },
-          candidates: [{ id: 'c1', qapaqAlertIds: ['a-3'] }],
+          candidates: [{ id: 'c1', b89AlertIds: ['a-3'] }],
         },
       };
     }, analyst);
@@ -560,7 +548,7 @@ describe('herramientas del SOC', () => {
     });
     expect(await runbook?.run({ ruleId: '101740', includePlaybooks: true })).toMatchObject({
       ok: true,
-      data: { runbook: { id: 'oleada-waf' }, playbooks: expect.stringContaining('Ankay') },
+      data: { runbook: { id: 'oleada-waf' }, playbooks: expect.stringContaining('B89 Respond') },
     });
   });
 
@@ -571,7 +559,7 @@ describe('herramientas del SOC', () => {
       files.sort(),
     );
     for (const runbook of SOC_KNOWLEDGE.runbooks) {
-      expect(runbook.markdown, `regenera con generate-qapaqzito-knowledge.py (${runbook.id})`).toBe(
+      expect(runbook.markdown, `regenera con generate-bunny-knowledge.py (${runbook.id})`).toBe(
         readFileSync(join(dir, `${runbook.id}.md`), 'utf8')
           .replace(/\r\n/gu, '\n')
           .trim(),
@@ -590,14 +578,14 @@ describe('cliente interno', () => {
       },
     };
     const get = createInternalGet(server as never, {
-      headers: { cookie: 'qapaq_session=abc', 'x-forwarded-for': '10.0.0.1' },
+      headers: { cookie: 'b89_session=abc', 'x-forwarded-for': '10.0.0.1' },
       ip: '10.0.0.2',
     });
     expect((await get('/otra/ruta')).status).toBe(400);
     expect((await get('/api/../admin')).status).toBe(400);
     expect(await get('/api/alerts')).toEqual({ status: 200, body: { ok: true } });
     expect(calls).toHaveLength(1);
-    expect(calls[0]?.headers['cookie']).toBe('qapaq_session=abc');
+    expect(calls[0]?.headers['cookie']).toBe('b89_session=abc');
   });
 
   it('no inicia otra lectura interna cuando se cancela el turno', async () => {

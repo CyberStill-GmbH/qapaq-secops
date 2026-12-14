@@ -1,7 +1,7 @@
 /**
  * Aprendizaje SOC · prueba de carga: ¿el motor degrada la ingesta?
  *
- *   DATABASE_URL=postgresql://…/postgres pnpm --filter @qapaq/soc exec tsx --conditions=development \
+ *   DATABASE_URL=postgresql://…/postgres pnpm --filter @b89/soc exec tsx --conditions=development \
  *     scripts/learning-load-test.ts --expected-per-day 2000 --factor 10 --minutes 5
  *
  * Crea una base desechable, migra y corre dos tramos con el MISMO tráfico (alertas sintéticas P4 de
@@ -26,7 +26,7 @@ import {
   FINGERPRINT_COMPONENTS,
   promotionKey,
   type FingerprintComponents,
-} from '@qapaq/detection';
+} from '@b89/detection';
 import { PostgresSocPersistence } from '../src/infrastructure/postgres-soc.js';
 import { DEFAULT_ENGINE_SETTINGS } from '../src/learning-engine.js';
 import { drainLearningQueue } from '../src/learning-worker.js';
@@ -67,7 +67,7 @@ async function main(): Promise<void> {
   const total = Math.max(200, Math.round(perSecond * minutes * 60));
 
   const parsed = new URL(admin);
-  const name = `qapaq_load_${process.pid}_${Date.now()}`;
+  const name = `b89_load_${process.pid}_${Date.now()}`;
   parsed.pathname = '/postgres';
   const root = new Client(parsed.toString());
   await root.connect();
@@ -147,7 +147,7 @@ async function main(): Promise<void> {
             priority: 'P4',
             score: 20,
             reasons: [{ code: 'BASE_SEVERITY', delta: 20, detail: 'low' }],
-            rulesetId: 'qapaq.detection.prioritization',
+            rulesetId: 'b89.detection.prioritization',
             rulesetVersion: '1.1.0',
             occurredAt: at,
             createdAt: at,

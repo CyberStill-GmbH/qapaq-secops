@@ -5,7 +5,7 @@
  * por fuente, cinco señales leídas del Indexer con una consulta acotada del lector de solo
  * lectura (`readSourceSignals`):
  *
- * 1. Latido del collector (`qapaq.event_type: source_heartbeat`, reglas 101980/101981): llega por el
+ * 1. Latido del collector (`b89.event_type: source_heartbeat`, reglas 101980/101981): llega por el
  *    mismo camino que los datos, así que prueba collector → manager → indexer aunque no haya
  *    eventos nuevos. Trae resultado de la corrida, autenticación, clase HTTP, ítems, cursor,
  *    atraso del proveedor y código de error saneado.
@@ -14,7 +14,7 @@
  *    semanas anteriores (ventanas sin ningún documento en el índice no cuentan como cero).
  * 4. Retraso de ingesta: hora de indexado del latido contra su `finished_at`. El Indexer no
  *    guarda una hora de ingesta propia: se mide collector → análisis del manager, no más.
- * 5. Canario sintético diario (incluido el del agente Wazuh por journald, `qapaq-canary`).
+ * 5. Canario sintético diario (incluido el del agente Wazuh por journald, `b89-canary`).
  *
  * El veredicto es `healthy | quiet | degraded | failing | unknown` con códigos de motivo. Un
  * `unknown` nunca se presenta como sano y una suposición nunca como medida.
@@ -26,13 +26,13 @@ import type {
   SourceSignalReading,
   SourceSignalsQuery,
   SourceSignalsReport,
-} from '@qapaq/connectors';
-import type { SourceHealthEvaluation } from '@qapaq/soc';
+} from '@b89/connectors';
+import type { SourceHealthEvaluation } from '@b89/soc';
 
 export const SOURCE_VERDICTS = ['healthy', 'quiet', 'degraded', 'failing', 'unknown'] as const;
 export type SourceVerdict = (typeof SOURCE_VERDICTS)[number];
 
-/** Motivos de un veredicto (rótulos en español en `qapaq_ops/common/source_health.ts`). */
+/** Motivos de un veredicto (rótulos en español en `b89_ops/common/source_health.ts`). */
 export const SOURCE_REASONS = [
   // failing
   'HEARTBEAT_MISSING',
@@ -102,7 +102,7 @@ const DAY = 24 * HOUR;
  * subir `version` (queda en cada respuesta y en docs/20).
  */
 export const SOURCE_HEALTH_MODEL = Object.freeze({
-  version: 'qapaq-source-health-2026-11-18.1',
+  version: 'b89-source-health-2026-11-18.1',
   /** Latido ausente más allá de `missedSchedules × cadencia + graceMs` ⇒ `failing`. */
   missedSchedules: 2,
   graceMs: 5 * MIN,
@@ -154,11 +154,7 @@ export const SOURCE_HEALTH_MODEL = Object.freeze({
       provider: 'm365',
       heartbeatIds: ['m365'],
       scheduleMs: 5 * MIN,
-      data: {
-        kind: 'field',
-        field: 'office365.subscription',
-        values: ['Audit.AzureActiveDirectory'],
-      },
+      data: { kind: 'field', field: 'office365.subscription', values: ['Audit.AzureActiveDirectory'] },
       canaryRuleIds: [],
       quietAfterMs: DAY,
       contentKeys: ['aad'],
@@ -170,7 +166,7 @@ export const SOURCE_HEALTH_MODEL = Object.freeze({
       provider: 'sharepoint',
       heartbeatIds: ['sharepoint-posture'],
       scheduleMs: 60 * MIN,
-      data: { kind: 'field', field: 'qapaq.source', values: ['sharepoint_posture'] },
+      data: { kind: 'field', field: 'b89.source', values: ['sharepoint_posture'] },
       canaryRuleIds: [],
       quietAfterMs: 26 * HOUR,
     },
@@ -180,7 +176,7 @@ export const SOURCE_HEALTH_MODEL = Object.freeze({
       provider: 'sharepoint',
       heartbeatIds: ['sharepoint-audit'],
       scheduleMs: 5 * MIN,
-      data: { kind: 'field', field: 'qapaq.source', values: ['sharepoint_audit'] },
+      data: { kind: 'field', field: 'b89.source', values: ['sharepoint_audit'] },
       canaryRuleIds: [],
       quietAfterMs: DAY,
     },
@@ -442,9 +438,7 @@ export function evaluateSourceVerdict(
     }
   } else if (!latest) {
     verdict = 'unknown';
-    reasons = reading.lastEventAt
-      ? ['HEARTBEAT_NEVER_SEEN', 'EVENTS_WITHOUT_HEARTBEAT']
-      : ['HEARTBEAT_NEVER_SEEN'];
+    reasons = reading.lastEventAt ? ['HEARTBEAT_NEVER_SEEN', 'EVENTS_WITHOUT_HEARTBEAT'] : ['HEARTBEAT_NEVER_SEEN'];
   } else {
     const missAfter = model.missedSchedules * definition.scheduleMs + model.graceMs;
     if (ageMs(latest.indexedAt, now) > missAfter) failing.push('HEARTBEAT_MISSING');
@@ -452,12 +446,7 @@ export function evaluateSourceVerdict(
     else if (latest.auth === 'denied') failing.push('AUTH_DENIED');
     if (failures >= model.failAfterConsecutive) failing.push('CONSECUTIVE_FAILURES');
     if (content?.disabled) failing.push('CONTENT_DISABLED');
-    if (
-      failures > 0 &&
-      failures < model.failAfterConsecutive &&
-      latest.auth !== 'denied' &&
-      latest.auth !== 'expired'
-    )
+    if (failures > 0 && failures < model.failAfterConsecutive && latest.auth !== 'denied' && latest.auth !== 'expired')
       degraded.push('RUN_FAILED');
     if (latest.outcome === 'partial') degraded.push('RUN_PARTIAL');
     if (
@@ -465,8 +454,7 @@ export function evaluateSourceVerdict(
       providerLag > (definition.providerLagDegradedSeconds ?? model.providerLagDegradedSeconds)
     )
       degraded.push('PROVIDER_LAG');
-    if (lag?.maxSeconds != null && lag.maxSeconds > model.ingestLagDegradedSeconds)
-      degraded.push('INGEST_LAG');
+    if (lag?.maxSeconds != null && lag.maxSeconds > model.ingestLagDegradedSeconds) degraded.push('INGEST_LAG');
     if (volume.drop) degraded.push('VOLUME_DROP');
     if (failing.length > 0) {
       verdict = 'failing';
@@ -537,7 +525,7 @@ export function unmeasuredVerdict(
   };
 }
 
-/** La ingesta Wazuh → QAPAQ (evaluación por sondeos existente) en el mismo vocabulario. */
+/** La ingesta Wazuh → B89 (evaluación por sondeos existente) en el mismo vocabulario. */
 export function ingestionVerdict(
   evaluation: SourceHealthEvaluation,
   label: string,
@@ -578,17 +566,13 @@ export function sourceIssues(verdicts: readonly SourceVerdictView[]): {
   const items: { code: string; sourceId: string }[] = [];
   for (const item of verdicts) {
     const has = (reason: SourceReason) => item.reasons.includes(reason);
-    if (has('AUTH_DENIED') || has('AUTH_EXPIRED'))
-      items.push({ code: 'SOURCE_AUTH_FAILED', sourceId: item.id });
-    if (has('HEARTBEAT_MISSING'))
-      items.push({ code: 'SOURCE_COLLECTOR_SILENT', sourceId: item.id });
+    if (has('AUTH_DENIED') || has('AUTH_EXPIRED')) items.push({ code: 'SOURCE_AUTH_FAILED', sourceId: item.id });
+    if (has('HEARTBEAT_MISSING')) items.push({ code: 'SOURCE_COLLECTOR_SILENT', sourceId: item.id });
     if (has('CONSECUTIVE_FAILURES') || has('INGESTION_FAILED'))
       items.push({ code: 'SOURCE_RUNS_FAILING', sourceId: item.id });
-    if (has('CONTENT_DISABLED'))
-      items.push({ code: 'SOURCE_SUBSCRIPTION_DISABLED', sourceId: item.id });
+    if (has('CONTENT_DISABLED')) items.push({ code: 'SOURCE_SUBSCRIPTION_DISABLED', sourceId: item.id });
     if (has('VOLUME_DROP')) items.push({ code: 'SOURCE_VOLUME_DROP', sourceId: item.id });
-    if (has('INGEST_LAG') || has('PROVIDER_LAG'))
-      items.push({ code: 'SOURCE_LAGGING', sourceId: item.id });
+    if (has('INGEST_LAG') || has('PROVIDER_LAG')) items.push({ code: 'SOURCE_LAGGING', sourceId: item.id });
     if (has('CANARY_STALE')) items.push({ code: 'SOURCE_CANARY_STALE', sourceId: item.id });
   }
   return { codes: [...new Set(items.map((item) => item.code))], items };
@@ -636,9 +620,7 @@ export class SourceSignalsService {
         measuredAt: null,
         stale: false,
         status: 'not_configured',
-        verdicts: model.sources.map((source) =>
-          unmeasuredVerdict(source, 'SIGNALS_NOT_CONFIGURED'),
-        ),
+        verdicts: model.sources.map((source) => unmeasuredVerdict(source, 'SIGNALS_NOT_CONFIGURED')),
       };
     }
     let report: SourceSignalsReport | null = null;

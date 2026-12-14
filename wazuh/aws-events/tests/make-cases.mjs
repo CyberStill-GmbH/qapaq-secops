@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { normalize } from '../receiver/aws-events-core.mjs';
+import { normalize } from '../receiver/sns-receiver.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const ACCOUNT = '061098277310';
@@ -79,9 +79,7 @@ const sh = (label) => ({
   region: 'us-east-1',
   detail: { findings: [{ Id: `sh-${label}`, Title: `Control ${label}`, Severity: { Label: label }, ProductName: 'Security Hub', Resources: [{ Type: 'AwsS3Bucket', Id: 'arn:aws:s3:::x' }] }] },
 });
-const QUEUE = 'qapaq-soc-dev-aws-events';
-const QUEUE_URL = `https://sqs.us-east-2.amazonaws.com/${ACCOUNT}/${QUEUE}`;
-const RULE_ARN = `arn:aws:events:us-east-2:${ACCOUNT}:rule/qapaq-soc-dev-aws-identity`;
+const TOPIC = `arn:aws:sns:us-east-1:${ACCOUNT}:b89-soc-dev-aws-events`;
 const fail = signin({ type: 'IAMUser', userName: 'victima', accountId: ACCOUNT }, 'Failure', 'No', '192.0.2.66');
 
 export const CASES = [
@@ -97,8 +95,8 @@ export const CASES = [
   [api('ec2.amazonaws.com', 'RunInstances', { region: 'eu-west-1' }), '101612'],
   [api('cloudformation.amazonaws.com', 'CreateStack', { region: 'ap-south-1', ui: SERVICE }), '101613'],
   [api('ec2.amazonaws.com', 'CreateSecurityGroup', { region: 'sa-east-1' }), '101611'],
-  [api('cloudtrail.amazonaws.com', 'StopLogging', { rp: { name: 'qapaq-trail' } }), '101620'],
-  [api('cloudtrail.amazonaws.com', 'UpdateTrail', { rp: { name: 'qapaq-trail' } }), '101621'],
+  [api('cloudtrail.amazonaws.com', 'StopLogging', { rp: { name: 'b89-trail' } }), '101620'],
+  [api('cloudtrail.amazonaws.com', 'UpdateTrail', { rp: { name: 'b89-trail' } }), '101621'],
   [api('guardduty.amazonaws.com', 'DeleteDetector'), '101622'],
   [api('securityhub.amazonaws.com', 'DisableSecurityHub'), '101623'],
   [api('config.amazonaws.com', 'StopConfigurationRecorder'), '101624'],
@@ -110,7 +108,7 @@ export const CASES = [
   [api('sso.amazonaws.com', 'TagResource'), '101633'],
   [api('organizations.amazonaws.com', 'InviteAccountToOrganization'), '101635'],
   [api('organizations.amazonaws.com', 'LeaveOrganization'), '101636'],
-  [api('ec2.amazonaws.com', 'CreateSecurityGroup', { rp: { groupName: 'qapaq-e2e' } }), '101640'],
+  [api('ec2.amazonaws.com', 'CreateSecurityGroup', { rp: { groupName: 'b89-e2e' } }), '101640'],
   [api('ec2.amazonaws.com', 'AuthorizeSecurityGroupIngress', { rp: { groupId: 'sg-1', ipPermissions: { items: [{ fromPort: 22, ipRanges: { items: [{ cidrIp: '0.0.0.0/0' }] } }] } } }), '101641'],
   [api('ec2.amazonaws.com', 'CreateNetworkAclEntry'), '101642'],
   [api('ec2.amazonaws.com', 'CreateRoute'), '101643'],
@@ -123,11 +121,8 @@ export const CASES = [
   [api('kms.amazonaws.com', 'PutKeyPolicy'), '101655'],
   [api('kms.amazonaws.com', 'DisableKey'), '101656'],
   [api('kms.amazonaws.com', 'ScheduleKeyDeletion'), '101657'],
-  [api('sqs.amazonaws.com', 'DeleteQueue', { region: 'us-east-2', rp: { queueUrl: QUEUE_URL } }), '101615'],
-  [api('sqs.amazonaws.com', 'PurgeQueue', { region: 'us-east-2', rp: { queueUrl: QUEUE_URL } }), '101615'],
-  [api('sqs.amazonaws.com', 'SetQueueAttributes', { region: 'us-east-2', rp: { queueUrl: QUEUE_URL, attributes: { Policy: '{}' } } }), '101616'],
-  [api('events.amazonaws.com', 'RemoveTargets', { region: 'us-east-2', rp: { rule: RULE_ARN, ids: ['sqs'] } }), '101615'],
-  [api('ec2.amazonaws.com', 'CreateRoute', { region: 'us-east-2' }), '101643'],
+  [api('sns.amazonaws.com', 'DeleteTopic', { rp: { topicArn: TOPIC } }), '101615'],
+  [api('sns.amazonaws.com', 'TagResource', { rp: { resourceArn: TOPIC, tags: [{ key: 'b89-e2e', value: '1' }] } }), '101616'],
   [api('dynamodb.amazonaws.com', 'CreateTable'), '101602'],
   [gd(2), '101661'],
   [gd(5.5), '101662'],
@@ -144,7 +139,7 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
   const lines = [];
   const expected = [];
   CASES.forEach(([event, rule], i) => {
-    const [rec] = normalize(event, { messageId: `case-${i + 1}`, queue: QUEUE, receivedAt: '2026-11-04T10:00:00.000Z' });
+    const [rec] = normalize(event, { messageId: `case-${i + 1}`, topicArn: TOPIC, receivedAt: '2026-11-04T10:00:00.000Z' });
     lines.push(JSON.stringify(rec));
     expected.push(rule);
   });

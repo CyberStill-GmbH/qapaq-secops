@@ -4,9 +4,9 @@ import type {
   ProviderRecord,
   WazuhAlertHintLookupProvider,
   WazuhAlertHintLookup,
-} from '@qapaq/connectors';
-import type { ClaimedWazuhPushHint, WazuhPushHint, WazuhPushInboxStore } from '@qapaq/soc';
-import type { SecurityEvent } from '@qapaq/contracts';
+} from '@b89/connectors';
+import type { ClaimedWazuhPushHint, WazuhPushHint, WazuhPushInboxStore } from '@b89/soc';
+import type { SecurityEvent } from '@b89/contracts';
 
 import {
   createWazuhPushInboxPass,

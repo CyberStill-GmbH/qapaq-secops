@@ -1,6 +1,6 @@
-# QAPAQ SecOps · metadatos de detección (estándar: docs/detection-engineering/01-ciclo-de-vida.md#metadatos)
+# B89 SOC · metadatos de detección (estándar: docs/detection-engineering/01-ciclo-de-vida.md#metadatos)
 # Visibilidad de red: docs/18. Pruebas: infra/wazuh/network/tests/run-network-tests.sh (decoders propios).
-id: QAPAQ-DET-NET-005
+id: B89-DET-NET-005
 title: Ataques web contra la consola del SOC (edge nginx)
 source: edge
 use_case: http-attacks
@@ -8,13 +8,13 @@ status: testing
 version: 1.0.0
 owner: network-visibility
 reviewers:
-- qapaq.soc.lead
+- b89.soc.lead
 created: '2026-11-09'
 updated: '2026-11-09'
 hypothesis: 'La consola del SOC está en Internet detrás del ALB: escáneres, inyecciones y sondeos contra ella son
   reconocimiento dirigido al SOC.'
 data_sources:
-- bitácora JSON del edge nginx (qapaq-collectors/edge/access.json), IP real vía X-Forwarded-For del ALB
+- bitácora JSON del edge nginx (b89-collectors/edge/access.json), IP real vía X-Forwarded-For del ALB
 rules:
   file: detections/edge/http-attacks/rule.xml
   ids:
@@ -30,7 +30,7 @@ rules:
   - 101839
   - 101840
   - 101841
-  installed_as: etc/rules/qapaq_soc_edge_http_attacks.xml
+  installed_as: etc/rules/b89_soc_edge_http_attacks.xml
 mitre:
 - technique: T1190
   tactic: initial-access

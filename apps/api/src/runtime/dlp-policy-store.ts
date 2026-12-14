@@ -259,10 +259,5 @@ export interface DlpPolicyStore {
     bypass: Omit<DlpBypassRecord, 'endedAt' | 'acknowledgedAt'>;
   }): Promise<boolean>;
   /** Termina antes de tiempo el permiso `bypassId` si sigue vigente en `at`. */
-  endBypass(input: {
-    tenantId: string;
-    endpointId: string;
-    bypassId: string;
-    at: Date;
-  }): Promise<boolean>;
+  endBypass(input: { tenantId: string; endpointId: string; bypassId: string; at: Date }): Promise<boolean>;
 }

@@ -4,15 +4,15 @@ param()
 $ErrorActionPreference = 'Stop'
 
 # Retira RabbitDLP instalado con el asistente EXE (lo ejecuta su desinstalador) o con el ZIP
-# (copia local en %ProgramData%\QAPAQ\RabbitDLP\remove-windows-endpoint.ps1). Quita la tarea y la
+# (copia local en %ProgramData%\B89\RabbitDLP\remove-windows-endpoint.ps1). Quita la tarea y la
 # entrada localfile de Wazuh, conserva el agente Wazuh conectado y preserva la cuarentena.
 $principal = [Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())
 if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
   throw 'Ejecuta la retirada de RabbitDLP desde PowerShell como administrador; no se modificó el equipo.'
 }
 
-$dataRoot = Join-Path $env:ProgramData 'QAPAQ\Ferrispector'
-$restoreToolsRoot = Join-Path $env:ProgramData 'QAPAQ\RabbitDLP'
+$dataRoot = Join-Path $env:ProgramData 'B89\Ferrispector'
+$restoreToolsRoot = Join-Path $env:ProgramData 'B89\RabbitDLP'
 $usbStatePath = Join-Path $dataRoot 'usb-device-control-state.json'
 $preserveUsbState = $false
 $hasQuarantine = $false
@@ -22,8 +22,8 @@ function Remove-WazuhRabbitDlpLocalfile {
   if (-not (Test-Path -LiteralPath $agentConfig -PathType Leaf)) { return $false }
 
   $current = Get-Content -LiteralPath $agentConfig -Raw
-  $begin = '<!-- QAPAQ:FERRISPECTOR:BEGIN -->'
-  $end = '<!-- QAPAQ:FERRISPECTOR:END -->'
+  $begin = '<!-- B89:FERRISPECTOR:BEGIN -->'
+  $end = '<!-- B89:FERRISPECTOR:END -->'
   $pattern = '(?s)\s*' + [regex]::Escape($begin) + '.*?' + [regex]::Escape($end)
   $updated = [regex]::Replace($current, $pattern, '', 1)
   if ($updated -ceq $current) { return $false }
@@ -34,7 +34,7 @@ function Remove-WazuhRabbitDlpLocalfile {
   return $true
 }
 
-foreach ($taskName in @('RabbitDLP', 'QAPAQ Ferrispector')) {
+foreach ($taskName in @('RabbitDLP', 'B89 Ferrispector')) {
   $task = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
   if (-not $task) { continue }
   Stop-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
@@ -68,12 +68,12 @@ if ($wazuhChanged) {
 # Program Files folder.
 $nativeProgramFiles = if ($env:ProgramW6432) { $env:ProgramW6432 } else { $env:ProgramFiles }
 $programRoots = @(
-  (Join-Path $nativeProgramFiles 'QAPAQ\Ferrispector'),
-  (Join-Path $nativeProgramFiles 'QAPAQ\RabbitDLP\releases')
+  (Join-Path $nativeProgramFiles 'B89\Ferrispector'),
+  (Join-Path $nativeProgramFiles 'B89\RabbitDLP\releases')
 )
 if (${env:ProgramFiles(x86)}) {
-  $programRoots += Join-Path ${env:ProgramFiles(x86)} 'QAPAQ\Ferrispector'
-  $programRoots += Join-Path ${env:ProgramFiles(x86)} 'QAPAQ\RabbitDLP'
+  $programRoots += Join-Path ${env:ProgramFiles(x86)} 'B89\Ferrispector'
+  $programRoots += Join-Path ${env:ProgramFiles(x86)} 'B89\RabbitDLP'
 }
 foreach ($path in $programRoots) {
   if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force }
@@ -81,7 +81,7 @@ foreach ($path in $programRoots) {
 
 # ZIP channel: nothing else removes the engine releases created by the install script. The EXE
 # uninstaller deletes its own {app} files afterwards; an empty root is removed here.
-$zipInstallRoot = Join-Path $(if ($env:ProgramW6432) { $env:ProgramW6432 } else { $env:ProgramFiles }) 'QAPAQ\RabbitDLP'
+$zipInstallRoot = Join-Path $(if ($env:ProgramW6432) { $env:ProgramW6432 } else { $env:ProgramFiles }) 'B89\RabbitDLP'
 $zipReleases = Join-Path $zipInstallRoot 'releases'
 if (Test-Path -LiteralPath $zipReleases) { Remove-Item -LiteralPath $zipReleases -Recurse -Force }
 if ((Test-Path -LiteralPath $zipInstallRoot) -and -not (Get-ChildItem -LiteralPath $zipInstallRoot -Force | Select-Object -First 1)) {
@@ -101,9 +101,9 @@ if (Test-Path -LiteralPath $dataRoot) {
   }
 }
 
-$diagnosticRoot = Join-Path $env:ProgramData 'QAPAQ\RabbitDLP\Logs'
+$diagnosticRoot = Join-Path $env:ProgramData 'B89\RabbitDLP\Logs'
 if (Test-Path -LiteralPath $diagnosticRoot) { Remove-Item -LiteralPath $diagnosticRoot -Recurse -Force }
-$rabbitDlpProgramDataRoot = Join-Path $env:ProgramData 'QAPAQ\RabbitDLP'
+$rabbitDlpProgramDataRoot = Join-Path $env:ProgramData 'B89\RabbitDLP'
 if (-not $hasQuarantine -and -not $preserveUsbState -and (Test-Path -LiteralPath $rabbitDlpProgramDataRoot)) {
   Remove-Item -LiteralPath $rabbitDlpProgramDataRoot -Recurse -Force
 }

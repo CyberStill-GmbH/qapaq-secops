@@ -4,7 +4,7 @@
  * La autonomía la conceden los ajustes del administrador, nunca el modelo. `planActions` decide
  * solo con campos estructurados y aplica guardas duras que ningún ajuste puede relajar. El host
  * ejecuta cada acción por el puerto `SocActions`; no existe ninguna acción de contención o
- * respuesta: esas siguen en Ankay con aprobación humana.
+ * respuesta: esas siguen en B89 Respond con aprobación humana.
  */
 
 import { isCorrelatedEvidence, unhealthySources } from './policy.js';
@@ -375,7 +375,7 @@ export interface SocActions {
 }
 
 /**
- * Nota del cierre benigno. Solo texto generado por QAPAQ (nunca del modelo ni de la alerta): la
+ * Nota del cierre benigno. Solo texto generado por B89 (nunca del modelo ni de la alerta): la
  * conclusión por reglas y sus señales, que se arman con conteos y referencias.
  */
 export function closeBenignNote(job: InvestigationJob): string {

@@ -15,8 +15,8 @@
  * títulos de alerta ni texto de error crudo.
  */
 
-import type { WazuhPushInboxMetrics } from '@qapaq/soc';
-import type { ProviderAcceptanceLatency } from '@qapaq/soar';
+import type { WazuhPushInboxMetrics } from '@b89/soc';
+import type { ProviderAcceptanceLatency } from '@b89/soar';
 
 export const HEALTH_STATUSES = ['OK', 'NO_DATA', 'STALE', 'DEGRADED'] as const;
 export type HealthStatus = (typeof HEALTH_STATUSES)[number];
@@ -410,13 +410,7 @@ export function sourcesSection(input: SourcesSectionInput, at: Date) {
     ...(input.stale ? ['SOURCE_SIGNALS_STALE'] : []),
     ...new Set(input.issues.map((issue) => issue.code)),
   ];
-  const counts: Record<string, number> = {
-    healthy: 0,
-    quiet: 0,
-    degraded: 0,
-    failing: 0,
-    unknown: 0,
-  };
+  const counts: Record<string, number> = { healthy: 0, quiet: 0, degraded: 0, failing: 0, unknown: 0 };
   for (const item of input.verdicts) counts[item.verdict] = (counts[item.verdict] ?? 0) + 1;
   const measured = input.verdicts.length - (counts['unknown'] ?? 0);
   return {

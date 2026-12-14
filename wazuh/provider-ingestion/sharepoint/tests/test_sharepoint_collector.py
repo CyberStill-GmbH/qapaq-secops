@@ -1,4 +1,4 @@
-"""Pruebas del collector QAPAQ SharePoint/OneDrive sin red (python -m unittest)."""
+"""Pruebas del collector B89 SharePoint/OneDrive sin red (python -m unittest)."""
 
 from __future__ import annotations
 
@@ -25,9 +25,9 @@ def load(name: str, path: pathlib.Path):
     return module
 
 
-SP = load("qapaq_sharepoint", PKG / "sharepoint.py")
-MG = load("qapaq_m365_graph", PKG / "m365_graph.py")
-COMMON = load("qapaq_collector_sp", PKG.parent / "common" / "qapaq_collector.py")
+SP = load("b89_sharepoint", PKG / "sharepoint.py")
+MG = load("b89_m365_graph", PKG / "m365_graph.py")
+COMMON = load("b89_collector_sp", PKG.parent / "common" / "b89_collector.py")
 NOW = datetime(2026, 11, 9, 15, 0, tzinfo=timezone.utc)
 
 
@@ -45,8 +45,7 @@ class FakeTokens:
 
     def get(self, scope):
         return token(self.map[scope])
-
-
+    
 class FakeGraph(MG.Graph):
     """Rutea por (método, fragmento de URL) y registra las llamadas."""
 
@@ -65,7 +64,7 @@ class FakeGraph(MG.Graph):
         raise AssertionError(f"ruta no esperada {method} {url}")
 
 
-def record(i: int, op="FileDownloaded", user="ana@qapaq-lab.example", ip="198.51.100.20", created="2026-11-09T14:00:00Z"):
+def record(i: int, op="FileDownloaded", user="ana@b89-lab.example", ip="198.51.100.20", created="2026-11-09T14:00:00Z"):
     return {"id": f"rec-{i}", "createdDateTime": created, "auditLogRecordType": "SharePointFileOperation", "operation": op,
             "userPrincipalName": user, "clientIp": ip, "objectId": f"https://x.example/f{i}", "service": "SharePoint",
             "auditData": {"Id": f"rec-{i}", "Operation": op, "UserId": user, "ClientIP": ip, "CreationTime": created[:-1],
@@ -77,7 +76,7 @@ class CapabilityTests(unittest.TestCase):
         graph = FakeGraph(FakeTokens(["User.Read.All"]), {})
         events, state = SP.collect_audit({"credentials_dir": "-"}, {}, graph, NOW)
         self.assertEqual(state["audit_path"], "blocked")
-        kinds = {e["qapaq"]["capability"]["feature"]: e["qapaq"]["capability"] for e in events}
+        kinds = {e["b89"]["capability"]["feature"]: e["b89"]["capability"] for e in events}
         self.assertEqual(kinds["audit_graph_sharepoint"]["status"], "blocked")
         self.assertEqual(kinds["audit_graph_sharepoint"]["missing"], "AuditLogsQuery-SharePoint.Read.All")
         self.assertEqual(kinds["users"]["status"], "enabled")
@@ -89,7 +88,7 @@ class CapabilityTests(unittest.TestCase):
         state = {"capabilities": {"audit_graph_sharepoint": "enabled"}, "capabilities_emitted_at": SP.iso(NOW)}
         graph = FakeGraph(FakeTokens([]), {})
         events, _ = SP.collect_audit({"credentials_dir": "-"}, state, graph, NOW)
-        changed = [e["qapaq"]["capability"] for e in events if e["qapaq"]["capability"]["feature"] == "audit_graph_sharepoint"]
+        changed = [e["b89"]["capability"] for e in events if e["b89"]["capability"]["feature"] == "audit_graph_sharepoint"]
         self.assertEqual(changed[0]["changed"], "true")
         self.assertEqual(changed[0]["previous"], "enabled")
 
@@ -112,36 +111,35 @@ class AuditGraphTests(unittest.TestCase):
 
         pages = {
             "records?$top": (200, {"value": [record(1), record(2)], "@odata.nextLink": "https://graph.microsoft.com/v1.0/next-page"}),
-            "next-page": (200, {"value": [record(2), record(3, user="Ex@QAPAQ-lab.example")]}),
+            "next-page": (200, {"value": [record(2), record(3, user="Ex@B89-lab.example")]}),
         }
         routes = {("POST", "/security/auditLog/queries"): create,
                   ("GET", "/security/auditLog/queries/q1/records"): lambda url, _b: pages["records?$top"],
                   ("GET", "next-page"): pages["next-page"],
-                  ("GET", "/users?"): (200, {"value": [{"userPrincipalName": "ex@qapaq-lab.example"}]})}
+                  ("GET", "/users?"): (200, {"value": [{"userPrincipalName": "ex@b89-lab.example"}]})}
         status = {"value": "running"}
         routes[("GET", "/security/auditLog/queries/q1")] = lambda url, _b: (200, {"status": status["value"]})
         graph = FakeGraph(FakeTokens(self.roles), routes)
-        config = {"credentials_dir": "-", "initial_lookback_hours": 168, "max_lookback_days": 7}
+        config = {"credentials_dir": "-", "initial_lookback_hours": 24}
         events, state = SP.collect_audit(config, {}, graph, NOW)
         self.assertEqual(state["query"]["id"], "q1")
         self.assertEqual(created["recordTypeFilters"], SP.SHAREPOINT_TYPES + SP.ONEDRIVE_TYPES)
-        self.assertEqual(created["filterStartDateTime"], SP.iso(NOW - timedelta(days=7)))
-        self.assertEqual(created["filterEndDateTime"], SP.iso(NOW - timedelta(days=6)))
+        self.assertEqual(created["filterEndDateTime"], SP.iso(NOW - timedelta(minutes=30)))
         # Todavía corriendo: no avanza.
         events, state = SP.collect_audit(config, state, graph, NOW + timedelta(minutes=10))
-        self.assertEqual([e for e in events if e["qapaq"]["event_type"] == "audit"], [])
+        self.assertEqual([e for e in events if e["b89"]["event_type"] == "audit"], [])
         status["value"] = "succeeded"
         events, state = SP.collect_audit(config, state, graph, NOW + timedelta(minutes=20))
-        audits = [e for e in events if e["qapaq"]["event_type"] == "audit"]
+        audits = [e for e in events if e["b89"]["event_type"] == "audit"]
         self.assertEqual([e["office365"]["Id"] for e in audits], ["rec-1", "rec-2", "rec-3"])
         first = audits[0]
         self.assertEqual(first["integration"], "office365")
         self.assertEqual(first["office365"]["RecordType"], 6)
         self.assertEqual(first["office365"]["Subscription"], "Audit.SharePoint")
-        self.assertEqual(first["qapaq"]["after_hours"], "false")  # 09:00 en Lima
-        self.assertEqual(audits[2]["qapaq"]["user_disabled"], "true")
+        self.assertEqual(first["b89"]["after_hours"], "false")  # 09:00 en Lima
+        self.assertEqual(audits[2]["b89"]["user_disabled"], "true")
         self.assertNotIn("query", state)
-        self.assertEqual(state["cursor"], SP.iso(NOW - timedelta(days=6)))
+        self.assertEqual(state["cursor"], SP.iso(NOW - timedelta(minutes=30)))
         # Siguiente ventana con solape: los ids vistos no se repiten.
         self.assertIn("rec-1", state["seen"])
 
@@ -206,10 +204,10 @@ class PostureTests(unittest.TestCase):
                               {"id": "i2", "name": "privado.docx", "webUrl": "https://t.example/x"}]}
         perms = {"value": [{"id": "p1", "roles": ["write"], "link": {"scope": "anonymous", "type": "edit"}},
                            {"id": "p2", "roles": ["read"], "grantedToV2": {"user": {"email": "amigo@gmail.com", "displayName": "A"}}},
-                           {"id": "p3", "roles": ["read"], "grantedToV2": {"user": {"email": "colega@qapaq-lab.example"}}}]}
+                           {"id": "p3", "roles": ["read"], "grantedToV2": {"user": {"email": "colega@b89-lab.example"}}}]}
         return {("GET", "/admin/sharepoint/settings"): (200, settings),
                 ("GET", "/sites/getAllSites"): (200, sites),
-                ("GET", "/organization"): (200, {"value": [{"verifiedDomains": [{"name": "qapaq-lab.example"}]}]}),
+                ("GET", "/organization"): (200, {"value": [{"verifiedDomains": [{"name": "b89-lab.example"}]}]}),
                 ("GET", "/drives?"): (200, {"value": [{"id": "d1", "name": "Documentos"}]}),
                 ("GET", "/root/children"): (200, children),
                 ("GET", "/permissions"): (200, perms)}
@@ -217,24 +215,24 @@ class PostureTests(unittest.TestCase):
     def test_first_run_snapshot_findings_and_recent_site(self):
         graph = FakeGraph(FakeTokens(self.roles), self.routes())
         events, state = SP.collect_posture({"credentials_dir": "-"}, {}, graph, NOW)
-        types = [e["qapaq"]["event_type"] for e in events]
+        types = [e["b89"]["event_type"] for e in events]
         self.assertIn("tenant_settings_snapshot", types)
         self.assertEqual(types.count("site_created"), 2)  # solo los recientes en la primera vuelta
-        findings = [e["sharepoint"] for e in events if e["qapaq"]["event_type"] == "sharing_finding"]
+        findings = [e["sharepoint"] for e in events if e["b89"]["event_type"] == "sharing_finding"]
         kinds = sorted(f["finding"]["kind"] for f in findings)
         self.assertEqual(kinds, ["anonymous_link", "anonymous_link", "external_permission", "external_permission"])
         self.assertIn("recent_site_external_sharing", types)
         # Solo pidió permisos del ítem compartido.
         self.assertEqual(sum(1 for c in graph.calls if "/permissions" in c[1]), 2)
         again, _ = SP.collect_posture({"credentials_dir": "-"}, state, graph, NOW + timedelta(hours=1))
-        self.assertEqual([e for e in again if e["qapaq"]["event_type"] in ("sharing_finding", "site_created")], [])
+        self.assertEqual([e for e in again if e["b89"]["event_type"] in ("sharing_finding", "site_created")], [])
 
     def test_tenant_weakening_is_classified(self):
         graph = FakeGraph(FakeTokens(self.roles), self.routes())
         _e, state = SP.collect_posture({"credentials_dir": "-", "sites": False}, {}, graph, NOW)
         graph = FakeGraph(FakeTokens(self.roles), self.routes("externalUserAndGuestSharing"))
         events, _ = SP.collect_posture({"credentials_dir": "-", "sites": False}, state, graph, NOW + timedelta(hours=1))
-        changes = [e["sharepoint"]["change"] for e in events if e["qapaq"]["event_type"] == "tenant_setting_changed"]
+        changes = [e["sharepoint"]["change"] for e in events if e["b89"]["event_type"] == "tenant_setting_changed"]
         self.assertEqual(changes, [{"setting": "sharingCapability", "old": "existingExternalUserSharingOnly",
                                     "new": "externalUserAndGuestSharing", "direction": "weakened"}])
 
@@ -254,7 +252,9 @@ class DriverTests(unittest.TestCase):
             code = SP.run_collector("t", cfg, lambda c, s: SP.collect_audit(c, s, graph, NOW))
             self.assertEqual(code, 0)
             lines = out.read_text().splitlines()
-            self.assertTrue(lines and all(json.loads(x)["qapaq"]["event_type"] == "capability" for x in lines))
+            # Data lines, then exactly one source-health heartbeat for the run.
+            self.assertEqual(json.loads(lines[-1])["b89"]["event_type"], "source_heartbeat")
+            self.assertTrue(lines[:-1] and all(json.loads(x)["b89"]["event_type"] == "capability" for x in lines[:-1]))
             self.assertEqual(json.loads(st.read_text())["audit_path"], "blocked")
 
     def test_safe_path_hides_ids(self):

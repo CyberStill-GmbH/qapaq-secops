@@ -1,5 +1,5 @@
 /**
- * Historial de conversaciones de Qapaqzito en PostgreSQL. Filas planas: el dominio (topes, títulos,
+ * Historial de conversaciones de Bunny en PostgreSQL. Filas planas: el dominio (topes, títulos,
  * aislamiento) vive en `modules/assistant`; aquí cada consulta filtra por (tenant, dueño) y los
  * mensajes viajan como JSON ya serializado por el adaptador del módulo.
  *
@@ -122,10 +122,7 @@ export class PrismaAssistantConversationStore {
     return this.client.$transaction(async (tx) => {
       const updated = await tx.assistantConversation.updateMany({
         where: {
-          id,
-          tenantId: owner.tenantId,
-          ownerId: owner.ownerId,
-          messageCount: expectedCount,
+          id, tenantId: owner.tenantId, ownerId: owner.ownerId, messageCount: expectedCount,
           messages: { equals: previousMessages as Prisma.InputJsonValue },
         },
         data: { messages: messages as Prisma.InputJsonValue, messageCount, updatedAt },

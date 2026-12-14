@@ -1,9 +1,9 @@
-﻿# RabbitDLP package manifest contract for Windows (schema qapaq.rabbitdlp.package-manifest/1).
+﻿# RabbitDLP package manifest contract for Windows (schema b89.rabbitdlp.package-manifest/1).
 # Same rules as package_contract.py: canonical os (windows|macos|linux), architecture (x64|arm64)
 # and platform "<os>-<architecture>". The installer dot-sources this file and calls
 # Assert-RabbitDlpPackageManifest before it changes the endpoint.
 
-$script:RabbitDlpManifestSchema = 'qapaq.rabbitdlp.package-manifest/1'
+$script:RabbitDlpManifestSchema = 'b89.rabbitdlp.package-manifest/1'
 $script:RabbitDlpEngineVersion = '1.24.0'
 $script:RabbitDlpInstallModes = @(
   'detection, exact-fingerprint quarantine and optional removable-storage control (local Windows policy or Defender); monitored roots are operator supplied',

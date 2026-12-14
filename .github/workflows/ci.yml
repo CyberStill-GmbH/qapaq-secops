@@ -54,11 +54,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: github/codeql-action/init@4bd7200e1f146b1c937cae12d258b50f41a53cf8 # v4.38.0
+      - uses: github/codeql-action/init@b96794f015dfd88f77b49b1c93e0fa7110f94c63 # v4.38.0
         with:
           languages: ${{ matrix.language }}
       - name: Analyze source and write SARIF locally
-        uses: github/codeql-action/analyze@4bd7200e1f146b1c937cae12d258b50f41a53cf8 # v4.38.0
+        uses: github/codeql-action/analyze@b96794f015dfd88f77b49b1c93e0fa7110f94c63 # v4.38.0
         with:
           category: /language:${{ matrix.language }}
           output: codeql-results
@@ -86,45 +86,27 @@ jobs:
         run: |
           set -euo pipefail
           report="${RUNNER_TEMP}/gitleaks-report.json"
-          set +e
-          gitleaks git --redact=100 --report-format json --report-path "$report" --exit-code=1 --log-opts="--all" .
-          scan_status=$?
-          set -e
-          if [[ $scan_status -eq 0 && ! -s $report ]]; then
-            printf '[]\n' > "$report"
-          fi
-          if [[ $scan_status -gt 1 || ! -s $report ]]; then
-            echo '::error::Gitleaks could not complete the history scan.'
-            exit 1
-          fi
-          python3 - "$report" .github/ci/gitleaks-allowlist.json <<'PY'
+          if gitleaks git --redact=100 --report-format json --report-path "$report" --exit-code=1 --log-opts="--all" .; then
+            echo "No secret findings in fetched history."
+          else
+            python3 - "$report" <<'PY'
           import json
           import sys
 
           with open(sys.argv[1], encoding="utf-8") as report_file:
               findings = json.load(report_file)
-          with open(sys.argv[2], encoding="utf-8") as allowlist_file:
-              allowlist = json.load(allowlist_file)
-          approved = allowlist.get("approved", {})
-          if (
-              not isinstance(findings, list)
-              or not isinstance(approved, dict)
-              or any(not isinstance(reason, str) or len(reason.strip()) < 20 for reason in approved.values())
-          ):
-              raise SystemExit("Invalid Gitleaks report or allowlist format.")
-          unapproved = [item for item in findings if item.get("Fingerprint") not in approved]
-          if unapproved:
-              for finding in unapproved:
-                  print(
-                      "Unapproved redacted finding:"
-                      f" fingerprint={finding.get('Fingerprint', '')}"
-                      f" file={finding.get('File', '')}"
-                      f" rule={finding.get('RuleID', '')}"
-                      f" commit={finding.get('Commit', '')}"
-                      f" line={finding.get('StartLine', '')}"
-                  )
-              raise SystemExit(1)
-          print(f"Gitleaks scan complete: {len(findings)} approved historical test/config fixtures; no new findings.")
+          for finding in findings:
+              print(
+                  "Redacted finding:"
+                  f" fingerprint={finding.get('Fingerprint', '')}"
+                  f" file={finding.get('File', '')}"
+                  f" rule={finding.get('RuleID', '')}"
+                  f" commit={finding.get('Commit', '')}"
+                  f" line={finding.get('StartLine', '')}"
+              )
+          PY
+            exit 1
+          fi
 
   filesystem:
     runs-on: ubuntu-24.04
@@ -135,9 +117,7 @@ jobs:
           persist-credentials: false
       - run: bash .github/ci/install-scanner.sh trivy
       - name: Scan filesystem vulnerabilities and misconfigurations
-        # infra/aws is a documented historical stack. Current PowerUser and serverless roots
-        # remain scanned; do not gate releases on the retired ECS/RDS architecture.
-        run: trivy fs --scanners vuln,misconfig --severity HIGH,CRITICAL --exit-code 1 --no-progress --skip-dirs infra/aws .
+        run: trivy fs --scanners vuln,misconfig --severity HIGH,CRITICAL --exit-code 1 --no-progress .
 
   pnpm-audit:
     needs: discover
@@ -148,7 +128,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24'
       - name: Enable the package manager pinned by package.json
@@ -168,7 +148,7 @@ jobs:
           persist-credentials: false
       - name: Require an explicit application runtime
         run: test -s .nvmrc || { echo 'NOT_CONFIGURED - add .nvmrc for the application'; exit 1; }
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
       - name: Enable the package manager pinned by package.json
@@ -176,7 +156,7 @@ jobs:
       - name: Install locked dependencies without lifecycle scripts
         run: pnpm install --frozen-lockfile --ignore-scripts
       - name: Generate the Prisma client for clean checkout checks
-        run: pnpm --filter @qapaq/database generate
+        run: pnpm --filter @b89/database generate
       - name: C-24 lifecycle contract and security specs
         run: >-
           pnpm exec vitest run --config vitest.config.ts
@@ -204,6 +184,12 @@ jobs:
           python3 -m py_compile wazuh/azure-release/assemble_release.py wazuh/azure-release/verify_wazuh_credentials_tar.py
           python3 -m py_compile infra/wazuh/teams/apply_teams_workflow.py
           bash -n wazuh/azure-release/install.sh
+      - name: RabbitDLP package manifest contract (offline, synthetic engine and rules)
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s infra/wazuh/endpoint/tests -p 'test_*.py' -v
+          bash -n infra/wazuh/endpoint/ferrispector/install-unix-endpoint.sh
+          bash -n infra/wazuh/endpoint/ferrispector/build-unix-package.sh
 
   entrypoints:
     runs-on: ubuntu-24.04
@@ -212,21 +198,21 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
       - run: corepack enable
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - name: Generate the Prisma client for clean checkout checks
-        run: pnpm --filter @qapaq/database generate
+        run: pnpm --filter @b89/database generate
       - name: C-02 checks without external services
         run: |
           pnpm run typecheck
           pnpm run lint
           pnpm run test:unit
-          pnpm --dir wazuh/dashboard/plugins/qapaq_ops test
+          pnpm --dir wazuh/dashboard/plugins/b89_ops test
           pnpm run boundaries
-          pnpm --filter @qapaq/api... --filter @qapaq/worker... build
+          pnpm --filter @b89/api... --filter @b89/worker... build
           pnpm run smoke:built
 
   c04-postgres:
@@ -237,7 +223,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
       - run: corepack enable
@@ -266,15 +252,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
       - run: corepack enable
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - name: Generate Prisma client for integration tests
-        run: pnpm --filter @qapaq/database generate
+        run: pnpm --filter @b89/database generate
       - name: Typecheck integration environment
-        run: pnpm --filter @qapaq/testing typecheck
+        run: pnpm --filter @b89/testing typecheck
       - name: Record Docker runner capacity
         run: docker info --format 'Docker {{.ServerVersion}} · {{.NCPU}} CPU · {{.MemTotal}} bytes RAM'
       - name: Run two isolated PostgreSQL, Redis and MinIO environments
@@ -292,6 +278,43 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  soc-learning-postgres:
+    name: SOC learning migrations, rollback and concurrency on PostgreSQL
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        # Mismo digest que platform/testing/integration-environment.lock.json (postgres 18.6).
+        image: docker.io/library/postgres@sha256:86c951e05bf56c93d95d397747fb8820ac76cc3bedb78f43abd83eedbe3666ae
+        env:
+          POSTGRES_USER: b89
+          POSTGRES_PASSWORD: ci-only-not-a-secret
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U b89"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    env:
+      ADMIN_DATABASE_URL: postgresql://b89:ci-only-not-a-secret@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Generate the Prisma client
+        run: pnpm --filter @b89/database generate
+      - name: Install the PostgreSQL client
+        run: command -v psql || (sudo apt-get update && sudo apt-get install -y postgresql-client)
+      - name: Migrations, backfill, guarded rollback, re-apply and integration specs
+        run: bash scripts/ci/soc-learning-postgres.sh
+
   c28-krakend:
     name: C-28 KrakenD config and route contract
     runs-on: ubuntu-24.04
@@ -300,7 +323,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
       - name: Install workspace for the C-10 adapter probe
@@ -314,7 +337,7 @@ jobs:
         run: |
           set -euo pipefail
           docker build --file platform/gateway/krakend/Dockerfile \
-            --tag qapaq-ci:krakend platform/gateway/krakend
+            --tag b89-ci:krakend platform/gateway/krakend
           docker run --rm --entrypoint /usr/bin/krakend \
             --env GATEWAY_ENDPOINT_TIMEOUT=4s \
             --env GATEWAY_METRICS_PORT=9091 \
@@ -324,12 +347,12 @@ jobs:
             --env OIDC_DISABLE_JWK_SECURITY=false \
             --env OIDC_ISSUER=https://login.microsoftonline.com/00000000-0000-0000-0000-000000000001/v2.0 \
             --env OIDC_AUDIENCE=api://00000000-0000-0000-0000-000000000002 \
-            --env QAPAQ_CORE_CLIENT_ID=00000000-0000-0000-0000-000000000003 \
+            --env B89_CORE_CLIENT_ID=00000000-0000-0000-0000-000000000003 \
             --env WAZUH_INDEXER_URL=https://10.80.0.4:9200 \
             --env WAZUH_INDEXER_CA_FILE=/etc/ssl/certs/ca-certificates.crt \
             --env WAZUH_BASIC_AUTH_B64=dGVzdDp0ZXN0 \
             --env WAZUH_INDEX_PATTERN=wazuh-alerts-* \
-            qapaq-ci:krakend check -t -n -c /etc/krakend/krakend-azure-ingestion.tmpl
+            b89-ci:krakend check -t -n -c /etc/krakend/krakend-azure-ingestion.tmpl
       - name: Validate Compose input
         run: docker compose --env-file platform/gateway/krakend/.env.example -f platform/gateway/krakend/compose.yaml config --quiet
       - name: Runtime integration with controlled JWKS and Wazuh backend

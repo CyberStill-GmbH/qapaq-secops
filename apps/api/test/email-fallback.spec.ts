@@ -7,20 +7,20 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { InMemoryAuditStore } from '@qapaq/audit';
+import { InMemoryAuditStore } from '@b89/audit';
 import {
   ConsoleFallbackChannel,
   dispatchMessage,
   InMemoryAttemptStore,
   InMemoryOutbox,
   type NotificationTransport,
-} from '@qapaq/soar';
+} from '@b89/soar';
 
 import { GraphMailFallbackChannel } from '../src/runtime/email-fallback.js';
 
 const RECIPIENTS = [
-  { upn: 'analista@qapaq-lab.example', displayName: 'Analista' },
-  { upn: 'lider@qapaq-lab.example', displayName: 'Líder' },
+  { upn: 'analista@b89-lab.example', displayName: 'Analista' },
+  { upn: 'lider@b89-lab.example', displayName: 'Líder' },
 ];
 const NOTIFICATION = {
   tenantId: 't',
@@ -31,14 +31,14 @@ const NOTIFICATION = {
   reason: 'TEAMS_PERMANENT',
   at: new Date('2026-10-13T01:00:00.000Z'),
   recipients: RECIPIENTS,
-  link: 'https://app.qapaq.pe/alerts/a-1',
+  link: 'https://app.b89.example/alerts/a-1',
 };
 
 function channel(status: number | 'throw') {
   const requests: { url: string; body: Record<string, unknown> }[] = [];
   const console = new ConsoleFallbackChannel();
   const mail = new GraphMailFallbackChannel({
-    sender: 'soc-alertas@qapaq-lab.example',
+    sender: 'soc-alertas@b89-lab.example',
     accessToken: async () => 'token-sintetico',
     next: console,
     fetch: (async (url: URL, init: RequestInit) => {
@@ -56,17 +56,17 @@ describe('respaldo por correo', () => {
     expect(await mail.notify(NOTIFICATION)).toMatchObject({ channel: 'fallback_email' });
     expect(console.delivered).toHaveLength(0);
     expect(requests[0]!.url).toBe(
-      'https://graph.microsoft.com/v1.0/users/soc-alertas%40qapaq-lab.example/sendMail',
+      'https://graph.microsoft.com/v1.0/users/soc-alertas%40b89-lab.example/sendMail',
     );
     const message = requests[0]!.body['message'] as {
       toRecipients: { emailAddress: { address: string } }[];
       body: { content: string };
     };
     expect(message.toRecipients.map((item) => item.emailAddress.address)).toEqual([
-      'analista@qapaq-lab.example',
-      'lider@qapaq-lab.example',
+      'analista@b89-lab.example',
+      'lider@b89-lab.example',
     ]);
-    expect(message.body.content).toContain('https://app.qapaq.pe/alerts/a-1');
+    expect(message.body.content).toContain('https://app.b89.example/alerts/a-1');
   });
 
   it.each([403, 'throw'] as const)(
@@ -116,7 +116,7 @@ describe('respaldo por correo', () => {
         audit: new InMemoryAuditStore(),
         clock: { now: () => new Date('2026-10-13T01:00:00.000Z') },
         ids: { next: () => '0190f47a-0000-7000-8000-0000000000ff' },
-        consoleBaseUrl: 'https://app.qapaq.pe',
+        consoleBaseUrl: 'https://app.b89.example',
         recipients: { recipientsFor: async () => RECIPIENTS },
       },
       message,

@@ -401,10 +401,7 @@ export class PrismaAlertGroupStore {
   public constructor(private readonly tx: Tx) {}
 
   /** Lee por ID y mantiene el bloqueo de la fila para serializar cierres e ingestas. */
-  public async byIdForUpdate(
-    tenantId: string,
-    groupId: string,
-  ): Promise<AlertGroupRow | undefined> {
+  public async byIdForUpdate(tenantId: string, groupId: string): Promise<AlertGroupRow | undefined> {
     if (!UUID_PATTERN.test(groupId)) return undefined;
     const rows = await this.tx.$queryRaw<AlertGroupRow[]>`
       SELECT id, tenant_id AS "tenantId", fingerprint, rule_key AS "ruleKey", level, status,

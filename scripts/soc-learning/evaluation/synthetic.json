@@ -10,7 +10,9 @@
         {
           "category": "hecho",
           "text": "Observación sintética del caso.",
-          "evidenceIds": ["ev_b0d081df3a520de2a3b1575570d0d745"]
+          "evidenceIds": [
+            "ev_b0d081df3a520de2a3b1575570d0d745"
+          ]
         }
       ],
       "missing": [],
@@ -29,7 +31,9 @@
         {
           "category": "hecho",
           "text": "Observación sintética del caso.",
-          "evidenceIds": ["ev_d9ebb0eb31f857f43dbd99cadaaf38e8"]
+          "evidenceIds": [
+            "ev_d9ebb0eb31f857f43dbd99cadaaf38e8"
+          ]
         }
       ],
       "missing": [],
@@ -48,7 +52,10 @@
         {
           "category": "hecho",
           "text": "Observación sintética del caso.",
-          "evidenceIds": ["ev_b0d081df3a520de2a3b1575570d0d745", "unlisted"]
+          "evidenceIds": [
+            "ev_b0d081df3a520de2a3b1575570d0d745",
+            "unlisted"
+          ]
         }
       ],
       "missing": [],

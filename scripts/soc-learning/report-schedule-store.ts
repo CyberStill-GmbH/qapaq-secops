@@ -2,12 +2,7 @@
 import { createHash } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { nextDelayMs, RETRY_POLICY } from '../../modules/soar/src/delivery-policy.js';
-import {
-  dueAt,
-  reportWindow,
-  startOfScheduleDay,
-  type ScheduledProduct,
-} from '../../apps/api/src/assistant/report-schedule.js';
+import { dueAt, reportWindow, startOfScheduleDay, type ScheduledProduct } from '../../apps/api/src/assistant/report-schedule.js';
 
 type Channel = 'teams' | 'email';
 const CHANNELS: readonly Channel[] = ['teams', 'email'];
@@ -64,42 +59,31 @@ export class LocalReportSchedule {
       );`);
   }
 
-  close(): void {
-    this.db.close();
-  }
+  close(): void { this.db.close(); }
 
   /** Avanza calendario y crea solicitudes en un solo commit. En el primer uso empieza hoy. */
   private requestDue(subscription: Subscription, tick: Tick, now: Date, subKey: string): void {
     this.db.exec('BEGIN IMMEDIATE');
     try {
-      const cursor = this.db
-        .prepare('SELECT instant FROM schedule_cursor WHERE subscription=?')
-        .get(subKey);
-      const since = Number(cursor?.instant ?? startOfScheduleDay(now) - 1);
+      const cursor = this.db.prepare('SELECT instant FROM schedule_cursor WHERE subscription=?').get(subKey);
+      const since = Number(cursor?.instant ?? (startOfScheduleDay(now) - 1));
       // Una caída larga se recupera por tandas de 31 días al invocar el comando de nuevo.
       const until = Math.min(now.getTime(), since + 31 * DAY);
       if (until > since) {
         const channels = tick.authorizedChannels();
         for (let day = startOfScheduleDay(new Date(since + 1)); day <= until; day += DAY) {
           const scheduled = dueAt(subscription.kind, day, tick.holidays ?? new Set());
-          if (scheduled === null || scheduled <= since || scheduled > until || !channels.size)
-            continue;
+          if (scheduled === null || scheduled <= since || scheduled > until || !channels.size) continue;
           const period = reportWindow(subscription.kind, new Date(scheduled));
           const job = key(subKey, period.from, period.to);
-          this.db
-            .prepare(
-              'INSERT OR IGNORE INTO schedule_jobs(id,subscription,window_end) VALUES(?,?,?)',
-            )
+          this.db.prepare('INSERT OR IGNORE INTO schedule_jobs(id,subscription,window_end) VALUES(?,?,?)')
             .run(job, subKey, period.to);
-          for (const channel of CHANNELS.filter((item) => channels.has(item))) {
-            this.db
-              .prepare('INSERT OR IGNORE INTO channel_deliveries(id,job,channel) VALUES(?,?,?)')
+          for (const channel of CHANNELS.filter(item => channels.has(item))) {
+            this.db.prepare('INSERT OR IGNORE INTO channel_deliveries(id,job,channel) VALUES(?,?,?)')
               .run(key(job, channel), job, channel);
           }
         }
-        this.db
-          .prepare('INSERT OR REPLACE INTO schedule_cursor(subscription,instant) VALUES(?,?)')
-          .run(subKey, until);
+        this.db.prepare('INSERT OR REPLACE INTO schedule_cursor(subscription,instant) VALUES(?,?)').run(subKey, until);
       }
       this.db.exec('COMMIT');
     } catch (error) {
@@ -112,24 +96,14 @@ export class LocalReportSchedule {
     const subKey = key(sub.tenant, sub.owner, sub.audience, sub.kind, sub.template, sub.revision);
     const now = options.now();
     this.requestDue(sub, options, now, subKey);
-    const jobs = this.db
-      .prepare(
-        `SELECT DISTINCT j.* FROM schedule_jobs j JOIN channel_deliveries d ON j.id=d.job
-      WHERE j.subscription=? AND d.accepted=0 AND d.attempts<? AND d.retry_at<=? ORDER BY j.window_end LIMIT 31`,
-      )
+    const jobs = this.db.prepare(`SELECT DISTINCT j.* FROM schedule_jobs j JOIN channel_deliveries d ON j.id=d.job
+      WHERE j.subscription=? AND d.accepted=0 AND d.attempts<? AND d.retry_at<=? ORDER BY j.window_end LIMIT 31`)
       .all(subKey, RETRY_POLICY.maximumAttempts, now.getTime());
-    let accepted = 0,
-      failed = 0,
-      generationFailed = 0;
+    let accepted = 0, failed = 0, generationFailed = 0;
     for (const job of jobs) {
-      const deliveries = this.db
-        .prepare(
-          `SELECT * FROM channel_deliveries
-        WHERE job=? AND accepted=0 AND attempts<? AND retry_at<=?`,
-        )
-        .all(job.id!, RETRY_POLICY.maximumAttempts, now.getTime());
-      if (!deliveries.some((row) => options.authorizedChannels().has(row.channel as Channel)))
-        continue;
+      const deliveries = this.db.prepare(`SELECT * FROM channel_deliveries
+        WHERE job=? AND accepted=0 AND attempts<? AND retry_at<=?`).all(job.id!, RETRY_POLICY.maximumAttempts, now.getTime());
+      if (!deliveries.some(row => options.authorizedChannels().has(row.channel as Channel))) continue;
       let artifactId = job.artifact_id as string | null;
       let expires = Number(job.expires_at);
       if (!artifactId || expires <= options.now().getTime()) {
@@ -138,19 +112,12 @@ export class LocalReportSchedule {
           const generated = await options.generate(String(job.window_end));
           expires = Date.parse(generated.expiresAt);
           const checkAt = options.now().getTime();
-          if (
-            !UUID.test(generated.artifactId) ||
-            !UUID.test(generated.reportId) ||
-            !Number.isFinite(expires) ||
-            expires <= checkAt ||
-            expires > checkAt + DAY ||
-            (job.report_id && job.report_id !== generated.reportId)
-          ) {
+          if (!UUID.test(generated.artifactId) || !UUID.test(generated.reportId) || !Number.isFinite(expires) ||
+              expires <= checkAt || expires > checkAt + DAY || (job.report_id && job.report_id !== generated.reportId)) {
             throw new Error('Enlace inválido');
           }
           artifactId = generated.artifactId;
-          this.db
-            .prepare('UPDATE schedule_jobs SET report_id=?,artifact_id=?,expires_at=? WHERE id=?')
+          this.db.prepare('UPDATE schedule_jobs SET report_id=?,artifact_id=?,expires_at=? WHERE id=?')
             .run(generated.reportId, artifactId, expires, job.id!);
         } catch {
           generationFailed++;
@@ -165,22 +132,13 @@ export class LocalReportSchedule {
         this.db.exec('BEGIN IMMEDIATE');
         try {
           const rejected = options.rejects?.(channel) === true;
-          const changed = this.db
-            .prepare(
-              `UPDATE channel_deliveries SET attempts=attempts+1,retry_at=?,accepted=?
-            WHERE id=? AND attempts=? AND accepted=0`,
-            )
-            .run(
-              instant + nextDelayMs(Number(row.attempts) + 1),
-              rejected ? 0 : 1,
-              row.id!,
-              row.attempts!,
-            );
+          const changed = this.db.prepare(`UPDATE channel_deliveries SET attempts=attempts+1,retry_at=?,accepted=?
+            WHERE id=? AND attempts=? AND accepted=0`).run(instant + nextDelayMs(Number(row.attempts) + 1),
+            rejected ? 0 : 1, row.id!, row.attempts!);
           if (changed.changes) {
             if (rejected) failed++;
             else {
-              this.db
-                .prepare('INSERT INTO simulated_inbox VALUES(?,?,?,?)')
+              this.db.prepare('INSERT INTO simulated_inbox VALUES(?,?,?,?)')
                 .run(row.id!, channel, '/api/assistant/artifacts/' + artifactId, expires);
               accepted++;
             }

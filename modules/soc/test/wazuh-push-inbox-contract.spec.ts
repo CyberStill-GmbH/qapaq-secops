@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import type { PrismaWazuhPushInboxStore } from '@qapaq/database';
+import type { PrismaWazuhPushInboxStore } from '@b89/database';
 
 import {
   assertWazuhPushHint,

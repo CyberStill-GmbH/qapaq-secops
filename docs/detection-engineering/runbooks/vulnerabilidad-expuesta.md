@@ -1,11 +1,11 @@
 # Runbook · Vulnerabilidad expuesta
 
 Alcance: `snyk/vulnerabilities` (101451–101458), `snyk/exposed-critical-exploit` (101730–101731) y Wazuh
-Vulnerability Detection (`wazuh-states-vulnerabilities-*`, dashboard «QAPAQ · Gestión de vulnerabilidades»).
+Vulnerability Detection (`wazuh-states-vulnerabilities-*`, dashboard «B89 · Gestión de vulnerabilidades»).
 
 ## Triage en 10 minutos
 
-1. **¿Expuesta a Internet?** 101730/101731 (proyecto en `qapaq-internet-facing-projects`) → P1 crítica, P2 alta.
+1. **¿Expuesta a Internet?** 101730/101731 (proyecto en `b89-internet-facing-projects`) → P1 crítica, P2 alta.
    Si no está en la lista, confirmar con el equipo dueño si el servicio se publica por Cloudflare (y corregir la lista).
 2. **¿Explotable?** `exploit_maturity: Mature` o CVE en CISA KEV → sube un nivel de prioridad.
 3. **¿Alcanzable?** Snyk reachability / ruta de código; dependencia de desarrollo no desplegada → P3.
@@ -31,7 +31,7 @@ servicios expuestos (sshd, nginx, docker). Panel «paquetes a parchar primero».
 ## Consultas
 
 ```text
-rule.groups:qapaq_exposure
+rule.groups:b89_exposure
 rule.groups:snyk and data.snyk.issue.exploit_maturity:Mature
 vulnerability.severity:(Critical or High)          (índice wazuh-states-vulnerabilities-*)
 ```

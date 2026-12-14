@@ -11,15 +11,15 @@
  * `needsSetup` para la puesta en marcha.
  *
  * Las mutaciones exigen sesión, CSRF, la capability `notifications.manage` (solo
- * `qapaq.platform.admin`) y un inicio de sesión reciente (`STEP_UP_REQUIRED` si la sesión tiene más
+ * `b89.platform.admin`) y un inicio de sesión reciente (`STEP_UP_REQUIRED` si la sesión tiene más
  * de `RECENT_AUTH_MS`): el BFF no recibe `auth_time`, así que la edad de la sesión es la prueba
  * de reautenticación disponible. Todo cambio queda auditado sin el valor del secreto.
  */
 
 import { Body, Controller, Get, Inject, Param, Post, Put, Req } from '@nestjs/common';
 
-import { recordAudit } from '@qapaq/audit';
-import { buildAlertCard, CHANNEL_IDS, linksFor, type ChannelId, type DeliveryEvidence } from '@qapaq/soar';
+import { recordAudit } from '@b89/audit';
+import { buildAlertCard, CHANNEL_IDS, linksFor, type ChannelId, type DeliveryEvidence } from '@b89/soar';
 import { randomUUID } from 'node:crypto';
 
 import { ApiError } from '../http/api-error.js';
@@ -32,7 +32,7 @@ import { SECOPS_RUNTIME } from './tokens.js';
 export const RECENT_AUTH_MS = 30 * 60_000;
 
 /** Rol que configura con su sesión vigente (decisión del dueño, 2026-11-15). */
-export const PLATFORM_ADMIN_ROLE = 'qapaq.platform.admin';
+export const PLATFORM_ADMIN_ROLE = 'b89.platform.admin';
 
 /**
  * ¿Necesita esta sesión verificarse de nuevo? La administración de plataforma configura con su
@@ -47,7 +47,7 @@ export function needsRecentAuth(
   if (actor.roles.includes(PLATFORM_ADMIN_ROLE)) return false;
   return now.getTime() - session.createdAt.getTime() > RECENT_AUTH_MS;
 }
-const TEST_TITLE = '[QAPAQ SecOps] Prueba de notificación';
+const TEST_TITLE = '[B89 SOC] Prueba de notificación';
 
 /**
  * `expectedRevision` es opcional (clientes anteriores no lo envían); si viene, debe ser un entero
@@ -211,7 +211,7 @@ export class NotificationChannelsController {
           title: TEST_TITLE,
           priority: 'P4',
           severity: null,
-          source: { id: 'qapaq', vendor: 'QAPAQ SecOps (prueba manual)' },
+          source: { id: 'b89', vendor: 'B89 SOC (prueba manual)' },
           entity: null,
           ruleId: null,
           summary: 'Mensaje de verificación del canal de avisos. No requiere acción: si lo ves en el canal, la entrega a Microsoft Teams funciona.',

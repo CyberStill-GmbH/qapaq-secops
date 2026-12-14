@@ -190,26 +190,16 @@ describe('runner · caminos felices', () => {
 
   it('preserves partial coverage when reusing an earlier inference', async () => {
     const h = harness();
-    h.evidence.next = () =>
-      bundle({
-        completeness: {
-          complete: false,
-          truncated: true,
-          alertsScanned: 1,
-          eventsScanned: 1,
-          gaps: ['missing page'],
-        },
-      });
+    h.evidence.next = () => bundle({ completeness: {
+      complete: false, truncated: true, alertsScanned: 1, eventsScanned: 1, gaps: ['missing page'],
+    } });
     await h.store.enqueue(draft({ priority: 'P1', idempotencyKey: 'partial-first' }));
     await h.runner().runOnce();
-    const { job: second } = await h.store.enqueue(
-      draft({ priority: 'P1', idempotencyKey: 'partial-second' }),
-    );
+    const { job: second } = await h.store.enqueue(draft({ priority: 'P1', idempotencyKey: 'partial-second' }));
     await h.runner().runOnce();
     expect(calls(h)).toBe(1);
     expect(await h.store.byId(TENANT, second.id)).toMatchObject({
-      status: 'partial',
-      result: { verdict: 'inconclusive', confidence: 'low' },
+      status: 'partial', result: { verdict: 'inconclusive', confidence: 'low' },
     });
   });
 
@@ -542,30 +532,12 @@ describe('ajustes del administrador gobiernan el runner', () => {
     const h = harness();
     const saved = new InMemoryAnalystSettingsStore();
     const config = settings();
-    await saved.put(
-      TENANT,
-      { ...config, budget: { ...config.budget, overBudgetEnabled: true } },
-      0,
-      'admin',
-      new Date(BASE),
-    );
-    const { job } = await h.store.enqueue(
-      draft({
-        priority: 'P2',
-        source: 'manual',
-        trigger: 'user',
-        initiatedBy: 'admin',
-        idempotencyKey: 'manual:budget-override:alert',
-      }),
-    );
+    await saved.put(TENANT, { ...config, budget: { ...config.budget, overBudgetEnabled: true } }, 0, 'admin', new Date(BASE));
+    const { job } = await h.store.enqueue(draft({ priority: 'P2', source: 'manual', trigger: 'user',
+      initiatedBy: 'admin', idempotencyKey: 'manual:budget-override:alert' }));
     const expensive = { ...RATE_CARD.tiers.economy, outputMicroUsdPerMTok: 50_000_000_000 };
-    await h
-      .runner({
-        settings: saved,
-        limits: { ...LIMITS, dailyCeilingMicroUsd: 100_000_000 },
-        rateCard: { ...RATE_CARD, tiers: { economy: expensive, advanced: expensive } },
-      })
-      .runOnce();
+    await h.runner({ settings: saved, limits: { ...LIMITS, dailyCeilingMicroUsd: 100_000_000 },
+      rateCard: { ...RATE_CARD, tiers: { economy: expensive, advanced: expensive } } }).runOnce();
     expect((await h.store.byId(TENANT, job.id))?.status).toBe('budget_exhausted');
     expect(calls(h)).toBe(0);
   });
@@ -613,12 +585,7 @@ describe('ajustes del administrador gobiernan el runner', () => {
   it('techo de los ajustes más bajo que el despliegue: manda el más estricto', async () => {
     const { h, job } = await withSettings(
       settings({
-        budget: {
-          dailyCeilingMicroUsd: 10,
-          overBudgetEnabled: false,
-          maxOutputTokens: 1_200,
-          advancedTierEnabled: true,
-        },
+        budget: { dailyCeilingMicroUsd: 10, overBudgetEnabled: false, maxOutputTokens: 1_200, advancedTierEnabled: true },
       }),
     );
     expect(calls(h)).toBe(0);

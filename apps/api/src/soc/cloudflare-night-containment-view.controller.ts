@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { isIP } from 'node:net';
 import { Body, Controller, Get, Header, Inject, Param, Post, Req } from '@nestjs/common';
-import { recordAudit } from '@qapaq/audit';
+import { recordAudit } from '@b89/audit';
 import type { IncomingRequest } from '../http/http-contracts.js';
 import { ApiError } from '../http/api-error.js';
 import type { SecOpsRuntime } from '../runtime/secops-runtime.js';

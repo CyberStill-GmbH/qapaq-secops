@@ -7,29 +7,24 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import type { Alert, OutboxMessageDraft } from '@qapaq/soc';
+import type { Alert, OutboxMessageDraft } from '@b89/soc';
 
 import { notificationEnricher } from '../src/runtime/notification-enricher.js';
 import { parseEntityRisk, NO_ENTITY_RISK } from '../src/runtime/entity-risk.js';
 import type { SocKnowledge } from '../src/assistant/soc-knowledge.js';
 
-const knowledge = {
-  rules: {},
-  useCases: [],
-  runbooks: [],
-  techniques: {},
-} as unknown as SocKnowledge;
+const knowledge = { rules: {}, useCases: [], runbooks: [], techniques: {} } as unknown as SocKnowledge;
 
 const alert = {
   id: 'al_1',
   tenantId: 't',
-  title: 'QAPAQ M365: inicio de sesión sospechoso (wazuh 100001)',
+  title: 'B89 M365: inicio de sesión sospechoso (wazuh 100001)',
   priority: 'P2',
   score: 60,
   reasons: [],
   status: 'open',
   occurredAt: new Date('2026-11-13T10:00:00Z'),
-  entityKeys: ['user:victima@qapaq.pe'],
+  entityKeys: ['user:victima@b89.example'],
   entityRefs: [],
   relatedAlertIds: ['a', 'b', 'c'],
   ruleId: '100001',
@@ -57,7 +52,7 @@ describe('contexto del correlador en los avisos', () => {
           byKey: parseEntityRisk({
             items: [
               {
-                key: 'user:victima@qapaq.pe',
+                key: 'user:victima@b89.example',
                 score: 82,
                 sources: ['aws', 'm365', 'pam'],
                 candidateIds: ['rc_1'],
@@ -106,10 +101,10 @@ describe('explicación de salud de plataforma solo para el rango del monitor', (
   };
 
   it.each([
-    ['102100', 'QAPAQ Plataforma: evento del monitor de salud.'],
-    ['102107', 'QAPAQ Plataforma: disco por encima del umbral (/).'],
-    ['102122', 'QAPAQ Canario: el evento sintético de snyk no completó el recorrido.'],
-    ['102149', 'QAPAQ Canario: límite superior del rango.'],
+    ['102100', 'B89 Plataforma: evento del monitor de salud.'],
+    ['102107', 'B89 Plataforma: disco por encima del umbral (/).'],
+    ['102122', 'B89 Canario: el evento sintético de snyk no completó el recorrido.'],
+    ['102149', 'B89 Canario: límite superior del rango.'],
   ])('%s (monitor de plataforma) se explica como salud de la plataforma', async (ruleId, title) => {
     const context = await contextForRule(ruleId, title);
     expect(context.whyItMatters).toContain('Salud de la plataforma SOC');
@@ -118,21 +113,18 @@ describe('explicación de salud de plataforma solo para el rango del monitor', (
 
   it.each([
     // Detecciones de red que antes caían en 101800–101849 y se mandaban a cerrar como benignas.
-    ['101845', 'QAPAQ Edge: fuerza bruta contra el login del SOC.'],
-    ['101821', 'QAPAQ Linux: sesión SSH desde origen nuevo.'],
-    ['101800', 'QAPAQ Linux: puerto en escucha inesperado.'],
-    ['101830', 'QAPAQ Edge: ataque HTTP.'],
-    ['101849', 'QAPAQ Red: límite superior del rango antiguo.'],
+    ['101845', 'B89 Edge: fuerza bruta contra el login del SOC.'],
+    ['101821', 'B89 Linux: sesión SSH desde origen nuevo.'],
+    ['101800', 'B89 Linux: puerto en escucha inesperado.'],
+    ['101830', 'B89 Edge: ataque HTTP.'],
+    ['101849', 'B89 Red: límite superior del rango antiguo.'],
     // Bordes del nuevo rango y priorización de vulnerabilidades (no es salud de plataforma).
-    ['102099', 'QAPAQ Red: fuera de rango.'],
-    ['102150', 'QAPAQ Snyk: vulnerabilidad CRÍTICA priorizada P1.'],
-    ['102162', 'QAPAQ Vulnerabilidad: P1 en activo.'],
-  ])(
-    '%s no se explica como salud de plataforma ni se sugiere cerrar como benigna',
-    async (ruleId, title) => {
-      const context = await contextForRule(ruleId, title);
-      expect(context.whyItMatters ?? '').not.toContain('Salud de la plataforma');
-      expect(context.nextStep ?? '').not.toContain('benigna');
-    },
-  );
+    ['102099', 'B89 Red: fuera de rango.'],
+    ['102150', 'B89 Snyk: vulnerabilidad CRÍTICA priorizada P1.'],
+    ['102162', 'B89 Vulnerabilidad: P1 en activo.'],
+  ])('%s no se explica como salud de plataforma ni se sugiere cerrar como benigna', async (ruleId, title) => {
+    const context = await contextForRule(ruleId, title);
+    expect(context.whyItMatters ?? '').not.toContain('Salud de la plataforma');
+    expect(context.nextStep ?? '').not.toContain('benigna');
+  });
 });

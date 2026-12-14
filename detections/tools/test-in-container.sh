@@ -1,26 +1,26 @@
 #!/usr/bin/env bash
-# QAPAQ SecOps · pruebas de detección como código en un manager Wazuh DESECHABLE (docs/17).
+# B89 SOC · pruebas de detección como código en un manager Wazuh DESECHABLE (docs/17).
 #
 #   bash detections/tools/test-in-container.sh                  # arranca wazuh/wazuh-manager:4.14.8 sin red
 #   bash detections/tools/test-in-container.sh --keep           # deja el contenedor para depurar
-#   QAPAQ_TEST_IMAGE=wazuh/wazuh-manager:4.14.8 bash detections/tools/test-in-container.sh
+#   B89_TEST_IMAGE=wazuh/wazuh-manager:4.14.8 bash detections/tools/test-in-container.sh
 #
 # Qué hace (igual en CI y en el host AWS; NUNCA toca el manager productivo):
-#   1. Arranca un manager aislado (--network none) e instala TODAS las reglas QAPAQ: los archivos canónicos
+#   1. Arranca un manager aislado (--network none) e instala TODAS las reglas B89: los archivos canónicos
 #      del catálogo (O365, AD, endpoint, lanzamiento, collectors y, si existen, AWS y servicio de
-#      proveedores) más las reglas del programa (qapaq_soc_*.xml) y las listas CDB de ejemplo.
+#      proveedores) más las reglas del programa (b89_soc_*.xml) y las listas CDB de ejemplo.
 #   2. wazuh-analysisd -t (sintaxis, dependencias if_sid y listas).
 #   3. Corre con wazuh-logtest los fixtures de cada suite existente (aplicando los refinamientos
 #      declarados en detections/catalog.yaml) y de cada caso de uso nuevo del programa.
 # Sale 1 si algo falla. Requiere docker y Python 3 con PyYAML.
 set -Eeuo pipefail
 # Solo contenido versionado en git: el trabajo en curso de otros agentes en detections/ no se prueba ni se instala.
-export QAPAQ_DETECTIONS_TRACKED_ONLY="${QAPAQ_DETECTIONS_TRACKED_ONLY:-1}"
+export B89_DETECTIONS_TRACKED_ONLY="${B89_DETECTIONS_TRACKED_ONLY:-1}"
 export MSYS_NO_PATHCONV=1
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"
-image="${QAPAQ_TEST_IMAGE:-wazuh/wazuh-manager:4.14.8}"
-name="${QAPAQ_TEST_CONTAINER:-qapaq-detections-test}"
+image="${B89_TEST_IMAGE:-wazuh/wazuh-manager:4.14.8}"
+name="${B89_TEST_CONTAINER:-b89-detections-test}"
 keep=0
 [[ "${1:-}" == "--keep" ]] && keep=1
 # Ruta del host que entienden docker y Python también desde Git Bash en Windows.
@@ -31,7 +31,7 @@ for candidate in python3 python; do
 done
 [[ -n "$py" ]] || { echo 'Se requiere Python 3 con PyYAML' >&2; exit 1; }
 export PYTHONIOENCODING=utf-8
-tool=("$py" "$(hp "$repo")/detections/tools/qapaq_detections.py")
+tool=("$py" "$(hp "$repo")/detections/tools/b89_detections.py")
 work="$(mktemp -d)"
 cleanup() {
   rm -rf "$work"
@@ -39,7 +39,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-log() { printf '[qapaq-detections] %s\n' "$*"; }
+log() { printf '[b89-detections] %s\n' "$*"; }
 
 docker rm -f "$name" >/dev/null 2>&1 || true
 log "arrancando manager desechable $name ($image, sin red)"
@@ -53,8 +53,8 @@ for f in "$work"/bundle/lists/*; do
   docker cp "$(hp "$f")" "$name:/var/ossec/etc/lists/$(basename "$f")"
 done
 docker exec -u 0 "$name" sh -c '
-  chown wazuh:wazuh /var/ossec/etc/rules/*.xml /var/ossec/etc/lists/qapaq-* && chmod 660 /var/ossec/etc/rules/*.xml
-  for l in /var/ossec/etc/lists/qapaq-*; do
+  chown wazuh:wazuh /var/ossec/etc/rules/*.xml /var/ossec/etc/lists/b89-* && chmod 660 /var/ossec/etc/rules/*.xml
+  for l in /var/ossec/etc/lists/b89-*; do
     n="etc/lists/$(basename "$l")"
     grep -q "<list>$n</list>" /var/ossec/etc/ossec.conf || sed -i "0,/<\/ruleset>/s##  <list>$n</list>\n  </ruleset>#" /var/ossec/etc/ossec.conf
   done'
@@ -62,7 +62,7 @@ docker exec -u 0 "$name" sh -c '
 # Igual que .github/workflows/wazuh-active-directory-detection.yml: en el contenedor DESECHABLE la regla
 # base 60000 lee los fixtures EventChannel como JSON (wazuh-logtest no fija location EventChannel).
 docker exec -u 0 "$name" sed -i -e '/<category>ossec<\/category>/d'   -e 's|<decoded_as>windows_eventchannel</decoded_as>|<decoded_as>json</decoded_as>|'   /var/ossec/ruleset/rules/0575-win-base_rules.xml
-# La imagen arranca el manager sola: se espera a que termine el arranque y se reinicia con las reglas QAPAQ.
+# La imagen arranca el manager sola: se espera a que termine el arranque y se reinicia con las reglas B89.
 sleep 15
 docker exec "$name" /var/ossec/bin/wazuh-control restart >/dev/null 2>&1 || true
 ready=0
@@ -75,7 +75,7 @@ done
 
 log 'wazuh-analysisd -t'
 docker exec "$name" /var/ossec/bin/wazuh-analysisd -t
-log "reglas QAPAQ cargadas: $(docker exec "$name" sh -c 'cat /var/ossec/etc/rules/qapaq_*.xml | grep -c "<rule id="')"
+log "reglas B89 cargadas: $(docker exec "$name" sh -c 'cat /var/ossec/etc/rules/b89_*.xml | grep -c "<rule id="')"
 
 failures=0
 run_suite() { # run_suite <etiqueta> <fixtures> <expected> [suite]

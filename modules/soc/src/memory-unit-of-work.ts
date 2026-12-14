@@ -11,13 +11,13 @@
 
 import { randomUUID } from 'node:crypto';
 
-import { InMemoryAuditStore } from '@qapaq/audit';
-import type { AuditStore, SealedAuditEvent } from '@qapaq/audit';
+import { InMemoryAuditStore } from '@b89/audit';
+import type { AuditStore, SealedAuditEvent } from '@b89/audit';
 import type {
   CorrelatableAlert,
   DetectionCandidate,
   DetectionCandidateStore,
-} from '@qapaq/detection';
+} from '@b89/detection';
 
 import type { Alert } from './alert.js';
 import type { AlertGroup } from './alert-group.js';
@@ -1054,10 +1054,7 @@ export class InMemorySoc implements SocPersistence {
       )
       .sort((left, right) => {
         if (left.priority !== right.priority) return left.priority < right.priority ? -1 : 1;
-        return newestFirst(
-          { at: left.occurredAt, id: left.id },
-          { at: right.occurredAt, id: right.id },
-        );
+        return newestFirst({ at: left.occurredAt, id: left.id }, { at: right.occurredAt, id: right.id });
       });
     return Promise.resolve({ items, total: items.length });
   }
@@ -1070,81 +1067,42 @@ export class InMemorySoc implements SocPersistence {
     const requested = new Set(alertIds);
     const latest = new Map<string, AlertClosureRecord>();
     for (const event of this.closureRows) {
-      if (event.tenantId === tenantId && requested.has(event.alertId))
-        latest.set(event.alertId, event);
+      if (event.tenantId === tenantId && requested.has(event.alertId)) latest.set(event.alertId, event);
     }
     const entries: ClosureMemoryEntry[] = [];
     for (const event of latest.values()) {
       const alert = this.alertRows.get(`${tenantId}|${event.alertId}`);
       const reason = event.closureReason;
       const expiresAt = new Date(event.at.getTime() + 30 * 86_400_000);
-      if (
-        !alert ||
-        alert.status !== 'closed' ||
-        event.kind !== 'close' ||
-        alert.closureOrigin !== 'human' ||
-        event.origin !== 'human' ||
-        !event.actorId.trim() ||
-        event.actorId.startsWith('svc:') ||
-        alert.closedBy !== event.actorId ||
-        alert.closedAt?.getTime() !== event.at.getTime() ||
-        event.at > now ||
-        expiresAt <= now ||
-        !reason ||
-        reason !== alert.closureReason ||
-        !LEARNABLE_CLOSURE_REASONS.includes(reason) ||
-        !event.verdict ||
-        event.verdict !== alert.verdict ||
-        !CLOSURE_REASON_VERDICTS[reason].includes(event.verdict) ||
-        !Array.isArray(event.evidenceRefs) ||
-        event.evidenceRefs.length < 1 ||
-        event.evidenceRefs.length > 10 ||
-        event.evidenceRefs.some(
-          (ref) =>
-            !ref ||
-            !EVIDENCE_REF_KINDS.includes(ref.kind) ||
-            typeof ref.ref !== 'string' ||
-            !ref.ref.trim() ||
-            ref.ref.trim().length > 512 ||
-            [...ref.ref].some((ch) => ch.charCodeAt(0) < 32 || ch.charCodeAt(0) === 127),
-        )
-      )
-        continue;
-      entries.push({
-        closureId: event.id,
-        alertId: alert.id,
-        revision: alert.revision,
-        origin: 'human',
-        reason,
-        closedAt: event.at,
-        expiresAt,
-        decisionId: event.decisionGroupId ?? event.id,
-        evidenceRefCount: event.evidenceRefs.length,
-      });
+      if (!alert || alert.status !== 'closed' || event.kind !== 'close' ||
+          alert.closureOrigin !== 'human' || event.origin !== 'human' ||
+          !event.actorId.trim() || event.actorId.startsWith('svc:') || alert.closedBy !== event.actorId ||
+          alert.closedAt?.getTime() !== event.at.getTime() || event.at > now || expiresAt <= now ||
+          !reason || reason !== alert.closureReason || !LEARNABLE_CLOSURE_REASONS.includes(reason) ||
+          !event.verdict || event.verdict !== alert.verdict || !CLOSURE_REASON_VERDICTS[reason].includes(event.verdict) ||
+          !Array.isArray(event.evidenceRefs) || event.evidenceRefs.length < 1 || event.evidenceRefs.length > 10 ||
+          event.evidenceRefs.some((ref) => !ref || !EVIDENCE_REF_KINDS.includes(ref.kind) ||
+            typeof ref.ref !== 'string' || !ref.ref.trim() || ref.ref.trim().length > 512 ||
+            [...ref.ref].some((ch) => ch.charCodeAt(0) < 32 || ch.charCodeAt(0) === 127))) continue;
+      entries.push({ closureId: event.id, alertId: alert.id, revision: alert.revision,
+        origin: 'human', reason, closedAt: event.at, expiresAt,
+        decisionId: event.decisionGroupId ?? event.id, evidenceRefCount: event.evidenceRefs.length });
     }
     return Promise.resolve(entries);
   }
 
-  public async listClosureMemory(
-    query: ClosureMemoryQuery,
-  ): Promise<readonly ClosureMemoryEntry[]> {
-    const { items } = await this.listAlerts(query);
+  public async listClosureMemory(query: ClosureMemoryQuery): Promise<readonly ClosureMemoryEntry[]> {
+    const {items} = await this.listAlerts(query);
     const excluded = new Set(query.excludeIds);
-    const ids = items
-      .filter((a) => a.ruleId === query.ruleId && !excluded.has(a.id))
-      .map((a) => a.id);
+    const ids = items.filter((a) => a.ruleId === query.ruleId && !excluded.has(a.id)).map((a) => a.id);
     const entries = await this.currentClosureEvidence(query.tenantId, ids, query.now);
     const seen = new Set<string>();
-    return [...entries]
-      .sort((a, b) =>
-        newestFirst({ at: a.closedAt, id: a.closureId }, { at: b.closedAt, id: b.closureId }),
-      )
+    return [...entries].sort((a,b) => newestFirst({at:a.closedAt,id:a.closureId},{at:b.closedAt,id:b.closureId}))
       .filter((entry) => {
         if (seen.has(entry.decisionId)) return false;
         seen.add(entry.decisionId);
         return true;
-      })
-      .slice(0, 8);
+      }).slice(0,8);
   }
 
   public async alertStats(query: AlertStatsQuery): Promise<AlertStats> {
@@ -1157,17 +1115,11 @@ export class InMemorySoc implements SocPersistence {
         (!query.since || alert.createdAt.getTime() >= query.since.getTime()) &&
         !excluded.has(alert.id),
     );
-    const closures = await this.currentClosureEvidence(
-      query.tenantId,
-      rows.map((a) => a.id),
-      query.now ?? new Date(),
-    );
+    const closures = await this.currentClosureEvidence(query.tenantId, rows.map((a) => a.id), query.now ?? new Date());
     return {
       total: rows.length,
-      falsePositive:
-        query.falsePositiveOrigins && !query.falsePositiveOrigins.includes('human')
-          ? 0
-          : new Set(closures.map((c) => c.decisionId)).size,
+      falsePositive: query.falsePositiveOrigins && !query.falsePositiveOrigins.includes('human') ? 0 :
+        new Set(closures.map((c) => c.decisionId)).size,
       truePositive: rows.filter((alert) => alert.verdict === 'true_positive').length,
       open: rows.filter((alert) => alert.status !== 'closed').length,
       incidentIds: [

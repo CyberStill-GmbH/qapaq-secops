@@ -175,20 +175,16 @@ export function buildEvidencePack(
         falsePositive: bundle.history.falsePositive,
         truePositive: bundle.history.truePositive,
         open: bundle.history.open,
-        ...(options.governed
-          ? {
-              memory: (bundle.history.memory ?? []).slice(0, config.maxListItems).map((entry) => ({
-                id: entry.alertId,
-                revision: entry.revision,
-                closureId: entry.closureId,
-                origin: entry.origin,
-                reason: entry.reason,
-                at: entry.closedAt,
-                expiresAt: entry.expiresAt,
-                evidenceRefs: entry.evidenceRefCount,
-              })),
-            }
-          : {}),
+        ...(options.governed ? { memory: (bundle.history.memory ?? []).slice(0, config.maxListItems).map((entry) => ({
+          id: entry.alertId,
+          revision: entry.revision,
+          closureId: entry.closureId,
+          origin: entry.origin,
+          reason: entry.reason,
+          at: entry.closedAt,
+          expiresAt: entry.expiresAt,
+          evidenceRefs: entry.evidenceRefCount,
+        })) } : {}),
       },
       events: events.map((event) => ({
         id: clean(event.id, ID_MAX),
@@ -309,29 +305,13 @@ export function buildEvidencePack(
       truncated,
     };
     const manifest: InvestigationEvidenceRef[] = [];
-    const coverage =
-      bundle.completeness.complete && !bundle.completeness.truncated ? 'complete' : 'partial';
+    const coverage = bundle.completeness.complete && !bundle.completeness.truncated ? 'complete' : 'partial';
     // En el perfil gobernado solamente las claves emitidas aquí son referencias citables.
-    const reference = (
-      kind: Citation['kind'],
-      id: string,
-      source: string,
-      observedAt: string | null,
-    ): string => {
+    const reference = (kind: Citation['kind'], id: string, source: string, observedAt: string | null): string => {
       if (!options.governed) return id;
-      const alias =
-        'ev_' +
-        createHash('sha256')
-          .update(JSON.stringify([kind, id]))
-          .digest('hex')
-          .slice(0, 32);
+      const alias = 'ev_' + createHash('sha256').update(JSON.stringify([kind, id])).digest('hex').slice(0, 32);
       if (!manifest.some((entry) => entry.id === alias)) {
-        manifest.push({
-          id: alias,
-          kind,
-          source,
-          observedAt,
-          coverage,
+        manifest.push({ id: alias, kind, source, observedAt, coverage,
           // IDs internos navegables. Las claves que contienen valores de entidad permanecen privadas.
           ...(/^[a-zA-Z0-9_-]{1,128}$/u.test(id) ? { resourceId: id } : {}),
         });
@@ -345,12 +325,9 @@ export function buildEvidencePack(
       }
       for (const row of pack.events) row.id = reference('event', row.id, 'events', row.at);
       for (const row of pack.sources) row.id = reference('source', row.id, 'source_health', null);
-      for (const row of pack.context?.incidents ?? [])
-        row.id = reference('incident', row.id, 'soc', row.openedAt);
-      for (const row of pack.history30d.memory ?? [])
-        row.id = reference('alert', row.id, 'human_closure', row.at);
-      if (pack.candidate)
-        pack.candidate.id = reference('alert', pack.candidate.id, 'correlator', null);
+      for (const row of pack.context?.incidents ?? []) row.id = reference('incident', row.id, 'soc', row.openedAt);
+      for (const row of pack.history30d.memory ?? []) row.id = reference('alert', row.id, 'human_closure', row.at);
+      if (pack.candidate) pack.candidate.id = reference('alert', pack.candidate.id, 'correlator', null);
     }
     const masked = pseudonymizer.maskJson(pack) as typeof pack;
     const citations = new Map<string, Citation>();
@@ -426,7 +403,7 @@ export function fingerprintOf(
   policyVersion: string,
 ): string {
   const canonical = JSON.stringify([
-    'qapaq-investigation-fingerprint/v1',
+    'b89-investigation-fingerprint/v1',
     tenantId,
     [...new Set(alertIds)].sort(),
     watermark,

@@ -1,7 +1,7 @@
-# QAPAQ SecOps en modo PowerUser: un solo nodo EC2 sin rol IAM ni perfil de instancia.
+# B89 SOC en modo PowerUser: un solo nodo EC2 sin rol IAM ni perfil de instancia.
 # El permiso SSO SOC-PowerUser no permite IAM ni iam:PassRole; por eso aquí no hay Lambda,
 # Step Functions, Scheduler, DLM ni Flow Logs. Los secretos se generan en el host
-# (/opt/qapaq/secrets, 0600 root) y nunca pasan por Terraform, el estado ni el user_data.
+# (/opt/b89/secrets, 0600 root) y nunca pasan por Terraform, el estado ni el user_data.
 
 data "aws_caller_identity" "current" {}
 
@@ -23,60 +23,6 @@ resource "aws_kms_key" "data" {
   description             = "${var.name} EBS y S3"
   enable_key_rotation     = true
   deletion_window_in_days = 7
-}
-
-# CloudTrail escribe logs SSE-KMS a este bucket. Mantener la delegación de la cuenta y limitar
-# la clave al trail concreto mediante SourceArn y EncryptionContext.
-data "aws_iam_policy_document" "data_key" {
-  statement {
-    sid       = "EnableAccountAdministration"
-    actions   = ["kms:*"]
-    resources = ["*"]
-    principals {
-      type        = "AWS"
-      identifiers = ["arn:aws:iam::${data.aws_caller_identity.current.account_id}:root"]
-    }
-  }
-
-  statement {
-    sid       = "AllowCloudTrailGenerateDataKey"
-    actions   = ["kms:GenerateDataKey*"]
-    resources = ["*"]
-    principals {
-      type        = "Service"
-      identifiers = ["cloudtrail.amazonaws.com"]
-    }
-    condition {
-      test     = "StringEquals"
-      variable = "aws:SourceArn"
-      values   = ["arn:aws:cloudtrail:${var.aws_region}:${data.aws_caller_identity.current.account_id}:trail/${var.name}-eventbridge"]
-    }
-    condition {
-      test     = "StringLike"
-      variable = "kms:EncryptionContext:aws:cloudtrail:arn"
-      values   = ["arn:aws:cloudtrail:*:${data.aws_caller_identity.current.account_id}:trail/*"]
-    }
-  }
-
-  statement {
-    sid       = "AllowCloudTrailDescribeKey"
-    actions   = ["kms:DescribeKey"]
-    resources = ["*"]
-    principals {
-      type        = "Service"
-      identifiers = ["cloudtrail.amazonaws.com"]
-    }
-    condition {
-      test     = "StringEquals"
-      variable = "aws:SourceArn"
-      values   = ["arn:aws:cloudtrail:${var.aws_region}:${data.aws_caller_identity.current.account_id}:trail/${var.name}-eventbridge"]
-    }
-  }
-}
-
-resource "aws_kms_key_policy" "data" {
-  key_id = aws_kms_key.data.id
-  policy = data.aws_iam_policy_document.data_key.json
 }
 
 resource "aws_kms_alias" "data" {
@@ -127,7 +73,7 @@ resource "aws_route_table_association" "public" {
 
 resource "aws_security_group" "soc" {
   name        = "${var.name}-node"
-  description = "QAPAQ SecOps node: admin SSH/HTTPS, ACME HTTP, Wazuh agents"
+  description = "B89 SOC node: admin SSH/HTTPS, ACME HTTP, Wazuh agents"
   vpc_id      = aws_vpc.this.id
   tags        = { Name = "${var.name}-node" }
 }
@@ -155,16 +101,10 @@ resource "aws_vpc_security_group_ingress_rule" "agents" {
   cidr_ipv4         = each.value
 }
 
-# Los servicios necesitan descargar actualizaciones y llamar APIs externas de proveedores.
-# Puertos limitados a HTTP/HTTPS; revalidar destinos de salida antes de esta fecha.
-#trivy:ignore:AVD-AWS-0104:exp:2027-01-03
-resource "aws_vpc_security_group_egress_rule" "web" {
-  for_each          = toset(["80", "443"])
+resource "aws_vpc_security_group_egress_rule" "all" {
   security_group_id = aws_security_group.soc.id
-  description       = "HTTP HTTPS outbound for packages, images, ACME and provider APIs"
-  ip_protocol       = "tcp"
-  from_port         = tonumber(each.value)
-  to_port           = tonumber(each.value)
+  description       = "Egress (packages, images, ACME)"
+  ip_protocol       = "-1"
   cidr_ipv4         = "0.0.0.0/0"
 }
 
@@ -176,7 +116,7 @@ resource "aws_key_pair" "operator" {
 }
 
 resource "aws_instance" "soc" {
-  ami                         = var.node_ami_id != "" ? var.node_ami_id : data.aws_ssm_parameter.ubuntu.value
+  ami                         = data.aws_ssm_parameter.ubuntu.value
   instance_type               = var.instance_type
   subnet_id                   = aws_subnet.public.id
   vpc_security_group_ids      = [aws_security_group.soc.id]
@@ -184,15 +124,11 @@ resource "aws_instance" "soc" {
   associate_public_ip_address = false
   user_data_replace_on_change = false
   user_data                   = file("${path.module}/templates/cloud-init.sh")
-  # Rol mínimo para consumir la cola aws-events (aws-monitoring.tf). Asociar o quitar el perfil es un
-  # cambio en sitio (AssociateIamInstanceProfile), no reemplaza el nodo.
-  iam_instance_profile = var.enable_aws_events ? aws_iam_instance_profile.node[0].name : null
 
   metadata_options {
-    http_endpoint = "enabled"
-    http_tokens   = "required"
-    # 2 saltos: el poller corre en un contenedor Docker (red bridge) y obtiene el token IMDSv2.
-    http_put_response_hop_limit = var.enable_aws_events ? 2 : 1
+    http_endpoint               = "enabled"
+    http_tokens                 = "required"
+    http_put_response_hop_limit = 1
   }
 
   root_block_device {
@@ -209,7 +145,7 @@ resource "aws_instance" "soc" {
   }
 
   tags        = { Name = "${var.name}-node" }
-  volume_tags = { Name = "${var.name}-root", project = "qapaq", environment = var.environment }
+  volume_tags = { Name = "${var.name}-root", project = "b89", environment = var.environment }
 }
 
 resource "aws_eip" "soc" {
@@ -219,7 +155,6 @@ resource "aws_eip" "soc" {
 }
 
 resource "aws_route53_record" "soc" {
-  count   = local.route53_dns ? 1 : 0
   zone_id = var.route53_zone_id
   name    = var.domain_name
   type    = "A"
@@ -233,7 +168,6 @@ resource "aws_route53_record" "soc" {
 # Agentes Wazuh (TCP 1514/1515): el ALB no transporta esos puertos, así que van directo a la EIP.
 # La apertura del SG la controla var.agent_cidrs.
 resource "aws_route53_record" "agents" {
-  count   = local.route53_dns ? 1 : 0
   zone_id = var.route53_zone_id
   name    = "agents.${var.domain_name}"
   type    = "A"
@@ -316,7 +250,7 @@ resource "aws_budgets_budget" "monthly" {
 
   cost_filter {
     name   = "TagKeyValue"
-    values = ["user:project$qapaq"]
+    values = ["user:project$b89"]
   }
 
   dynamic "notification" {

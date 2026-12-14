@@ -15,7 +15,7 @@
  *   espera las pasadas en curso.
  *
  * Los registros estructurados llevan códigos, etapas e ids; nunca prompts ni evidencia.
- * Sin `QAPAQ_ANALYST_ENABLED=true` no arranca ningún bucle, pero la fachada sigue sirviendo la
+ * Sin `B89_ANALYST_ENABLED=true` no arranca ningún bucle, pero la fachada sigue sirviendo la
  * lista, el presupuesto y los ajustes a la consola.
  */
 
@@ -44,16 +44,16 @@ import {
   type OperationsDigest,
   type SocActions,
   type StoredAnalystSettings,
-} from '@qapaq/assistant';
-import type { Alert, SocReadModel } from '@qapaq/soc';
-import type { AnalystDigestInput, DigestLine } from '@qapaq/soar';
+} from '@b89/assistant';
+import type { Alert, SocReadModel } from '@b89/soc';
+import type { AnalystDigestInput, DigestLine } from '@b89/soar';
 
 import type { AnalystConfig } from '../assistant/analyst-config.js';
 import { EVIDENCE_LIMITS } from '../assistant/analyst-evidence.js';
 import { NotificationDispatcher } from './notification-dispatcher.js';
 
 /** Autor de las notas del analista (marca durable del barrido de incidentes). */
-const ANALYST_ACTOR = 'svc:qapaq-ai-analyst';
+const ANALYST_ACTOR = 'svc:b89-ai-analyst';
 
 /** Lima no tiene horario de verano: UTC−5 fijo. */
 export const LIMA_OFFSET_MS = 5 * 3_600_000;
@@ -120,7 +120,7 @@ export interface AnalystHostOptions {
  * informa el suyo). Solo lectura: lo consume `GET /api/ai-investigations/activity`.
  */
 export interface AnalystHostStatus {
-  /** `QAPAQ_ANALYST_ENABLED` del despliegue. */
+  /** `B89_ANALYST_ENABLED` del despliegue. */
   readonly enabled: boolean;
   /** Bucles iniciados y no detenidos. */
   readonly running: boolean;
@@ -151,15 +151,10 @@ export const ANALYST_BACKLOG_LIMITS = Object.freeze({
 const INCIDENT_SWEEP_STATUSES = ['open', 'contained', 'eradicated', 'resolved'] as const;
 
 /** Ajustes efectivos para el runner: el techo diario nunca supera el del despliegue. */
-export function clampSettings(
-  settings: AnalystSettings,
-  deploymentCeiling: number | null,
-): AnalystSettings {
+export function clampSettings(settings: AnalystSettings, deploymentCeiling: number | null): AnalystSettings {
   const ceiling = settings.budget.dailyCeilingMicroUsd;
   const effective =
-    deploymentCeiling === null || ceiling === null
-      ? null
-      : Math.min(ceiling, deploymentCeiling, HARD_DAILY_CEILING_MICRO_USD);
+    deploymentCeiling === null || ceiling === null ? null : Math.min(ceiling, deploymentCeiling, HARD_DAILY_CEILING_MICRO_USD);
   return effective === ceiling
     ? settings
     : { ...settings, budget: { ...settings.budget, dailyCeilingMicroUsd: effective } };
@@ -173,9 +168,7 @@ class ClampedSettingsStore implements AnalystSettingsStore {
 
   public async get(tenantId: string): Promise<StoredAnalystSettings | undefined> {
     const stored = await this.inner.get(tenantId);
-    return stored
-      ? { ...stored, settings: clampSettings(stored.settings, this.ceiling) }
-      : undefined;
+    return stored ? { ...stored, settings: clampSettings(stored.settings, this.ceiling) } : undefined;
   }
 
   public put(
@@ -220,8 +213,7 @@ export class AnalystHost {
   private inFlight = 0;
   /** Fallo vigente por componente; el orden de inserción da el más reciente. */
   private readonly failures = new Map<'worker' | 'sweep' | 'digest', string>();
-  private backlogCache:
-    { readonly at: number; readonly value: Promise<AnalystBacklog> } | undefined;
+  private backlogCache: { readonly at: number; readonly value: Promise<AnalystBacklog> } | undefined;
 
   public constructor(private readonly options: AnalystHostOptions) {
     this.store = options.store;
@@ -248,9 +240,7 @@ export class AnalystHost {
             jobId: event.jobId,
             stage: event.stage,
             kind: event.kind,
-            ...(typeof event.detail['status'] === 'string'
-              ? { status: event.detail['status'] }
-              : {}),
+            ...(typeof event.detail['status'] === 'string' ? { status: event.detail['status'] } : {}),
             ...(typeof event.detail['code'] === 'string' ? { code: event.detail['code'] } : {}),
           });
         }
@@ -298,7 +288,7 @@ export class AnalystHost {
       : undefined;
   }
 
-  /** Bucle activo en este proceso (`QAPAQ_ANALYST_ENABLED`). */
+  /** Bucle activo en este proceso (`B89_ANALYST_ENABLED`). */
   public get enabled(): boolean {
     return this.options.config.enabled;
   }
@@ -329,32 +319,17 @@ export class AnalystHost {
     if (!settings.enabled) return null;
     const standard = clampSettings(settings, this.options.config.dailyCeilingMicroUsd).budget
       .dailyCeilingMicroUsd;
-    return standard === null ||
-      this.options.config.dailyCeilingMicroUsd === 0 ||
-      !settings.budget.overBudgetEnabled
+    return standard === null || this.options.config.dailyCeilingMicroUsd === 0 || !settings.budget.overBudgetEnabled
       ? standard
       : HARD_DAILY_CEILING_MICRO_USD;
   }
 
   /** Peor caso por una sola invocación, limitado por los topes del despliegue y los ajustes. */
   public estimatedRunCostMicroUsd(settings: AnalystSettings): number {
-    const outputTokens = Math.min(
-      ANALYST_RUNNER_LIMITS.maxOutputTokens,
-      settings.budget.maxOutputTokens,
-    );
+    const outputTokens = Math.min(ANALYST_RUNNER_LIMITS.maxOutputTokens, settings.budget.maxOutputTokens);
     return Math.max(
-      worstCaseMicroUsd(
-        ANALYST_RUNNER_LIMITS.maxInputTokens,
-        outputTokens,
-        'economy',
-        this.options.config.rateCard,
-      ),
-      worstCaseMicroUsd(
-        ANALYST_RUNNER_LIMITS.maxInputTokens,
-        outputTokens,
-        'advanced',
-        this.options.config.rateCard,
-      ),
+      worstCaseMicroUsd(ANALYST_RUNNER_LIMITS.maxInputTokens, outputTokens, 'economy', this.options.config.rateCard),
+      worstCaseMicroUsd(ANALYST_RUNNER_LIMITS.maxInputTokens, outputTokens, 'advanced', this.options.config.rateCard),
     );
   }
 
@@ -374,29 +349,18 @@ export class AnalystHost {
     const manual = input.source === 'manual';
     const governed = this.config.governed === true;
     const policyVersion = governed ? GOVERNED_POLICY : POLICY_VERSION;
-    const manualOwner =
-      governed && manual
-        ? createHash('sha256')
-            .update(input.initiatedBy ?? '')
-            .digest('hex')
-            .slice(0, 32) + ':'
-        : '';
-    const key =
-      input.idempotencyKey ??
-      (manual
-        ? input.allowBudgetOverrun === true
-          ? `manual:budget-override:${manualOwner}${alert.id}:${alert.revision}`
-          : `manual:${manualOwner}${alert.id}:${alert.revision}`
-        : `alert:${alert.id}:${policyVersion}`);
+    const manualOwner = governed && manual
+      ? createHash('sha256').update(input.initiatedBy ?? '').digest('hex').slice(0, 32) + ':'
+      : '';
+    const key = input.idempotencyKey ?? (manual
+      ? input.allowBudgetOverrun === true
+        ? `manual:budget-override:${manualOwner}${alert.id}:${alert.revision}`
+        : `manual:${manualOwner}${alert.id}:${alert.revision}`
+      : `alert:${alert.id}:${policyVersion}`);
     const result = await this.store.enqueue({
       id: randomUUID(),
       tenantId: alert.tenantId,
-      subject: {
-        kind: 'alert',
-        id: alert.id,
-        title: governed ? new Pseudonymizer(true, true).mask(alert.title) : alert.title,
-        ruleId: alert.ruleId,
-      },
+      subject: { kind: 'alert', id: alert.id, title: governed ? new Pseudonymizer(true, true).mask(alert.title) : alert.title, ruleId: alert.ruleId },
       alertIds: [alert.id],
       priority: PRIORITY_ORDER.includes(alert.priority as InvestigationPriority)
         ? (alert.priority as InvestigationPriority)
@@ -467,39 +431,35 @@ export class AnalystHost {
       eligible.push(...page.items.filter((alert) => alert.tenantId === this.options.tenantId));
     }
     const group = (alert: Alert) =>
-      alert.ruleId?.startsWith('qapaq-correlator:') === true &&
+      alert.ruleId?.startsWith('b89-correlator:') === true &&
       alert.relatedAlertIds.length > 0 &&
       alert.relatedAlertIds.length <= EVIDENCE_LIMITS.maxRelatedAlerts;
     // Within a priority, enqueue the Go case first. Its evidence reader includes the members.
-    const pending = eligible.sort(
-      (left, right) =>
-        PRIORITY_ORDER.indexOf(left.priority) - PRIORITY_ORDER.indexOf(right.priority) ||
-        Number(group(right)) - Number(group(left)) ||
-        left.createdAt.getTime() - right.createdAt.getTime(),
+    const pending = eligible.sort((left, right) =>
+      PRIORITY_ORDER.indexOf(left.priority) - PRIORITY_ORDER.indexOf(right.priority) ||
+      Number(group(right)) - Number(group(left)) ||
+      left.createdAt.getTime() - right.createdAt.getTime(),
     );
     const covered = new Map<string, InvestigationJob>();
     for (const alert of pending) {
-      if (this.abort.signal.aborted) return created;
-      const parent = covered.get(alert.id);
-      // New evidence or a P1 always gets its own immediate path. Never suppress source alerts.
-      if (parent && alert.priority !== 'P1' && alert.updatedAt <= parent.createdAt) continue;
-      if (this.known.has(alert.id) && !group(alert)) continue;
-      const result = await this.enqueueAlert(alert, { source: 'backlog' });
-      if (
-        group(alert) &&
-        ['queued', 'running', 'completed', 'requires_review'].includes(result.job.status)
-      ) {
-        for (const memberId of alert.relatedAlertIds) covered.set(memberId, result.job);
-      }
-      if (result.created) created += 1;
-      if (created >= ANALYST_HOST_DEFAULTS.sweepBatch) return created;
+        if (this.abort.signal.aborted) return created;
+        const parent = covered.get(alert.id);
+        // New evidence or a P1 always gets its own immediate path. Never suppress source alerts.
+        if (parent && alert.priority !== 'P1' && alert.updatedAt <= parent.createdAt) continue;
+        if (this.known.has(alert.id) && !group(alert)) continue;
+        const result = await this.enqueueAlert(alert, { source: 'backlog' });
+        if (group(alert) && ['queued', 'running', 'completed', 'requires_review'].includes(result.job.status)) {
+          for (const memberId of alert.relatedAlertIds) covered.set(memberId, result.job);
+        }
+        if (result.created) created += 1;
+        if (created >= ANALYST_HOST_DEFAULTS.sweepBatch) return created;
     }
     if (created > 0) this.log('analyst.sweep.completed', { created });
     return created;
   }
 
   /**
-   * Incidentes ABIERTOS sin expediente del analista (ninguna nota de `svc:qapaq-ai-analyst`):
+   * Incidentes ABIERTOS sin expediente del analista (ninguna nota de `svc:b89-ai-analyst`):
    * los más graves y antiguos primero, en lote chico. Encola un trabajo (`backlog`, clave
    * `incident:<id>`) sobre la alerta de mayor prioridad del incidente; al terminar, el informe se
    * adjunta como nota del incidente y, según los ajustes, se pide revisión humana. Nunca cierra
@@ -512,12 +472,7 @@ export class AnalystHost {
     if (!soc.listIncidents || !soc.listIncidentAlerts || !soc.listIncidentNotes) return 0;
     const { settings } = await this.currentSettings();
     if (!settings.enabled) return 0;
-    const severityRank: Readonly<Record<string, number>> = {
-      critical: 0,
-      high: 1,
-      medium: 2,
-      low: 3,
-    };
+    const severityRank: Readonly<Record<string, number>> = { critical: 0, high: 1, medium: 2, low: 3 };
     const page = await soc.listIncidents({
       tenantId: this.options.tenantId,
       statuses: [...INCIDENT_SWEEP_STATUSES],
@@ -608,7 +563,7 @@ export class AnalystHost {
       count: 1,
       firstSeen: from.toISOString(),
       lastSeen: to.toISOString(),
-      url: `${base}/app/qapaq-ai-analyst?id=${encodeURIComponent(item.jobId)}`,
+      url: `${base}/app/b89-ai-analyst?id=${encodeURIComponent(item.jobId)}`,
       reason: item.reason,
     }));
     await this.options.sendDigest({
@@ -690,17 +645,13 @@ export class AnalystHost {
   }
 
   private async alertsWithoutCaseFile(): Promise<number | null> {
-    const page = await this.options.soc.listAlerts({
-      tenantId: this.options.tenantId,
-      status: 'open',
-    });
+    const page = await this.options.soc.listAlerts({ tenantId: this.options.tenantId, status: 'open' });
     const items = page.items.filter((alert) => alert.tenantId === this.options.tenantId);
     if (items.length < page.total || items.length > ANALYST_BACKLOG_LIMITS.maxAlerts) return null;
     if (items.length === 0) return 0;
     // Clave del sistema con la versión vigente: una alerta investigada con una política anterior
     // cuenta como pendiente (el barrido la reinvestiga).
-    const keyOf = (alert: Alert) =>
-      `alert:${alert.id}:${this.config.governed ? GOVERNED_POLICY : POLICY_VERSION}`;
+    const keyOf = (alert: Alert) => `alert:${alert.id}:${this.config.governed ? GOVERNED_POLICY : POLICY_VERSION}`;
     const found = await this.store.existingKeys(this.options.tenantId, items.map(keyOf));
     return items.filter((alert) => !found.has(keyOf(alert))).length;
   }

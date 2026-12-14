@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import type { HeartbeatSample, SourceSignalReading } from '@qapaq/connectors';
+import type { HeartbeatSample, SourceSignalReading } from '@b89/connectors';
 
 import {
   evaluateSourceVerdict,
@@ -81,7 +81,10 @@ describe('baseline math', () => {
   });
 
   it('ingest lag excludes clock skew', () => {
-    const lag = ingestLag([beat(1, { finishedAt: at(3) }), beat(5, { finishedAt: at(4) })]);
+    const lag = ingestLag([
+      beat(1, { finishedAt: at(3) }),
+      beat(5, { finishedAt: at(4) }),
+    ]);
     expect(lag).toEqual({ samples: 1, p50Seconds: 120, maxSeconds: 120, clockSkewSamples: 1 });
   });
 });
@@ -113,22 +116,16 @@ describe('source verdicts', () => {
 
   it('failing: auth denied and expired are distinct reasons', () => {
     expect(
-      verdictOf('snyk', reading({ heartbeats: [beat(1, { outcome: 'failed', auth: 'denied' })] }))
-        .reasons,
+      verdictOf('snyk', reading({ heartbeats: [beat(1, { outcome: 'failed', auth: 'denied' })] })).reasons,
     ).toEqual(['AUTH_DENIED']);
     expect(
-      verdictOf('snyk', reading({ heartbeats: [beat(1, { outcome: 'failed', auth: 'expired' })] }))
-        .reasons,
+      verdictOf('snyk', reading({ heartbeats: [beat(1, { outcome: 'failed', auth: 'expired' })] })).reasons,
     ).toEqual(['AUTH_EXPIRED']);
   });
 
   it('failing after consecutive failed runs; a single failure only degrades', () => {
-    const failed = (minutes: number) =>
-      beat(minutes, { outcome: 'failed', auth: 'unknown', errorCode: 'network' });
-    const three = verdictOf(
-      'cloudflare',
-      reading({ heartbeats: [failed(1), failed(6), failed(11), beat(16)] }),
-    );
+    const failed = (minutes: number) => beat(minutes, { outcome: 'failed', auth: 'unknown', errorCode: 'network' });
+    const three = verdictOf('cloudflare', reading({ heartbeats: [failed(1), failed(6), failed(11), beat(16)] }));
     expect(three.verdict).toBe('failing');
     expect(three.reasons).toEqual(['CONSECUTIVE_FAILURES']);
     expect(three.heartbeat?.consecutiveFailures).toBe(3);
@@ -139,29 +136,24 @@ describe('source verdicts', () => {
   });
 
   it('degraded: partial run, provider lag, ingest lag and volume drop', () => {
-    expect(
-      verdictOf('cloudflare', reading({ heartbeats: [beat(1, { outcome: 'partial' })] })).reasons,
-    ).toEqual(['RUN_PARTIAL']);
-    expect(
-      verdictOf('cloudflare', reading({ heartbeats: [beat(1, { providerLagSeconds: 3 * 3_600 })] }))
-        .reasons,
-    ).toEqual(['PROVIDER_LAG']);
-    expect(
-      verdictOf('cloudflare', reading({ heartbeats: [beat(1, { finishedAt: at(30) })] })).reasons,
-    ).toEqual(['INGEST_LAG']);
-    const drop = verdictOf(
-      'cloudflare',
-      reading({ currentCount: 2, baselineCounts: [100, 120, 90, 110] }),
-    );
+    expect(verdictOf('cloudflare', reading({ heartbeats: [beat(1, { outcome: 'partial' })] })).reasons).toEqual([
+      'RUN_PARTIAL',
+    ]);
+    expect(verdictOf('cloudflare', reading({ heartbeats: [beat(1, { providerLagSeconds: 3 * 3_600 })] })).reasons).toEqual([
+      'PROVIDER_LAG',
+    ]);
+    expect(verdictOf('cloudflare', reading({ heartbeats: [beat(1, { finishedAt: at(30) })] })).reasons).toEqual([
+      'INGEST_LAG',
+    ]);
+    const drop = verdictOf('cloudflare', reading({ currentCount: 2, baselineCounts: [100, 120, 90, 110] }));
     expect(drop.verdict).toBe('degraded');
     expect(drop.reasons).toEqual(['VOLUME_DROP']);
   });
 
   it('unknown: never reported, even when events arrive (no guess presented as measured)', () => {
-    expect(
-      verdictOf('bitdefender', reading({ id: 'bitdefender', heartbeats: [], lastEventAt: null }))
-        .reasons,
-    ).toEqual(['HEARTBEAT_NEVER_SEEN']);
+    expect(verdictOf('bitdefender', reading({ id: 'bitdefender', heartbeats: [], lastEventAt: null })).reasons).toEqual([
+      'HEARTBEAT_NEVER_SEEN',
+    ]);
     const events = verdictOf('bitdefender', reading({ id: 'bitdefender', heartbeats: [] }));
     expect(events.verdict).toBe('unknown');
     expect(events.reasons).toEqual(['HEARTBEAT_NEVER_SEEN', 'EVENTS_WITHOUT_HEARTBEAT']);
@@ -185,9 +177,7 @@ describe('source verdicts', () => {
     const old = verdictOf('entra', m365({ enabled: true, lastBlobAt: at(8 * 60) }));
     expect(old.reasons).toEqual(['PROVIDER_LAG']);
     // Sin blob de AAD en la ventana: el atraso de Entra no se toma de Exchange.
-    expect(
-      verdictOf('entra', m365({ enabled: true, lastBlobAt: null })).providerLagSeconds,
-    ).toBeNull();
+    expect(verdictOf('entra', m365({ enabled: true, lastBlobAt: null })).providerLagSeconds).toBeNull();
   });
 
   it('Wazuh agents: canary drives the verdict', () => {
@@ -206,12 +196,8 @@ describe('source verdicts', () => {
       consecutiveFailures: 0,
       lastErrorClass: null,
     };
-    expect(
-      ingestionVerdict({ ...base, state: 'failed', reason: 'X' } as never, 'Wazuh').verdict,
-    ).toBe('failing');
-    expect(
-      ingestionVerdict({ ...base, state: 'disabled', reason: 'X' } as never, 'Wazuh').verdict,
-    ).toBe('unknown');
+    expect(ingestionVerdict({ ...base, state: 'failed', reason: 'X' } as never, 'Wazuh').verdict).toBe('failing');
+    expect(ingestionVerdict({ ...base, state: 'disabled', reason: 'X' } as never, 'Wazuh').verdict).toBe('unknown');
     expect(legacyState('quiet')).toBe('healthy');
     expect(legacyState('failing')).toBe('failed');
   });
@@ -222,18 +208,11 @@ describe('issues and operations section', () => {
     const verdicts = [
       verdictOf('snyk', reading({ heartbeats: [beat(1, { outcome: 'failed', auth: 'expired' })] })),
       verdictOf('cloudflare', reading({ heartbeats: [beat(30)] })),
-      verdictOf(
-        'aws',
-        reading({ id: 'aws', currentCount: 0, baselineCounts: [100, 100, 100, 100] }),
-      ),
+      verdictOf('aws', reading({ id: 'aws', currentCount: 0, baselineCounts: [100, 100, 100, 100] })),
       verdictOf('bitdefender', reading({ heartbeats: [] })),
     ];
     const issues = sourceIssues(verdicts);
-    expect(issues.codes).toEqual([
-      'SOURCE_AUTH_FAILED',
-      'SOURCE_COLLECTOR_SILENT',
-      'SOURCE_VOLUME_DROP',
-    ]);
+    expect(issues.codes).toEqual(['SOURCE_AUTH_FAILED', 'SOURCE_COLLECTOR_SILENT', 'SOURCE_VOLUME_DROP']);
     const section = sourcesSection(
       {
         modelVersion: SOURCE_HEALTH_MODEL.version,
@@ -284,12 +263,7 @@ describe('SourceSignalsService', () => {
     await service.snapshot(new Date(NOW.getTime() + MIN));
     expect(read).toHaveBeenCalledTimes(1);
     const query = read.mock.calls[0]![0];
-    expect(query).toMatchObject({
-      sourceId: 's',
-      dataset: 'd',
-      baselineWeeks: 4,
-      heartbeatSamples: 6,
-    });
+    expect(query).toMatchObject({ sourceId: 's', dataset: 'd', baselineWeeks: 4, heartbeatSamples: 6 });
     const stale = await service.snapshot(new Date(NOW.getTime() + 10 * MIN));
     expect(stale).toMatchObject({ status: 'measured', stale: true });
     const gone = await service.snapshot(new Date(NOW.getTime() + 60 * MIN));

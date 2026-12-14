@@ -1,5 +1,5 @@
 import { pathToFileURL } from 'node:url';
-import { ConfigurationError, SecretProviderError } from '@qapaq/configuration';
+import { ConfigurationError, SecretProviderError } from '@b89/configuration';
 import { buildApi } from './bootstrap.js';
 
 function log(
@@ -9,7 +9,7 @@ function log(
 ): void {
   process.stdout.write(
     `${JSON.stringify({
-      service: 'qapaq-secops-api',
+      service: 'b89-secops-api',
       event,
       timestamp: new Date().toISOString(),
       ...(errorCode ? { errorCode } : {}),
@@ -70,7 +70,7 @@ export async function main(): Promise<void> {
     void shutdown();
   };
   try {
-    const demoMfaExceptionUntilRaw = process.env.QAPAQ_DEMO_MFA_EXCEPTION_UNTIL;
+    const demoMfaExceptionUntilRaw = process.env.B89_DEMO_MFA_EXCEPTION_UNTIL;
     const demoMfaExceptionUntil = demoMfaExceptionUntilRaw
       ? new Date(demoMfaExceptionUntilRaw)
       : undefined;
@@ -201,24 +201,6 @@ export async function main(): Promise<void> {
         ? 'PORT_IN_USE'
         : 'BOOTSTRAP_FAILED';
     fail(error, code);
-    // Diagnóstico sin datos: solo la clase del error y su código (p. ej. SQLSTATE o errno), nunca el mensaje.
-    if (code === 'BOOTSTRAP_FAILED' && error instanceof Error) {
-      const errCode = (error as { code?: unknown }).code;
-      const cause = (error as { cause?: unknown }).cause;
-      const safe = (v: unknown) =>
-        typeof v === 'string' && /^[A-Za-z0-9_.-]{1,80}$/u.test(v) ? v : undefined;
-      const fields: Record<string, string> = {};
-      const name = safe(error.constructor?.name) ?? safe(error.name);
-      if (name) fields['errorName'] = name;
-      if (safe(errCode)) fields['errorDetail'] = errCode as string;
-      if (cause instanceof Error) {
-        const causeName = safe(cause.constructor?.name);
-        const causeCode = safe((cause as { code?: unknown }).code);
-        if (causeName) fields['causeName'] = causeName;
-        if (causeCode) fields['causeCode'] = causeCode;
-      }
-      log('application.failed.detail', undefined, fields);
-    }
     await shutdown();
   }
 }

@@ -1,7 +1,7 @@
 # Runbook · Manipulación de CloudTrail y de la auditoría
 
 Alcance: `aws/cloudtrail-tampering` (101710–101712, base 101620/101621 del paquete AWS), servicios de detección
-AWS (101622–101625, 101644), pipeline de monitoreo QAPAQ (101615) y `m365/audit-tampering` (100527, 100528).
+AWS (101622–101625, 101644), pipeline de monitoreo B89 (101615) y `m365/audit-tampering` (100527, 100528).
 **Siempre P1**: borrar el rastro es la acción de un intruso o rompe la evidencia regulatoria (SBS 504-2021, N11).
 
 ## Triage en 10 minutos
@@ -22,7 +22,7 @@ AWS (101622–101625, 101644), pipeline de monitoreo QAPAQ (101615) y `m365/audi
 ## Investigación
 
 - Hueco de evidencia: desde `StopLogging` hasta `StartLogging` no hay CloudTrail de ese trail; usar los eventos de
-  EventBridge ya entregados a QAPAQ, VPC Flow Logs y logs de servicios.
+  EventBridge ya entregados a B89, VPC Flow Logs y logs de servicios.
 - Revisar creaciones de usuarios/llaves/roles y snapshots compartidos (101645) en la ventana.
 
 ## M365: auditoría desactivada (100527, 100528)
@@ -34,9 +34,9 @@ inicios de sesión y roles (runbook de [credenciales](credenciales.md)).
 
 ```text
 rule.id:(101620 or 101621 or 101710 or 101711 or 101712)
-rule.groups:qapaq_aws_defense_disabled
+rule.groups:b89_aws_defense_disabled
 rule.id:(100527 or 100528)
 ```
 
 **Cierre:** registro restaurado y verificado, principal contenido, ventana sin evidencia documentada en el
-incidente (auditoría QAPAQ), y lección (SCP, alerta de salud del pipeline 101615).
+incidente (auditoría B89), y lección (SCP, alerta de salud del pipeline 101615).

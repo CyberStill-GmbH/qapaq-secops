@@ -15,20 +15,11 @@ const QUERY: SourceSignalsQuery = {
   dataset: 'wazuh-alerts',
   now: NOW,
   sources: [
-    {
-      id: 'cloudflare',
-      heartbeatIds: ['cloudflare'],
-      data: { kind: 'rule_group', value: 'cloudflare' },
-      canaryRuleIds: ['101832'],
-    },
+    { id: 'cloudflare', heartbeatIds: ['cloudflare'], data: { kind: 'rule_group', value: 'cloudflare' }, canaryRuleIds: ['101832'] },
     {
       id: 'entra',
       heartbeatIds: ['m365'],
-      data: {
-        kind: 'field',
-        field: 'office365.subscription',
-        values: ['Audit.AzureActiveDirectory'],
-      },
+      data: { kind: 'field', field: 'office365.subscription', values: ['Audit.AzureActiveDirectory'] },
       canaryRuleIds: [],
     },
     { id: 'wazuh-agents', heartbeatIds: [], data: { kind: 'agents' }, canaryRuleIds: ['101835'] },
@@ -44,21 +35,19 @@ describe('buildSourceSignalsQuery', () => {
     const body = buildSourceSignalsQuery(QUERY, 31 * DAY) as Record<string, any>;
     expect(body['size']).toBe(0);
     expect(body['aggs']['heartbeats']['aggs']['ids']['terms']).toMatchObject({
-      field: 'data.qapaq.heartbeat.source_id',
+      field: 'data.b89.heartbeat.source_id',
       include: ['cloudflare', 'm365'],
       size: 2,
     });
     expect(body['aggs']['heartbeats']['aggs']['ids']['aggs']['recent']['top_hits']).toMatchObject({
       size: 6,
-      _source: ['timestamp', 'data.qapaq.heartbeat'],
+      _source: ['timestamp', 'data.b89.heartbeat'],
     });
     expect(body['aggs']['s1']['filter']['bool']['filter'][0]).toEqual({
       terms: { 'data.office365.Subscription': ['Audit.AzureActiveDirectory'] },
     });
     // Los latidos y canarios nunca cuentan como datos de la fuente.
-    expect(JSON.stringify(body['aggs']['s0']['filter']['bool']['must_not'])).toContain(
-      'qapaq_source_health',
-    );
+    expect(JSON.stringify(body['aggs']['s0']['filter']['bool']['must_not'])).toContain('b89_source_health');
     expect(body['aggs']['retention']['date_range']['ranges']).toHaveLength(5);
   });
 
@@ -66,26 +55,8 @@ describe('buildSourceSignalsQuery', () => {
     const bad: Partial<SourceSignalsQuery>[] = [
       { heartbeatSamples: 50 },
       { baselineWeeks: 6 },
-      {
-        sources: [
-          {
-            id: 'x',
-            heartbeatIds: [],
-            data: { kind: 'rule_group', value: 'a b"' },
-            canaryRuleIds: [],
-          },
-        ],
-      },
-      {
-        sources: [
-          {
-            id: 'x',
-            heartbeatIds: [],
-            data: { kind: 'rule_group', value: 'a' },
-            canaryRuleIds: ['drop'],
-          },
-        ],
-      },
+      { sources: [{ id: 'x', heartbeatIds: [], data: { kind: 'rule_group', value: 'a b"' }, canaryRuleIds: [] }] },
+      { sources: [{ id: 'x', heartbeatIds: [], data: { kind: 'rule_group', value: 'a' }, canaryRuleIds: ['drop'] }] },
       { heartbeatLookbackMs: 40 * DAY },
     ];
     for (const override of bad) {
@@ -128,16 +99,14 @@ describe('parseSourceSignals', () => {
                           _source: {
                             timestamp: '2026-11-18T11:58:00.000+0000',
                             data: {
-                              qapaq: {
+                              b89: {
                                 heartbeat: {
                                   source_id: 'm365',
                                   outcome: 'ok',
                                   auth: 'ok',
                                   items_fetched: '0',
                                   cursor_advanced: 'false',
-                                  content: {
-                                    aad: { enabled: 'true', last_blob_at: '2026-11-18T11:30:00Z' },
-                                  },
+                                  content: { aad: { enabled: 'true', last_blob_at: '2026-11-18T11:30:00Z' } },
                                 },
                               },
                             },
@@ -151,27 +120,16 @@ describe('parseSourceSignals', () => {
               ],
             },
           },
-          canaries: {
-            ids: {
-              buckets: [{ key: '101835', last: { value: Date.parse('2026-11-18T06:10:00Z') } }],
-            },
-          },
+          canaries: { ids: { buckets: [{ key: '101835', last: { value: Date.parse('2026-11-18T06:10:00Z') } }] } },
           s0: { last: { value: null }, windows: windows([0, 0, 0, 0, 0]) },
-          s1: {
-            last: { value: Date.parse('2026-11-18T11:00:00Z') },
-            windows: windows([12, 10, 0, 9, 0]),
-          },
+          s1: { last: { value: Date.parse('2026-11-18T11:00:00Z') }, windows: windows([12, 10, 0, 9, 0]) },
           s2: { last: { value: null }, windows: windows([3, 2, 0, 1, 0]) },
         },
       },
       NOW,
     );
     const [cloudflare, entra, agents] = report.sources;
-    expect(cloudflare).toMatchObject({
-      heartbeats: [],
-      lastEventAt: null,
-      baselineCounts: [0, null, 0, null],
-    });
+    expect(cloudflare).toMatchObject({ heartbeats: [], lastEventAt: null, baselineCounts: [0, null, 0, null] });
     expect(entra!.heartbeats[0]).toMatchObject({
       indexedAt: '2026-11-18T11:58:00.000Z',
       itemsFetched: 0,

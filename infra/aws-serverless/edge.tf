@@ -22,7 +22,7 @@ data "aws_cloudfront_response_headers_policy" "security_headers" {
 
 locals {
   custom_domain  = var.domain_name != "" && (var.certificate_arn != "" || local.managed_certificate)
-  api_origin_id  = "qapaq-http-api"
+  api_origin_id  = "b89-http-api"
   api_origin_dns = replace(aws_apigatewayv2_api.http.api_endpoint, "https://", "")
   waf_rate_limit = 1000
 }
@@ -31,7 +31,7 @@ resource "aws_cloudfront_distribution" "main" {
   provider = aws.us_east_1
 
   enabled         = true
-  comment         = "${local.name} QAPAQ SecOps"
+  comment         = "${local.name} B89 SOC"
   price_class     = "PriceClass_100"
   http_version    = "http2and3"
   is_ipv6_enabled = true

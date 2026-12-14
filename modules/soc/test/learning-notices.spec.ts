@@ -4,12 +4,12 @@
 
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { capabilitiesForRoles, type Actor } from '@qapaq/access';
+import { capabilitiesForRoles, type Actor } from '@b89/access';
 import {
   FINGERPRINT_COMPONENTS,
   type AlertFingerprint,
   type FingerprintComponents,
-} from '@qapaq/detection';
+} from '@b89/detection';
 
 import { createAlert, type Alert } from '../src/alert.js';
 import {
@@ -77,8 +77,8 @@ function lead(subjectId: string): Actor {
     subjectId,
     tenantId: TENANT,
     sessionId: 's',
-    roles: ['qapaq.soc.lead'],
-    capabilities: capabilitiesForRoles(['qapaq.soc.lead']),
+    roles: ['b89.soc.lead'],
+    capabilities: capabilitiesForRoles(['b89.soc.lead']),
   };
 }
 
@@ -203,8 +203,8 @@ describe('fase 3 · escalada que llega a una persona', () => {
     await revertLearningDecision(deps, {
       actor: {
         ...lead('beto'),
-        roles: ['qapaq.soc.analyst'],
-        capabilities: capabilitiesForRoles(['qapaq.soc.analyst']),
+        roles: ['b89.soc.analyst'],
+        capabilities: capabilitiesForRoles(['b89.soc.analyst']),
       },
       decisionId,
       reason: 'No correspondía cerrar esta alerta.',

@@ -1,6 +1,6 @@
 {
   "version": 4,
-  "name": "qapaq-provider-gateway",
+  "name": "b89-provider-gateway",
   "port": 8080,
   "timeout": "{{ env "GATEWAY_ENDPOINT_TIMEOUT" }}",
   "client_tls": {
@@ -18,12 +18,12 @@
       "stdout": true
     },
     "telemetry/opentelemetry": {
-      "service_name": "qapaq-provider-gateway",
+      "service_name": "b89-provider-gateway",
       "metric_reporting_period": 10,
       "exporters": {
         "prometheus": [
           {
-          "name": "qapaq_prometheus",
+          "name": "b89_prometheus",
           "port": {{ env "GATEWAY_METRICS_PORT" }},
           "listen_ip": "0.0.0.0",
           "process_metrics": true
@@ -56,13 +56,13 @@
           "issuer": "{{ env "OIDC_ISSUER" }}",
           "audience": ["{{ env "OIDC_AUDIENCE" }}"],
           "cache": true,
-          "propagate_claims": [["sub", "X-Qapaq-Workload"]]
+          "propagate_claims": [["sub", "X-B89-Workload"]]
         },
         "qos/ratelimit/router": {
           "client_max_rate": {{ env "GATEWAY_RATE_PER_SECOND" }},
           "client_capacity": {{ env "GATEWAY_RATE_BURST" }},
           "strategy": "header",
-          "key": "X-Qapaq-Workload"
+          "key": "X-B89-Workload"
         }
       },
       "backend": [
@@ -119,13 +119,13 @@
           "issuer": "{{ env "OIDC_ISSUER" }}",
           "audience": ["{{ env "OIDC_AUDIENCE" }}"],
           "cache": true,
-          "propagate_claims": [["sub", "X-Qapaq-Workload"]]
+          "propagate_claims": [["sub", "X-B89-Workload"]]
         },
         "qos/ratelimit/router": {
           "client_max_rate": {{ env "GATEWAY_RATE_PER_SECOND" }},
           "client_capacity": {{ env "GATEWAY_RATE_BURST" }},
           "strategy": "header",
-          "key": "X-Qapaq-Workload"
+          "key": "X-B89-Workload"
         }
       },
       "backend": [
@@ -187,7 +187,7 @@
       "backend": [
         {
           "host": [
-            "{{ env "QAPAQ_API_UPSTREAM" }}"
+            "{{ env "B89_API_UPSTREAM" }}"
           ],
           "url_pattern": "/health/live",
           "encoding": "no-op",
@@ -219,7 +219,7 @@
       "backend": [
         {
           "host": [
-            "{{ env "QAPAQ_API_UPSTREAM" }}"
+            "{{ env "B89_API_UPSTREAM" }}"
           ],
           "url_pattern": "/health/ready",
           "encoding": "no-op",
@@ -251,7 +251,7 @@
       "backend": [
         {
           "host": [
-            "{{ env "QAPAQ_API_UPSTREAM" }}"
+            "{{ env "B89_API_UPSTREAM" }}"
           ],
           "url_pattern": "/api/operations/health",
           "encoding": "no-op",
@@ -283,7 +283,7 @@
       "backend": [
         {
           "host": [
-            "{{ env "QAPAQ_API_UPSTREAM" }}"
+            "{{ env "B89_API_UPSTREAM" }}"
           ],
           "url_pattern": "/api/admin/sessions",
           "encoding": "no-op",
@@ -315,7 +315,7 @@
       "backend": [
         {
           "host": [
-            "{{ env "QAPAQ_API_UPSTREAM" }}"
+            "{{ env "B89_API_UPSTREAM" }}"
           ],
           "url_pattern": "/api/admin/sessions/{ref}/revoke",
           "encoding": "no-op",
@@ -338,7 +338,7 @@
       "input_headers": ["Accept", "Content-Type", "Cookie", "Origin", "X-Correlation-Id", "X-Csrf-Token"],
       "input_query_strings": [],
       "backend": [{
-        "host": ["{{ env "QAPAQ_API_UPSTREAM" }}"],
+        "host": ["{{ env "B89_API_UPSTREAM" }}"],
         "url_pattern": "/api/admin/users/{oid}/role-grant",
         "encoding": "no-op",
         "method": "GET",
@@ -353,7 +353,7 @@
       "input_headers": ["Accept", "Content-Type", "Cookie", "Origin", "X-Correlation-Id", "X-Csrf-Token"],
       "input_query_strings": [],
       "backend": [{
-        "host": ["{{ env "QAPAQ_API_UPSTREAM" }}"],
+        "host": ["{{ env "B89_API_UPSTREAM" }}"],
         "url_pattern": "/api/admin/users/{oid}/role-requests",
         "encoding": "no-op",
         "method": "POST",
@@ -368,7 +368,7 @@
       "input_headers": ["Accept", "Content-Type", "Cookie", "Origin", "X-Correlation-Id", "X-Csrf-Token"],
       "input_query_strings": ["status", "pageSize", "cursor"],
       "backend": [{
-        "host": ["{{ env "QAPAQ_API_UPSTREAM" }}"],
+        "host": ["{{ env "B89_API_UPSTREAM" }}"],
         "url_pattern": "/api/admin/role-requests",
         "encoding": "no-op",
         "method": "GET",
@@ -383,7 +383,7 @@
       "input_headers": ["Accept", "Content-Type", "Cookie", "Origin", "X-Correlation-Id", "X-Csrf-Token"],
       "input_query_strings": [],
       "backend": [{
-        "host": ["{{ env "QAPAQ_API_UPSTREAM" }}"],
+        "host": ["{{ env "B89_API_UPSTREAM" }}"],
         "url_pattern": "/api/admin/role-requests/{requestId}/approve",
         "encoding": "no-op",
         "method": "POST",
@@ -398,7 +398,7 @@
       "input_headers": ["Accept", "Content-Type", "Cookie", "Origin", "X-Correlation-Id", "X-Csrf-Token"],
       "input_query_strings": [],
       "backend": [{
-        "host": ["{{ env "QAPAQ_API_UPSTREAM" }}"],
+        "host": ["{{ env "B89_API_UPSTREAM" }}"],
         "url_pattern": "/api/admin/role-requests/{requestId}/reject",
         "encoding": "no-op",
         "method": "POST",
@@ -424,7 +424,7 @@
       "backend": [
         {
           "host": [
-            "{{ env "QAPAQ_API_UPSTREAM" }}"
+            "{{ env "B89_API_UPSTREAM" }}"
           ],
           "url_pattern": "/api/auth/start",
           "encoding": "no-op",
@@ -460,7 +460,7 @@
       "backend": [
         {
           "host": [
-            "{{ env "QAPAQ_API_UPSTREAM" }}"
+            "{{ env "B89_API_UPSTREAM" }}"
           ],
           "url_pattern": "/api/auth/callback",
           "encoding": "no-op",
@@ -492,7 +492,7 @@
       "backend": [
         {
           "host": [
-            "{{ env "QAPAQ_API_UPSTREAM" }}"
+            "{{ env "B89_API_UPSTREAM" }}"
           ],
           "url_pattern": "/api/auth/session",
           "encoding": "no-op",
@@ -524,7 +524,7 @@
       "backend": [
         {
           "host": [
-            "{{ env "QAPAQ_API_UPSTREAM" }}"
+            "{{ env "B89_API_UPSTREAM" }}"
           ],
           "url_pattern": "/api/auth/introspect",
           "encoding": "no-op",
@@ -556,7 +556,7 @@
       "backend": [
         {
           "host": [
-            "{{ env "QAPAQ_API_UPSTREAM" }}"
+            "{{ env "B89_API_UPSTREAM" }}"
           ],
           "url_pattern": "/api/auth/logout",
           "encoding": "no-op",
@@ -595,7 +595,7 @@
       "backend": [
         {
           "host": [
-            "{{ env "QAPAQ_API_UPSTREAM" }}"
+            "{{ env "B89_API_UPSTREAM" }}"
           ],
           "url_pattern": "/api/alerts",
           "encoding": "no-op",
@@ -627,9 +627,41 @@
       "backend": [
         {
           "host": [
-            "{{ env "QAPAQ_API_UPSTREAM" }}"
+            "{{ env "B89_API_UPSTREAM" }}"
           ],
           "url_pattern": "/api/alerts/{id}",
+          "encoding": "no-op",
+          "method": "GET",
+          "extra_config": {
+            "qos/circuit-breaker": {
+              "interval": 10,
+              "timeout": 5,
+              "max_errors": 3
+            }
+          }
+        }
+      ]
+    },
+    {
+      "endpoint": "/api/alerts/{id}/group",
+      "method": "GET",
+      "timeout": "{{ env "GATEWAY_ENDPOINT_TIMEOUT" }}",
+      "output_encoding": "no-op",
+      "input_headers": [
+        "Accept",
+        "Content-Type",
+        "Cookie",
+        "Origin",
+        "X-Correlation-Id",
+        "X-Csrf-Token"
+      ],
+      "input_query_strings": [],
+      "backend": [
+        {
+          "host": [
+            "{{ env "B89_API_UPSTREAM" }}"
+          ],
+          "url_pattern": "/api/alerts/{id}/group",
           "encoding": "no-op",
           "method": "GET",
           "extra_config": {
@@ -659,9 +691,754 @@
       "backend": [
         {
           "host": [
-            "{{ env "QAPAQ_API_UPSTREAM" }}"
+            "{{ env "B89_API_UPSTREAM" }}"
           ],
           "url_pattern": "/api/alerts/{id}/commands",
+          "encoding": "no-op",
+          "method": "POST",
+          "extra_config": {
+            "qos/circuit-breaker": {
+              "interval": 10,
+              "timeout": 5,
+              "max_errors": 3
+            }
+          }
+        }
+      ]
+    },
+    {
+      "endpoint": "/api/learning/health",
+      "method": "GET",
+      "timeout": "{{ env "GATEWAY_ENDPOINT_TIMEOUT" }}",
+      "output_encoding": "no-op",
+      "input_headers": [
+        "Accept",
+        "Content-Type",
+        "Cookie",
+        "Origin",
+        "X-Correlation-Id",
+        "X-Csrf-Token"
+      ],
+      "input_query_strings": [],
+      "backend": [
+        {
+          "host": [
+            "{{ env "B89_API_UPSTREAM" }}"
+          ],
+          "url_pattern": "/api/learning/health",
+          "encoding": "no-op",
+          "method": "GET",
+          "extra_config": {
+            "qos/circuit-breaker": {
+              "interval": 10,
+              "timeout": 5,
+              "max_errors": 3
+            }
+          }
+        }
+      ]
+    },
+    {
+      "endpoint": "/api/learning/shadow-report",
+      "method": "GET",
+      "timeout": "{{ env "GATEWAY_ENDPOINT_TIMEOUT" }}",
+      "output_encoding": "no-op",
+      "input_headers": [
+        "Accept",
+        "Content-Type",
+        "Cookie",
+        "Origin",
+        "X-Correlation-Id",
+        "X-Csrf-Token"
+      ],
+      "input_query_strings": [
+        "period"
+      ],
+      "backend": [
+        {
+          "host": [
+            "{{ env "B89_API_UPSTREAM" }}"
+          ],
+          "url_pattern": "/api/learning/shadow-report",
+          "encoding": "no-op",
+          "method": "GET",
+          "extra_config": {
+            "qos/circuit-breaker": {
+              "interval": 10,
+              "timeout": 5,
+              "max_errors": 3
+            }
+          }
+        }
+      ]
+    },
+    {
+      "endpoint": "/api/learning/engine/resume",
+      "method": "POST",
+      "timeout": "{{ env "GATEWAY_ENDPOINT_TIMEOUT" }}",
+      "output_encoding": "no-op",
+      "input_headers": [
+        "Accept",
+        "Content-Type",
+        "Cookie",
+        "Origin",
+        "X-Correlation-Id",
+        "X-Csrf-Token"
+      ],
+      "input_query_strings": [],
+      "backend": [
+        {
+          "host": [
+            "{{ env "B89_API_UPSTREAM" }}"
+          ],
+          "url_pattern": "/api/learning/engine/resume",
+          "encoding": "no-op",
+          "method": "POST",
+          "extra_config": {
+            "qos/circuit-breaker": {
+              "interval": 10,
+              "timeout": 5,
+              "max_errors": 3
+            }
+          }
+        }
+      ]
+    },
+    {
+      "endpoint": "/api/learning/enablements",
+      "method": "GET",
+      "timeout": "{{ env "GATEWAY_ENDPOINT_TIMEOUT" }}",
+      "output_encoding": "no-op",
+      "input_headers": [
+        "Accept",
+        "Content-Type",
+        "Cookie",
+        "Origin",
+        "X-Correlation-Id",
+        "X-Csrf-Token"
+      ],
+      "input_query_strings": [],
+      "backend": [
+        {
+          "host": [
+            "{{ env "B89_API_UPSTREAM" }}"
+          ],
+          "url_pattern": "/api/learning/enablements",
+          "encoding": "no-op",
+          "method": "GET",
+          "extra_config": {
+            "qos/circuit-breaker": {
+              "interval": 10,
+              "timeout": 5,
+              "max_errors": 3
+            }
+          }
+        }
+      ]
+    },
+    {
+      "endpoint": "/api/learning/enablements",
+      "method": "POST",
+      "timeout": "{{ env "GATEWAY_ENDPOINT_TIMEOUT" }}",
+      "output_encoding": "no-op",
+      "input_headers": [
+        "Accept",
+        "Content-Type",
+        "Cookie",
+        "Origin",
+        "X-Correlation-Id",
+        "X-Csrf-Token"
+      ],
+      "input_query_strings": [],
+      "backend": [
+        {
+          "host": [
+            "{{ env "B89_API_UPSTREAM" }}"
+          ],
+          "url_pattern": "/api/learning/enablements",
+          "encoding": "no-op",
+          "method": "POST",
+          "extra_config": {
+            "qos/circuit-breaker": {
+              "interval": 10,
+              "timeout": 5,
+              "max_errors": 3
+            }
+          }
+        }
+      ]
+    },
+    {
+      "endpoint": "/api/learning/enablements/{id}/approve",
+      "method": "POST",
+      "timeout": "{{ env "GATEWAY_ENDPOINT_TIMEOUT" }}",
+      "output_encoding": "no-op",
+      "input_headers": [
+        "Accept",
+        "Content-Type",
+        "Cookie",
+        "Origin",
+        "X-Correlation-Id",
+        "X-Csrf-Token"
+      ],
+      "input_query_strings": [],
+      "backend": [
+        {
+          "host": [
+            "{{ env "B89_API_UPSTREAM" }}"
+          ],
+          "url_pattern": "/api/learning/enablements/{id}/approve",
+          "encoding": "no-op",
+          "method": "POST",
+          "extra_config": {
+            "qos/circuit-breaker": {
+              "interval": 10,
+              "timeout": 5,
+              "max_errors": 3
+            }
+          }
+        }
+      ]
+    },
+    {
+      "endpoint": "/api/learning/enablements/{id}/revoke",
+      "method": "POST",
+      "timeout": "{{ env "GATEWAY_ENDPOINT_TIMEOUT" }}",
+      "output_encoding": "no-op",
+      "input_headers": [
+        "Accept",
+        "Content-Type",
+        "Cookie",
+        "Origin",
+        "X-Correlation-Id",
+        "X-Csrf-Token"
+      ],
+      "input_query_strings": [],
+      "backend": [
+        {
+          "host": [
+            "{{ env "B89_API_UPSTREAM" }}"
+          ],
+          "url_pattern": "/api/learning/enablements/{id}/revoke",
+          "encoding": "no-op",
+          "method": "POST",
+          "extra_config": {
+            "qos/circuit-breaker": {
+              "interval": 10,
+              "timeout": 5,
+              "max_errors": 3
+            }
+          }
+        }
+      ]
+    },
+    {
+      "endpoint": "/api/learning/context",
+      "method": "GET",
+      "timeout": "{{ env "GATEWAY_ENDPOINT_TIMEOUT" }}",
+      "output_encoding": "no-op",
+      "input_headers": [
+        "Accept",
+        "Content-Type",
+        "Cookie",
+        "Origin",
+        "X-Correlation-Id",
+        "X-Csrf-Token"
+      ],
+      "input_query_strings": [],
+      "backend": [
+        {
+          "host": [
+            "{{ env "B89_API_UPSTREAM" }}"
+          ],
+          "url_pattern": "/api/learning/context",
+          "encoding": "no-op",
+          "method": "GET",
+          "extra_config": {
+            "qos/circuit-breaker": {
+              "interval": 10,
+              "timeout": 5,
+              "max_errors": 3
+            }
+          }
+        }
+      ]
+    },
+    {
+      "endpoint": "/api/learning/context",
+      "method": "POST",
+      "timeout": "{{ env "GATEWAY_ENDPOINT_TIMEOUT" }}",
+      "output_encoding": "no-op",
+      "input_headers": [
+        "Accept",
+        "Content-Type",
+        "Cookie",
+        "Origin",
+        "X-Correlation-Id",
+        "X-Csrf-Token"
+      ],
+      "input_query_strings": [],
+      "backend": [
+        {
+          "host": [
+            "{{ env "B89_API_UPSTREAM" }}"
+          ],
+          "url_pattern": "/api/learning/context",
+          "encoding": "no-op",
+          "method": "POST",
+          "extra_config": {
+            "qos/circuit-breaker": {
+              "interval": 10,
+              "timeout": 5,
+              "max_errors": 3
+            }
+          }
+        }
+      ]
+    },
+    {
+      "endpoint": "/api/learning/context/{id}/revoke",
+      "method": "POST",
+      "timeout": "{{ env "GATEWAY_ENDPOINT_TIMEOUT" }}",
+      "output_encoding": "no-op",
+      "input_headers": [
+        "Accept",
+        "Content-Type",
+        "Cookie",
+        "Origin",
+        "X-Correlation-Id",
+        "X-Csrf-Token"
+      ],
+      "input_query_strings": [],
+      "backend": [
+        {
+          "host": [
+            "{{ env "B89_API_UPSTREAM" }}"
+          ],
+          "url_pattern": "/api/learning/context/{id}/revoke",
+          "encoding": "no-op",
+          "method": "POST",
+          "extra_config": {
+            "qos/circuit-breaker": {
+              "interval": 10,
+              "timeout": 5,
+              "max_errors": 3
+            }
+          }
+        }
+      ]
+    },
+    {
+      "endpoint": "/api/alerts/{id}/group/close",
+      "method": "POST",
+      "timeout": "{{ env "GATEWAY_ENDPOINT_TIMEOUT" }}",
+      "output_encoding": "no-op",
+      "input_headers": [
+        "Accept",
+        "Content-Type",
+        "Cookie",
+        "Origin",
+        "X-Correlation-Id",
+        "X-Csrf-Token"
+      ],
+      "input_query_strings": [],
+      "backend": [
+        {
+          "host": [
+            "{{ env "B89_API_UPSTREAM" }}"
+          ],
+          "url_pattern": "/api/alerts/{id}/group/close",
+          "encoding": "no-op",
+          "method": "POST",
+          "extra_config": {
+            "qos/circuit-breaker": {
+              "interval": 10,
+              "timeout": 5,
+              "max_errors": 3
+            }
+          }
+        }
+      ]
+    },
+    {
+      "endpoint": "/api/learning/readiness",
+      "method": "GET",
+      "timeout": "{{ env "GATEWAY_ENDPOINT_TIMEOUT" }}",
+      "output_encoding": "no-op",
+      "input_headers": [
+        "Accept",
+        "Content-Type",
+        "Cookie",
+        "Origin",
+        "X-Correlation-Id",
+        "X-Csrf-Token"
+      ],
+      "input_query_strings": [],
+      "backend": [
+        {
+          "host": [
+            "{{ env "B89_API_UPSTREAM" }}"
+          ],
+          "url_pattern": "/api/learning/readiness",
+          "encoding": "no-op",
+          "method": "GET",
+          "extra_config": {
+            "qos/circuit-breaker": {
+              "interval": 10,
+              "timeout": 5,
+              "max_errors": 3
+            }
+          }
+        }
+      ]
+    },
+    {
+      "endpoint": "/api/learning/patterns",
+      "method": "GET",
+      "timeout": "{{ env "GATEWAY_ENDPOINT_TIMEOUT" }}",
+      "output_encoding": "no-op",
+      "input_headers": [
+        "Accept",
+        "Content-Type",
+        "Cookie",
+        "Origin",
+        "X-Correlation-Id",
+        "X-Csrf-Token"
+      ],
+      "input_query_strings": [
+        "status"
+      ],
+      "backend": [
+        {
+          "host": [
+            "{{ env "B89_API_UPSTREAM" }}"
+          ],
+          "url_pattern": "/api/learning/patterns",
+          "encoding": "no-op",
+          "method": "GET",
+          "extra_config": {
+            "qos/circuit-breaker": {
+              "interval": 10,
+              "timeout": 5,
+              "max_errors": 3
+            }
+          }
+        }
+      ]
+    },
+    {
+      "endpoint": "/api/learning/patterns/{id}",
+      "method": "GET",
+      "timeout": "{{ env "GATEWAY_ENDPOINT_TIMEOUT" }}",
+      "output_encoding": "no-op",
+      "input_headers": [
+        "Accept",
+        "Content-Type",
+        "Cookie",
+        "Origin",
+        "X-Correlation-Id",
+        "X-Csrf-Token"
+      ],
+      "input_query_strings": [],
+      "backend": [
+        {
+          "host": [
+            "{{ env "B89_API_UPSTREAM" }}"
+          ],
+          "url_pattern": "/api/learning/patterns/{id}",
+          "encoding": "no-op",
+          "method": "GET",
+          "extra_config": {
+            "qos/circuit-breaker": {
+              "interval": 10,
+              "timeout": 5,
+              "max_errors": 3
+            }
+          }
+        }
+      ]
+    },
+    {
+      "endpoint": "/api/learning/patterns/{id}/approve",
+      "method": "POST",
+      "timeout": "{{ env "GATEWAY_ENDPOINT_TIMEOUT" }}",
+      "output_encoding": "no-op",
+      "input_headers": [
+        "Accept",
+        "Content-Type",
+        "Cookie",
+        "Origin",
+        "X-Correlation-Id",
+        "X-Csrf-Token"
+      ],
+      "input_query_strings": [],
+      "backend": [
+        {
+          "host": [
+            "{{ env "B89_API_UPSTREAM" }}"
+          ],
+          "url_pattern": "/api/learning/patterns/{id}/approve",
+          "encoding": "no-op",
+          "method": "POST",
+          "extra_config": {
+            "qos/circuit-breaker": {
+              "interval": 10,
+              "timeout": 5,
+              "max_errors": 3
+            }
+          }
+        }
+      ]
+    },
+    {
+      "endpoint": "/api/learning/patterns/{id}/reject",
+      "method": "POST",
+      "timeout": "{{ env "GATEWAY_ENDPOINT_TIMEOUT" }}",
+      "output_encoding": "no-op",
+      "input_headers": [
+        "Accept",
+        "Content-Type",
+        "Cookie",
+        "Origin",
+        "X-Correlation-Id",
+        "X-Csrf-Token"
+      ],
+      "input_query_strings": [],
+      "backend": [
+        {
+          "host": [
+            "{{ env "B89_API_UPSTREAM" }}"
+          ],
+          "url_pattern": "/api/learning/patterns/{id}/reject",
+          "encoding": "no-op",
+          "method": "POST",
+          "extra_config": {
+            "qos/circuit-breaker": {
+              "interval": 10,
+              "timeout": 5,
+              "max_errors": 3
+            }
+          }
+        }
+      ]
+    },
+    {
+      "endpoint": "/api/learning/patterns/{id}/revoke",
+      "method": "POST",
+      "timeout": "{{ env "GATEWAY_ENDPOINT_TIMEOUT" }}",
+      "output_encoding": "no-op",
+      "input_headers": [
+        "Accept",
+        "Content-Type",
+        "Cookie",
+        "Origin",
+        "X-Correlation-Id",
+        "X-Csrf-Token"
+      ],
+      "input_query_strings": [],
+      "backend": [
+        {
+          "host": [
+            "{{ env "B89_API_UPSTREAM" }}"
+          ],
+          "url_pattern": "/api/learning/patterns/{id}/revoke",
+          "encoding": "no-op",
+          "method": "POST",
+          "extra_config": {
+            "qos/circuit-breaker": {
+              "interval": 10,
+              "timeout": 5,
+              "max_errors": 3
+            }
+          }
+        }
+      ]
+    },
+    {
+      "endpoint": "/api/learning/patterns/{id}/resume",
+      "method": "POST",
+      "timeout": "{{ env "GATEWAY_ENDPOINT_TIMEOUT" }}",
+      "output_encoding": "no-op",
+      "input_headers": [
+        "Accept",
+        "Content-Type",
+        "Cookie",
+        "Origin",
+        "X-Correlation-Id",
+        "X-Csrf-Token"
+      ],
+      "input_query_strings": [],
+      "backend": [
+        {
+          "host": [
+            "{{ env "B89_API_UPSTREAM" }}"
+          ],
+          "url_pattern": "/api/learning/patterns/{id}/resume",
+          "encoding": "no-op",
+          "method": "POST",
+          "extra_config": {
+            "qos/circuit-breaker": {
+              "interval": 10,
+              "timeout": 5,
+              "max_errors": 3
+            }
+          }
+        }
+      ]
+    },
+    {
+      "endpoint": "/api/learning/patterns/{id}/renew",
+      "method": "POST",
+      "timeout": "{{ env "GATEWAY_ENDPOINT_TIMEOUT" }}",
+      "output_encoding": "no-op",
+      "input_headers": [
+        "Accept",
+        "Content-Type",
+        "Cookie",
+        "Origin",
+        "X-Correlation-Id",
+        "X-Csrf-Token"
+      ],
+      "input_query_strings": [],
+      "backend": [
+        {
+          "host": [
+            "{{ env "B89_API_UPSTREAM" }}"
+          ],
+          "url_pattern": "/api/learning/patterns/{id}/renew",
+          "encoding": "no-op",
+          "method": "POST",
+          "extra_config": {
+            "qos/circuit-breaker": {
+              "interval": 10,
+              "timeout": 5,
+              "max_errors": 3
+            }
+          }
+        }
+      ]
+    },
+    {
+      "endpoint": "/api/learning/decisions",
+      "method": "GET",
+      "timeout": "{{ env "GATEWAY_ENDPOINT_TIMEOUT" }}",
+      "output_encoding": "no-op",
+      "input_headers": [
+        "Accept",
+        "Content-Type",
+        "Cookie",
+        "Origin",
+        "X-Correlation-Id",
+        "X-Csrf-Token"
+      ],
+      "input_query_strings": [
+        "alertId",
+        "patternId"
+      ],
+      "backend": [
+        {
+          "host": [
+            "{{ env "B89_API_UPSTREAM" }}"
+          ],
+          "url_pattern": "/api/learning/decisions",
+          "encoding": "no-op",
+          "method": "GET",
+          "extra_config": {
+            "qos/circuit-breaker": {
+              "interval": 10,
+              "timeout": 5,
+              "max_errors": 3
+            }
+          }
+        }
+      ]
+    },
+    {
+      "endpoint": "/api/learning/decisions/{id}/revert",
+      "method": "POST",
+      "timeout": "{{ env "GATEWAY_ENDPOINT_TIMEOUT" }}",
+      "output_encoding": "no-op",
+      "input_headers": [
+        "Accept",
+        "Content-Type",
+        "Cookie",
+        "Origin",
+        "X-Correlation-Id",
+        "X-Csrf-Token"
+      ],
+      "input_query_strings": [],
+      "backend": [
+        {
+          "host": [
+            "{{ env "B89_API_UPSTREAM" }}"
+          ],
+          "url_pattern": "/api/learning/decisions/{id}/revert",
+          "encoding": "no-op",
+          "method": "POST",
+          "extra_config": {
+            "qos/circuit-breaker": {
+              "interval": 10,
+              "timeout": 5,
+              "max_errors": 3
+            }
+          }
+        }
+      ]
+    },
+    {
+      "endpoint": "/api/learning/reviews",
+      "method": "GET",
+      "timeout": "{{ env "GATEWAY_ENDPOINT_TIMEOUT" }}",
+      "output_encoding": "no-op",
+      "input_headers": [
+        "Accept",
+        "Content-Type",
+        "Cookie",
+        "Origin",
+        "X-Correlation-Id",
+        "X-Csrf-Token"
+      ],
+      "input_query_strings": [
+        "status"
+      ],
+      "backend": [
+        {
+          "host": [
+            "{{ env "B89_API_UPSTREAM" }}"
+          ],
+          "url_pattern": "/api/learning/reviews",
+          "encoding": "no-op",
+          "method": "GET",
+          "extra_config": {
+            "qos/circuit-breaker": {
+              "interval": 10,
+              "timeout": 5,
+              "max_errors": 3
+            }
+          }
+        }
+      ]
+    },
+    {
+      "endpoint": "/api/learning/reviews/{id}/resolve",
+      "method": "POST",
+      "timeout": "{{ env "GATEWAY_ENDPOINT_TIMEOUT" }}",
+      "output_encoding": "no-op",
+      "input_headers": [
+        "Accept",
+        "Content-Type",
+        "Cookie",
+        "Origin",
+        "X-Correlation-Id",
+        "X-Csrf-Token"
+      ],
+      "input_query_strings": [],
+      "backend": [
+        {
+          "host": [
+            "{{ env "B89_API_UPSTREAM" }}"
+          ],
+          "url_pattern": "/api/learning/reviews/{id}/resolve",
           "encoding": "no-op",
           "method": "POST",
           "extra_config": {
@@ -696,7 +1473,7 @@
       "backend": [
         {
           "host": [
-            "{{ env "QAPAQ_API_UPSTREAM" }}"
+            "{{ env "B89_API_UPSTREAM" }}"
           ],
           "url_pattern": "/api/incidents",
           "encoding": "no-op",
@@ -728,7 +1505,7 @@
       "backend": [
         {
           "host": [
-            "{{ env "QAPAQ_API_UPSTREAM" }}"
+            "{{ env "B89_API_UPSTREAM" }}"
           ],
           "url_pattern": "/api/incidents/{id}",
           "encoding": "no-op",
@@ -763,7 +1540,7 @@
       "backend": [
         {
           "host": [
-            "{{ env "QAPAQ_API_UPSTREAM" }}"
+            "{{ env "B89_API_UPSTREAM" }}"
           ],
           "url_pattern": "/api/incidents/{id}/alerts",
           "encoding": "no-op",
@@ -795,7 +1572,7 @@
       "backend": [
         {
           "host": [
-            "{{ env "QAPAQ_API_UPSTREAM" }}"
+            "{{ env "B89_API_UPSTREAM" }}"
           ],
           "url_pattern": "/api/incidents",
           "encoding": "no-op",
@@ -827,7 +1604,7 @@
       "backend": [
         {
           "host": [
-            "{{ env "QAPAQ_API_UPSTREAM" }}"
+            "{{ env "B89_API_UPSTREAM" }}"
           ],
           "url_pattern": "/api/incidents/{id}/commands",
           "encoding": "no-op",
@@ -862,7 +1639,7 @@
       "backend": [
         {
           "host": [
-            "{{ env "QAPAQ_API_UPSTREAM" }}"
+            "{{ env "B89_API_UPSTREAM" }}"
           ],
           "url_pattern": "/api/incidents/{id}/tasks",
           "encoding": "no-op",
@@ -894,7 +1671,7 @@
       "backend": [
         {
           "host": [
-            "{{ env "QAPAQ_API_UPSTREAM" }}"
+            "{{ env "B89_API_UPSTREAM" }}"
           ],
           "url_pattern": "/api/incidents/{id}/tasks",
           "encoding": "no-op",
@@ -926,7 +1703,7 @@
       "backend": [
         {
           "host": [
-            "{{ env "QAPAQ_API_UPSTREAM" }}"
+            "{{ env "B89_API_UPSTREAM" }}"
           ],
           "url_pattern": "/api/incidents/{id}/tasks/{taskId}/commands",
           "encoding": "no-op",
@@ -961,7 +1738,7 @@
       "backend": [
         {
           "host": [
-            "{{ env "QAPAQ_API_UPSTREAM" }}"
+            "{{ env "B89_API_UPSTREAM" }}"
           ],
           "url_pattern": "/api/incidents/{id}/notes",
           "encoding": "no-op",
@@ -993,7 +1770,7 @@
       "backend": [
         {
           "host": [
-            "{{ env "QAPAQ_API_UPSTREAM" }}"
+            "{{ env "B89_API_UPSTREAM" }}"
           ],
           "url_pattern": "/api/incidents/{id}/notes",
           "encoding": "no-op",
@@ -1028,7 +1805,7 @@
       "backend": [
         {
           "host": [
-            "{{ env "QAPAQ_API_UPSTREAM" }}"
+            "{{ env "B89_API_UPSTREAM" }}"
           ],
           "url_pattern": "/api/incidents/{id}/timeline",
           "encoding": "no-op",
@@ -1062,7 +1839,7 @@
       "backend": [
         {
           "host": [
-            "{{ env "QAPAQ_API_UPSTREAM" }}"
+            "{{ env "B89_API_UPSTREAM" }}"
           ],
           "url_pattern": "/api/changes",
           "encoding": "no-op",
@@ -1103,7 +1880,7 @@
       "backend": [
         {
           "host": [
-            "{{ env "QAPAQ_API_UPSTREAM" }}"
+            "{{ env "B89_API_UPSTREAM" }}"
           ],
           "url_pattern": "/api/events",
           "encoding": "no-op",
@@ -1135,7 +1912,7 @@
       "backend": [
         {
           "host": [
-            "{{ env "QAPAQ_API_UPSTREAM" }}"
+            "{{ env "B89_API_UPSTREAM" }}"
           ],
           "url_pattern": "/api/sources/health",
           "encoding": "no-op",
@@ -1167,7 +1944,7 @@
       "backend": [
         {
           "host": [
-            "{{ env "QAPAQ_API_UPSTREAM" }}"
+            "{{ env "B89_API_UPSTREAM" }}"
           ],
           "url_pattern": "/api/admin/users",
           "encoding": "no-op",
@@ -1199,7 +1976,7 @@
       "backend": [
         {
           "host": [
-            "{{ env "QAPAQ_API_UPSTREAM" }}"
+            "{{ env "B89_API_UPSTREAM" }}"
           ],
           "url_pattern": "/api/admin/users/{oid}",
           "encoding": "no-op",
@@ -1231,7 +2008,7 @@
       "backend": [
         {
           "host": [
-            "{{ env "QAPAQ_API_UPSTREAM" }}"
+            "{{ env "B89_API_UPSTREAM" }}"
           ],
           "url_pattern": "/api/me/push/config",
           "encoding": "no-op",
@@ -1263,7 +2040,7 @@
       "backend": [
         {
           "host": [
-            "{{ env "QAPAQ_API_UPSTREAM" }}"
+            "{{ env "B89_API_UPSTREAM" }}"
           ],
           "url_pattern": "/api/me/push/subscriptions",
           "encoding": "no-op",
@@ -1295,7 +2072,7 @@
       "backend": [
         {
           "host": [
-            "{{ env "QAPAQ_API_UPSTREAM" }}"
+            "{{ env "B89_API_UPSTREAM" }}"
           ],
           "url_pattern": "/api/me/push/subscriptions",
           "encoding": "no-op",
@@ -1327,7 +2104,7 @@
       "backend": [
         {
           "host": [
-            "{{ env "QAPAQ_API_UPSTREAM" }}"
+            "{{ env "B89_API_UPSTREAM" }}"
           ],
           "url_pattern": "/api/me/push/subscriptions/{id}/revoke",
           "encoding": "no-op",
@@ -1359,7 +2136,7 @@
       "backend": [
         {
           "host": [
-            "{{ env "QAPAQ_API_UPSTREAM" }}"
+            "{{ env "B89_API_UPSTREAM" }}"
           ],
           "url_pattern": "/api/me/push/test",
           "encoding": "no-op",
@@ -1391,7 +2168,7 @@
       "backend": [
         {
           "host": [
-            "{{ env "QAPAQ_API_UPSTREAM" }}"
+            "{{ env "B89_API_UPSTREAM" }}"
           ],
           "url_pattern": "/api/me/push/pending",
           "encoding": "no-op",
@@ -1426,7 +2203,7 @@
       "backend": [
         {
           "host": [
-            "{{ env "QAPAQ_API_UPSTREAM" }}"
+            "{{ env "B89_API_UPSTREAM" }}"
           ],
           "url_pattern": "/api/notifications",
           "encoding": "no-op",
@@ -1458,7 +2235,7 @@
       "backend": [
         {
           "host": [
-            "{{ env "QAPAQ_API_UPSTREAM" }}"
+            "{{ env "B89_API_UPSTREAM" }}"
           ],
           "url_pattern": "/api/notifications/{id}/acknowledge",
           "encoding": "no-op",
@@ -1490,7 +2267,7 @@
       "backend": [
         {
           "host": [
-            "{{ env "QAPAQ_API_UPSTREAM" }}"
+            "{{ env "B89_API_UPSTREAM" }}"
           ],
           "url_pattern": "/api/notifications/drain",
           "encoding": "no-op",
@@ -1532,7 +2309,7 @@
       "backend": [
         {
           "host": [
-            "{{ env "QAPAQ_API_UPSTREAM" }}"
+            "{{ env "B89_API_UPSTREAM" }}"
           ],
           "url_pattern": "/api/audit/events",
           "encoding": "no-op",
@@ -1564,7 +2341,7 @@
       "backend": [
         {
           "host": [
-            "{{ env "QAPAQ_API_UPSTREAM" }}"
+            "{{ env "B89_API_UPSTREAM" }}"
           ],
           "url_pattern": "/api/audit/verify",
           "encoding": "no-op",

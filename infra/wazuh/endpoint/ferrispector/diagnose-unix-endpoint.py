@@ -5,9 +5,9 @@ Solo lectura por defecto. Revisa el servicio, el proceso del agente, la configur
 credencial), las carpetas vigiladas, el motor y las reglas, el latido contra la consola, los últimos
 eventos, el agente Wazuh y el registro de instalación.
 
-  sudo python3 /opt/qapaq/ferrispector/diagnose-unix-endpoint.py            informe en la terminal
-  sudo python3 /opt/qapaq/ferrispector/diagnose-unix-endpoint.py --repair   reinicia el servicio
-  python3 /opt/qapaq/ferrispector/diagnose-unix-endpoint.py --gui           ventana (pide permisos)
+  sudo python3 /opt/b89/ferrispector/diagnose-unix-endpoint.py            informe en la terminal
+  sudo python3 /opt/b89/ferrispector/diagnose-unix-endpoint.py --repair   reinicia el servicio
+  python3 /opt/b89/ferrispector/diagnose-unix-endpoint.py --gui           ventana (pide permisos)
 
 Con --gui la recolección se hace como administrador (pkexec en Linux, el diálogo de permisos de
 macOS) y la ventana se muestra como la persona que lo abrió: zenity o kdialog en Linux, diálogos
@@ -36,16 +36,16 @@ import urllib.request
 from pathlib import Path
 
 MACOS = sys.platform == "darwin"
-DEST = Path("/opt/qapaq/ferrispector")
-DATA = Path("/var/lib/qapaq/ferrispector")
+DEST = Path("/opt/b89/ferrispector")
+DATA = Path("/var/lib/b89/ferrispector")
 CONFIG = DATA / "config.json"
 EVENTS = DATA / "events.jsonl"
-SETUP_LOG = Path("/Library/Logs/QAPAQ/rabbitdlp-setup.log" if MACOS else "/var/log/qapaq-rabbitdlp-setup.log")
+SETUP_LOG = Path("/Library/Logs/B89/rabbitdlp-setup.log" if MACOS else "/var/log/b89-rabbitdlp-setup.log")
 OSSEC = Path("/Library/Ossec/etc/ossec.conf" if MACOS else "/var/ossec/etc/ossec.conf")
 REPORT = Path("/var/tmp/RabbitDLP-diagnostico.txt")
-LAUNCHD_LABEL = "io.qapaq.ferrispector"
-LAUNCHD_PLIST = Path("/Library/LaunchDaemons/io.qapaq.ferrispector.plist")
-SYSTEMD_UNIT = "qapaq-ferrispector.service"
+LAUNCHD_LABEL = "io.b89.ferrispector"
+LAUNCHD_PLIST = Path("/Library/LaunchDaemons/io.b89.ferrispector.plist")
+SYSTEMD_UNIT = "b89-ferrispector.service"
 CREDENTIAL = re.compile(r"^[A-Za-z0-9_-]{40,64}$")
 STATUS_LABEL = {"ok": "Correcto", "warn": "Aviso", "fail": "Problema", "info": "Información"}
 STATUS_MARK = {"ok": "✔", "warn": "▲", "fail": "✖", "info": "ℹ"}
@@ -71,7 +71,7 @@ def service_check() -> list[dict]:
     if MACOS:
         if not LAUNCHD_PLIST.is_file():
             return [check("Servicio", "fail", "No existe el servicio de RabbitDLP (LaunchDaemon).",
-                          "Reinstala RabbitDLP con el instalador actual de la consola QAPAQ.")]
+                          "Reinstala RabbitDLP con el instalador actual de la consola B89.")]
         code, out = run(["launchctl", "print", f"system/{LAUNCHD_LABEL}"])
         if code != 0:
             return [check("Servicio", "fail", "El servicio está instalado pero no cargado en launchd.",
@@ -90,8 +90,8 @@ def service_check() -> list[dict]:
     _, enabled = run(["systemctl", "is-enabled", SYSTEMD_UNIT])
     _, active = run(["systemctl", "is-active", SYSTEMD_UNIT])
     if enabled in ("", "not-found") or "No such file" in enabled:
-        return [check("Servicio", "fail", "No existe el servicio qapaq-ferrispector.",
-                      "Reinstala RabbitDLP con el instalador actual de la consola QAPAQ.")]
+        return [check("Servicio", "fail", "No existe el servicio b89-ferrispector.",
+                      "Reinstala RabbitDLP con el instalador actual de la consola B89.")]
     _, result = run(["systemctl", "show", SYSTEMD_UNIT, "-p", "Result", "-p", "NRestarts", "--value"])
     details = " · ".join(part for part in result.splitlines() if part)
     summary = f"Habilitado: {enabled} · activo: {active}" + (f" · resultado {details}" if details else "")
@@ -102,7 +102,7 @@ def service_check() -> list[dict]:
         problems.append("no está en ejecución")
     if problems:
         return [check("Servicio", "fail", summary + ". El servicio " + ", ".join(problems) + ".",
-                      "Pulsa «Reparar» (o usa --repair). Consulta: journalctl -u qapaq-ferrispector -n 50")]
+                      "Pulsa «Reparar» (o usa --repair). Consulta: journalctl -u b89-ferrispector -n 50")]
     return [check("Servicio", "ok", summary + ".")]
 
 
@@ -279,11 +279,11 @@ def wazuh_check() -> dict:
         return check("Agente Wazuh", "fail", "El agente Wazuh no está en ejecución.",
                      "Inícialo: " + ("sudo /Library/Ossec/bin/wazuh-control start" if MACOS else "sudo systemctl start wazuh-agent"))
     try:
-        linked = "QAPAQ:FERRISPECTOR:BEGIN" in OSSEC.read_text(encoding="utf-8", errors="replace")
+        linked = "B89:FERRISPECTOR:BEGIN" in OSSEC.read_text(encoding="utf-8", errors="replace")
     except OSError:
         linked = False
     if not linked:
-        return check("Agente Wazuh", "fail", "Wazuh no lee los eventos de RabbitDLP (falta el bloque QAPAQ en ossec.conf).",
+        return check("Agente Wazuh", "fail", "Wazuh no lee los eventos de RabbitDLP (falta el bloque B89 en ossec.conf).",
                      "Ejecuta de nuevo el instalador de RabbitDLP.")
     return check("Agente Wazuh", "ok", "En ejecución y leyendo los eventos de RabbitDLP.")
 

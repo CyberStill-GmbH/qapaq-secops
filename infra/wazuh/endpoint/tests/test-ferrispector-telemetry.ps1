@@ -12,7 +12,7 @@ foreach ($st in $ast.EndBlock.Statements) { $t = $st.Extent.Text; if ($t -match 
 $tmp = Join-Path $env:TEMP ('fsp-' + [guid]::NewGuid().ToString('N')); New-Item -ItemType Directory $tmp | Out-Null
 $script:DataRoot = $tmp; $script:EventPath = Join-Path $tmp 'events.jsonl'
 $script:FerrispectorConfig = [pscustomobject]@{ events_max_bytes = 1 }
-$script:WatchRoots = @('C:\no-existe-qapaq', $tmp); $script:PolicyRevision = 4; $script:PolicyHash = 'ab'
+$script:WatchRoots = @('C:\no-existe-b89', $tmp); $script:PolicyRevision = 4; $script:PolicyHash = 'ab'
 $script:LastSummaryStatus = ''; $script:LastSummaryEmittedAt = [DateTime]::MinValue
 [IO.File]::WriteAllText($script:EventPath, ('x' * 1100KB))
 $scan = New-FerrispectorScan -Trigger 'startup'

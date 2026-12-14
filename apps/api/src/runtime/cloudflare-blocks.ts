@@ -85,11 +85,11 @@ interface CloudflareEnvelope<T> {
 
 /** Cloudflare caps list-item pages at 500 and paginates with an opaque cursor (`result_info.cursors.after`). */
 const LIST_PAGE_SIZE = 500;
-/** 100 × 500 items. The dedicated QAPAQ list should hold a few hundred temporary entries at most. */
+/** 100 × 500 items. The dedicated B89 list should hold a few hundred temporary entries at most. */
 const MAX_LIST_PAGES = 100;
 
 /**
- * Cloudflare API adapter scoped to a dedicated QAPAQ-managed account IP list.
+ * Cloudflare API adapter scoped to a dedicated B89-managed account IP list.
  * API reference: https://developers.cloudflare.com/api/resources/rules/subresources/lists/
  */
 export class CloudflareBlocksProvider {
@@ -148,7 +148,7 @@ export class CloudflareBlocksProvider {
       cursor = next;
     }
     return all.flatMap((row) => {
-      if (!row.id || !row.ip || !row.comment?.startsWith('qapaq-soar:v1:')) return [];
+      if (!row.id || !row.ip || !row.comment?.startsWith('b89-soar:v1:')) return [];
       return [
         {
           id: row.id,
@@ -231,18 +231,18 @@ export interface ParsedBlockMetadata {
   readonly alertId: string | null;
 }
 
-/** Item comments are a producer contract: only QAPAQ-tagged list entries are shown/actionable. */
+/** Item comments are a producer contract: only B89-tagged list entries are shown/actionable. */
 export function parseBlockMetadata(comment: string): ParsedBlockMetadata | undefined {
-  if (!comment.startsWith('qapaq-soar:v1:')) return undefined;
+  if (!comment.startsWith('b89-soar:v1:')) return undefined;
   try {
-    const encoded = comment.slice('qapaq-soar:v1:'.length);
+    const encoded = comment.slice('b89-soar:v1:'.length);
     const parsed: unknown = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8'));
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return undefined;
     const value = parsed as Record<string, unknown>;
     const reason =
       typeof value.reason === 'string'
         ? value.reason.slice(0, 500)
-        : 'Bloqueo automatizado por QAPAQ SOAR';
+        : 'Bloqueo automatizado por B89 SOAR';
     const source = typeof value.source === 'string' ? value.source.slice(0, 120) : 'SOAR';
     const zoneName = typeof value.zoneName === 'string' ? value.zoneName.slice(0, 253) : null;
     const alertId =

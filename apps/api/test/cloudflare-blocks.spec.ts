@@ -1,6 +1,6 @@
 /**
  * Bloqueos SOAR de Cloudflare (docs/30): contrato con la API de listas de cuenta de Cloudflare
- * (paginación por cursor, cuerpo del DELETE, estados de operación masiva), marcador de propiedad QAPAQ
+ * (paginación por cursor, cuerpo del DELETE, estados de operación masiva), marcador de propiedad B89
  * y conciliación del libro de operaciones sin inferir éxito ante fallos del proveedor.
  */
 
@@ -50,7 +50,7 @@ function fakeFetch(responder: (call: Call) => Response): { fetcher: typeof fetch
 }
 
 function marker(value: Record<string, unknown>): string {
-  return `qapaq-soar:v1:${Buffer.from(JSON.stringify(value), 'utf8').toString('base64url')}`;
+  return `b89-soar:v1:${Buffer.from(JSON.stringify(value), 'utf8').toString('base64url')}`;
 }
 
 const ACCOUNT = '0123456789abcdef0123456789abcdef';
@@ -66,10 +66,10 @@ function provider(fetcher: typeof fetch): CloudflareBlocksProvider {
 }
 
 describe('CloudflareBlocksProvider', () => {
-  it('pagina con cursor y per_page=500, y solo expone elementos con marcador QAPAQ', async () => {
+  it('pagina con cursor y per_page=500, y solo expone elementos con marcador B89', async () => {
     const owned = marker({
       reason: 'Escaneo nocturno',
-      source: 'qapaq.cloudflare-night-scan-containment',
+      source: 'b89.cloudflare-night-scan-containment',
     });
     const { fetcher, calls } = fakeFetch((call) =>
       call.url.searchParams.get('cursor') === 'page-2'
@@ -181,8 +181,8 @@ describe('parseBlockMetadata', () => {
         marker({ reason: 'r', source: 's', zoneName: 'example.test', alertId: '1732846800.123' }),
       ),
     ).toEqual({ reason: 'r', source: 's', zoneName: 'example.test', alertId: '1732846800.123' });
-    expect(parseBlockMetadata('qapaq-soar:v2:xxx')).toBeUndefined();
-    expect(parseBlockMetadata('qapaq-soar:v1:not-json')).toBeUndefined();
+    expect(parseBlockMetadata('b89-soar:v2:xxx')).toBeUndefined();
+    expect(parseBlockMetadata('b89-soar:v1:not-json')).toBeUndefined();
     expect(parseBlockMetadata(marker({ alertId: '<script>' }))?.alertId).toBeNull();
     expect(parseBlockMetadata(marker({ reason: 'x'.repeat(900) }))?.reason).toHaveLength(500);
   });

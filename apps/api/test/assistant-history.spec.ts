@@ -1,5 +1,5 @@
 /**
- * Historial de conversaciones de Qapaqzito por HTTP: crear, continuar, listar, leer, renombrar y
+ * Historial de conversaciones de Bunny por HTTP: crear, continuar, listar, leer, renombrar y
  * borrar; aislamiento por dueño (ni un administrador ve lo ajeno), CSRF, paginación, historial
  * apagado, retención y que el historial guardado reemplace al que envía el cliente.
  */
@@ -12,7 +12,7 @@ import {
   type AssistantModel,
   type ConversationStore,
   type ModelRequest,
-} from '@qapaq/assistant';
+} from '@b89/assistant';
 
 import { buildApi } from '../src/bootstrap.js';
 import {
@@ -29,41 +29,39 @@ import {
 } from '../src/assistant/conversation-history.js';
 import type { SecOpsRuntime } from '../src/runtime/secops-runtime.js';
 
-describe('configuración del historial de Qapaqzito', () => {
+describe('configuración del historial de Bunny', () => {
   it('activo por defecto con 90 días de retención', () => {
     expect(loadAssistantHistoryConfig({})).toEqual({ enabled: true, retentionDays: 90 });
     expect(
       loadAssistantHistoryConfig({
-        QAPAQ_QAPAQZITO_HISTORY_ENABLED: 'false',
-        QAPAQ_QAPAQZITO_RETENTION_DAYS: '365',
+        B89_BUNNY_HISTORY_ENABLED: 'false',
+        B89_BUNNY_RETENTION_DAYS: '365',
       }),
     ).toEqual({ enabled: false, retentionDays: 365 });
-    expect(loadAssistantHistoryConfig({ QAPAQ_QAPAQZITO_RETENTION_DAYS: '1' }).retentionDays).toBe(
-      1,
-    );
+    expect(loadAssistantHistoryConfig({ B89_BUNNY_RETENTION_DAYS: '1' }).retentionDays).toBe(1);
   });
 
   it('rechaza valores inválidos', () => {
     for (const env of [
-      { QAPAQ_QAPAQZITO_HISTORY_ENABLED: 'si' },
-      { QAPAQ_QAPAQZITO_RETENTION_DAYS: '0' },
-      { QAPAQ_QAPAQZITO_RETENTION_DAYS: '366' },
-      { QAPAQ_QAPAQZITO_RETENTION_DAYS: '30.5' },
-      { QAPAQ_QAPAQZITO_RETENTION_DAYS: '-1' },
-      { QAPAQ_QAPAQZITO_RETENTION_DAYS: 'noventa' },
+      { B89_BUNNY_HISTORY_ENABLED: 'si' },
+      { B89_BUNNY_RETENTION_DAYS: '0' },
+      { B89_BUNNY_RETENTION_DAYS: '366' },
+      { B89_BUNNY_RETENTION_DAYS: '30.5' },
+      { B89_BUNNY_RETENTION_DAYS: '-1' },
+      { B89_BUNNY_RETENTION_DAYS: 'noventa' },
     ]) {
       expect(() => loadAssistantHistoryConfig(env)).toThrow(AssistantConfigError);
     }
   });
 
   it('el servicio solo lleva historial si está activo y hay almacén', async () => {
-    const env = { QAPAQ_QAPAQZITO_ENABLED: 'true', AWS_REGION: 'us-east-1' };
+    const env = { B89_BUNNY_ENABLED: 'true', AWS_REGION: 'us-east-1' };
     const model = () => ({}) as AssistantModel;
     const store = await assistantConversationStoreFor(env);
     expect(store).toBeInstanceOf(InMemoryConversationStore);
     expect(createAssistantService(env, model, store)?.history?.retentionDays).toBe(90);
     expect(createAssistantService(env, model)?.history).toBeUndefined();
-    const off = { ...env, QAPAQ_QAPAQZITO_HISTORY_ENABLED: 'false' };
+    const off = { ...env, B89_BUNNY_HISTORY_ENABLED: 'false' };
     expect(await assistantConversationStoreFor(off)).toBeUndefined();
     expect(createAssistantService(off, model, store)?.history).toBeUndefined();
     expect(await assistantConversationStoreFor({})).toBeUndefined();
@@ -72,14 +70,14 @@ describe('configuración del historial de Qapaqzito', () => {
   it('selecciona el presupuesto del turno desde el entorno validado por el entrypoint', () => {
     const model = () => ({}) as AssistantModel;
     const ec2 = createAssistantService(
-      { QAPAQ_QAPAQZITO_ENABLED: 'true', AWS_REGION: 'us-east-1' },
+      { B89_BUNNY_ENABLED: 'true', AWS_REGION: 'us-east-1' },
       model,
     );
     const lambda = createAssistantService(
       {
-        QAPAQ_QAPAQZITO_ENABLED: 'true',
+        B89_BUNNY_ENABLED: 'true',
         AWS_REGION: 'us-east-1',
-        AWS_LAMBDA_FUNCTION_NAME: 'qapaq-api',
+        AWS_LAMBDA_FUNCTION_NAME: 'b89-api',
       },
       model,
     );
@@ -129,7 +127,7 @@ async function signIn(username: string) {
   });
   const cookie =
     cookiesOf(response)
-      .find((value) => value.startsWith('qapaq_session='))
+      .find((value) => value.startsWith('b89_session='))
       ?.split(';', 1)[0] ?? '';
   const session = await server().inject({
     method: 'GET',
@@ -179,7 +177,7 @@ const model: AssistantModel = {
   },
 };
 
-function enableQapaqzito(
+function enableBunny(
   store: ConversationStore | undefined,
   retentionDays = 90,
   selectedModel: AssistantModel = model,
@@ -218,7 +216,7 @@ async function auditActions(action: string) {
 }
 
 beforeAll(async () => {
-  const built = await buildApi({ QAPAQ_PROFILE: 'test' }, () => {});
+  const built = await buildApi({ B89_PROFILE: 'test' }, () => {});
   application = built.application;
   runtime = built.runtime;
   stop = built.stop;
@@ -236,8 +234,8 @@ beforeEach(() => {
   lastRequest = undefined;
 });
 
-describe('Qapaqzito · historial de conversaciones', () => {
-  const privateThinking = 'PRIVATE_MODEL_THINKING_SENTINEL ana@qapaq.pe';
+describe('Bunny · historial de conversaciones', () => {
+  const privateThinking = 'PRIVATE_MODEL_THINKING_SENTINEL ana@b89.example';
   const modelWithThinking: AssistantModel = {
     async complete() {
       return {
@@ -253,10 +251,10 @@ describe('Qapaqzito · historial de conversaciones', () => {
 
   it('no expone ni persiste thinking en POST ni en el historial', async () => {
     const store = new InMemoryConversationStore();
-    enableQapaqzito(store, 90, modelWithThinking);
-    const analyst = await signIn('analista@qapaq.pe');
+    enableBunny(store, 90, modelWithThinking);
+    const analyst = await signIn('analista@b89.example');
 
-    const posted = await ask(analyst, 'Revisa a ana@qapaq.pe');
+    const posted = await ask(analyst, 'Revisa a ana@b89.example');
     expect(posted.statusCode).toBe(200);
     const response = JSON.parse(posted.body);
     expect(response).not.toHaveProperty('reasoning');
@@ -279,11 +277,11 @@ describe('Qapaqzito · historial de conversaciones', () => {
   });
 
   it('el SSE expone progreso curado y resultado, nunca bloques thinking', async () => {
-    enableQapaqzito(undefined, 90, modelWithThinking);
-    const analyst = await signIn('analista@qapaq.pe');
+    enableBunny(undefined, 90, modelWithThinking);
+    const analyst = await signIn('analista@b89.example');
 
     const streamed = await request(analyst, 'POST', '/api/assistant/chat/stream', {
-      message: 'Revisa a ana@qapaq.pe',
+      message: 'Revisa a ana@b89.example',
     });
     expect(streamed.statusCode).toBe(200);
     expect(streamed.headers['content-type']).toContain('text/event-stream');
@@ -297,8 +295,8 @@ describe('Qapaqzito · historial de conversaciones', () => {
   });
 
   it('crea, continúa, lista, lee, renombra y borra; el guardado reemplaza al historial del cliente', async () => {
-    enableQapaqzito(new InMemoryConversationStore());
-    const analyst = await signIn('analista@qapaq.pe');
+    enableBunny(new InMemoryConversationStore());
+    const analyst = await signIn('analista@b89.example');
 
     const first = await ask(analyst, '¿Qué alertas\nP1 hay abiertas hoy?', {
       history: [
@@ -403,16 +401,14 @@ describe('Qapaqzito · historial de conversaciones', () => {
 
   it('guarda la valoración 👍/👎 de una respuesta con la conversación y la audita sin texto', async () => {
     const store = new InMemoryConversationStore();
-    enableQapaqzito(store);
-    const analyst = await signIn('analista@qapaq.pe');
+    enableBunny(store);
+    const analyst = await signIn('analista@b89.example');
     const created = JSON.parse((await ask(analyst, '¿Hay alertas P1?')).body);
     expect(created.messageId).toMatch(/^[0-9a-f-]{36}$/u);
     const url = `/api/assistant/conversations/${created.conversationId}/messages/${created.messageId}/feedback`;
     expect((await request(analyst, 'PUT', url, { rating: 'meh' })).statusCode).toBe(422);
     expect((await request(analyst, 'PUT', url, { rating: 'down' }, false)).statusCode).toBe(403);
-    expect(
-      (await request(analyst, 'PUT', url, { rating: 'down', reason: 'invalid' })).statusCode,
-    ).toBe(422);
+    expect((await request(analyst, 'PUT', url, { rating: 'down', reason: 'invalid' })).statusCode).toBe(422);
     const rated = await request(analyst, 'PUT', url, { rating: 'down', reason: 'citation' });
     expect(rated.statusCode).toBe(200);
     expect(JSON.parse(rated.body)).toMatchObject({ rating: 'down' });
@@ -420,12 +416,8 @@ describe('Qapaqzito · historial de conversaciones', () => {
       (await request(analyst, 'GET', `/api/assistant/conversations/${created.conversationId}`))
         .body,
     );
-    expect(detail.messages[1]).toMatchObject({
-      id: created.messageId,
-      feedback: 'down',
-      feedbackReason: 'citation',
-    });
-    const stranger = await signIn('lider@qapaq.pe');
+    expect(detail.messages[1]).toMatchObject({ id: created.messageId, feedback: 'down', feedbackReason: 'citation' });
+    const stranger = await signIn('lider@b89.example');
     expect((await request(stranger, 'PUT', url, { rating: 'up' })).statusCode).toBe(404);
     const audited = await auditActions('assistant.feedback');
     expect(audited.at(-1)).toMatchObject({ metadata: { rating: 'down' } });
@@ -435,19 +427,18 @@ describe('Qapaqzito · historial de conversaciones', () => {
     expect((await request(analyst, 'PUT', url, { rating: null })).statusCode).toBe(200);
     expect((await request(analyst, 'PUT', url, { rating: null })).statusCode).toBe(200);
     expect(store.feedbackChanges.map(({ rating, reason }) => ({ rating, reason }))).toEqual([
-      { rating: 'down', reason: 'citation' },
-      { rating: null, reason: null },
+      { rating: 'down', reason: 'citation' }, { rating: null, reason: null },
     ]);
   });
 
   it('nadie más que el dueño ve, continúa, renombra o borra una conversación, ni un administrador', async () => {
-    enableQapaqzito(new InMemoryConversationStore());
-    const analyst = await signIn('analista@qapaq.pe');
-    const lead = await signIn('lider@qapaq.pe');
-    const admin = await signIn('admin@qapaq.pe');
+    enableBunny(new InMemoryConversationStore());
+    const analyst = await signIn('analista@b89.example');
+    const lead = await signIn('lider@b89.example');
+    const admin = await signIn('admin@b89.example');
     const created = JSON.parse((await ask(analyst, 'secreto de Ana')).body);
     const url = `/api/assistant/conversations/${created.conversationId}`;
-    // El administrador sí usa Qapaqzito (no es un 404 por falta de permisos): solo no ve lo ajeno.
+    // El administrador sí usa Bunny (no es un 404 por falta de permisos): solo no ve lo ajeno.
     expect(JSON.parse((await ask(admin, 'lo mío')).body).saved).toBe(true);
 
     for (const stranger of [lead, admin]) {
@@ -484,8 +475,8 @@ describe('Qapaqzito · historial de conversaciones', () => {
   });
 
   it('las mutaciones exigen CSRF y todo exige sesión', async () => {
-    enableQapaqzito(new InMemoryConversationStore());
-    const analyst = await signIn('analista@qapaq.pe');
+    enableBunny(new InMemoryConversationStore());
+    const analyst = await signIn('analista@b89.example');
     const created = JSON.parse((await ask(analyst, 'hola')).body);
     const url = `/api/assistant/conversations/${created.conversationId}`;
     expect((await request(analyst, 'PATCH', url, { title: 'x' }, false)).statusCode).toBe(403);
@@ -504,8 +495,8 @@ describe('Qapaqzito · historial de conversaciones', () => {
   });
 
   it('valida conversationId y pagina el listado por cursor', async () => {
-    enableQapaqzito(new InMemoryConversationStore());
-    const analyst = await signIn('analista@qapaq.pe');
+    enableBunny(new InMemoryConversationStore());
+    const analyst = await signIn('analista@b89.example');
     expect((await ask(analyst, 'hola', { conversationId: 'no-es-uuid' })).statusCode).toBe(422);
     for (let index = 0; index < 5; index += 1) {
       expect((await ask(analyst, `pregunta ${index}`)).statusCode).toBe(200);
@@ -555,8 +546,8 @@ describe('Qapaqzito · historial de conversaciones', () => {
   });
 
   it('con el historial apagado el chat funciona sin guardar y los endpoints responden 404', async () => {
-    enableQapaqzito(undefined);
-    const analyst = await signIn('analista@qapaq.pe');
+    enableBunny(undefined);
+    const analyst = await signIn('analista@b89.example');
     const reply = await ask(analyst, 'hola', {
       history: [
         { role: 'user', content: 'pregunta previa' },
@@ -588,8 +579,8 @@ describe('Qapaqzito · historial de conversaciones', () => {
     store.create = async () => {
       throw new Error('base caída');
     };
-    enableQapaqzito(store);
-    const analyst = await signIn('analista@qapaq.pe');
+    enableBunny(store);
+    const analyst = await signIn('analista@b89.example');
     const reply = await ask(analyst, 'hola');
     expect(reply.statusCode).toBe(200);
     expect(JSON.parse(reply.body)).toMatchObject({
@@ -601,8 +592,8 @@ describe('Qapaqzito · historial de conversaciones', () => {
 
   it('una conversación llena (200 mensajes) se rechaza antes de llamar al modelo', async () => {
     const store = new InMemoryConversationStore();
-    enableQapaqzito(store);
-    const analyst = await signIn('analista@qapaq.pe');
+    enableBunny(store);
+    const analyst = await signIn('analista@b89.example');
     const created = JSON.parse((await ask(analyst, 'hola')).body);
     const owner = { tenantId: runtime.tenantId, ownerId: 'local-analyst-1' };
     for (let index = 0; index < 99; index += 1) {
@@ -625,8 +616,8 @@ describe('Qapaqzito · historial de conversaciones', () => {
 
   it('la retención purga de verdad lo inactivo y lo audita con conteos', async () => {
     const store = new InMemoryConversationStore();
-    enableQapaqzito(store, 30);
-    const analyst = await signIn('analista@qapaq.pe');
+    enableBunny(store, 30);
+    const analyst = await signIn('analista@b89.example');
     const owner = { tenantId: runtime.tenantId, ownerId: 'local-analyst-1' };
     const old = new Date(runtime.now().getTime() - 31 * 86_400_000);
     await store.create(owner, {

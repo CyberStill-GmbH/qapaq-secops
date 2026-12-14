@@ -5,8 +5,8 @@
  * drenaje mediría algo distinto de lo que hará el adapter sobre PostgreSQL.
  */
 
-import type { OutboxMessageDraft } from '@qapaq/soc';
-import { recordAudit, type AuditEventDraft, type AuditStore } from '@qapaq/audit';
+import type { OutboxMessageDraft } from '@b89/soc';
+import { recordAudit, type AuditEventDraft, type AuditStore } from '@b89/audit';
 
 import {
   acknowledge,

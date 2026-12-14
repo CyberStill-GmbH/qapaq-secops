@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { HttpException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { WazuhPushHint } from '@qapaq/soc';
+import type { WazuhPushHint } from '@b89/soc';
 import type { IncomingRequest } from '../src/http/http-contracts.js';
 import { WazuhPushController } from '../src/soc/wazuh-push.controller.js';
 import type { SecOpsRuntime } from '../src/runtime/secops-runtime.js';
@@ -35,7 +35,7 @@ function signedRequest(
     .update(`${timestamp}.${canonical}`, 'utf8')
     .digest('hex');
   const request: IncomingRequest = {
-    headers: { 'x-qapaq-timestamp': timestamp, 'x-qapaq-signature': `sha256=${signature}` },
+    headers: { 'x-b89-timestamp': timestamp, 'x-b89-signature': `sha256=${signature}` },
     ip: '127.0.0.1',
   };
   return { body, request };
@@ -80,8 +80,8 @@ describe('POST /api/ingest/wazuh controller', () => {
     ).toBe(signature);
     const request: IncomingRequest = {
       headers: {
-        'x-qapaq-timestamp': timestamp,
-        'x-qapaq-signature': `sha256=${signature}`,
+        'x-b89-timestamp': timestamp,
+        'x-b89-signature': `sha256=${signature}`,
       },
       ip: '127.0.0.1',
     };
@@ -146,7 +146,7 @@ describe('POST /api/ingest/wazuh controller', () => {
       ...original,
       request: {
         ...original.request,
-        headers: { ...original.request.headers, 'x-qapaq-signature': `sha256=${'0'.repeat(64)}` },
+        headers: { ...original.request.headers, 'x-b89-signature': `sha256=${'0'.repeat(64)}` },
       },
     };
     const stale = signedRequest(BODY, String(Math.floor(NOW.getTime() / 1_000) - 301));

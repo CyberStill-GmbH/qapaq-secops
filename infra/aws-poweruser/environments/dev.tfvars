@@ -1,11 +1,6 @@
 allowed_admin_cidrs = ["38.250.148.109/32", "38.250.148.107/32", "168.181.8.186/32"]
 agent_cidrs         = ["0.0.0.0/0"] # puertos 1514/1515 solo para agentes Wazuh (aprobado por el dueño, 2026-11-03)
-ssh_public_key      = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMCGw4WUA8A+emnG64bpq2Gu2Q5n9M+BxKNgt1Bbvnks qapaq-soc-dev"
-aws_region          = "us-east-2" # cuenta 170817959217, Ohio
-domain_name         = "app.jappi.net.pe"
-route53_zone_id     = "Z05007552H8995NQT8Q7C" # jappi.net.pe en 170817959217 (NS en el registrador .pe)
-monthly_budget_usd  = 150                     # ~125-130 USD/mes (EC2 r6a.large, ALB, WAF, EBS, EIP, KMS)
-instance_type       = "r6a.large"             # x86 16 GB: mínimo de diseño (antes r7i.xlarge, ~193 USD/mes solo cómputo)
-node_ami_id         = ""                      # Ubuntu 24.04 oficial (SSM); la AMI restaurada era de la cuenta anterior
-tls_self_signed     = false                   # ACM público validado por DNS en la zona jappi.net.pe
-enable_aws_events   = true                    # EventBridge -> SQS -> long polling desde el nodo (aws-monitoring.tf)
+ssh_public_key      = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMCGw4WUA8A+emnG64bpq2Gu2Q5n9M+BxKNgt1Bbvnks b89-soc-dev"
+domain_name         = "dev.security.b89.io"
+monthly_budget_usd  = 300 # ~240 USD/mes esperados (EC2 r7i.xlarge, ALB, WAF, EBS, KMS)
+instance_type       = "r7i.xlarge"

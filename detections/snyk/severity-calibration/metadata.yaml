@@ -1,5 +1,5 @@
-# QAPAQ SecOps · ajuste de falsos positivos (docs/detection-engineering/07). Cada cambio: fixture TP + fixture FP.
-id: QAPAQ-TUNE-SNYK-001
+# B89 SOC · ajuste de falsos positivos (docs/detection-engineering/07). Cada cambio: fixture TP + fixture FP.
+id: B89-TUNE-SNYK-001
 title: Calibración de severidad de Snyk por exposición y explotabilidad
 source: snyk
 use_case: severity-calibration
@@ -8,21 +8,21 @@ status: testing
 version: 1.0.0
 owner: soc-detection-engineering
 reviewers:
-- qapaq.soc.lead
+- b89.soc.lead
 created: '2026-11-08'
 updated: '2026-11-08'
 hypothesis: Una vulnerabilidad es urgente cuando es explotable (exploit maduro) y alcanzable desde Internet; sin
   eso es backlog de AppSec.
 data_sources:
 - Snyk issues
-- Lista qapaq-internet-facing-projects
+- Lista b89-internet-facing-projects
 rules:
   file: detections/snyk/severity-calibration/rule.xml
   ids:
   - 101732
   - 101733
   - 101734
-  installed_as: etc/rules/qapaq_soc_snyk_severity_calibration.xml
+  installed_as: etc/rules/b89_soc_snyk_severity_calibration.xml
 mitre:
 - technique: T1190
   tactic: initial-access
@@ -45,7 +45,7 @@ measurement:
     '101453': 0 indexadas (101732 nivel 2)
     '101455': → 101733 nivel 7 salvo expuestas
 lists:
-- detections/lists/qapaq-internet-facing-projects (entorno)
+- detections/lists/b89-internet-facing-projects (entorno)
 tests:
   runner: logtest
   fixtures: detections/snyk/severity-calibration/fixtures.jsonl

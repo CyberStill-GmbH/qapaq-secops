@@ -1,4 +1,4 @@
-# Ankay: Step Functions STANDARD con aprobación humana.
+# B89 Respond: Step Functions STANDARD con aprobación humana.
 #
 # Validar → SolicitarAprobacion (waitForTaskToken, 24 h) → DecisionAprobacion
 #   → aprobado: EjecutarAccion (idempotente) → Auditar → Notificar → Completado
@@ -107,7 +107,7 @@ locals {
   catch_error = [{ ErrorEquals = ["States.ALL"], ResultPath = "$.error", Next = "MarcarError" }]
 
   respond_definition = {
-    Comment = "Ankay: acción de respuesta con aprobación humana"
+    Comment = "B89 Respond: acción de respuesta con aprobación humana"
     StartAt = "Validar"
     States = {
       Validar = {
@@ -178,7 +178,7 @@ locals {
       Notificar = {
         Type       = "Task"
         Resource   = "arn:${local.partition}:states:::sns:publish"
-        Parameters = { TopicArn = aws_sns_topic.approvals.arn, Subject = "Ankay: accion ejecutada", "Message.$" = "States.JsonToString($)" }
+        Parameters = { TopicArn = aws_sns_topic.approvals.arn, Subject = "B89 Respond: acción ejecutada", "Message.$" = "States.JsonToString($)" }
         ResultPath = null
         Next       = "Completado"
       }
@@ -201,7 +201,7 @@ locals {
       NotificarCierre = {
         Type       = "Task"
         Resource   = "arn:${local.partition}:states:::sns:publish"
-        Parameters = { TopicArn = aws_sns_topic.alerts.arn, Subject = "Ankay: solicitud no ejecutada", "Message.$" = "States.JsonToString($)" }
+        Parameters = { TopicArn = aws_sns_topic.alerts.arn, Subject = "B89 Respond: solicitud no ejecutada", "Message.$" = "States.JsonToString($)" }
         ResultPath = null
         Next       = "ResultadoCierre"
       }

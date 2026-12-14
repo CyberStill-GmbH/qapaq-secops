@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import { HttpException } from '@nestjs/common';
 import { expect } from 'vitest';
 
-import { InMemoryAuditStore } from '@qapaq/audit';
+import { InMemoryAuditStore } from '@b89/audit';
 
 import type { IncomingRequest } from '../src/http/http-contracts.js';
 import {
@@ -23,7 +23,7 @@ import {
 import type { SecOpsRuntime } from '../src/runtime/secops-runtime.js';
 import { DlpPolicyController } from '../src/soc/dlp-policy.controller.js';
 
-export const TENANT = 'tenant-qapaq';
+export const TENANT = 'tenant-b89';
 const CSRF = 'csrf-token-for-session';
 
 type Row = {
@@ -483,7 +483,6 @@ export function harness(
     sessionAgeMs?: number;
     roles?: readonly string[];
     packagesDirectory?: string;
-    updateSettings?: () => SecOpsRuntime['dlpAgentUpdateSettings'];
   } = {},
 ) {
   let now = new Date('2026-11-22T15:00:00.000Z');
@@ -508,19 +507,16 @@ export function harness(
         tenantId: TENANT,
         subjectId: 'user-admin',
         sessionId: 'session-1',
-        roles: options.roles ?? ['qapaq.platform.admin'],
+        roles: options.roles ?? ['b89.platform.admin'],
         capabilities: new Set(options.capabilities ?? ['dlp.read', 'dlp.configure']),
       },
       session: { id: 'session-1', createdAt: sessionCreatedAt },
     }),
-    get dlpAgentUpdateSettings() {
-      return options.updateSettings?.() ?? { enabled: true, rolloutPercent: 100 };
-    },
   } as unknown as SecOpsRuntime;
   return {
     controller: new DlpPolicyController(
       runtime,
-      options.packagesDirectory ?? '/nonexistent-qapaq-packages',
+      options.packagesDirectory ?? '/nonexistent-b89-packages',
     ),
     store,
     auditActions,
@@ -531,7 +527,7 @@ export function harness(
 }
 
 export const console = (): IncomingRequest => ({
-  headers: { cookie: 'qapaq_session=session-1', 'x-csrf-token': CSRF },
+  headers: { cookie: 'b89_session=session-1', 'x-csrf-token': CSRF },
   ip: '127.0.0.1',
 });
 export const agent = (token: string): IncomingRequest => ({

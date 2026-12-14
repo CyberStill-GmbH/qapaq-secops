@@ -78,7 +78,7 @@ function Get-RabbitDlpUsbXml {
   param([Parameter(Mandatory = $true)]$Policy)
   if (-not $Policy.enabled -or -not $Policy.supportedPlanConfirmed -or
       @($Policy.allowedGroups).Count -eq 0) {
-    throw 'QAPAQ USB policy is not confirmed or has no authorized group.'
+    throw 'B89 USB policy is not confirmed or has no authorized group.'
   }
   $allMediaId = '{d8819053-24f4-444a-a0fb-9ce5a9e97862}'
   $ruleId = '{7beca8fe-313a-46f2-a090-399eb3d74318}'
@@ -87,7 +87,7 @@ function Get-RabbitDlpUsbXml {
   foreach ($sid in $allowedSids) {
     # Device Control supports one SID condition per entry. The API constrains this value to
     # a Windows SID; Entra object IDs need Graph resolution, which this service does not have.
-    if ($sid -notmatch '^S-1-(?:\d+-){1,14}\d+$') { throw 'QAPAQ USB policy contains an invalid Windows SID.' }
+    if ($sid -notmatch '^S-1-(?:\d+-){1,14}\d+$') { throw 'B89 USB policy contains an invalid Windows SID.' }
     # Stable IDs prevent Defender from seeing a fresh policy on every 30-second sync.
     $hash = [Security.Cryptography.SHA256]::Create()
     try { $digest = $hash.ComputeHash([Text.Encoding]::UTF8.GetBytes('rabbitdlp-usb-allow:' + $sid.ToUpperInvariant())) }

@@ -23,8 +23,7 @@ export const AGENT_PLATFORMS = [
 export type AgentPlatform = (typeof AGENT_PLATFORMS)[number];
 
 /** SemVer sin metadatos de build largos; cabe en `agent_version VARCHAR(48)`. */
-const AGENT_VERSION =
-  /^(?:0|[1-9]\d{0,3})\.(?:0|[1-9]\d{0,3})\.(?:0|[1-9]\d{0,3})(?:-[0-9A-Za-z.-]{1,32})?$/u;
+const AGENT_VERSION = /^(?:0|[1-9]\d{0,3})\.(?:0|[1-9]\d{0,3})\.(?:0|[1-9]\d{0,3})(?:-[0-9A-Za-z.-]{1,32})?$/u;
 
 export interface ReportedAgentVersion {
   readonly agentVersion: string;

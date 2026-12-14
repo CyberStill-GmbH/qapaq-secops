@@ -25,7 +25,7 @@ case "$OS-$ARCH" in
   unknown-linux-gnu-x64) EXPECTED=b98628160a5dcbb6afcbba6886b0f4a275df930923ae3bb3553d83115744fb29 ;;
 esac
 ROOT="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)"
-TMP="$(mktemp -d "${TMPDIR:-/tmp}/qapaq-ferrispector-build.XXXXXX")"
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/b89-ferrispector-build.XXXXXX")"
 trap 'rm -rf "$TMP"' EXIT HUP INT TERM
 ARCHIVE="$TMP/$ASSET"
 URL="https://github.com/VirusTotal/yara-x/releases/download/v$VERSION/$ASSET"

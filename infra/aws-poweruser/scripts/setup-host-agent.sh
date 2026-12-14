@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Enrola el propio nodo QAPAQ SecOps (el host EC2, no el contenedor del manager) como agente Wazuh:
+# Enrola el propio nodo B89 SOC (el host EC2, no el contenedor del manager) como agente Wazuh:
 # FIM, inventario, SCA y logs del sistema que corre todo el SOC. Se conecta al manager por el
 # puerto publicado en el host (127.0.0.1:1514/1515), grupo linux-pilot. Idempotente; EN el host.
 set -euo pipefail
 VERSION=4.14.8-1
-NAME=qapaq-soc-dev-node
-PASS_FILE=/opt/qapaq/secrets/wazuh-authd.pass
+NAME=b89-soc-dev-node
+PASS_FILE=/opt/b89/secrets/wazuh-authd.pass
 [[ -s $PASS_FILE ]] || { echo "falta $PASS_FILE (setup-wazuh-content.sh)" >&2; exit 1; }
 
 if ! dpkg -s wazuh-agent >/dev/null 2>&1; then
@@ -25,4 +25,4 @@ for _ in $(seq 1 30); do
   grep -q "status='connected'" /var/ossec/var/run/wazuh-agentd.state 2>/dev/null && break
   sleep 2
 done
-echo "[qapaq-agent] $(grep -o "status='[a-z]*'" /var/ossec/var/run/wazuh-agentd.state)"
+echo "[b89-agent] $(grep -o "status='[a-z]*'" /var/ossec/var/run/wazuh-agentd.state)"

@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { AssistantTool } from '@qapaq/assistant';
+import type { AssistantTool } from '@b89/assistant';
 
 import {
-  QAPAQ_MCP_PROTOCOL_VERSION,
+  B89_MCP_PROTOCOL_VERSION,
   connectMcpInProcess,
   dispatchMcpRequest,
 } from '../src/assistant/mcp-protocol.js';
@@ -26,14 +26,14 @@ describe('MCP stateless Streamable HTTP dispatcher', () => {
           id: 1,
           method: 'initialize',
           params: {
-            protocolVersion: QAPAQ_MCP_PROTOCOL_VERSION,
+            protocolVersion: B89_MCP_PROTOCOL_VERSION,
             capabilities: {},
             clientInfo: { name: 'test-client', version: '1.0.0' },
           },
         },
         [],
       ),
-    ).resolves.toMatchObject({ result: { protocolVersion: QAPAQ_MCP_PROTOCOL_VERSION, capabilities: { tools: {} } } });
+    ).resolves.toMatchObject({ result: { protocolVersion: B89_MCP_PROTOCOL_VERSION, capabilities: { tools: {} } } });
     await expect(
       dispatchMcpRequest(
         {
@@ -62,7 +62,7 @@ describe('MCP stateless Streamable HTTP dispatcher', () => {
     });
   });
 
-  it('conecta el bucle de Qapaqzito por initialize, tools/list y tools/call MCP', async () => {
+  it('conecta el bucle de Bunny por initialize, tools/list y tools/call MCP', async () => {
     const handlers = [tool(vi.fn(async (input) => ({ ok: true as const, data: input })))];
     const clientTools = await connectMcpInProcess(handlers);
     expect(clientTools.map((entry) => entry.name)).toEqual(['list_alerts']);

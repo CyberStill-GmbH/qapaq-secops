@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   normalizeChannelTest,
   normalizeChannelsResponse,
-} from '../../wazuh/dashboard/plugins/qapaq_ops/public/components/channels_contract';
+} from '../../wazuh/dashboard/plugins/b89_ops/public/components/channels_contract';
 
 describe('notification channel API contract adapter', () => {
   it('shows registry items and keeps the API ids for channel actions', () => {

@@ -62,15 +62,11 @@ export class InMemoryInvestigationStore implements InvestigationStore {
     if (!this.injectionReviews.has(key)) this.injectionReviews.set(key, { ...review });
   }
 
-  public async injectionAlerts(
-    tenantId: string,
-    alertIds: readonly string[],
-  ): Promise<readonly string[]> {
+  public async injectionAlerts(tenantId: string, alertIds: readonly string[]): Promise<readonly string[]> {
     const requested = new Set(alertIds);
-    const matches = [...this.injectionReviews.values()].filter(
-      (row) => row.tenantId === tenantId && requested.has(row.alertId),
-    );
-    return [...new Set(matches.map((row) => row.alertId))];
+    const matches = [...this.injectionReviews.values()].filter(row =>
+      row.tenantId === tenantId && requested.has(row.alertId));
+    return [...new Set(matches.map(row => row.alertId))];
   }
   private readonly jobs = new Map<string, InvestigationJob>();
   private readonly eventLog = new Map<string, InvestigationEvent[]>();
@@ -719,12 +715,7 @@ export class InMemoryInvestigationStore implements InvestigationStore {
       } else if (job.status === 'running') {
         running += 1;
       }
-      if (
-        isTerminalStatus(job.status) &&
-        job.finishedAt &&
-        job.finishedAt >= from &&
-        job.finishedAt < to
-      ) {
+      if (isTerminalStatus(job.status) && job.finishedAt && job.finishedAt >= from && job.finishedAt < to) {
         total += 1;
         byStatus[job.status] = (byStatus[job.status] ?? 0) + 1;
         if (job.inference !== null) byInference[job.inference] += 1;
@@ -732,12 +723,7 @@ export class InMemoryInvestigationStore implements InvestigationStore {
     }
     let settledMicroUsd = 0;
     for (const row of this.ledger.values()) {
-      if (
-        row.tenantId === tenantId &&
-        row.state === 'settled' &&
-        row.createdAt >= from &&
-        row.createdAt < to
-      ) {
+      if (row.tenantId === tenantId && row.state === 'settled' && row.createdAt >= from && row.createdAt < to) {
         settledMicroUsd += row.estimatedMicroUsd ?? 0;
       }
     }
@@ -793,15 +779,11 @@ export class InMemoryInvestigationStore implements InvestigationStore {
       .slice(0, ACTIVITY_LIMITS.escalationOutcomes);
   }
 
-  public async existingKeys(
-    tenantId: string,
-    keys: readonly string[],
-  ): Promise<ReadonlySet<string>> {
+  public async existingKeys(tenantId: string, keys: readonly string[]): Promise<ReadonlySet<string>> {
     const wanted = new Set(keys.slice(0, ACTIVITY_LIMITS.existingKeys));
     const found = new Set<string>();
     for (const job of this.jobs.values()) {
-      if (job.tenantId === tenantId && wanted.has(job.idempotencyKey))
-        found.add(job.idempotencyKey);
+      if (job.tenantId === tenantId && wanted.has(job.idempotencyKey)) found.add(job.idempotencyKey);
     }
     return found;
   }

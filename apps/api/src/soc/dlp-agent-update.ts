@@ -7,7 +7,7 @@
  * - Solo se ofrece un paquete `accepted` del catálogo (contrato e instalador verificados) cuyo ZIP
  *   versionado conserva el SHA-256 del manifiesto de release, y de la plataforma que el propio agente
  *   declara. Nunca se ofrece una versión igual o anterior (sin degradaciones).
- * - `QAPAQ_DLP_AUTO_UPDATE=off` lo apaga para todo el tenant; `QAPAQ_DLP_AUTO_UPDATE_PERCENT` (0-100,
+ * - `B89_DLP_AUTO_UPDATE=off` lo apaga para todo el tenant; `B89_DLP_AUTO_UPDATE_PERCENT` (0-100,
  *   100 por defecto) limita el despliegue a un porcentaje estable de equipos (hash del id).
  * - Límite: el paquete no lleva firma de código; la confianza es la de la API (TLS y credencial del
  *   equipo). El agente comprueba además los hashes del manifiesto interno antes de cambiar nada.
@@ -43,9 +43,9 @@ export interface AgentUpdateOffer {
   readonly downloadPath: typeof AGENT_PACKAGE_PATH;
 }
 
-export function agentUpdateSettings(env: NodeJS.ProcessEnv): AgentUpdateSettings {
-  const flag = (env['QAPAQ_DLP_AUTO_UPDATE'] ?? '').trim().toLowerCase();
-  const percent = Number.parseInt(env['QAPAQ_DLP_AUTO_UPDATE_PERCENT'] ?? '', 10);
+export function agentUpdateSettings(env: NodeJS.ProcessEnv = process.env): AgentUpdateSettings {
+  const flag = (env['B89_DLP_AUTO_UPDATE'] ?? '').trim().toLowerCase();
+  const percent = Number.parseInt(env['B89_DLP_AUTO_UPDATE_PERCENT'] ?? '', 10);
   return {
     enabled: !['off', 'false', '0', 'no', 'disabled'].includes(flag),
     rolloutPercent: Number.isInteger(percent) && percent >= 0 && percent <= 100 ? percent : 100,

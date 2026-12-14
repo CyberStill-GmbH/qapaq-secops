@@ -17,11 +17,7 @@ async function enrolled(options: Parameters<typeof harness>[0] = {}) {
     agentId: 'a1',
   });
   for (const [id, row] of setup.store.rows) h.store.rows.set(id, row);
-  return {
-    ...h,
-    credential: enrolledAgent.endpointCredential,
-    endpointId: enrolledAgent.endpointId,
-  };
+  return { ...h, credential: enrolledAgent.endpointCredential, endpointId: enrolledAgent.endpointId };
 }
 
 const grant = (controls: string[], durationMinutes = 5) => ({
@@ -85,9 +81,7 @@ describe('permiso temporal DLP por equipo', () => {
     expect(auditActions).toContain('dlp.endpoint.bypass_ended');
     // Ya terminado: no se puede terminar otra vez.
     expect(
-      await failure(() =>
-        controller.endBypass(console(), endpointId, { bypassId: granted.bypass?.id }),
-      ),
+      await failure(() => controller.endBypass(console(), endpointId, { bypassId: granted.bypass?.id })),
     ).toBe(404);
   });
 
@@ -122,32 +116,20 @@ describe('permiso temporal DLP por equipo', () => {
       expect(await failure(() => controller.grantBypass(console(), endpointId, body))).toBe(422);
     }
     // Ocho horas es el máximo permitido.
-    await expect(
-      controller.grantBypass(console(), endpointId, grant(['usb'], 480)),
-    ).resolves.toBeDefined();
+    await expect(controller.grantBypass(console(), endpointId, grant(['usb'], 480))).resolves.toBeDefined();
   });
 
   it('exige dlp.configure, inicio de sesión reciente y un equipo vigente', async () => {
     const reader = await enrolled({ capabilities: ['dlp.read'] });
-    expect(
-      await failure(() =>
-        reader.controller.grantBypass(console(), reader.endpointId, grant(['usb'])),
-      ),
-    ).toBe(404);
+    expect(await failure(() => reader.controller.grantBypass(console(), reader.endpointId, grant(['usb'])))).toBe(404);
 
-    const stale = await enrolled({ sessionAgeMs: 2 * 60 * 60_000, roles: ['qapaq.soc.lead'] });
-    expect(
-      await failure(() =>
-        stale.controller.grantBypass(console(), stale.endpointId, grant(['usb'])),
-      ),
-    ).toBe(403);
+    const stale = await enrolled({ sessionAgeMs: 2 * 60 * 60_000, roles: ['b89.soc.lead'] });
+    expect(await failure(() => stale.controller.grantBypass(console(), stale.endpointId, grant(['usb'])))).toBe(403);
 
     const revoked = await enrolled();
     await revoked.controller.revokeEndpoint(console(), revoked.endpointId);
     expect(
-      await failure(() =>
-        revoked.controller.grantBypass(console(), revoked.endpointId, grant(['usb'])),
-      ),
+      await failure(() => revoked.controller.grantBypass(console(), revoked.endpointId, grant(['usb']))),
     ).toBe(404);
   });
 });

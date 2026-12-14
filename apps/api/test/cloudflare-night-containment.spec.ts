@@ -99,14 +99,14 @@ describe('CloudflareNightProvider', () => {
     const { fetcher, calls } = fakeFetch(() => envelope({ operation_id: 'op-1' }));
     const cf = provider(fetcher);
 
-    await expect(cf.add('8.8.8.8', 'qapaq-night-soar:v1:x')).resolves.toBe('op-1');
+    await expect(cf.add('8.8.8.8', 'b89-night-soar:v1:x')).resolves.toBe('op-1');
     await expect(cf.remove('c'.repeat(32))).resolves.toBe('op-1');
 
     expect(calls.map((call) => [call.method, call.url.pathname])).toEqual([
       ['POST', `/client/v4/accounts/${ACCOUNT}/rules/lists/${TEMP_LIST}/items`],
       ['DELETE', `/client/v4/accounts/${ACCOUNT}/rules/lists/${TEMP_LIST}/items`],
     ]);
-    expect(calls[0]!.body).toEqual([{ ip: '8.8.8.8', comment: 'qapaq-night-soar:v1:x' }]);
+    expect(calls[0]!.body).toEqual([{ ip: '8.8.8.8', comment: 'b89-night-soar:v1:x' }]);
     expect(calls[1]!.body).toEqual({ items: [{ id: 'c'.repeat(32) }] });
   });
 });
@@ -116,23 +116,23 @@ describe('overlappingCloudflareLists', () => {
     expect(overlappingCloudflareLists({})).toBeUndefined();
     expect(
       overlappingCloudflareLists({
-        QAPAQ_CLOUDFLARE_AUTO_BLOCK_LIST_ID: 'a',
-        QAPAQ_CLOUDFLARE_NIGHT_BLOCK_LIST_ID: 'b',
-        QAPAQ_CLOUDFLARE_EXCLUSION_LIST_ID: 'c',
+        B89_CLOUDFLARE_AUTO_BLOCK_LIST_ID: 'a',
+        B89_CLOUDFLARE_NIGHT_BLOCK_LIST_ID: 'b',
+        B89_CLOUDFLARE_EXCLUSION_LIST_ID: 'c',
       }),
     ).toBeUndefined();
     expect(
       overlappingCloudflareLists({
-        QAPAQ_CLOUDFLARE_AUTO_BLOCK_LIST_ID: 'a',
-        QAPAQ_CLOUDFLARE_NIGHT_BLOCK_LIST_ID: 'A ',
+        B89_CLOUDFLARE_AUTO_BLOCK_LIST_ID: 'a',
+        B89_CLOUDFLARE_NIGHT_BLOCK_LIST_ID: 'A ',
       }),
-    ).toBe('QAPAQ_CLOUDFLARE_AUTO_BLOCK_LIST_ID/QAPAQ_CLOUDFLARE_NIGHT_BLOCK_LIST_ID');
+    ).toBe('B89_CLOUDFLARE_AUTO_BLOCK_LIST_ID/B89_CLOUDFLARE_NIGHT_BLOCK_LIST_ID');
     expect(
       overlappingCloudflareLists({
-        QAPAQ_CLOUDFLARE_NIGHT_BLOCK_LIST_ID: 'x',
-        QAPAQ_CLOUDFLARE_EXCLUSION_LIST_ID: 'x',
+        B89_CLOUDFLARE_NIGHT_BLOCK_LIST_ID: 'x',
+        B89_CLOUDFLARE_EXCLUSION_LIST_ID: 'x',
       }),
-    ).toBe('QAPAQ_CLOUDFLARE_NIGHT_BLOCK_LIST_ID/QAPAQ_CLOUDFLARE_EXCLUSION_LIST_ID');
+    ).toBe('B89_CLOUDFLARE_NIGHT_BLOCK_LIST_ID/B89_CLOUDFLARE_EXCLUSION_LIST_ID');
   });
 });
 
@@ -141,28 +141,28 @@ describe('cloudflareBlockConfigError', () => {
     expect(cloudflareBlockConfigError({})).toBeUndefined();
     expect(
       cloudflareBlockConfigError({
-        QAPAQ_CLOUDFLARE_RESPONSE_TOKEN: 't',
-        QAPAQ_CLOUDFLARE_ACCOUNT_ID: 'a',
-        QAPAQ_CLOUDFLARE_NIGHT_BLOCK_LIST_ID: 'n',
+        B89_CLOUDFLARE_RESPONSE_TOKEN: 't',
+        B89_CLOUDFLARE_ACCOUNT_ID: 'a',
+        B89_CLOUDFLARE_NIGHT_BLOCK_LIST_ID: 'n',
       }),
     ).toBeUndefined();
     expect(
       cloudflareBlockConfigError({
-        QAPAQ_CLOUDFLARE_RESPONSE_TOKEN: 't',
-        QAPAQ_CLOUDFLARE_ACCOUNT_ID: 'a',
-        QAPAQ_CLOUDFLARE_AUTO_BLOCK_LIST_ID: 'l',
+        B89_CLOUDFLARE_RESPONSE_TOKEN: 't',
+        B89_CLOUDFLARE_ACCOUNT_ID: 'a',
+        B89_CLOUDFLARE_AUTO_BLOCK_LIST_ID: 'l',
       }),
     ).toBeUndefined();
   });
 
   it('una lista de consola sin token o cuenta es un error de configuración', () => {
-    expect(cloudflareBlockConfigError({ QAPAQ_CLOUDFLARE_AUTO_BLOCK_LIST_ID: 'l' })).toMatch(
+    expect(cloudflareBlockConfigError({ B89_CLOUDFLARE_AUTO_BLOCK_LIST_ID: 'l' })).toMatch(
       /^CONFIG_REQUIRED_VALUE_MISSING/u,
     );
     expect(
       cloudflareBlockConfigError({
-        QAPAQ_CLOUDFLARE_RESPONSE_TOKEN: 't',
-        QAPAQ_CLOUDFLARE_AUTO_BLOCK_LIST_ID: 'l',
+        B89_CLOUDFLARE_RESPONSE_TOKEN: 't',
+        B89_CLOUDFLARE_AUTO_BLOCK_LIST_ID: 'l',
       }),
     ).toMatch(/^CONFIG_REQUIRED_VALUE_MISSING/u);
   });
@@ -280,7 +280,7 @@ describe('liberación manual de un bloqueo nocturno', () => {
       tenantId: 't',
       ip: '8.8.8.8',
       executionKey: 'k',
-      comment: 'qapaq-night-soar:v1:x',
+      comment: 'b89-night-soar:v1:x',
       itemId: 'item-1',
       addOperationId: 'op-add',
       removeOperationId: null,

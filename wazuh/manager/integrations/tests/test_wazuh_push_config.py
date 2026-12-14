@@ -8,9 +8,9 @@ from wazuh.manager.integrations.validate_push_config import validate_hostname, v
 
 
 ROOT = Path(__file__).parents[4]
-TEMPLATE = ROOT / "wazuh/manager/ossec.qapaq-integrations.xml.tmpl"
+TEMPLATE = ROOT / "wazuh/manager/ossec.b89-integrations.xml.tmpl"
 EDGE = ROOT / "infra/aws-poweruser/host/edge.conf.template"
-COMPOSE = ROOT / "infra/aws-poweruser/host/compose.qapaq.yaml"
+COMPOSE = ROOT / "infra/aws-poweruser/host/compose.b89.yaml"
 PREPARE = ROOT / "infra/aws-poweruser/scripts/prepare-wazuh-push-secret.sh"
 ACTIVATE = ROOT / "infra/aws-poweruser/scripts/activate-wazuh-push.sh"
 DEPLOY = ROOT / "infra/aws-poweruser/scripts/deploy-host.sh"
@@ -28,7 +28,7 @@ class WazuhPushConfigTests(unittest.TestCase):
         root = ET.fromstring(rendered)
         integrations = [
             node for node in root.findall("integration")
-            if node.findtext("name") == "custom-qapaq"
+            if node.findtext("name") == "custom-b89"
         ]
         self.assertEqual(len(integrations), 1)
         integration = integrations[0]
@@ -36,14 +36,14 @@ class WazuhPushConfigTests(unittest.TestCase):
             integration.findtext("hook_url"),
             "https://soc.example.invalid/api/ingest/wazuh",
         )
-        self.assertEqual(integration.findtext("api_key"), "QAPAQ_SECRET_FILE_V1")
+        self.assertEqual(integration.findtext("api_key"), "B89_SECRET_FILE_V1")
         self.assertEqual(integration.findtext("level"), "3")
         self.assertEqual(
             {group.strip() for group in integration.findtext("group").split(",")},
-            {"qapaq_provider", "office365"},
+            {"b89_provider", "office365"},
         )
-        self.assertNotIn("${QAPAQ_INGEST_HMAC_KEY}", rendered)
-        self.assertNotIn("${QAPAQ_INGEST_URL}", rendered)
+        self.assertNotIn("${B89_INGEST_HMAC_KEY}", rendered)
+        self.assertNotIn("${B89_INGEST_URL}", rendered)
 
     def test_hostname_validator_rejects_url_and_xml_injection_characters(self):
         validate_hostname("soc-01.security.example")
@@ -71,24 +71,24 @@ class WazuhPushConfigTests(unittest.TestCase):
         route = match.group("body")
         self.assertIn("limit_except POST { deny all; }", route)
         self.assertIn("client_max_body_size 64k;", route)
-        self.assertIn("proxy_pass http://qapaq_api;", route)
+        self.assertIn("proxy_pass http://b89_api;", route)
         self.assertIn('proxy_set_header Authorization "";', route)
         self.assertIn('proxy_set_header Cookie "";', route)
         self.assertIn("proxy_buffering off;", route)
-        self.assertIn("limit_req zone=qapaq_wazuh_push", route)
-        self.assertIn("limit_req_zone $binary_remote_addr zone=qapaq_wazuh_push", edge)
+        self.assertIn("limit_req zone=b89_wazuh_push", route)
+        self.assertIn("limit_req_zone $binary_remote_addr zone=b89_wazuh_push", edge)
         self.assertIn("location = /health/live", edge)
 
     def test_manager_uses_private_edge_resolution_and_sync_is_prepare_only(self):
         compose = COMPOSE.read_text(encoding="utf-8")
         manager = compose.split("  wazuh.manager:", 1)[1].split("\n  wazuh.indexer:", 1)[0]
         self.assertIn("${SOC_HOSTNAME}:172.30.89.11", manager)
-        self.assertIn("QAPAQ_INGEST_CA_FILE=/etc/qapaq-edge-ca/ca-bundle.pem", manager)
+        self.assertIn("B89_INGEST_CA_FILE=/etc/b89-edge-ca/ca-bundle.pem", manager)
         self.assertIn(
-            "/etc/ssl/certs/ca-certificates.crt:/etc/qapaq-edge-ca/ca-bundle.pem:ro",
+            "/etc/ssl/certs/ca-certificates.crt:/etc/b89-edge-ca/ca-bundle.pem:ro",
             manager,
         )
-        adapter = (ROOT / "wazuh/manager/integrations/custom-qapaq.py").read_text(encoding="utf-8")
+        adapter = (ROOT / "wazuh/manager/integrations/custom-b89.py").read_text(encoding="utf-8")
         self.assertIn('os.environ.get(CA_FILE_ENV)', adapter)
         self.assertIn('ssl.create_default_context(cafile=path)', adapter)
         self.assertNotIn("CERT_NONE", adapter)
@@ -106,7 +106,7 @@ class WazuhPushConfigTests(unittest.TestCase):
                 self.assertLess(script.index(check), script.index("COMPOSE=(docker compose"))
         prepare = PREPARE.read_text(encoding="utf-8")
         self.assertIn("validate_push_config.py", prepare)
-        self.assertIn("QAPAQ_WAZUH_PUSH_PREPARE:-", prepare)
+        self.assertIn("B89_WAZUH_PUSH_PREPARE:-", prepare)
         self.assertIn("integration was not enabled", prepare)
         self.assertNotIn("docker compose", prepare)
         self.assertIn("trap rollback EXIT", prepare)
@@ -116,10 +116,10 @@ class WazuhPushConfigTests(unittest.TestCase):
         self.assertNotIn('echo "$value"', prepare)
 
     def test_provider_and_office365_rulesets_are_scoped_by_integration_filter(self):
-        aws_rules = (ROOT / "wazuh/aws-events/rules/qapaq_aws_rules.xml").read_text(encoding="utf-8")
-        m365_rules = (ROOT / "wazuh/office365/rules/qapaq_office365_rules.xml").read_text(encoding="utf-8")
-        self.assertRegex(aws_rules, r'<group name="qapaq_provider,aws,">')
-        self.assertRegex(m365_rules, r'<group name="office365,qapaq_m365,qapaq_provider,">')
+        aws_rules = (ROOT / "wazuh/aws-events/rules/b89_aws_rules.xml").read_text(encoding="utf-8")
+        m365_rules = (ROOT / "wazuh/office365/rules/b89_office365_rules.xml").read_text(encoding="utf-8")
+        self.assertRegex(aws_rules, r'<group name="b89_provider,aws,">')
+        self.assertRegex(m365_rules, r'<group name="office365,b89_m365,b89_provider,">')
 
     def test_deploy_orders_manager_localfile_before_aws_receiver(self):
         deploy = DEPLOY.read_text(encoding="utf-8")
@@ -130,8 +130,8 @@ class WazuhPushConfigTests(unittest.TestCase):
         self.assertLess(manager_start, localfile_setup)
         self.assertLess(localfile_setup, receiver_start)
         self.assertLess(receiver_start, later_services)
-        self.assertIn("QAPAQ_RESTART=true", deploy)
-        compose = (ROOT / "infra/aws-poweruser/host/compose.qapaq.yaml").read_text(encoding="utf-8")
+        self.assertIn("B89_RESTART=true", deploy)
+        compose = (ROOT / "infra/aws-poweruser/host/compose.b89.yaml").read_text(encoding="utf-8")
         self.assertRegex(compose, r"(?m)^  aws-events:")
         installer = AWS_INSTALLER.read_text(encoding="utf-8")
         self.assertIn("wazuh-analysisd", installer)
@@ -141,7 +141,7 @@ class WazuhPushConfigTests(unittest.TestCase):
     def test_push_activation_is_explicit_and_has_rollback_without_deploy_hook(self):
         activation = ACTIVATE.read_text(encoding="utf-8")
         deploy = DEPLOY.read_text(encoding="utf-8")
-        self.assertIn("QAPAQ_WAZUH_PUSH_ACTIVATE:-", activation)
+        self.assertIn("B89_WAZUH_PUSH_ACTIVATE:-", activation)
         self.assertIn("wazuh-analysisd", activation)
         self.assertIn("wazuh-integratord", activation)
         self.assertIn("trap rollback EXIT", activation)
@@ -149,8 +149,8 @@ class WazuhPushConfigTests(unittest.TestCase):
         self.assertIn("old.host.ossec.conf", activation)
         self.assertIn("manager_changed=1\ndocker exec -u 0", activation)
         self.assertIn('docker inspect "$API" --format', activation)
-        self.assertIn('awk -F= \'$1 == "QAPAQ_WAZUH_PUSH_SECRET" { print substr', activation)
-        self.assertNotIn('echo "$QAPAQ_WAZUH_PUSH_SECRET"', activation)
+        self.assertIn('awk -F= \'$1 == "B89_WAZUH_PUSH_SECRET" { print substr', activation)
+        self.assertNotIn('echo "$B89_WAZUH_PUSH_SECRET"', activation)
         self.assertNotIn("activate-wazuh-push.sh", deploy)
 
 

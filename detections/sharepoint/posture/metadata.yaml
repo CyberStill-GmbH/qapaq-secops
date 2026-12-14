@@ -1,6 +1,6 @@
-# QAPAQ SecOps · metadatos de detección (estándar: docs/detection-engineering/01-ciclo-de-vida.md#metadatos)
+# B89 SOC · metadatos de detección (estándar: docs/detection-engineering/01-ciclo-de-vida.md#metadatos)
 # Reglas nuevas del programa en rule.xml de esta carpeta. SharePoint/OneDrive: docs/23-sharepoint-onedrive.md.
-id: QAPAQ-DET-SP-006
+id: B89-DET-SP-006
 title: Postura de SharePoint y salud de la fuente
 source: sharepoint
 use_case: posture
@@ -8,7 +8,7 @@ status: pending-provider-evidence
 version: 1.0.0
 owner: soc-detection-engineering
 reviewers:
-- qapaq.soc.lead
+- b89.soc.lead
 created: '2026-11-09'
 updated: '2026-11-11'
 hypothesis: La configuración de uso compartido del tenant, los sitios nuevos y los enlaces anónimos existentes definen la
@@ -16,7 +16,7 @@ hypothesis: La configuración de uso compartido del tenant, los sitios nuevos y 
 data_sources:
 - Microsoft Graph /admin/sharepoint/settings (SharePointTenantSettings.Read.All)
 - Microsoft Graph /sites/getAllSites, /drives, /permissions (Sites.Read.All)
-- Collector qapaq-sharepoint-posture y qapaq-sharepoint-audit (eventos de capacidad)
+- Collector b89-sharepoint-posture y b89-sharepoint-audit (eventos de capacidad)
 rules:
   file: detections/sharepoint/posture/rule.xml
   ids:
@@ -33,7 +33,7 @@ rules:
   - 101970
   - 101971
   - 101972
-  installed_as: etc/rules/qapaq_soc_sharepoint_posture.xml
+  installed_as: etc/rules/b89_soc_sharepoint_posture.xml
 mitre:
 - technique: T1484
   tactic: defense-evasion

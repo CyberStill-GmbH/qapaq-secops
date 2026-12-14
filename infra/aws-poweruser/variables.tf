@@ -11,7 +11,7 @@ variable "environment" {
 variable "name" {
   description = "Prefijo de todos los recursos."
   type        = string
-  default     = "qapaq-soc-dev"
+  default     = "b89-soc-dev"
 }
 
 variable "vpc_cidr" {
@@ -41,12 +41,6 @@ variable "instance_type" {
   default     = "r7i.large"
 }
 
-variable "node_ami_id" {
-  description = "AMI propia para (re)crear el nodo, p. ej. registrada desde un snapshot conservado. Vacío = Ubuntu 24.04 de SSM."
-  type        = string
-  default     = ""
-}
-
 variable "root_volume_gb" {
   type    = number
   default = 100
@@ -59,12 +53,12 @@ variable "ssh_public_key" {
 
 variable "route53_zone_id" {
   type    = string
-  default = "Z0865473RDUFXSD2G9KN"
+  default = "Z0907384VZU2UZOEYI7M"
 }
 
 variable "domain_name" {
   type    = string
-  default = "app.jappi.net.pe"
+  default = "dev.security.b89.io"
 }
 
 variable "budget_email" {
@@ -76,16 +70,4 @@ variable "budget_email" {
 variable "monthly_budget_usd" {
   type    = number
   default = 150
-}
-
-variable "enable_aws_events" {
-  description = "Monitoreo de la cuenta (EventBridge -> SQS -> long polling desde el nodo con su rol de instancia). No requiere dominio ni certificado público."
-  type        = bool
-  default     = true
-}
-
-variable "tls_self_signed" {
-  description = "true = certificado autofirmado importado en ACM (mientras la zona no esté delegada); false = certificado ACM público (validado en route53_zone_id o, con DNS externo, por el CNAME publicado a mano)."
-  type        = bool
-  default     = false
 }

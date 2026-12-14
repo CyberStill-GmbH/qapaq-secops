@@ -16,7 +16,7 @@
  *   sin grupo: abrir uno paralelo violaría la unicidad y reescribir el abierto falsearía su tramo.
  */
 
-import type { Priority } from '@qapaq/detection';
+import type { Priority } from '@b89/detection';
 
 export const ALERT_GROUP_STATUSES = ['open', 'closed'] as const;
 export type AlertGroupStatus = (typeof ALERT_GROUP_STATUSES)[number];

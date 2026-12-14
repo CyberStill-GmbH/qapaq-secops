@@ -1,11 +1,11 @@
--- Historial de conversaciones de Qapaqzito, el asistente de IA (docs/15).
+-- Historial de conversaciones de Bunny, el asistente de IA (docs/15).
 --
 -- Una fila por conversación; los mensajes viven en `messages` (arreglo jsonb) para que un turno
 -- (pregunta + respuesta) se agregue con una sola escritura atómica. Cada consulta filtra por
 -- (tenant_id, owner_id): nadie más que el dueño lee, continúa o borra una conversación.
 --
 -- Es la única tabla del runtime con borrado real: la persona borra lo suyo y la retención
--- (`QAPAQ_QAPAQZITO_RETENTION_DAYS`) purga lo inactivo. `post-migrate.sql` concede DELETE al runtime
+-- (`B89_BUNNY_RETENTION_DAYS`) purga lo inactivo. `post-migrate.sql` concede DELETE al runtime
 -- solo sobre esta tabla. El texto se guarda tal como lo vio la persona; el cifrado en reposo lo
 -- da el motor (RDS cifrado con KMS).
 BEGIN;

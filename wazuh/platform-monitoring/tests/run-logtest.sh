@@ -4,7 +4,7 @@
 #   bash wazuh/platform-monitoring/tests/run-logtest.sh <contenedor>   # manager existente (solo lectura de
 #                                                                      # reglas ya instaladas)
 # En modo desechable instala las reglas de provider-ingestion, aws-events y platform-monitoring y dos
-# listas CDB de prueba (qapaq-vuln-kev con CVE-2021-44228, qapaq-vuln-noise con CVE-2020-0001).
+# listas CDB de prueba (b89-vuln-kev con CVE-2021-44228, b89-vuln-noise con CVE-2020-0001).
 # Cada línea de logtest-expected.txt es "<id>:<nivel>".
 set -Eeuo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -16,7 +16,7 @@ cleanup() { rm -f "${output}"; [[ -n ${disposable:-} ]] && docker rm -f "${dispo
 trap cleanup EXIT
 
 if [[ -z $container ]]; then
-  disposable="qapaq-platform-logtest-$$"
+  disposable="b89-platform-logtest-$$"
   container="$disposable"
   docker run -d --name "$container" "$image" >/dev/null
   for _ in $(seq 1 60); do
@@ -24,24 +24,24 @@ if [[ -z $container ]]; then
     sleep 2
   done
   stage="$(mktemp -d)"
-  cp "${repo}"/wazuh/provider-ingestion/rules/*.xml "${repo}"/wazuh/aws-events/rules/qapaq_aws_rules.xml \
+  cp "${repo}"/wazuh/provider-ingestion/rules/*.xml "${repo}"/wazuh/aws-events/rules/b89_aws_rules.xml \
      "${repo}"/wazuh/platform-monitoring/rules/*.xml "$stage/"
-  # Reglas Snyk del equipo de detección (cargan antes, qapaq_soc_*), como en producción.
+  # Reglas Snyk del equipo de detección (cargan antes, b89_soc_*), como en producción.
   for d in "${repo}"/detections/snyk/*/; do
-    [[ -f $d/rule.xml ]] && cp "$d/rule.xml" "$stage/qapaq_soc_snyk_$(basename "$d" | tr - _).xml"
+    [[ -f $d/rule.xml ]] && cp "$d/rule.xml" "$stage/b89_soc_snyk_$(basename "$d" | tr - _).xml"
   done
-  printf 'web/portal.example:portal.example\n' >"$stage/qapaq-internet-facing-projects"
-  printf 'CVE-2021-44228:kev\n' >"$stage/qapaq-vuln-kev"
-  printf 'CVE-2020-0001:p4\n' >"$stage/qapaq-vuln-noise"
+  printf 'web/portal.example:portal.example\n' >"$stage/b89-internet-facing-projects"
+  printf 'CVE-2021-44228:kev\n' >"$stage/b89-vuln-kev"
+  printf 'CVE-2020-0001:p4\n' >"$stage/b89-vuln-noise"
   # Git Bash en Windows: docker.exe necesita la ruta nativa del directorio temporal.
-  docker cp "$(cygpath -w "$stage" 2>/dev/null || echo "$stage")/." "$container:/tmp/qapaq-rules"
+  docker cp "$(cygpath -w "$stage" 2>/dev/null || echo "$stage")/." "$container:/tmp/b89-rules"
   rm -rf "$stage"
   docker exec -u 0 "$container" bash -euo pipefail -c '
     O=/var/ossec
-    sed -i "s/\r$//" /tmp/qapaq-rules/*
-    install -o wazuh -g wazuh -m 0660 /tmp/qapaq-rules/*.xml $O/etc/rules/
-    install -o wazuh -g wazuh -m 0660 /tmp/qapaq-rules/qapaq-vuln-kev /tmp/qapaq-rules/qapaq-vuln-noise /tmp/qapaq-rules/qapaq-internet-facing-projects $O/etc/lists/
-    sed -i "0,/<ruleset>/s||<ruleset><list>etc/lists/qapaq-internet-facing-projects</list><list>etc/lists/qapaq-vuln-kev</list><list>etc/lists/qapaq-vuln-noise</list>|" $O/etc/ossec.conf
+    sed -i "s/\r$//" /tmp/b89-rules/*
+    install -o wazuh -g wazuh -m 0660 /tmp/b89-rules/*.xml $O/etc/rules/
+    install -o wazuh -g wazuh -m 0660 /tmp/b89-rules/b89-vuln-kev /tmp/b89-rules/b89-vuln-noise /tmp/b89-rules/b89-internet-facing-projects $O/etc/lists/
+    sed -i "0,/<ruleset>/s||<ruleset><list>etc/lists/b89-internet-facing-projects</list><list>etc/lists/b89-vuln-kev</list><list>etc/lists/b89-vuln-noise</list>|" $O/etc/ossec.conf
     $O/bin/wazuh-analysisd -t
     $O/bin/wazuh-control restart >/dev/null 2>&1
   '

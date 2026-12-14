@@ -28,10 +28,7 @@ export class PrismaCloudflareIpReviewStore {
     return this.client.$disconnect();
   }
 
-  public async list(
-    tenantId: string,
-    requestedLimit: number,
-  ): Promise<readonly CloudflareIpReviewRow[]> {
+  public async list(tenantId: string, requestedLimit: number): Promise<readonly CloudflareIpReviewRow[]> {
     const limit = Math.max(1, Math.min(1_000, Math.trunc(requestedLimit)));
     return this.client.$queryRaw<CloudflareIpReviewRow[]>`
       SELECT "tenant_id" AS "tenantId", host("ip") AS "ip", "state", "comment",
@@ -43,17 +40,19 @@ export class PrismaCloudflareIpReviewStore {
        LIMIT ${limit}`;
   }
 
-  public async put(row: CloudflareIpReviewRow, expectedRevision: number): Promise<boolean> {
-    const count =
-      expectedRevision === 0
-        ? await this.client.$executeRaw`
+  public async put(
+    row: CloudflareIpReviewRow,
+    expectedRevision: number,
+  ): Promise<boolean> {
+    const count = expectedRevision === 0
+      ? await this.client.$executeRaw`
           INSERT INTO "cloudflare_ip_reviews"
             ("tenant_id", "ip", "state", "comment", "revision", "updated_by", "updated_at", "expires_at")
           VALUES
             (${row.tenantId}, ${row.ip}::inet, ${row.state}, ${row.comment}, 1,
              ${row.updatedBy}, ${row.updatedAt}, ${row.expiresAt})
           ON CONFLICT ("tenant_id", "ip") DO NOTHING`
-        : await this.client.$executeRaw`
+      : await this.client.$executeRaw`
           UPDATE "cloudflare_ip_reviews"
              SET "state" = ${row.state}, "comment" = ${row.comment},
                  "revision" = "revision" + 1, "updated_by" = ${row.updatedBy},

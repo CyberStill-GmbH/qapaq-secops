@@ -1,6 +1,6 @@
-# QAPAQ SecOps · metadatos de detección (estándar: docs/detection-engineering/01-ciclo-de-vida.md#metadatos)
+# B89 SOC · metadatos de detección (estándar: docs/detection-engineering/01-ciclo-de-vida.md#metadatos)
 # Reglas nuevas del programa en rule.xml de esta carpeta.
-id: QAPAQ-DET-LNX-003
+id: B89-DET-LNX-003
 title: Persistencia y debilitamiento de autenticación por FIM en tiempo real
 source: linux
 use_case: persistence-fim
@@ -8,7 +8,7 @@ status: testing
 version: 1.0.0
 owner: soc-detection-engineering
 reviewers:
-- qapaq.soc.lead
+- b89.soc.lead
 created: '2026-11-04'
 updated: '2026-11-04'
 hypothesis: 'Toda persistencia Linux deja un archivo: llaves SSH, unidades systemd, cron, sudoers, PAM o sshd_config.'
@@ -23,7 +23,7 @@ rules:
   - 101758
   - 101759
   - 101760
-  installed_as: etc/rules/qapaq_soc_linux_persistence_fim.xml
+  installed_as: etc/rules/b89_soc_linux_persistence_fim.xml
 mitre:
 - technique: T1098.004
   tactic: persistence
@@ -49,18 +49,18 @@ false_positives:
 - Despliegues y actualizaciones de paquetes (apt crea unidades y cron); correlacionar con dpkg (2902/2904).
 - Rotación de llaves por el equipo de plataforma.
 tuning:
-- Si apt genera ruido, excluir por ventana de mantenimiento en QAPAQ, no en la regla.
+- Si apt genera ruido, excluir por ventana de mantenimiento en B89, no en la regla.
 tests:
   runner: live
-  agent: 001 (qapaq-soc-dev-node)
+  agent: 001 (b89-soc-dev-node)
   live:
   - action: crear /root/.ssh/authorized_keys2 vacío y borrarlo
     expect: 101755
-  - action: crear /etc/cron.d/qapaq-deteccion-prueba (solo comentario) y borrarlo
+  - action: crear /etc/cron.d/b89-deteccion-prueba (solo comentario) y borrarlo
     expect: 101757
-  - action: crear /etc/systemd/system/qapaq-deteccion-prueba.service (sin habilitar) y borrarlo
+  - action: crear /etc/systemd/system/b89-deteccion-prueba.service (sin habilitar) y borrarlo
     expect: 101756
   note: Los eventos de syscheck no pasan por wazuh-logtest; sudoers, PAM y sshd_config solo con analysisd -t (riesgo
     de tocar el nodo).
 runbook: docs/detection-engineering/runbooks/escalada-de-privilegios.md#linux
-respond_playbook: ankay/playbooks/qapaq-contencion-endpoint-aprobada.json
+respond_playbook: b89-respond/playbooks/b89-contencion-endpoint-aprobada.json

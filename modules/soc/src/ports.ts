@@ -12,13 +12,13 @@
  * cualquier ambiente donde el estado deba sobrevivir a un reinicio).
  */
 
-import type { AuditStore } from '@qapaq/audit';
+import type { AuditStore } from '@b89/audit';
 import type {
   AlertFingerprint,
   CorrelationWindowQuery,
   GuardSignals,
   DetectionCandidateStore,
-} from '@qapaq/detection';
+} from '@b89/detection';
 
 import type { Alert, AlertStatus } from './alert.js';
 import type { AlertGroup, AlertGroupStatus } from './alert-group.js';

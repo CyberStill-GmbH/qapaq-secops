@@ -15,7 +15,7 @@ import {
   InMemoryInvestigationStore,
   type AnalystSettings,
   type InvestigationJob,
-} from '@qapaq/assistant';
+} from '@b89/assistant';
 import {
   ConsoleFallbackChannel,
   drainOutbox,
@@ -23,8 +23,8 @@ import {
   runSuppressedDigest,
   type DispatchDependencies,
   type NotificationTransport,
-} from '@qapaq/soar';
-import { createAlert, InMemorySoc, requestAlertReview, type Alert } from '@qapaq/soc';
+} from '@b89/soar';
+import { createAlert, InMemorySoc, requestAlertReview, type Alert } from '@b89/soc';
 
 import {
   RuntimeSocActions,
@@ -54,13 +54,13 @@ function putAlert(overrides: Partial<Alert> & { readonly id?: string } = {}): Al
     tenantId: overrides.tenantId ?? T,
     candidateId: id,
     eventRecordId: randomUUID(),
-    title: overrides.title ?? 'QAPAQ Wazuh: inicio de sesión fallido',
+    title: overrides.title ?? 'B89 Wazuh: inicio de sesión fallido',
     priority: overrides.priority ?? 'P4',
     score: 20,
     reasons: [{ code: 'BASE_SEVERITY', delta: 20, detail: 'base' }],
     occurredAt: overrides.occurredAt ?? NOW,
     createdAt: overrides.createdAt ?? NOW,
-    entityKeys: ['user:jperez@qapaq.pe'],
+    entityKeys: ['user:jperez@b89.example'],
     entityRefs: overrides.entityRefs ?? [ENTITY],
     signal: 'other',
     ruleId: overrides.ruleId === undefined ? RULE : overrides.ruleId,
@@ -180,7 +180,7 @@ describe('lector de evidencia', () => {
     expect(bundle.completeness.complete).toBe(false);
     expect(bundle.completeness.gaps.join(' ')).toContain(foreign.id);
     expect(bundle.history).toMatchObject({ total: 2, falsePositive: 0, truePositive: 0 });
-    expect(JSON.stringify(bundle)).not.toContain('jperez@qapaq.pe');
+    expect(JSON.stringify(bundle)).not.toContain('jperez@b89.example');
     expect(bundle.alerts[0]!.entityRefs).toEqual([ENTITY]);
     await expect(
       reader.collect(
@@ -344,15 +344,8 @@ describe('acciones del analista sobre el SOC', () => {
     expect(soc.incidentRows.size).toBe(1);
     const closed = putAlert({ priority: 'P1', status: 'closed' });
     await expect(actions.escalate(job(closed), result)).rejects.toThrow('ALERT_CHANGED');
-    const currentJob = {
-      ...job(closed),
-      fingerprint: fingerprintOf(
-        T,
-        [closed.id],
-        `${closed.id}:${closed.revision}:${closed.updatedAt.toISOString()}`,
-        'p',
-      ),
-    };
+    const currentJob = { ...job(closed), fingerprint: fingerprintOf(T, [closed.id],
+      `${closed.id}:${closed.revision}:${closed.updatedAt.toISOString()}`, 'p') };
     await actions.escalate(currentJob, result);
     expect((await soc.alertById(T, closed.id))?.status).not.toBe('closed');
     // El informe se adjunta como nota del incidente existente.
@@ -530,7 +523,7 @@ describe('host: encolado, barrido, resumen y apagado', () => {
     const members = [putAlert({ priority: 'P2' }), putAlert({ priority: 'P3' })];
     const parent = putAlert({
       priority: 'P2',
-      ruleId: 'qapaq-correlator:mail-burst',
+      ruleId: 'b89-correlator:mail-burst',
       relatedAlertIds: members.map((a) => a.id),
     });
     const { host, store } = await harness({});
@@ -555,7 +548,7 @@ describe('host: encolado, barrido, resumen y apagado', () => {
     const high = putAlert({ priority: 'P2' });
     putAlert({
       priority: 'P3',
-      ruleId: 'qapaq-correlator:mail-burst',
+      ruleId: 'b89-correlator:mail-burst',
       relatedAlertIds: [critical.id, high.id],
     });
     const { host } = await harness({});
@@ -571,11 +564,7 @@ describe('host: encolado, barrido, resumen y apagado', () => {
 
   it('un grupo fuera del alcance configurado no impide investigar al miembro', async () => {
     const member = putAlert({ priority: 'P3' });
-    putAlert({
-      priority: 'P2',
-      ruleId: 'qapaq-correlator:mail-burst',
-      relatedAlertIds: [member.id],
-    });
+    putAlert({ priority: 'P2', ruleId: 'b89-correlator:mail-burst', relatedAlertIds: [member.id] });
     const { host, store } = await harness({
       scope: { ...DEFAULT_ANALYST_SETTINGS.scope, priorities: ['P3'] },
     });
@@ -585,11 +574,7 @@ describe('host: encolado, barrido, resumen y apagado', () => {
 
   it('un cambio posterior del miembro vuelve a requerir expediente propio', async () => {
     const member = putAlert({ priority: 'P3' });
-    putAlert({
-      priority: 'P2',
-      ruleId: 'qapaq-correlator:mail-burst',
-      relatedAlertIds: [member.id],
-    });
+    putAlert({ priority: 'P2', ruleId: 'b89-correlator:mail-burst', relatedAlertIds: [member.id] });
     const { host, store } = await harness({});
     expect(await host.sweepBacklog()).toBe(1);
     putAlert({ ...member, updatedAt: new Date(Date.now() + 60_000), revision: 1 });
@@ -602,7 +587,7 @@ describe('host: encolado, barrido, resumen y apagado', () => {
     const members = Array.from({ length: count }, () => putAlert({ priority: 'P3' }));
     putAlert({
       priority: 'P2',
-      ruleId: 'qapaq-correlator:mail-burst',
+      ruleId: 'b89-correlator:mail-burst',
       relatedAlertIds: members.map((a) => a.id),
     });
     const { host, store } = await harness({});
@@ -791,7 +776,7 @@ describe('escalación sin duplicados e incidentes sin expediente', () => {
   });
 });
 
-describe('evidencia ampliada (mismo alcance que Qapaqzito, sin modelo)', () => {
+describe('evidencia ampliada (mismo alcance que Bunny, sin modelo)', () => {
   it('reúne incidentes, riesgo, eventos, actividad, avisos y auditoría; lo inalcanzable es un vacío', async () => {
     const actions = new RuntimeSocActions({ tenantId: T, soc: deps, read: soc });
     const linked = putAlert({ priority: 'P1' });
@@ -807,7 +792,7 @@ describe('evidencia ampliada (mismo alcance que Qapaqzito, sin modelo)', () => {
     );
     const alert = putAlert({
       priority: 'P2',
-      title: 'QAPAQ Office 365: inicio de sesión sospechoso',
+      title: 'B89 Office 365: inicio de sesión sospechoso',
     });
     const requests: unknown[] = [];
     const event = (id: string, principal: string) => ({
@@ -830,7 +815,7 @@ describe('evidencia ampliada (mismo alcance que Qapaqzito, sin modelo)', () => {
         // Como el proveedor real: con filtro por entidad solo devuelve los eventos de la entidad.
         read: async (request) => {
           requests.push(request.filters);
-          const all = [event('e-1', 'jperez@qapaq.pe'), event('e-2', 'otro@qapaq.pe')];
+          const all = [event('e-1', 'jperez@b89.example'), event('e-2', 'otro@b89.example')];
           const wanted = request.filters.entities?.map((entity) => entity.value.toLowerCase());
           return {
             items: (wanted
@@ -897,7 +882,7 @@ describe('evidencia ampliada (mismo alcance que Qapaqzito, sin modelo)', () => {
     // Lectura dirigida por la entidad (no un barrido del tenant) y agregados de todo lo leído.
     expect(requests.length).toBeGreaterThan(0);
     for (const filters of requests) {
-      expect(filters).toEqual({ entities: [{ kind: 'user', value: 'jperez@qapaq.pe' }] });
+      expect(filters).toEqual({ entities: [{ kind: 'user', value: 'jperez@b89.example' }] });
     }
     expect(bundle.eventSummary).toMatchObject({
       entityScoped: true,
@@ -910,7 +895,7 @@ describe('evidencia ampliada (mismo alcance que Qapaqzito, sin modelo)', () => {
     expect(gaps).toContain('conocimiento SOC versionado');
     expect(gaps).toContain('Microsoft 365');
     const text = JSON.stringify(bundle);
-    expect(text).not.toContain('jperez@qapaq.pe');
+    expect(text).not.toContain('jperez@b89.example');
     expect(text).not.toContain('CRUDO');
 
     const bare = await new RuntimeEvidenceReader({

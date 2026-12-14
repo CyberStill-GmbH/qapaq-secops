@@ -1,6 +1,6 @@
-# QAPAQ SecOps · metadatos de detección (estándar: docs/detection-engineering/01-ciclo-de-vida.md#metadatos)
+# B89 SOC · metadatos de detección (estándar: docs/detection-engineering/01-ciclo-de-vida.md#metadatos)
 # Referencia: las reglas viven en su ruta canónica y no se mueven.
-id: QAPAQ-DET-M365-003
+id: B89-DET-M365-003
 title: Desactivación de la auditoría de M365
 source: m365
 use_case: audit-tampering
@@ -8,7 +8,7 @@ status: pending-provider-evidence
 version: 1.0.0
 owner: soc-detection-engineering
 reviewers:
-- qapaq.soc.lead
+- b89.soc.lead
 created: '2026-11-04'
 updated: '2026-11-04'
 hypothesis: Un administrador comprometido apaga la auditoría unificada o la del buzón para operar sin rastro.
@@ -16,7 +16,7 @@ data_sources:
 - 'Office 365 Management Activity API (módulo office365 de Wazuh): Audit.AzureActiveDirectory, Audit.Exchange, Audit.SharePoint,
   Audit.General'
 rules:
-  file: wazuh/office365/rules/qapaq_office365_rules.xml
+  file: wazuh/office365/rules/b89_office365_rules.xml
   ids:
   - 100527
   - 100528
@@ -29,7 +29,9 @@ severity:
   rationale: Deja ciego al SOC y rompe evidencia exigida por SBS 504-2021.
 false_positives:
 - Cuentas de servicio de backup con AuditBypass aprobado (registrar en docs/10).
-tuning: []
+tuning:
+- '2026-11-25 (doc 07): 100528 ya no alerta al ACTIVAR la auditoría (AuditEnabled=True); solo
+  AuditEnabled=False o AuditBypassEnabled=True. Fixture negativo en la suite office365.'
 tests:
   runner: logtest
   suite: office365

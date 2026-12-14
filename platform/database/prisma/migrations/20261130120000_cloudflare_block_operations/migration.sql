@@ -52,7 +52,7 @@ CREATE TABLE "cloudflare_ip_exclusions" (
 CREATE INDEX "cloudflare_ip_exclusions_active_lookup_idx"
   ON "cloudflare_ip_exclusions" ("tenant_id", "ip", "expires_at" DESC);
 
-CREATE FUNCTION "qapaq_cloudflare_exclusions_append_only"() RETURNS trigger
+CREATE FUNCTION "b89_cloudflare_exclusions_append_only"() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
   RAISE EXCEPTION 'cloudflare_ip_exclusions is append-only';
@@ -61,6 +61,6 @@ $$;
 
 CREATE TRIGGER "cloudflare_ip_exclusions_append_only_trigger"
   BEFORE UPDATE OR DELETE ON "cloudflare_ip_exclusions"
-  FOR EACH ROW EXECUTE FUNCTION "qapaq_cloudflare_exclusions_append_only"();
+  FOR EACH ROW EXECUTE FUNCTION "b89_cloudflare_exclusions_append_only"();
 
 COMMIT;

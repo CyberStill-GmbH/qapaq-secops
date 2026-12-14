@@ -8,7 +8,7 @@ import { CloudflareTrafficError } from '../src/runtime/cloudflare-traffic.js';
 
 const NOW = Date.parse('2026-11-18T21:00:00Z');
 
-describe('Qapaqzito · tráfico de Cloudflare', () => {
+describe('Bunny · tráfico de Cloudflare', () => {
   it('construye la consulta por IP con la hora real y un rango acotado', () => {
     const built = buildTrafficQuery(
       { ip: '200.111.95.19', from: '2026-11-11T00:00:00-05:00', to: '2026-11-18T00:00:00-05:00' },
@@ -25,7 +25,7 @@ describe('Qapaqzito · tráfico de Cloudflare', () => {
     expect(buildTrafficQuery({}, NOW).ok).toBe(false);
     expect(
       buildTrafficQuery(
-        { host: 'qapaq.io', from: '2026-09-01T00:00:00Z', to: '2026-11-01T00:00:00Z' },
+        { host: 'b89.io', from: '2026-09-01T00:00:00Z', to: '2026-11-01T00:00:00Z' },
         NOW,
       ).ok,
     ).toBe(false);
@@ -50,7 +50,7 @@ describe('Qapaqzito · tráfico de Cloudflare', () => {
                 client: { ip: '54.156.173.233', country: 'US', asn_name: 'Amazon.com, Inc.' },
                 http: {
                   method: 'POST',
-                  host: 'prodv2-apipayments.qapaq.io',
+                  host: 'prodv2-apipayments.b89.io',
                   path: '/backoffice/v2/remittance/orders/bulk-status',
                   status: 200,
                 },

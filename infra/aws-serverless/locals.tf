@@ -47,11 +47,11 @@ locals {
   lambda_memory  = var.lambda_memory_mb
   lambda_timeout = var.lambda_timeout_s
 
-  # Qapaqzito: con Bedrock (cliente Mantle) los IDs llevan prefijo "anthropic.".
-  qapaqzito_model_id  = var.qapaqzito_provider == "bedrock" && !startswith(var.qapaqzito_model, "anthropic.") ? "anthropic.${var.qapaqzito_model}" : var.qapaqzito_model
-  qapaqzito_model_ids = length(var.qapaqzito_model_ids) > 0 ? var.qapaqzito_model_ids : [local.qapaqzito_model_id]
-  qapaqzito_bedrock   = var.enable_qapaqzito && var.qapaqzito_provider == "bedrock"
-  qapaqzito_anthropic = var.enable_qapaqzito && var.qapaqzito_provider == "anthropic"
+  # Bunny: con Bedrock (cliente Mantle) los IDs llevan prefijo "anthropic.".
+  bunny_model_id  = var.bunny_provider == "bedrock" && !startswith(var.bunny_model, "anthropic.") ? "anthropic.${var.bunny_model}" : var.bunny_model
+  bunny_model_ids = length(var.bunny_model_ids) > 0 ? var.bunny_model_ids : [local.bunny_model_id]
+  bunny_bedrock   = var.enable_bunny && var.bunny_provider == "bedrock"
+  bunny_anthropic = var.enable_bunny && var.bunny_provider == "anthropic"
 
   # Etiquetas de enrolamiento de agentes.
   agent_tag_key       = "${var.project}-agent"

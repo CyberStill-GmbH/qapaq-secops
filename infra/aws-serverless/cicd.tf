@@ -13,11 +13,15 @@ resource "aws_iam_openid_connect_provider" "github" {
   client_id_list = ["sts.amazonaws.com"]
 }
 
-# El ARN de un proveedor OIDC existente es determinista; se construye en vez de leerlo con un
-# data source para que `plan` no requiera iam:GetOpenIDConnectProvider.
+data "aws_iam_openid_connect_provider" "github" {
+  count = local.github_enabled && !var.create_github_oidc_provider ? 1 : 0
+
+  url = "https://token.actions.githubusercontent.com"
+}
+
 locals {
   github_oidc_arn = !local.github_enabled ? "" : (
-    var.create_github_oidc_provider ? aws_iam_openid_connect_provider.github[0].arn : "arn:${local.partition}:iam::${local.account_id}:oidc-provider/token.actions.githubusercontent.com"
+    var.create_github_oidc_provider ? aws_iam_openid_connect_provider.github[0].arn : data.aws_iam_openid_connect_provider.github[0].arn
   )
 }
 

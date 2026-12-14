@@ -93,13 +93,10 @@ function bypassOf(value: unknown): DlpBypassRow | null {
   const raw = value as Record<string, unknown>;
   const grantedAt = dateOf(raw['grantedAt']);
   const expiresAt = dateOf(raw['expiresAt']);
-  if (typeof raw['id'] !== 'string' || !Array.isArray(raw['controls']) || !grantedAt || !expiresAt)
-    return null;
+  if (typeof raw['id'] !== 'string' || !Array.isArray(raw['controls']) || !grantedAt || !expiresAt) return null;
   return {
     id: raw['id'],
-    controls: raw['controls'].filter(
-      (c): c is 'usb' | 'quarantine' => c === 'usb' || c === 'quarantine',
-    ),
+    controls: raw['controls'].filter((c): c is 'usb' | 'quarantine' => c === 'usb' || c === 'quarantine'),
     reason: typeof raw['reason'] === 'string' ? raw['reason'] : '',
     grantedBy: typeof raw['grantedBy'] === 'string' ? raw['grantedBy'] : '',
     grantedAt,
@@ -246,10 +243,7 @@ export class PrismaDlpPolicyStore {
     return count === 1;
   }
 
-  public async groupHistory(
-    tenantId: string,
-    id: string,
-  ): Promise<readonly DlpGroupPublicationRow[]> {
+  public async groupHistory(tenantId: string, id: string): Promise<readonly DlpGroupPublicationRow[]> {
     return this.client.$queryRaw<DlpGroupPublicationRow[]>`
       SELECT "generation", "published_at" AS "publishedAt", "published_by" AS "publishedBy",
              "document" IS NULL AS "inherited"
@@ -294,10 +288,7 @@ export class PrismaDlpPolicyStore {
     return count === 1;
   }
 
-  public async effectivePolicy(
-    tenantId: string,
-    endpointId: string,
-  ): Promise<DlpPolicyRow | undefined> {
+  public async effectivePolicy(tenantId: string, endpointId: string): Promise<DlpPolicyRow | undefined> {
     const rows = await this.client.$queryRaw<DlpPolicyRow[]>`
       SELECT "tenant_id" AS "tenantId", "document", "revision", "updated_at" AS "updatedAt",
              "updated_by" AS "updatedBy"
@@ -322,13 +313,12 @@ export class PrismaDlpPolicyStore {
     updatedAt: Date,
   ): Promise<boolean> {
     const encoded = JSON.stringify(document);
-    const count =
-      expectedRevision === 0
-        ? await this.client.$executeRaw`
+    const count = expectedRevision === 0
+      ? await this.client.$executeRaw`
           INSERT INTO "dlp_policies" ("tenant_id", "document", "revision", "updated_at", "updated_by")
           VALUES (${tenantId}, ${encoded}::jsonb, 1, ${updatedAt}, ${updatedBy})
           ON CONFLICT ("tenant_id") DO NOTHING`
-        : await this.client.$executeRaw`
+      : await this.client.$executeRaw`
           UPDATE "dlp_policies"
              SET "document" = ${encoded}::jsonb, "revision" = "revision" + 1,
                  "updated_at" = ${updatedAt}, "updated_by" = ${updatedBy}

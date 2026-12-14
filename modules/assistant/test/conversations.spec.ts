@@ -48,7 +48,7 @@ async function seed(store: InMemoryConversationStore, owner = ANA, minute = 0, t
   return created.conversation;
 }
 
-describe('historial de Qapaqzito · dominio', () => {
+describe('historial de Bunny · dominio', () => {
   it('título automático: primera pregunta en una línea, máximo 60 caracteres', () => {
     expect(conversationTitleFrom('¿Qué alertas\nP1 hay\t abiertas?')).toBe(
       '¿Qué alertas P1 hay abiertas?',
@@ -70,7 +70,7 @@ describe('historial de Qapaqzito · dominio', () => {
   });
 });
 
-describe('historial de Qapaqzito · almacén en memoria', () => {
+describe('historial de Bunny · almacén en memoria', () => {
   it('aísla por (tenant, dueño): lo ajeno es inexistente para leer, continuar, renombrar o borrar', async () => {
     const store = new InMemoryConversationStore();
     const mine = await seed(store);
@@ -187,8 +187,8 @@ describe('historial de Qapaqzito · almacén en memoria', () => {
   });
 });
 
-describe('historial de Qapaqzito · valoración de respuestas', () => {
-  it('guarda y quita 👍/👎 solo en respuestas de Qapaqzito propias, sin reordenar', async () => {
+describe('historial de Bunny · valoración de respuestas', () => {
+  it('guarda y quita 👍/👎 solo en respuestas de Bunny propias, sin reordenar', async () => {
     const store = new InMemoryConversationStore();
     const conversation = await seed(store);
     const [question, answer] = conversation.messages;

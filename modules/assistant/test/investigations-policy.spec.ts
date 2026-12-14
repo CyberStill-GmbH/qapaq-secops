@@ -276,14 +276,14 @@ describe('triagePolicy · tabla de decisiones', () => {
 describe('buildEvidencePack', () => {
   it('seudonimiza correos e IPv4 y no deja pasar campos fuera de la allowlist', () => {
     const raw = {
-      ...alert({ title: 'Acceso de ana@qapaq.pe desde 10.1.2.3' }),
+      ...alert({ title: 'Acceso de ana@b89.example desde 10.1.2.3' }),
       full_log: 'CUERPO CRUDO SECRETO',
-      entityKeys: ['user:ana@qapaq.pe'],
+      entityKeys: ['user:ana@b89.example'],
     } as unknown as ReturnType<typeof alert>;
     const pack = buildEvidencePack(bundle({ alerts: [raw] }), {
       pseudonymizer: new Pseudonymizer(true),
     });
-    expect(pack.text).not.toContain('ana@qapaq.pe');
+    expect(pack.text).not.toContain('ana@b89.example');
     expect(pack.text).not.toContain('10.1.2.3');
     expect(pack.text).toContain('<usuario_1>');
     expect(pack.text).not.toContain('CUERPO CRUDO');
@@ -330,7 +330,7 @@ describe('buildEvidencePack', () => {
       incidents: [
         {
           id: 'inc-1',
-          title: 'Fuerza bruta contra ana@qapaq.pe',
+          title: 'Fuerza bruta contra ana@b89.example',
           status: 'open',
           severity: 'high',
           alertCount: 3,
@@ -371,7 +371,7 @@ describe('buildEvidencePack', () => {
     expect(parsed.context.entityRisk).toMatchObject({ score: 71, entity: 'ent_aaa' });
     expect(parsed.context.activity).toMatchObject({ alerts7d: 4, events24h: 37 });
     expect(pack.text).not.toContain('TEXTO DE NOTA');
-    expect(pack.text).not.toContain('ana@qapaq.pe');
+    expect(pack.text).not.toContain('ana@b89.example');
     expect(pack.citations.get('inc-1')).toMatchObject({ kind: 'incident', id: 'inc-1' });
     const tight = buildEvidencePack(bundle({ context }), { config: { maxInputTokens: 350 } });
     expect(tight.truncated).toBe(true);
@@ -835,7 +835,9 @@ describe('planActions · modos y guardas duras', () => {
       const plan = planActions(job, result, evidence, AUTONOMOUS, context);
       if (plan.some((action) => action.kind === 'escalate')) {
         expect(kinds(plan)).toContain('request_review');
-      } else if (plan.some((action) => ['close_benign', 'acknowledge'].includes(action.kind))) {
+      } else if (
+        plan.some((action) => ['close_benign', 'acknowledge'].includes(action.kind))
+      ) {
         expect(kinds(plan)).not.toContain('request_review');
       }
     }
@@ -1019,31 +1021,21 @@ describe('informes deterministas', () => {
 });
 
 describe('triage coverage and corroboration regression', () => {
-  it.each([{ ruleId: 'new-rule' }, { entityRefs: ['different-entity'] }, { entityRefs: [] }])(
-    'does not extend benign history to a different member scope %j',
-    (member) => {
-      expect(
-        triagePolicy({
-          priority: 'P2',
-          bundle: bundle({
-            history: BENIGN_HISTORY,
-            relatedAlerts: [alert({ id: 'related', ...member })],
-          }),
-        }),
-      ).toMatchObject({ decision: 'infer', verdict: 'inconclusive' });
-    },
-  );
+  it.each([
+    { ruleId: 'new-rule' },
+    { entityRefs: ['different-entity'] },
+    { entityRefs: [] },
+  ])('does not extend benign history to a different member scope %j', (member) => {
+    expect(triagePolicy({
+      priority: 'P2',
+      bundle: bundle({ history: BENIGN_HISTORY, relatedAlerts: [alert({ id: 'related', ...member })] }),
+    })).toMatchObject({ decision: 'infer', verdict: 'inconclusive' });
+  });
   it('skips inference for complete repeated benign evidence in the same scope', () => {
-    expect(
-      triagePolicy({
-        priority: 'P2',
-        bundle: bundle({ history: BENIGN_HISTORY, relatedAlerts: [alert({ id: 'related' })] }),
-      }),
-    ).toMatchObject({
-      decision: 'deterministic',
-      maxOutputTokens: 0,
-      verdict: 'likely_false_positive',
-    });
+    expect(triagePolicy({
+      priority: 'P2',
+      bundle: bundle({ history: BENIGN_HISTORY, relatedAlerts: [alert({ id: 'related' })] }),
+    })).toMatchObject({ decision: 'deterministic', maxOutputTokens: 0, verdict: 'likely_false_positive' });
   });
   it.each(['P3', 'P4'] as const)(
     'does not complete %s with missing evidence despite benign history',

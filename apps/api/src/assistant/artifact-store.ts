@@ -1,5 +1,5 @@
 /**
- * Almacén de los archivos que genera Qapaqzito (informes) y su purga periódica.
+ * Almacén de los archivos que genera Bunny (informes) y su purga periódica.
  *
  * - Memoria en desarrollo y pruebas; PostgreSQL (`assistant_artifacts`) cuando la persistencia SOC
  *   es `postgres`. Se importa de forma diferida para que el runtime en memoria no cargue Prisma.
@@ -7,7 +7,7 @@
  *   vencidas. Si falla, se reintenta en el siguiente ciclo; nunca tumba la API.
  */
 
-import { InMemoryArtifactStore, type ArtifactStore, type ArtifactVault } from '@qapaq/assistant';
+import { InMemoryArtifactStore, type ArtifactStore, type ArtifactVault } from '@b89/assistant';
 
 import { loadAssistantConfig } from './assistant-config.js';
 import type { ConversationDatabaseConnection } from './conversation-history.js';
@@ -17,14 +17,14 @@ export type ClosableArtifactStore = ArtifactStore & { close(): Promise<void> };
 /** Intervalo de la purga de archivos vencidos. */
 export const ARTIFACT_PURGE_INTERVAL_MS = 10 * 60_000;
 
-/** `undefined` si Qapaqzito está apagado; en memoria sin conexión; PostgreSQL con ella. */
+/** `undefined` si Bunny está apagado; en memoria sin conexión; PostgreSQL con ella. */
 export async function assistantArtifactStoreFor(
   environment: Readonly<Record<string, string | undefined>>,
   connection?: ConversationDatabaseConnection,
 ): Promise<ClosableArtifactStore | undefined> {
   if (!loadAssistantConfig(environment).enabled) return undefined;
   if (!connection) return new InMemoryArtifactStore();
-  const { PostgresArtifactStore } = await import('@qapaq/assistant/postgres-artifacts');
+  const { PostgresArtifactStore } = await import('@b89/assistant/postgres-artifacts');
   return PostgresArtifactStore.connect(connection);
 }
 

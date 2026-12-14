@@ -1,13 +1,13 @@
 /*
- * QAPAQ Ferrispector credential exposure policy, version 1.0.0.
+ * B89 Ferrispector credential exposure policy, version 1.0.0.
  * Detection only. These rules identify high-confidence credential formats;
  * they do not classify personal data or block a file operation.
  */
 
-rule QAPAQ_CRED_PRIVATE_KEY_PEM
+rule B89_CRED_PRIVATE_KEY_PEM
 {
   meta:
-    policy_id = "QAPAQ-DLP-CRED-001"
+    policy_id = "B89-DLP-CRED-001"
     policy_version = "1.0.0"
     title = "Private key found in a file"
     category = "credential"
@@ -20,10 +20,10 @@ rule QAPAQ_CRED_PRIVATE_KEY_PEM
     $pem
 }
 
-rule QAPAQ_CRED_GITHUB_TOKEN
+rule B89_CRED_GITHUB_TOKEN
 {
   meta:
-    policy_id = "QAPAQ-DLP-CRED-002"
+    policy_id = "B89-DLP-CRED-002"
     policy_version = "1.0.0"
     title = "GitHub access token found in a file"
     category = "credential"
@@ -37,10 +37,10 @@ rule QAPAQ_CRED_GITHUB_TOKEN
     any of them
 }
 
-rule QAPAQ_CRED_SLACK_TOKEN
+rule B89_CRED_SLACK_TOKEN
 {
   meta:
-    policy_id = "QAPAQ-DLP-CRED-003"
+    policy_id = "B89-DLP-CRED-003"
     policy_version = "1.0.0"
     title = "Slack access token found in a file"
     category = "credential"
@@ -53,10 +53,10 @@ rule QAPAQ_CRED_SLACK_TOKEN
     $token
 }
 
-rule QAPAQ_CRED_GOOGLE_API_KEY
+rule B89_CRED_GOOGLE_API_KEY
 {
   meta:
-    policy_id = "QAPAQ-DLP-CRED-004"
+    policy_id = "B89-DLP-CRED-004"
     policy_version = "1.0.0"
     title = "Google API key found in a file"
     category = "credential"
@@ -69,10 +69,10 @@ rule QAPAQ_CRED_GOOGLE_API_KEY
     $key
 }
 
-rule QAPAQ_CRED_AZURE_STORAGE_KEY
+rule B89_CRED_AZURE_STORAGE_KEY
 {
   meta:
-    policy_id = "QAPAQ-DLP-CRED-005"
+    policy_id = "B89-DLP-CRED-005"
     policy_version = "1.0.0"
     title = "Azure Storage account key found in a file"
     category = "credential"
@@ -85,10 +85,10 @@ rule QAPAQ_CRED_AZURE_STORAGE_KEY
     $key
 }
 
-rule QAPAQ_CRED_OPENAI_API_KEY
+rule B89_CRED_OPENAI_API_KEY
 {
   meta:
-    policy_id = "QAPAQ-DLP-CRED-006"
+    policy_id = "B89-DLP-CRED-006"
     policy_version = "1.0.0"
     title = "OpenAI API key found in a file"
     category = "credential"
@@ -102,10 +102,10 @@ rule QAPAQ_CRED_OPENAI_API_KEY
     any of them
 }
 
-rule QAPAQ_CRED_AWS_ACCESS_KEY_PAIR
+rule B89_CRED_AWS_ACCESS_KEY_PAIR
 {
   meta:
-    policy_id = "QAPAQ-DLP-CRED-007"
+    policy_id = "B89-DLP-CRED-007"
     policy_version = "1.0.0"
     title = "AWS access key pair found in a file"
     category = "credential"
@@ -119,10 +119,10 @@ rule QAPAQ_CRED_AWS_ACCESS_KEY_PAIR
     all of them
 }
 
-rule QAPAQ_SECRET_DATABASE_CONNECTION
+rule B89_SECRET_DATABASE_CONNECTION
 {
   meta:
-    policy_id = "QAPAQ-DLP-CRED-008"
+    policy_id = "B89-DLP-CRED-008"
     policy_version = "1.0.0"
     title = "Database connection string with a password found"
     category = "credential"
@@ -135,10 +135,10 @@ rule QAPAQ_SECRET_DATABASE_CONNECTION
     $uri
 }
 
-rule QAPAQ_SECRET_CREDENTIAL_ASSIGNMENT
+rule B89_SECRET_CREDENTIAL_ASSIGNMENT
 {
   meta:
-    policy_id = "QAPAQ-DLP-CRED-009"
+    policy_id = "B89-DLP-CRED-009"
     policy_version = "1.0.0"
     title = "Long credential value near a secret field name"
     category = "credential"
@@ -152,10 +152,10 @@ rule QAPAQ_SECRET_CREDENTIAL_ASSIGNMENT
     $label and $value
 }
 
-rule QAPAQ_PII_PERU_DNI_CONTEXTUAL
+rule B89_PII_PERU_DNI_CONTEXTUAL
 {
   meta:
-    policy_id = "QAPAQ-DLP-PII-001"
+    policy_id = "B89-DLP-PII-001"
     policy_version = "1.0.0"
     title = "Eight-digit number near a Peru DNI label"
     category = "personal_identifier"
@@ -170,10 +170,10 @@ rule QAPAQ_PII_PERU_DNI_CONTEXTUAL
     $label and $number
 }
 
-rule QAPAQ_PII_EIGHT_DIGITS
+rule B89_PII_EIGHT_DIGITS
 {
   meta:
-    policy_id = "QAPAQ-DLP-PII-003"
+    policy_id = "B89-DLP-PII-003"
     policy_version = "1.1.0"
     title = "Exactly eight contiguous ASCII digits"
     category = "personal_identifier"
@@ -187,10 +187,10 @@ rule QAPAQ_PII_EIGHT_DIGITS
     $number
 }
 
-rule QAPAQ_PII_PERU_RUC_CONTEXTUAL
+rule B89_PII_PERU_RUC_CONTEXTUAL
 {
   meta:
-    policy_id = "QAPAQ-DLP-PII-002"
+    policy_id = "B89-DLP-PII-002"
     policy_version = "1.0.0"
     title = "Eleven-digit number near a Peru RUC label"
     category = "personal_identifier"

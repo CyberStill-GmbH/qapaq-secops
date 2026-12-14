@@ -106,7 +106,7 @@ function Write-RabbitDlpFailure {
     if ($secret) { $message = $message.Replace($secret, '[secreto oculto]') }
   }
 
-  $diagnosticDirectory = Join-Path $env:ProgramData 'QAPAQ\RabbitDLP\Logs'
+  $diagnosticDirectory = Join-Path $env:ProgramData 'B89\RabbitDLP\Logs'
   $diagnosticErrorPath = Join-Path $diagnosticDirectory 'install-last-error.txt'
   $diagnosticMsiPath = Join-Path $diagnosticDirectory 'wazuh-agent-install.log'
   try {
@@ -202,7 +202,7 @@ if ($SetupConfigPath) {
   $setup = $null
 }
 
-$oldDiagnosticDirectory = Join-Path $env:ProgramData 'QAPAQ\RabbitDLP\Logs'
+$oldDiagnosticDirectory = Join-Path $env:ProgramData 'B89\RabbitDLP\Logs'
 Remove-Item -LiteralPath (Join-Path $oldDiagnosticDirectory 'install-last-error.txt') -Force -ErrorAction SilentlyContinue
 Remove-Item -LiteralPath (Join-Path $oldDiagnosticDirectory 'wazuh-agent-install.log') -Force -ErrorAction SilentlyContinue
 
@@ -247,20 +247,20 @@ function Test-WindowsCloudFilesDirectory {
 function Add-WazuhFerrispectorLocalfile {
   $agentConfig = 'C:\Program Files (x86)\ossec-agent\ossec.conf'
   if (-not (Test-Path -LiteralPath $agentConfig -PathType Leaf)) { throw 'Wazuh ossec.conf is missing after enrollment.' }
-  $eventsLocation = Join-Path $env:ProgramData 'QAPAQ\Ferrispector\events.jsonl'
+  $eventsLocation = Join-Path $env:ProgramData 'B89\Ferrispector\events.jsonl'
   $eventsLocation = [Security.SecurityElement]::Escape([IO.Path]::GetFullPath($eventsLocation))
   $current = Get-Content -LiteralPath $agentConfig -Raw
-  $begin = '<!-- QAPAQ:FERRISPECTOR:BEGIN -->'
-  $end = '<!-- QAPAQ:FERRISPECTOR:END -->'
+  $begin = '<!-- B89:FERRISPECTOR:BEGIN -->'
+  $end = '<!-- B89:FERRISPECTOR:END -->'
   $block = @'
-  <!-- QAPAQ:FERRISPECTOR:BEGIN -->
+  <!-- B89:FERRISPECTOR:BEGIN -->
   <localfile>
-    <location>__QAPAQ_FERRISPECTOR_EVENT_PATH__</location>
+    <location>__B89_FERRISPECTOR_EVENT_PATH__</location>
     <log_format>json</log_format>
   </localfile>
-  <!-- QAPAQ:FERRISPECTOR:END -->
+  <!-- B89:FERRISPECTOR:END -->
 '@
-  $block = $block.Replace('__QAPAQ_FERRISPECTOR_EVENT_PATH__', $eventsLocation)
+  $block = $block.Replace('__B89_FERRISPECTOR_EVENT_PATH__', $eventsLocation)
   $pattern = '(?s)' + [regex]::Escape($begin) + '.*?' + [regex]::Escape($end)
   $existingBlock = [regex]::Match($current, $pattern)
   if ($existingBlock.Success) {
@@ -467,13 +467,13 @@ if (-not (Test-Path -LiteralPath $packagePath -PathType Leaf)) { throw 'Ferrispe
 $packageHash = (Get-FileHash -LiteralPath $packagePath -Algorithm SHA256).Hash.ToLowerInvariant()
 if ($packageHash -ne $ExpectedPackageSha256.ToLowerInvariant()) { throw 'Ferrispector package SHA-256 does not match the independently supplied expected hash.' }
 $architecture = Get-WindowsArchitecture
-$temporaryRoot = Join-Path ([IO.Path]::GetTempPath()) ("qapaq-ferrispector-install-" + [guid]::NewGuid().ToString('N'))
+$temporaryRoot = Join-Path ([IO.Path]::GetTempPath()) ("b89-ferrispector-install-" + [guid]::NewGuid().ToString('N'))
   New-Item -ItemType Directory -Path $temporaryRoot -Force | Out-Null
   Expand-Archive -LiteralPath $packagePath -DestinationPath $temporaryRoot
   $manifestPath = Join-Path $temporaryRoot 'manifest.json'
   if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) { throw 'Ferrispector package is missing manifest.json.' }
   $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json -ErrorAction Stop
-  # Shared manifest contract (qapaq.rabbitdlp.package-manifest/1); same rules as package_contract.py.
+  # Shared manifest contract (b89.rabbitdlp.package-manifest/1); same rules as package_contract.py.
   $contractPath = Join-Path $PSScriptRoot 'rabbitdlp-package-contract.ps1'
   if (-not (Test-Path -LiteralPath $contractPath -PathType Leaf)) { throw 'RabbitDLP installer is missing rabbitdlp-package-contract.ps1.' }
   . $contractPath
@@ -519,7 +519,7 @@ $temporaryRoot = Join-Path ([IO.Path]::GetTempPath()) ("qapaq-ferrispector-insta
   $releaseId = "yara-x-$($manifest.engineVersion)-$architecture-$($packageHash.Substring(0, 16))"
   # ProgramW6432 is the 64-bit Program Files even from a 32-bit host.
   $programFiles = if ($env:ProgramW6432) { $env:ProgramW6432 } else { $env:ProgramFiles }
-  $installRoot = Join-Path $programFiles 'QAPAQ\RabbitDLP'
+  $installRoot = Join-Path $programFiles 'B89\RabbitDLP'
   $releasesRoot = Join-Path $installRoot 'releases'
   $releasePath = Join-Path $releasesRoot $releaseId
   $script:RabbitDlpReleasePath = $releasePath
@@ -543,7 +543,7 @@ $temporaryRoot = Join-Path ([IO.Path]::GetTempPath()) ("qapaq-ferrispector-insta
     $script:RabbitDlpReleaseWasCreated = $true
   }
 
-  $dataRoot = Join-Path $env:ProgramData 'QAPAQ\Ferrispector'
+  $dataRoot = Join-Path $env:ProgramData 'B89\Ferrispector'
   $script:RabbitDlpDataWasCreated = -not (Test-Path -LiteralPath $dataRoot)
   New-Item -ItemType Directory -Path $dataRoot -Force | Out-Null
   Set-PrivateAcl -Path $dataRoot
@@ -560,7 +560,7 @@ $temporaryRoot = Join-Path ([IO.Path]::GetTempPath()) ("qapaq-ferrispector-insta
     reconcile_interval_minutes = 60
   }
   if ($DlpControlPlaneUrl) {
-    Write-RabbitDlpProgress -Step 4 -Percent 52 -Message 'Inscribiendo el equipo en DLP de QAPAQ.'
+    Write-RabbitDlpProgress -Step 4 -Percent 52 -Message 'Inscribiendo el equipo en DLP de B89.'
     $controlPlane = [Uri]$DlpControlPlaneUrl
     if ($controlPlane.Scheme -ne 'https' -or $controlPlane.UserInfo -or $controlPlane.Query -or $controlPlane.Fragment) {
       throw 'DlpControlPlaneUrl must be an HTTPS origin or base path without credentials, query or fragment.'
@@ -627,15 +627,15 @@ $temporaryRoot = Join-Path ([IO.Path]::GetTempPath()) ("qapaq-ferrispector-insta
     Copy-Item -LiteralPath $configPath -Destination $script:RabbitDlpConfigBackupPath
     Set-PrivateAcl -Path $script:RabbitDlpConfigBackupPath
   }
-  $legacyTask = Get-ScheduledTask -TaskName 'QAPAQ Ferrispector' -ErrorAction SilentlyContinue
+  $legacyTask = Get-ScheduledTask -TaskName 'B89 Ferrispector' -ErrorAction SilentlyContinue
   $script:RabbitDlpLegacyTaskPresent = [bool]$legacyTask
   if ($legacyTask -and $legacyTask.State -eq 'Running') {
     $script:RabbitDlpLegacyTaskWasRunning = $true
-    Stop-ScheduledTask -TaskName 'QAPAQ Ferrispector'
+    Stop-ScheduledTask -TaskName 'B89 Ferrispector'
     $legacyDeadline = [DateTime]::UtcNow.AddSeconds(15)
     do {
       Start-Sleep -Milliseconds 250
-      $legacyState = (Get-ScheduledTask -TaskName 'QAPAQ Ferrispector' -ErrorAction Stop).State
+      $legacyState = (Get-ScheduledTask -TaskName 'B89 Ferrispector' -ErrorAction Stop).State
     } while ($legacyState -eq 'Running' -and [DateTime]::UtcNow -lt $legacyDeadline)
     if ($legacyState -eq 'Running') { throw 'The previous Ferrispector task did not stop; RabbitDLP left it unchanged.' }
   }
@@ -718,8 +718,8 @@ $temporaryRoot = Join-Path ([IO.Path]::GetTempPath()) ("qapaq-ferrispector-insta
     }
     throw "RabbitDLP failed to start. $detail"
   }
-  if ($script:RabbitDlpLegacyTaskPresent) { Unregister-ScheduledTask -TaskName 'QAPAQ Ferrispector' -Confirm:$false }
-  $restoreToolsRoot = Join-Path $env:ProgramData 'QAPAQ\RabbitDLP'
+  if ($script:RabbitDlpLegacyTaskPresent) { Unregister-ScheduledTask -TaskName 'B89 Ferrispector' -Confirm:$false }
+  $restoreToolsRoot = Join-Path $env:ProgramData 'B89\RabbitDLP'
   New-Item -ItemType Directory -Path $restoreToolsRoot -Force | Out-Null
   Set-PrivateAcl -Path $restoreToolsRoot
   $localUtilities = @('rabbitdlp-device-control.ps1', 'rabbitdlp-quarantine.ps1', 'restore-quarantined-file.ps1')
@@ -744,10 +744,10 @@ $temporaryRoot = Join-Path ([IO.Path]::GetTempPath()) ("qapaq-ferrispector-insta
   }
   # Old layouts: the pre-RabbitDLP folder and the engine releases that the 32-bit installer host
   # left under "Program Files (x86)". The running task now points at $installRoot only.
-  $oldInstallRoots = @(Join-Path $programFiles 'QAPAQ\Ferrispector')
+  $oldInstallRoots = @(Join-Path $programFiles 'B89\Ferrispector')
   if (${env:ProgramFiles(x86)}) {
-    $oldInstallRoots += Join-Path ${env:ProgramFiles(x86)} 'QAPAQ\Ferrispector'
-    $wowRoot = Join-Path ${env:ProgramFiles(x86)} 'QAPAQ\RabbitDLP'
+    $oldInstallRoots += Join-Path ${env:ProgramFiles(x86)} 'B89\Ferrispector'
+    $wowRoot = Join-Path ${env:ProgramFiles(x86)} 'B89\RabbitDLP'
     if ($wowRoot -ne $installRoot) { $oldInstallRoots += $wowRoot }
   }
   foreach ($oldInstallRoot in $oldInstallRoots) {
@@ -808,7 +808,7 @@ catch {
       Remove-Item -LiteralPath $utilityDestination -Force -ErrorAction SilentlyContinue
     }
     if ($script:RabbitDlpLegacyTaskPresent -and $script:RabbitDlpLegacyTaskWasRunning) {
-      Start-ScheduledTask -TaskName 'QAPAQ Ferrispector' -ErrorAction SilentlyContinue
+      Start-ScheduledTask -TaskName 'B89 Ferrispector' -ErrorAction SilentlyContinue
     }
     if ($script:RabbitDlpReleaseWasCreated -and $script:RabbitDlpReleasePath -and
         (Test-Path -LiteralPath $script:RabbitDlpReleasePath)) {

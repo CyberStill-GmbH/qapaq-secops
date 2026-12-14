@@ -1,12 +1,12 @@
 /**
- * Herramienta de Qapaqzito/MCP: tráfico de Cloudflare (peticiones HTTP, DNS, firewall, auditoría) con la
+ * Herramienta de Bunny/MCP: tráfico de Cloudflare (peticiones HTTP, DNS, firewall, auditoría) con la
  * hora REAL de cada evento, por IP, host o ruta. Query construida aquí (sin DSL del usuario), rango
  * acotado a 31 días y respuesta resumida: agregados, primera/última vez (Lima) y los 25 eventos más
- * recientes. Los datos de GraphQL son muestreados (≈1 de cada 11 peticiones en qapaq.io).
+ * recientes. Los datos de GraphQL son muestreados (≈1 de cada 11 peticiones en b89.io).
  */
 import { BlockList, isIP } from 'node:net';
 
-import type { AssistantTool, ToolOutcome } from '@qapaq/assistant';
+import type { AssistantTool, ToolOutcome } from '@b89/assistant';
 
 import {
   CloudflareTrafficError,
@@ -26,14 +26,7 @@ function parseTime(value: unknown): number | null {
 const escapeWildcard = (value: string) => value.replace(/[\\*?]/gu, (char) => `\\${char}`);
 
 export type TrafficQuery =
-  | {
-      ok: true;
-      body: Record<string, unknown>;
-      from: string;
-      to: string;
-      onlyUnallowlisted: boolean;
-      moneyMovementOnly: boolean;
-    }
+  | { ok: true; body: Record<string, unknown>; from: string; to: string; onlyUnallowlisted: boolean; moneyMovementOnly: boolean }
   | { ok: false; error: string };
 
 export function buildTrafficQuery(
@@ -76,10 +69,8 @@ export function buildTrafficQuery(
     filter.push({
       bool: {
         should: [
-          { term: { 'http.host': 'apipayments.qapaq.io' } },
-          {
-            wildcard: { 'http.host': { value: '*-apipayments.qapaq.io', case_insensitive: true } },
-          },
+          { term: { 'http.host': 'apipayments.b89.io' } },
+          { wildcard: { 'http.host': { value: '*-apipayments.b89.io', case_insensitive: true } } },
         ],
         minimum_should_match: 1,
       },
@@ -103,9 +94,7 @@ export function buildTrafficQuery(
           '*payin/v1/payment*',
           '*exchange*/rate/manual*',
           '*/backoffice/*',
-        ].map((pattern) => ({
-          wildcard: { 'http.path': { value: pattern, case_insensitive: true } },
-        })),
+        ].map((pattern) => ({ wildcard: { 'http.path': { value: pattern, case_insensitive: true } } })),
         minimum_should_match: 1,
       },
     });
@@ -145,10 +134,7 @@ export function buildTrafficQuery(
         sources: top('event.source', 10),
         sampleFlags: top('event.sampled', 2),
         ips: {
-          terms: {
-            field: 'client.ip',
-            size: moneyMovementOnly ? 1_000 : onlyUnallowlisted ? 10_000 : 10,
-          },
+          terms: { field: 'client.ip', size: moneyMovementOnly ? 1_000 : onlyUnallowlisted ? 10_000 : 10 },
           ...(moneyMovementOnly
             ? {
                 aggs: {
@@ -156,16 +142,7 @@ export function buildTrafficQuery(
                     top_hits: {
                       size: 3,
                       sort: [{ '@timestamp': 'desc' }],
-                      _source: [
-                        '@timestamp',
-                        'http.method',
-                        'http.host',
-                        'http.path',
-                        'http.status',
-                        'client.country',
-                        'client.asn_name',
-                        'firewall.action',
-                      ],
+                      _source: ['@timestamp', 'http.method', 'http.host', 'http.path', 'http.status', 'client.country', 'client.asn_name', 'firewall.action'],
                     },
                   },
                 },
@@ -222,7 +199,7 @@ export function cloudflareTrafficTool(
     redactPersonalData: !options.exposeFullIp,
     label: 'Buscando en el tráfico de Cloudflare',
     description:
-      'Consulta los eventos de Cloudflare ya indexados (HTTP, DNS, firewall/WAF y auditoria cuando existan) por IP, host o ruta, hasta 31 dias. Usala para investigar actividad aunque no haya alertas. Devuelve conteos, primera y ultima actividad, rutas, metodos, estados, pais, ASN y eventos recientes. moneyMovementOnly limita a escrituras de pagos que coinciden con las reglas vigentes de QAPAQ en apipayments.qapaq.io y sus subdominios; onlyUnallowlisted compara contra la allowlist vigente. La mayoria de los eventos HTTP de GraphQL son muestreados (~1 de cada 11): cuentan registros observados, no transacciones exactas. Considera la hora del evento y la ultima ingesta para conocer el atraso; una consulta vacia no demuestra que no hubo actividad.',
+      "Consulta los eventos de Cloudflare ya indexados (HTTP, DNS, firewall/WAF y auditoria cuando existan) por IP, host o ruta, hasta 31 dias. Usala para investigar actividad aunque no haya alertas. Devuelve conteos, primera y ultima actividad, rutas, metodos, estados, pais, ASN y eventos recientes. moneyMovementOnly limita a escrituras de pagos que coinciden con las reglas vigentes de B89 en apipayments.b89.io y sus subdominios; onlyUnallowlisted compara contra la allowlist vigente. La mayoria de los eventos HTTP de GraphQL son muestreados (~1 de cada 11): cuentan registros observados, no transacciones exactas. Considera la hora del evento y la ultima ingesta para conocer el atraso; una consulta vacia no demuestra que no hubo actividad.",
     inputSchema: {
       type: 'object',
       additionalProperties: false,
@@ -231,7 +208,7 @@ export function cloudflareTrafficTool(
         host: {
           type: 'string',
           maxLength: 255,
-          description: 'Host exacto, p. ej. prodv2-apipayments.qapaq.io.',
+          description: 'Host exacto, p. ej. prodv2-apipayments.b89.io.',
         },
         path: {
           type: 'string',
@@ -240,13 +217,11 @@ export function cloudflareTrafficTool(
         },
         onlyUnallowlisted: {
           type: 'boolean',
-          description:
-            'Enumera IPs observadas fuera de la lista blanca vigente; requiere allowlist.read.',
+          description: 'Enumera IPs observadas fuera de la lista blanca vigente; requiere allowlist.read.',
         },
         moneyMovementOnly: {
           type: 'boolean',
-          description:
-            'Busca actividad de rutas de pagos/movimiento de dinero en apipayments.qapaq.io y agrupa por IP.',
+          description: 'Busca actividad de rutas de pagos/movimiento de dinero en apipayments.b89.io y agrupa por IP.',
         },
         from: { type: 'string', maxLength: 40, description: 'Inicio ISO 8601 con zona.' },
         to: { type: 'string', maxLength: 40, description: 'Fin ISO 8601 con zona.' },
@@ -265,8 +240,7 @@ export function cloudflareTrafficTool(
             const result = await options.loadAllowlist();
             if (!result || typeof result !== 'object' || Array.isArray(result)) throw new Error();
             const document = result as Record<string, unknown>;
-            if (!Array.isArray(document['entries']) || typeof document['revision'] !== 'number')
-              throw new Error();
+            if (!Array.isArray(document['entries']) || typeof document['revision'] !== 'number') throw new Error();
             allowlistRevision = document['revision'];
             allowlistBlock = new BlockList();
             for (const item of document['entries']) {
@@ -282,20 +256,15 @@ export function cloudflareTrafficTool(
                 const family = isIP(host ?? '');
                 if (!family) continue;
                 try {
-                  if (prefix === undefined)
-                    allowlistBlock.addAddress(host!, family === 4 ? 'ipv4' : 'ipv6');
-                  else
-                    allowlistBlock.addSubnet(host!, Number(prefix), family === 4 ? 'ipv4' : 'ipv6');
+                  if (prefix === undefined) allowlistBlock.addAddress(host!, family === 4 ? 'ipv4' : 'ipv6');
+                  else allowlistBlock.addSubnet(host!, Number(prefix), family === 4 ? 'ipv4' : 'ipv6');
                 } catch {
                   // Una entrada invÃ¡lida no debe ampliar la lista ni ocultar una IP.
                 }
               }
             }
           } catch {
-            return {
-              ok: false,
-              error: 'No pude leer la lista blanca vigente; no clasificarÃ© IPs.',
-            };
+            return { ok: false, error: 'No pude leer la lista blanca vigente; no clasificarÃ© IPs.' };
           }
         }
       }
@@ -354,16 +323,14 @@ export function cloudflareTrafficTool(
         };
       });
       const total = body.hits?.total?.value ?? 0;
-      const ipAggregation = aggs?.['ips'] as unknown as
-        | {
-            buckets?: readonly {
-              key: unknown;
-              doc_count: number;
-              latestActivity?: { hits?: { hits?: { _source?: Record<string, unknown> }[] } };
-            }[];
-            sum_other_doc_count?: number;
-          }
-        | undefined;
+      const ipAggregation = aggs?.['ips'] as unknown as {
+        buckets?: readonly {
+          key: unknown;
+          doc_count: number;
+          latestActivity?: { hits?: { hits?: { _source?: Record<string, unknown> }[] } };
+        }[];
+        sum_other_doc_count?: number;
+      } | undefined;
       const ipBuckets = (ipAggregation?.buckets ?? []).map((bucket) => ({
         value: String(bucket.key),
         count: bucket.doc_count,
@@ -385,17 +352,13 @@ export function cloudflareTrafficTool(
           ip: String(bucket.key),
           registros: bucket.doc_count,
           listaBlanca: allowlistBlock
-            ? allowlistBlock.check(
-                String(bucket.key),
-                isIP(String(bucket.key)) === 6 ? 'ipv6' : 'ipv4',
-              )
+            ? allowlistBlock.check(String(bucket.key), isIP(String(bucket.key)) === 6 ? 'ipv6' : 'ipv4')
             : null,
           actividades: latest.map((hit) => {
             const source = hit._source ?? {};
-            const group = (name: string) =>
-              source[name] && typeof source[name] === 'object'
-                ? (source[name] as Record<string, unknown>)
-                : {};
+            const group = (name: string) => source[name] && typeof source[name] === 'object'
+              ? source[name] as Record<string, unknown>
+              : {};
             const http = group('http');
             const client = group('client');
             const at = typeof source['@timestamp'] === 'string' ? source['@timestamp'] : null;
@@ -432,22 +395,16 @@ export function cloudflareTrafficTool(
           origenes: buckets(aggs, 'sources'),
           registrosMuestreados: buckets(aggs, 'sampleFlags'),
           listaBlancaRevision: allowlistRevision ?? null,
-          ...(built.onlyUnallowlisted
-            ? {
-                ipsFueraDeLista: outsideWhitelist,
-                ipsFueraDeListaTruncadas: (ipAggregation?.sum_other_doc_count ?? 0) > 0,
-                inventarioCompleto: (ipAggregation?.sum_other_doc_count ?? 0) === 0,
-              }
-            : {}),
-          ...(built.moneyMovementOnly
-            ? {
-                actividadMonetariaPorIp: activityByIp,
-                actividadPorIpTruncada: (ipAggregation?.sum_other_doc_count ?? 0) > 0,
-              }
-            : {}),
-          muestreado: (aggs?.['sampleFlags']?.buckets ?? []).some(
-            (bucket) => bucket.key === true || bucket.key === 'true',
-          ),
+          ...(built.onlyUnallowlisted ? {
+            ipsFueraDeLista: outsideWhitelist,
+            ipsFueraDeListaTruncadas: (ipAggregation?.sum_other_doc_count ?? 0) > 0,
+            inventarioCompleto: (ipAggregation?.sum_other_doc_count ?? 0) === 0,
+          } : {}),
+          ...(built.moneyMovementOnly ? {
+            actividadMonetariaPorIp: activityByIp,
+            actividadPorIpTruncada: (ipAggregation?.sum_other_doc_count ?? 0) > 0,
+          } : {}),
+          muestreado: (aggs?.['sampleFlags']?.buckets ?? []).some((bucket) => bucket.key === true || bucket.key === 'true'),
           primeraVezLima: limaLabel(aggs?.['first']?.value_as_string ?? null),
           ultimaVezLima: limaLabel(aggs?.['last']?.value_as_string ?? null),
           porTipo: buckets(aggs, 'datasets'),
@@ -466,7 +423,7 @@ export function cloudflareTrafficTool(
           nota:
             total === 0
               ? 'Sin registros para ese filtro y rango. Por el muestreo, eso no prueba que no hubo actividad; prueba ampliar el rango.'
-              : 'Registros muestreados (≈1 de cada 11 peticiones en qapaq.io).',
+              : 'Registros muestreados (≈1 de cada 11 peticiones en b89.io).',
         },
       };
     },

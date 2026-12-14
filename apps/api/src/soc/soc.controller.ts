@@ -13,7 +13,7 @@ import { randomUUID } from 'node:crypto';
 import { Body, Controller, Get, Inject, Param, Post, Query, Req } from '@nestjs/common';
 import type { IncomingRequest } from '../http/http-contracts.js';
 
-import { projectFields } from '@qapaq/access';
+import { projectFields } from '@b89/access';
 import {
   ALERT_STATUSES,
   ALERT_GROUP_CLOSE_LIMIT,
@@ -31,7 +31,7 @@ import {
   type ClosureInput,
   type TriageVerdict,
   TRIAGE_VERDICTS,
-} from '@qapaq/soc';
+} from '@b89/soc';
 
 import { ApiError, fromSocFailure } from '../http/api-error.js';
 import { ENTITY_REF_PATTERN } from '../runtime/entity-refs.js';
@@ -155,18 +155,13 @@ export class SocController {
       let changed = false;
       try {
         let current = await this.runtime.soc.alertById(input.actor.tenantId, alertId);
-        if (!current || (current.status === 'closed' && input.command !== 'reopen')) {
+        if (!current || current.status === 'closed' && input.command !== 'reopen') {
           result.skipped += 1;
           continue;
         }
         const run = async (
           name: 'acknowledge' | 'assign' | 'triage' | 'escalate' | 'close' | 'reopen',
-          extra: {
-            verdict?: TriageVerdict;
-            note?: string;
-            assigneeId?: string;
-            closure?: ClosureInput;
-          } = {},
+          extra: { verdict?: TriageVerdict; note?: string; assigneeId?: string; closure?: ClosureInput } = {},
         ) => {
           const outcome = await executeAlertCommand(this.runtime.socDependencies(), {
             actor: input.actor,
@@ -180,8 +175,7 @@ export class SocController {
           changed = true;
         };
         const assignToActor = async () => {
-          if (!input.actor.capabilities.has('alerts.assign'))
-            throw new Error('ASSIGN_CAPABILITY_REQUIRED');
+          if (!input.actor.capabilities.has('alerts.assign')) throw new Error('ASSIGN_CAPABILITY_REQUIRED');
           await run('assign', { assigneeId: input.actor.subjectId });
         };
         const triageToPrimary = async () => {
@@ -195,16 +189,11 @@ export class SocController {
             if (current!.verdict === null) {
               await run('triage', {
                 verdict: input.primary.verdict,
-                note:
-                  input.primary.triageNote ??
-                  input.note ??
-                  'Misma huella fina que la alerta principal del grupo.',
+                note: input.primary.triageNote ?? input.note ?? 'Misma huella fina que la alerta principal del grupo.',
               });
             }
-          } else if (
-            (current!.status === 'triaged' || current!.status === 'escalated') &&
-            current!.verdict !== input.primary.verdict
-          ) {
+          } else if ((current!.status === 'triaged' || current!.status === 'escalated') &&
+            current!.verdict !== input.primary.verdict) {
             throw new Error('EXISTING_VERDICT_DIFFERS');
           }
         };
@@ -231,8 +220,7 @@ export class SocController {
             if (current.status !== 'triaged' && current.status !== 'escalated') {
               throw new Error('STATUS_NOT_CLOSABLE');
             }
-            if (current.verdict !== input.primary.verdict)
-              throw new Error('EXISTING_VERDICT_DIFFERS');
+            if (current.verdict !== input.primary.verdict) throw new Error('EXISTING_VERDICT_DIFFERS');
             if (input.closure) {
               const primaryEvidence = [...input.closure.evidenceRefs];
               const groupEvidence = { kind: 'alert' as const, ref: input.primary.id };
@@ -247,25 +235,15 @@ export class SocController {
               const evidenceRefs = [
                 groupEvidence,
                 ...requiredEvidence,
-                ...primaryEvidence.filter(
-                  (ref) =>
-                    !requiredEvidence.includes(ref) &&
-                    !(ref.kind === 'alert' && ref.ref === input.primary.id),
-                ),
-              ]
-                .filter(
-                  (ref, index, values) =>
-                    values.findIndex((item) => item.kind === ref.kind && item.ref === ref.ref) ===
-                    index,
-                )
-                .slice(0, 10);
+                ...primaryEvidence.filter((ref) => !requiredEvidence.includes(ref) &&
+                  !(ref.kind === 'alert' && ref.ref === input.primary.id)),
+              ].filter((ref, index, values) =>
+                values.findIndex((item) => item.kind === ref.kind && item.ref === ref.ref) === index,
+              ).slice(0, 10);
               const statement = `${input.closure.justification.statement} Alerta idéntica de la misma huella fina que ${input.primary.id}.`;
               const closure: ClosureInput = {
                 ...input.closure,
-                justification: {
-                  ...input.closure.justification,
-                  statement: statement.slice(0, 2_000),
-                },
+                justification: { ...input.closure.justification, statement: statement.slice(0, 2_000) },
                 evidenceRefs,
               };
               await run(
@@ -432,17 +410,15 @@ export class SocController {
       throw new ApiError('VALIDATION_FAILED', correlationId, ['name', 'expectedRevision']);
     }
     const primaryBefore = await this.runtime.soc.alertById(actor.tenantId, id);
-    const group = primaryBefore
-      ? await this.runtime.soc.alertGroupOf?.(actor.tenantId, id)
-      : undefined;
+    const group = primaryBefore ? await this.runtime.soc.alertGroupOf?.(actor.tenantId, id) : undefined;
     const propagate = group?.level === 'fine' && group.alertCount > 1;
     const decisionGroupId = propagate ? randomUUID() : undefined;
     const memberIds = propagate
-      ? ((await this.runtime.soc.alertGroupMembers?.(
+      ? (await this.runtime.soc.alertGroupMembers?.(
           actor.tenantId,
           group.id,
           GROUP_PROPAGATION_LIMIT,
-        )) ?? [])
+        )) ?? []
       : [];
     const result = await executeAlertCommand(this.runtime.socDependencies(), {
       actor,
@@ -520,7 +496,10 @@ export class SocController {
       !(TRIAGE_VERDICTS as readonly string[]).includes(body.verdict) ||
       (body.confirmCoarse !== undefined && typeof body.confirmCoarse !== 'boolean')
     ) {
-      throw new ApiError('VALIDATION_FAILED', correlationId, ['expectedAlertCount', 'verdict']);
+      throw new ApiError('VALIDATION_FAILED', correlationId, [
+        'expectedAlertCount',
+        'verdict',
+      ]);
     }
     const alert = await this.runtime.soc.alertById(actor.tenantId, id);
     if (!alert) throw new ApiError('RESOURCE_UNAVAILABLE', correlationId);
@@ -538,8 +517,7 @@ export class SocController {
       ...(body.confirmCoarse === undefined ? {} : { confirmCoarse: body.confirmCoarse }),
     });
     if (
-      !result.ok &&
-      result.code === 'INVALID_COMMAND' &&
+      !result.ok && result.code === 'INVALID_COMMAND' &&
       (result.reason.startsWith('CLOSURE_') || result.reason.startsWith('GROUP_'))
     ) {
       throw new ApiError('VALIDATION_FAILED', correlationId, ['group', result.reason]);

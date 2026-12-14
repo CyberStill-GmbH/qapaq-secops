@@ -8,14 +8,14 @@
 
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { capabilitiesForRoles, type Actor } from '@qapaq/access';
+import { capabilitiesForRoles, type Actor } from '@b89/access';
 import {
   FINGERPRINT_COMPONENTS,
   type AlertFingerprint,
   type FingerprintComponents,
   type GuardSignals,
   type Reason,
-} from '@qapaq/detection';
+} from '@b89/detection';
 
 import { createAlert, type Alert } from '../src/alert.js';
 import {
@@ -65,7 +65,7 @@ function components(overrides: Partial<Record<string, string | null>> = {}): Fin
     parentImage: 'c:\\windows\\system32\\svchost.exe',
     commandLine: 'agent.exe --job nightly',
     sha256: 'ab'.repeat(32),
-    destination: 'backup.qapaq.io',
+    destination: 'backup.b89.io',
     destinationPort: '443',
     ...overrides,
   } as FingerprintComponents;
@@ -140,7 +140,7 @@ function activePattern(overrides: Partial<LearningPattern> = {}): LearningPatter
   };
 }
 
-function actor(subjectId: string, role = 'qapaq.soc.lead'): Actor {
+function actor(subjectId: string, role = 'b89.soc.lead'): Actor {
   return {
     subjectId,
     tenantId: TENANT,
@@ -255,7 +255,7 @@ function expectOpen(result: Run): void {
 }
 
 describe('contrato E · base', () => {
-  it('fixture base: AUTO_CLOSE como svc:qapaq-soc-learning con origen learning_engine (D5)', async () => {
+  it('fixture base: AUTO_CLOSE como svc:b89-soc-learning con origen learning_engine (D5)', async () => {
     const result = await run();
     expect(result.decision).toMatchObject({
       mode: 'active',
@@ -381,7 +381,7 @@ describe('contrato E · B. guardas sobre la misma huella', () => {
   it('B2 · revertir un DEMOTE devuelve la prioridad original y pausa el patrón', async () => {
     const result = await run({ alert: { priority: 'P3' } });
     const reverted = await revertLearningDecision(deps, {
-      actor: actor('beto', 'qapaq.soc.analyst'),
+      actor: actor('beto', 'b89.soc.analyst'),
       decisionId: result.decision!.id,
       reason: 'La alerta no debía bajar de prioridad.',
       correlationId: 'c',
@@ -451,7 +451,7 @@ describe('contrato E · C. estado del patrón y de la configuración', () => {
     const review = [...soc.reviewRows.values()][0]!;
     expect(review).toMatchObject({ kind: 'dry_run_approval', status: 'pending' });
     const resolved = await resolveLearningReview(deps, {
-      actor: actor('ana', 'qapaq.soc.analyst'),
+      actor: actor('ana', 'b89.soc.analyst'),
       reviewId: review.id,
       expectedRevision: review.revision,
       outcome: 'agree',
@@ -581,7 +581,7 @@ describe('contrato E · D. radio de daño, muestreo y trazabilidad', () => {
     expectOpen(first);
     const review = [...soc.reviewRows.values()].find((row) => row.kind === 'forced_review')!;
     await resolveLearningReview(deps, {
-      actor: actor('ana', 'qapaq.soc.analyst'),
+      actor: actor('ana', 'b89.soc.analyst'),
       reviewId: review.id,
       expectedRevision: review.revision,
       outcome: 'agree',
@@ -657,7 +657,7 @@ describe('contrato E · D. radio de daño, muestreo y trazabilidad', () => {
       revision: 1,
     });
     const resolved = await resolveLearningReview(deps, {
-      actor: actor('ana', 'qapaq.soc.analyst'),
+      actor: actor('ana', 'b89.soc.analyst'),
       reviewId: 'rev-1',
       expectedRevision: 1,
       outcome: 'disagree',
@@ -677,7 +677,7 @@ describe('contrato E · D. radio de daño, muestreo y trazabilidad', () => {
   it('D7 · revert sobre un autocierre → acknowledged, reversión registrada, patrón en pausa', async () => {
     const result = await run();
     const reverted = await revertLearningDecision(deps, {
-      actor: actor('beto', 'qapaq.soc.analyst'),
+      actor: actor('beto', 'b89.soc.analyst'),
       decisionId: result.decision!.id,
       reason: 'El host cambió de rol esta semana.',
       correlationId: 'c',
@@ -691,7 +691,7 @@ describe('contrato E · D. radio de daño, muestreo y trazabilidad', () => {
   it('revertir exige capability; una identidad de servicio no revisa', async () => {
     const result = await run();
     const auditor = await revertLearningDecision(deps, {
-      actor: actor('aud', 'qapaq.auditor'),
+      actor: actor('aud', 'b89.auditor'),
       decisionId: result.decision!.id,
       reason: 'Intento sin permiso suficiente.',
       correlationId: 'c',

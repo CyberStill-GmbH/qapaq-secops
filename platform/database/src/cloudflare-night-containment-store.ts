@@ -1,39 +1,16 @@
 import type { PrismaClient } from '../generated/client/client.js';
 import { createDatabaseClient, type DatabaseConnectionOptions } from './client.js';
 
-export type NightLeaseStatus =
-  | 'claiming'
-  | 'adding'
-  | 'active'
-  | 'unknown'
-  | 'cleanup_pending'
-  | 'removing'
-  | 'removed'
-  | 'failed';
+export type NightLeaseStatus = 'claiming' | 'adding' | 'active' | 'unknown' | 'cleanup_pending' | 'removing' | 'removed' | 'failed';
 export interface NightLeaseRow {
-  readonly tenantId: string;
-  readonly ip: string;
-  readonly executionKey: string;
-  readonly comment: string;
-  readonly itemId: string | null;
-  readonly addOperationId: string | null;
-  readonly removeOperationId: string | null;
-  readonly status: NightLeaseStatus;
-  readonly revision: number;
-  readonly startedAt: Date;
-  readonly expiresAt: Date;
-  readonly hardExpiresAt: Date;
-  readonly updatedAt: Date;
+  readonly tenantId: string; readonly ip: string; readonly executionKey: string; readonly comment: string;
+  readonly itemId: string | null; readonly addOperationId: string | null; readonly removeOperationId: string | null;
+  readonly status: NightLeaseStatus; readonly revision: number; readonly startedAt: Date;
+  readonly expiresAt: Date; readonly hardExpiresAt: Date; readonly updatedAt: Date;
 }
 
 function dates(row: NightLeaseRow): NightLeaseRow {
-  return {
-    ...row,
-    startedAt: new Date(row.startedAt),
-    expiresAt: new Date(row.expiresAt),
-    hardExpiresAt: new Date(row.hardExpiresAt),
-    updatedAt: new Date(row.updatedAt),
-  };
+  return { ...row, startedAt: new Date(row.startedAt), expiresAt: new Date(row.expiresAt), hardExpiresAt: new Date(row.hardExpiresAt), updatedAt: new Date(row.updatedAt) };
 }
 
 /** PostgreSQL lease fencing and execution-key idempotency for Cloudflare night containment. */
@@ -46,20 +23,11 @@ export class PrismaCloudflareNightContainmentStore {
     await this.client.$queryRaw`SELECT 1`;
     await this.client.$queryRaw`SELECT "execution_key" FROM "cloudflare_night_dispatches" LIMIT 0`;
     await this.client.$queryRaw`SELECT "tenant_id" FROM "cloudflare_night_leases" LIMIT 0`;
-    await this.client
-      .$queryRaw`SELECT "tenant_id" FROM "cloudflare_night_provider_mutations" LIMIT 0`;
+    await this.client.$queryRaw`SELECT "tenant_id" FROM "cloudflare_night_provider_mutations" LIMIT 0`;
   }
-  public close(): Promise<void> {
-    return this.client.$disconnect();
-  }
+  public close(): Promise<void> { return this.client.$disconnect(); }
 
-  public async acceptDispatch(input: {
-    tenantId: string;
-    executionKey: string;
-    alertRef: string;
-    ip: string;
-    at: Date;
-  }): Promise<boolean> {
+  public async acceptDispatch(input: { tenantId: string; executionKey: string; alertRef: string; ip: string; at: Date }): Promise<boolean> {
     const rows = await this.client.$queryRaw<{ executionKey: string }[]>`
       INSERT INTO "cloudflare_night_dispatches" ("tenant_id", "execution_key", "alert_ref", "ip", "status", "received_at", "updated_at")
       VALUES (${input.tenantId}, ${input.executionKey}, ${input.alertRef}, ${input.ip}::inet, 'accepted', ${input.at}, ${input.at})
@@ -68,12 +36,7 @@ export class PrismaCloudflareNightContainmentStore {
     return rows.length === 1;
   }
 
-  public async updateDispatch(input: {
-    tenantId: string;
-    executionKey: string;
-    status: string;
-    at: Date;
-  }): Promise<void> {
+  public async updateDispatch(input: { tenantId: string; executionKey: string; status: string; at: Date }): Promise<void> {
     await this.client.$executeRaw`
       UPDATE "cloudflare_night_dispatches" SET "status" = ${input.status}, "updated_at" = ${input.at}
        WHERE "tenant_id" = ${input.tenantId} AND "execution_key" = ${input.executionKey}`;
@@ -90,22 +53,13 @@ export class PrismaCloudflareNightContainmentStore {
     return rows.length === 1;
   }
 
-  public async setProviderMutation(input: {
-    tenantId: string;
-    operationId: string | null;
-    state: 'pending' | 'unknown';
-    at: Date;
-  }): Promise<void> {
+  public async setProviderMutation(input: { tenantId: string; operationId: string | null; state: 'pending' | 'unknown'; at: Date }): Promise<void> {
     await this.client.$executeRaw`
       UPDATE "cloudflare_night_provider_mutations" SET "state" = ${input.state}, "operation_id" = ${input.operationId}, "updated_at" = ${input.at}
        WHERE "tenant_id" = ${input.tenantId} AND "state" IN ('claimed', 'unknown')`;
   }
 
-  public async releaseProviderMutation(input: {
-    tenantId: string;
-    operationId: string;
-    at: Date;
-  }): Promise<void> {
+  public async releaseProviderMutation(input: { tenantId: string; operationId: string; at: Date }): Promise<void> {
     await this.client.$executeRaw`
       UPDATE "cloudflare_night_provider_mutations" SET "state" = 'idle', "operation_id" = NULL, "updated_at" = ${input.at}
        WHERE "tenant_id" = ${input.tenantId} AND (
@@ -145,13 +99,7 @@ export class PrismaCloudflareNightContainmentStore {
     return rows[0] ? dates(rows[0]) : undefined;
   }
 
-  public async extendLease(input: {
-    tenantId: string;
-    ip: string;
-    expectedRevision: number;
-    expiresAt: Date;
-    at: Date;
-  }): Promise<NightLeaseRow | undefined> {
+  public async extendLease(input: { tenantId: string; ip: string; expectedRevision: number; expiresAt: Date; at: Date }): Promise<NightLeaseRow | undefined> {
     const rows = await this.client.$queryRaw<NightLeaseRow[]>`
       UPDATE "cloudflare_night_leases"
          SET "expires_at" = LEAST("hard_expires_at", GREATEST("expires_at", ${input.expiresAt})),
@@ -166,15 +114,8 @@ export class PrismaCloudflareNightContainmentStore {
   }
 
   public async updateLease(input: {
-    tenantId: string;
-    ip: string;
-    expectedRevision: number;
-    status: NightLeaseStatus;
-    itemId: string | null;
-    addOperationId: string | null;
-    removeOperationId: string | null;
-    expiresAt: Date;
-    at: Date;
+    tenantId: string; ip: string; expectedRevision: number; status: NightLeaseStatus;
+    itemId: string | null; addOperationId: string | null; removeOperationId: string | null; expiresAt: Date; at: Date;
   }): Promise<NightLeaseRow | undefined> {
     const rows = await this.client.$queryRaw<NightLeaseRow[]>`
       UPDATE "cloudflare_night_leases"
@@ -190,11 +131,7 @@ export class PrismaCloudflareNightContainmentStore {
   }
 
   /** Read model for the console: leases touched since `since`, newest first, with their alert reference. */
-  public async recentLeases(
-    tenantId: string,
-    since: Date,
-    limit: number,
-  ): Promise<readonly (NightLeaseRow & { alertRef: string | null })[]> {
+  public async recentLeases(tenantId: string, since: Date, limit: number): Promise<readonly (NightLeaseRow & { alertRef: string | null })[]> {
     const rows = await this.client.$queryRaw<(NightLeaseRow & { alertRef: string | null })[]>`
       SELECT l."tenant_id" AS "tenantId", l."ip"::text AS "ip", l."execution_key" AS "executionKey", l."item_comment" AS "comment",
              l."item_id" AS "itemId", l."add_operation_id" AS "addOperationId", l."remove_operation_id" AS "removeOperationId",
@@ -208,11 +145,7 @@ export class PrismaCloudflareNightContainmentStore {
     return rows.map((row) => ({ ...dates(row), alertRef: row.alertRef ?? null }));
   }
 
-  public async leasesToReconcile(
-    tenantId: string,
-    at: Date,
-    limit: number,
-  ): Promise<readonly NightLeaseRow[]> {
+  public async leasesToReconcile(tenantId: string, at: Date, limit: number): Promise<readonly NightLeaseRow[]> {
     const rows = await this.client.$queryRaw<NightLeaseRow[]>`
       SELECT "tenant_id" AS "tenantId", "ip"::text AS "ip", "execution_key" AS "executionKey", "item_comment" AS "comment",
              "item_id" AS "itemId", "add_operation_id" AS "addOperationId", "remove_operation_id" AS "removeOperationId",

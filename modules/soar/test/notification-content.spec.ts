@@ -16,7 +16,7 @@ import {
 } from '../src/notification-context.js';
 import { maskWebhookUrl, validateTeamsWebhookUrl } from '../src/notification-channels.js';
 
-const BASE = 'https://dev.security.qapaq.pe';
+const BASE = 'https://dev.security.b89.io';
 const ALERT = '0199c3a5-0000-7000-8000-000000000001';
 
 function context(overrides: Partial<NotificationContext> = {}): NotificationContext {
@@ -24,15 +24,13 @@ function context(overrides: Partial<NotificationContext> = {}): NotificationCont
     kind: 'alert',
     alertId: ALERT,
     incidentId: null,
-    title: maskText(
-      'QAPAQ M365: rodrigo@qapaq.pe creó o modificó una regla de bandeja que reenvía u oculta correo.',
-    ),
+    title: maskText('B89 M365: rodrigo@b89.io creó o modificó una regla de bandeja que reenvía u oculta correo.'),
     priority: 'P1',
     severity: null,
     source: { id: 'm365', vendor: 'Microsoft 365' },
-    entity: entityFromKeys(['ip:38.25.11.230', 'user:rodrigo@qapaq.pe']),
+    entity: entityFromKeys(['ip:38.25.11.230', 'user:rodrigo@b89.io']),
     ruleId: '100510',
-    summary: 'Ro***@qapaq.pe creó una regla de bandeja que reenvía u oculta correo.',
+    summary: 'Ro***@b89.io creó una regla de bandeja que reenvía u oculta correo.',
     whyItMatters: 'Caso de uso «Persistencia en buzón (BEC)».',
     mitre: [{ id: 'T1564.008', name: 'Email Hiding Rules' }],
     correlation: null,
@@ -41,10 +39,7 @@ function context(overrides: Partial<NotificationContext> = {}): NotificationCont
     relatedAlertCount: 3,
     occurredAt: '2026-11-10T04:09:13.000Z',
     nextStep: 'Confirmar destino del reenvío (dominio externo = P1 si hay pagos involucrados).',
-    runbook: {
-      title: 'Ataques de credenciales',
-      path: 'docs/detection-engineering/runbooks/credenciales.md',
-    },
+    runbook: { title: 'Ataques de credenciales', path: 'docs/detection-engineering/runbooks/credenciales.md' },
     test: false,
     ...overrides,
   };
@@ -67,21 +62,17 @@ function input(overrides: Partial<NotificationContext> = {}): AlertNotificationI
 
 describe('enmascarado y fuente', () => {
   it('enmascara correos e IPs en texto libre y en la entidad', () => {
-    expect(maskText('rodrigo@qapaq.pe desde 38.25.11.230')).toBe('ro***@qapaq.pe desde 38.25.x.x');
-    expect(entityFromKeys(['ip:38.25.11.230', 'user:rodrigo@qapaq.pe'])).toEqual({
+    expect(maskText('rodrigo@b89.io desde 38.25.11.230')).toBe('ro***@b89.io desde 38.25.x.x');
+    expect(entityFromKeys(['ip:38.25.11.230', 'user:rodrigo@b89.io'])).toEqual({
       kind: 'user',
-      display: 'ro***@qapaq.pe',
+      display: 'ro***@b89.io',
     });
   });
 
   it('reconoce el proveedor por el prefijo del título o la regla del correlador', () => {
-    expect(sourceFromTitle('QAPAQ M365: algo', '100510')?.vendor).toBe('Microsoft 365');
-    expect(sourceFromTitle('QAPAQ Plataforma: disco', '102107')?.vendor).toBe(
-      'Plataforma QAPAQ (monitor)',
-    );
-    expect(sourceFromTitle('Cadena', 'qapaq-correlator:bec-chain')?.vendor).toBe(
-      'Correlador QAPAQ',
-    );
+    expect(sourceFromTitle('B89 M365: algo', '100510')?.vendor).toBe('Microsoft 365');
+    expect(sourceFromTitle('B89 Plataforma: disco', '102107')?.vendor).toBe('Plataforma B89 (monitor)');
+    expect(sourceFromTitle('Cadena', 'b89-correlator:bec-chain')?.vendor).toBe('Correlador B89');
   });
 
   it('sin enriquecedor, el contexto mínimo también enmascara el título', () => {
@@ -93,14 +84,10 @@ describe('enmascarado y fuente', () => {
       messageType: 'soc.alert.created',
       schemaVersion: '1.0.0',
       idempotencyKey: 'k',
-      payload: {
-        title: 'QAPAQ Entra: franco.clavo@qapaq.pe concedió permisos',
-        priority: 'P2',
-        ruleId: '100522',
-      },
+      payload: { title: 'B89 Entra: franco.clavo@b89.io concedió permisos', priority: 'P2', ruleId: '100522' },
       availableAt: new Date('2026-11-10T00:00:00Z'),
     });
-    expect(minimal.title).toBe('QAPAQ Entra: fr***@qapaq.pe concedió permisos');
+    expect(minimal.title).toBe('B89 Entra: fr***@b89.io concedió permisos');
     expect(minimal.priority).toBe('P2');
     expect(minimal.source?.vendor).toBe('Microsoft Entra ID');
   });
@@ -116,17 +103,17 @@ describe('tarjeta de Teams', () => {
     expect(actions[0]).toEqual({
       type: 'Action.OpenUrl',
       title: 'Abrir investigación',
-      url: `${BASE}/app/qapaq-alerts?id=${ALERT}&investigate=1`,
+      url: `${BASE}/app/b89-alerts?id=${ALERT}&investigate=1`,
       style: 'positive',
     });
     expect(actions.map((action) => action.title)).toEqual([
       'Abrir investigación',
-      'Playbook en Ankay',
-      'Preguntar a Qapaqzito',
+      'Playbook en B89 Respond',
+      'Preguntar a Bunny',
       'Acusar recibo',
     ]);
     expect(actions.find((action) => action.title === 'Acusar recibo')?.url).toBe(
-      `${BASE}/app/qapaq-notifications?id=att-1`,
+      `${BASE}/app/b89-notifications?id=att-1`,
     );
   });
 
@@ -164,7 +151,7 @@ describe('tarjeta de Teams', () => {
             candidateId: 'cand-1',
             narrative: 'Acceso anómalo seguido de regla de reenvío.',
             stages: ['Etapa 1: acceso · regla 100505 · m365'],
-            entities: ['ro***@qapaq.pe'],
+            entities: ['ro***@b89.io'],
           },
         }),
         clientRequestId: 'c',
@@ -179,21 +166,17 @@ describe('tarjeta de Teams', () => {
 
 describe('correo', () => {
   it('HTML escapado con botón primario y versión de texto equivalente', () => {
-    const email = buildAlertEmail(input({ title: 'QAPAQ <script>alert(1)</script>' }));
-    expect(email.subject).toMatch(/^QAPAQ SecOps · P1 Crítica · /u);
+    const email = buildAlertEmail(input({ title: 'B89 <script>alert(1)</script>' }));
+    expect(email.subject).toMatch(/^B89 SOC · P1 Crítica · /u);
     expect(email.html).not.toContain('<script>');
     expect(email.html).toContain('&lt;script&gt;');
-    expect(email.html).toContain(`href="${BASE}/app/qapaq-alerts?id=${ALERT}&amp;investigate=1"`);
-    expect(email.text).toContain(
-      `Abrir investigación: ${BASE}/app/qapaq-alerts?id=${ALERT}&investigate=1`,
-    );
+    expect(email.html).toContain(`href="${BASE}/app/b89-alerts?id=${ALERT}&amp;investigate=1"`);
+    expect(email.text).toContain(`Abrir investigación: ${BASE}/app/b89-alerts?id=${ALERT}&investigate=1`);
     expect(buildAlertEmail(input({ test: true })).subject.startsWith('[PRUEBA] ')).toBe(true);
   });
 
   it('el enlace profundo es estable', () => {
-    expect(investigationLink(`${BASE}/`, 'a b')).toBe(
-      `${BASE}/app/qapaq-alerts?id=a%20b&investigate=1`,
-    );
+    expect(investigationLink(`${BASE}/`, 'a b')).toBe(`${BASE}/app/b89-alerts?id=a%20b&investigate=1`);
   });
 });
 
@@ -208,28 +191,14 @@ describe('webhook de Teams', () => {
         'https://prod-12.westus.logic.azure.com/workflows/abc123/triggers/manual/paths/invoke?api-version=2016-06-01&sig=xyz',
       ),
     ).toMatchObject({ ok: true, kind: 'logic_apps' });
-    expect(validateTeamsWebhookUrl(workflows.replace('https:', 'http:'))).toEqual({
-      ok: false,
-      code: 'URL_NOT_HTTPS',
-    });
-    expect(
-      validateTeamsWebhookUrl(
-        'https://evil.example/powerautomate/automations/direct/workflows/a/triggers/manual/paths/invoke?sig=1',
-      ),
-    ).toEqual({
+    expect(validateTeamsWebhookUrl(workflows.replace('https:', 'http:'))).toEqual({ ok: false, code: 'URL_NOT_HTTPS' });
+    expect(validateTeamsWebhookUrl('https://evil.example/powerautomate/automations/direct/workflows/a/triggers/manual/paths/invoke?sig=1')).toEqual({
       ok: false,
       code: 'URL_HOST_NOT_ALLOWED',
     });
-    expect(
-      validateTeamsWebhookUrl('https://x.environment.api.powerplatform.com.evil.example/a'),
-    ).toMatchObject({ ok: false });
-    expect(validateTeamsWebhookUrl(workflows.replace(/&sig=[^&]+/u, ''))).toEqual({
-      ok: false,
-      code: 'URL_SIGNATURE_MISSING',
-    });
-    expect(
-      validateTeamsWebhookUrl('https://user:pw@abc.environment.api.powerplatform.com/x'),
-    ).toMatchObject({ ok: false });
+    expect(validateTeamsWebhookUrl('https://x.environment.api.powerplatform.com.evil.example/a')).toMatchObject({ ok: false });
+    expect(validateTeamsWebhookUrl(workflows.replace(/&sig=[^&]+/u, ''))).toEqual({ ok: false, code: 'URL_SIGNATURE_MISSING' });
+    expect(validateTeamsWebhookUrl('https://user:pw@abc.environment.api.powerplatform.com/x')).toMatchObject({ ok: false });
     expect(validateTeamsWebhookUrl(42)).toEqual({ ok: false, code: 'URL_REQUIRED' });
   });
 

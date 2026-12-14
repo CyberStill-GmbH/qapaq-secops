@@ -10,7 +10,7 @@
  * - **Copia directa** (`MailChannel`): P1/incidentes críticos y resúmenes, además de Teams.
  *
  * Requiere el permiso de aplicación `Mail.Send` (acotado al buzón del SOC con una Application
- * Access Policy de Exchange). El contenido es el correo explicativo de `@qapaq/soar` (ya
+ * Access Policy de Exchange). El contenido es el correo explicativo de `@b89/soar` (ya
  * enmascarado). Graph responde 202 sin cuerpo: la evidencia es el estado y el `request-id`; el
  * `internetMessageId` exigiría crear borradores (`Mail.ReadWrite`), que no se pide a propósito.
  */
@@ -23,7 +23,7 @@ import type {
   NotificationChannel,
   NotificationRecipient,
   RenderedEmail,
-} from '@qapaq/soar';
+} from '@b89/soar';
 
 const GRAPH = 'https://graph.microsoft.com';
 const REQUEST_TIMEOUT_MS = 10_000;
@@ -47,13 +47,10 @@ function plainEmail(notification: FallbackNotification): RenderedEmail {
     `Severidad: ${notification.severity}`,
     `Título: ${notification.title}`,
     `Ocurrido: ${notification.at.toISOString()}`,
-    notification.link ? `Abrir en QAPAQ: ${notification.link}` : '',
+    notification.link ? `Abrir en B89: ${notification.link}` : '',
   ].join('\n');
   return {
-    subject: `QAPAQ SecOps · ${notification.severity.toUpperCase()} · ${notification.title}`.slice(
-      0,
-      255,
-    ),
+    subject: `B89 SOC · ${notification.severity.toUpperCase()} · ${notification.title}`.slice(0, 255),
     html: '',
     text,
   };
@@ -146,8 +143,7 @@ export class GraphMailFallbackChannel implements FallbackChannel, MailChannel {
       recipients,
       email: notification.email ?? plainEmail(notification),
       clientRequestId:
-        notification.clientRequestId ??
-        `${notification.tenantId}:${notification.aggregateId}`.slice(0, 64),
+        notification.clientRequestId ?? `${notification.tenantId}:${notification.aggregateId}`.slice(0, 64),
     });
     if (evidence.outcome !== 'accepted') {
       const next = await this.options.next.notify(notification);

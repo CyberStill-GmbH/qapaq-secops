@@ -13,5 +13,3 @@ docs
 # Su formato lo fija el generador; reformatearlos rompería la comprobación de deriva.
 apps/api/src/assistant/soc-knowledge.generated.ts
 modules/detection/src/high-impact-rules.generated.ts
-# El generador de rangos lee los mapas en línea del catálogo.
-detections/catalog.yaml

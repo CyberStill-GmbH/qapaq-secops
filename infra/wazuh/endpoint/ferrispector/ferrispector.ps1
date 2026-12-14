@@ -27,7 +27,7 @@ using System.Text;
 using System.Threading;
 
 #pragma warning disable 618
-public sealed class QapaqFerrispectorHeartbeat : IDisposable
+public sealed class B89FerrispectorHeartbeat : IDisposable
 {
     private readonly string url;
     private readonly string token;
@@ -38,7 +38,7 @@ public sealed class QapaqFerrispectorHeartbeat : IDisposable
     private int active;
     private int disposed;
 
-    public QapaqFerrispectorHeartbeat(string controlPlaneUrl, string agentToken, string outputPath,
+    public B89FerrispectorHeartbeat(string controlPlaneUrl, string agentToken, string outputPath,
         string installedVersion, string installedPlatform)
     {
         url = controlPlaneUrl.TrimEnd('/') + "/api/dlp/agent/heartbeat";
@@ -85,7 +85,7 @@ public sealed class QapaqFerrispectorHeartbeat : IDisposable
             var code = status == 401 || status == 403 ? "DLP_CREDENTIAL_REJECTED" : "DLP_HEARTBEAT_UNAVAILABLE";
             try
             {
-                var line = "{\"integration\":\"qapaq_ferrispector\",\"event_type\":\"heartbeat_error\",\"error_code\":\"" + code + "\",\"observed_at\":\"" + DateTime.UtcNow.ToString("o") + "\"}";
+                var line = "{\"integration\":\"b89_ferrispector\",\"event_type\":\"heartbeat_error\",\"error_code\":\"" + code + "\",\"observed_at\":\"" + DateTime.UtcNow.ToString("o") + "\"}";
                 AppendEvent(eventPath, line);
             }
             catch { }
@@ -94,7 +94,7 @@ public sealed class QapaqFerrispectorHeartbeat : IDisposable
         {
             try
             {
-                var line = "{\"integration\":\"qapaq_ferrispector\",\"event_type\":\"heartbeat_error\",\"error_code\":\"DLP_HEARTBEAT_UNAVAILABLE\",\"observed_at\":\"" + DateTime.UtcNow.ToString("o") + "\"}";
+                var line = "{\"integration\":\"b89_ferrispector\",\"event_type\":\"heartbeat_error\",\"error_code\":\"DLP_HEARTBEAT_UNAVAILABLE\",\"observed_at\":\"" + DateTime.UtcNow.ToString("o") + "\"}";
                 AppendEvent(eventPath, line);
             }
             catch { }
@@ -106,7 +106,7 @@ public sealed class QapaqFerrispectorHeartbeat : IDisposable
     {
         var directory = Path.GetDirectoryName(path);
         if (!String.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
-        using (var mutex = new Mutex(false, "Local\\QapaqFerrispectorEvents"))
+        using (var mutex = new Mutex(false, "Local\\B89FerrispectorEvents"))
         {
             if (!mutex.WaitOne(TimeSpan.FromSeconds(5))) throw new IOException("Event writer is busy.");
             try
@@ -137,7 +137,7 @@ function Write-FerrispectorEvent {
     # Same named mutex as the heartbeat timer's AppendEvent, so rotation never interleaves with
     # its writes. Rename-based rotation keeps Wazuh's localfile on the configured path; UTF-8
     # without BOM so a freshly rotated file does not start with a BOM.
-    $mutex = [Threading.Mutex]::new($false, 'Local\QapaqFerrispectorEvents')
+    $mutex = [Threading.Mutex]::new($false, 'Local\B89FerrispectorEvents')
     try {
       if (-not $mutex.WaitOne([TimeSpan]::FromSeconds(5))) { throw 'Event writer is busy.' }
       try {
@@ -264,7 +264,7 @@ function Send-FerrispectorStorageHealth {
     events_write_failures = $script:StorageFlags.EventWriteFailures
   }
   if ($changed -or $repeat) {
-    $event = @{ integration = 'qapaq_ferrispector'; event_type = 'storage_health'; endpoint = $env:COMPUTERNAME }
+    $event = @{ integration = 'b89_ferrispector'; event_type = 'storage_health'; endpoint = $env:COMPUTERNAME }
     foreach ($key in $health.Keys) { $event[$key] = $health[$key] }
     Write-FerrispectorEvent $event
     $script:StorageFlags.LastEmitted = [DateTime]::UtcNow
@@ -315,7 +315,7 @@ function Complete-FerrispectorScan {
   $skippedTotal = [long]0
   foreach ($reasonName in $script:SkipReasons) { $skippedTotal += $Scan.skipped[$reasonName] }
   $event = @{
-    integration = 'qapaq_ferrispector'; event_type = 'scan_summary'; endpoint = $env:COMPUTERNAME
+    integration = 'b89_ferrispector'; event_type = 'scan_summary'; endpoint = $env:COMPUTERNAME
     scan_trigger = $Scan.trigger; scan_started_at = $Scan.started_at; scan_completed_at = $completedAt
     scan_duration_ms = [long]$Scan.clock.ElapsedMilliseconds
     roots_configured = $Scan.roots_configured; roots_inaccessible = $Scan.roots_inaccessible
@@ -366,10 +366,10 @@ function Invoke-FerrispectorScan {
   $fingerprintEvent = $null
   if ($script:FingerprintSet.ContainsKey($fileHash)) {
     $fingerprintEvent = @{
-      integration = 'qapaq_ferrispector'
+      integration = 'b89_ferrispector'
       event_type = 'match'
       endpoint = $env:COMPUTERNAME
-      yara_rule_id = 'QAPAQ_DLP_EXACT_FILE_FINGERPRINT'
+      yara_rule_id = 'B89_DLP_EXACT_FILE_FINGERPRINT'
       file_sha256 = $fileHash
       file_extension = $item.Extension.ToLowerInvariant()
       file_size_bytes = [long]$item.Length
@@ -385,7 +385,7 @@ function Invoke-FerrispectorScan {
   if ($exitCode -ne 0) {
     $script:LastScanOutcome = 'failed'
     Write-FerrispectorEvent @{
-      integration = 'qapaq_ferrispector'
+      integration = 'b89_ferrispector'
       event_type = 'scan_error'
       file_sha256 = $fileHash
       file_extension = $item.Extension.ToLowerInvariant()
@@ -397,7 +397,7 @@ function Invoke-FerrispectorScan {
     catch {
       $script:LastScanOutcome = 'failed'
       Write-FerrispectorEvent @{
-        integration = 'qapaq_ferrispector'
+        integration = 'b89_ferrispector'
         event_type = 'scan_error'
         file_sha256 = $fileHash
         file_extension = $item.Extension.ToLowerInvariant()
@@ -410,7 +410,7 @@ function Invoke-FerrispectorScan {
     if ($ruleIds.Count -eq 0) { continue }
     foreach ($ruleId in $ruleIds) {
       $ruleEvents.Add(@{
-        integration = 'qapaq_ferrispector'
+        integration = 'b89_ferrispector'
         event_type = 'match'
         endpoint = $env:COMPUTERNAME
         yara_rule_id = [string]$ruleId
@@ -472,7 +472,7 @@ function Get-FerrispectorEffectiveUsbPolicy {
 function Write-FerrispectorBypassEvent {
   param([Parameter(Mandatory = $true)][string] $Type, [Parameter(Mandatory = $true)] $Bypass, [string] $EndReason = '')
   $event = @{
-    integration = 'qapaq_ferrispector'
+    integration = 'b89_ferrispector'
     event_type = $Type
     endpoint = $env:COMPUTERNAME
     bypass_id = [string]$Bypass.Id
@@ -620,7 +620,7 @@ function Assert-FerrispectorUpdatePackage {
 function Write-FerrispectorUpdateEvent {
   param([Parameter(Mandatory = $true)][string] $Type, [string] $ToVersion, [string] $Code = '')
   $event = @{
-    integration = 'qapaq_ferrispector'
+    integration = 'b89_ferrispector'
     event_type = $Type
     endpoint = $env:COMPUTERNAME
     from_version = $script:AgentVersion
@@ -734,11 +734,11 @@ function Set-FerrispectorPolicyState {
   # Must match DLP_RULE_IDS in the API. An advanced rule enabled in the console used to be
   # rejected here, so Windows endpoints never acknowledged and stayed "updating" forever.
   $knownRules = @(
-    'QAPAQ_CRED_PRIVATE_KEY_PEM', 'QAPAQ_CRED_GITHUB_TOKEN', 'QAPAQ_CRED_SLACK_TOKEN',
-    'QAPAQ_CRED_GOOGLE_API_KEY', 'QAPAQ_CRED_AZURE_STORAGE_KEY', 'QAPAQ_CRED_OPENAI_API_KEY',
-    'QAPAQ_CRED_AWS_ACCESS_KEY_PAIR', 'QAPAQ_SECRET_DATABASE_CONNECTION',
-    'QAPAQ_SECRET_CREDENTIAL_ASSIGNMENT', 'QAPAQ_PII_PERU_DNI_CONTEXTUAL',
-    'QAPAQ_PII_PERU_RUC_CONTEXTUAL', 'QAPAQ_PII_EIGHT_DIGITS'
+    'B89_CRED_PRIVATE_KEY_PEM', 'B89_CRED_GITHUB_TOKEN', 'B89_CRED_SLACK_TOKEN',
+    'B89_CRED_GOOGLE_API_KEY', 'B89_CRED_AZURE_STORAGE_KEY', 'B89_CRED_OPENAI_API_KEY',
+    'B89_CRED_AWS_ACCESS_KEY_PAIR', 'B89_SECRET_DATABASE_CONNECTION',
+    'B89_SECRET_CREDENTIAL_ASSIGNMENT', 'B89_PII_PERU_DNI_CONTEXTUAL',
+    'B89_PII_PERU_RUC_CONTEXTUAL', 'B89_PII_EIGHT_DIGITS'
   )
   if ($EnabledRuleIds.Count -gt $knownRules.Count -or @($EnabledRuleIds | Where-Object { $_ -notin $knownRules }).Count -gt 0) {
     throw 'The DLP policy contains an unsupported rule ID.'
@@ -785,7 +785,7 @@ function Sync-FerrispectorPolicy {
     }
     $policyChanged = $revision -ne $script:PolicyRevision
     $extended = @($policy.extendedEnabledRuleIds | Where-Object { $null -ne $_ })
-    if (@($extended | Where-Object { $_ -ne 'QAPAQ_PII_EIGHT_DIGITS' }).Count) { throw 'Unsupported extended policy rule.' }
+    if (@($extended | Where-Object { $_ -ne 'B89_PII_EIGHT_DIGITS' }).Count) { throw 'Unsupported extended policy rule.' }
     Set-FerrispectorPolicyState -EnabledRuleIds (@($policy.enabledRuleIds) + $extended) -Fingerprints $policy.fingerprintsSha256 `
       -QuarantineExactFingerprints $policy.quarantineExactFingerprints -UsbControl $policy.usbControl `
       -Revision $revision -Version $policy.policyVersion
@@ -804,7 +804,7 @@ function Sync-FerrispectorPolicy {
     $usbProblem = if ($script:UsbControlStatus.status -in @('error', 'conflict', 'unsupported')) { [string]$script:UsbControlStatus.code } else { $null }
     if ($usbProblem -and $usbProblem -ne $script:LastUsbProblemCode) {
       Write-FerrispectorEvent @{
-        integration = 'qapaq_ferrispector'
+        integration = 'b89_ferrispector'
         event_type = 'usb_policy_error'
         endpoint = $env:COMPUTERNAME
         usb_status = [string]$script:UsbControlStatus.status
@@ -813,7 +813,7 @@ function Sync-FerrispectorPolicy {
     }
     $script:LastUsbProblemCode = $usbProblem
 
-    $fingerprintBody = @('# Managed by QAPAQ DLP policy revision ' + $script:PolicyRevision) + @($policy.fingerprintsSha256 | ForEach-Object { $_.ToLowerInvariant() })
+    $fingerprintBody = @('# Managed by B89 DLP policy revision ' + $script:PolicyRevision) + @($policy.fingerprintsSha256 | ForEach-Object { $_.ToLowerInvariant() })
     $fingerprintTemporary = $script:FingerprintCatalogPath + '.sync'
     [IO.File]::WriteAllLines($fingerprintTemporary, $fingerprintBody, [Text.UTF8Encoding]::new($false))
     Move-Item -LiteralPath $fingerprintTemporary -Destination $script:FingerprintCatalogPath -Force
@@ -851,7 +851,7 @@ function Sync-FerrispectorPolicy {
     try { $status = [int]$_.Exception.Response.StatusCode } catch { }
     if ($status -ne 404) {
       Write-FerrispectorEvent @{
-        integration = 'qapaq_ferrispector'
+        integration = 'b89_ferrispector'
         event_type = 'policy_sync_error'
         error_code = 'DLP_POLICY_UNAVAILABLE'
       }
@@ -893,7 +893,7 @@ function Invoke-FerrispectorReconciliation {
       catch {
         Add-FerrispectorScanOutcome $scan 'failed'
         Write-FerrispectorEvent @{
-          integration = 'qapaq_ferrispector'
+          integration = 'b89_ferrispector'
           event_type = 'scan_error'
           file_sha256 = ''
           error_code = 'FILE_SCAN_FAILED'
@@ -944,12 +944,12 @@ if (-not (Test-Path -LiteralPath $script:YaraPath -PathType Leaf)) { throw 'YARA
 if (-not (Test-Path -LiteralPath $script:RulesPath -PathType Leaf)) { throw 'YARA DLP policy file is missing.' }
 $script:PolicyHash = (Get-FileHash -LiteralPath $script:RulesPath -Algorithm SHA256).Hash.ToLowerInvariant()
 $script:EnabledRuleIds = @{
-  'QAPAQ_CRED_PRIVATE_KEY_PEM' = $true
-  'QAPAQ_CRED_GITHUB_TOKEN' = $true
-  'QAPAQ_CRED_SLACK_TOKEN' = $true
-  'QAPAQ_CRED_GOOGLE_API_KEY' = $true
-  'QAPAQ_CRED_AZURE_STORAGE_KEY' = $true
-  'QAPAQ_CRED_OPENAI_API_KEY' = $true
+  'B89_CRED_PRIVATE_KEY_PEM' = $true
+  'B89_CRED_GITHUB_TOKEN' = $true
+  'B89_CRED_SLACK_TOKEN' = $true
+  'B89_CRED_GOOGLE_API_KEY' = $true
+  'B89_CRED_AZURE_STORAGE_KEY' = $true
+  'B89_CRED_OPENAI_API_KEY' = $true
 }
 $script:FingerprintSet = @{}
 foreach ($line in (Get-Content -LiteralPath $script:FingerprintCatalogPath -ErrorAction Stop)) {
@@ -987,7 +987,7 @@ $roots = @($config.watch_roots | ForEach-Object { [IO.Path]::GetFullPath([string
 if ($roots.Count -eq 0) { throw 'At least one explicitly approved watch root is required.' }
 $script:WatchRoots = $roots
 $script:LastScanned = @{}
-$script:ReconcileSentinel = '__QAPAQ_FERRISPECTOR_RECONCILE__'
+$script:ReconcileSentinel = '__B89_FERRISPECTOR_RECONCILE__'
 $reconcileMinutes = 60
 if ($config.reconcile_interval_minutes -is [int] -and $config.reconcile_interval_minutes -ge 5 -and $config.reconcile_interval_minutes -le 1440) {
   $reconcileMinutes = [int]$config.reconcile_interval_minutes
@@ -998,7 +998,7 @@ $script:Subscriptions = [Collections.Generic.List[object]]::new()
 $script:AttachedRoots = @{}
 $script:RootWarnedAt = @{}
 $script:HeartbeatPinger = $null
-$script:UsbSentinel = '__QAPAQ_FERRISPECTOR_USB__'
+$script:UsbSentinel = '__B89_FERRISPECTOR_USB__'
 $script:PolicyRescanNeeded = $false
 $script:LastUsbProblemCode = $null
 
@@ -1012,7 +1012,7 @@ function Connect-FerrispectorWatchers {
       $warnedAt = $script:RootWarnedAt[$root]
       if (-not $warnedAt -or ([DateTime]::UtcNow - $warnedAt).TotalMinutes -ge 60) {
         Write-FerrispectorEvent @{
-          integration = 'qapaq_ferrispector'
+          integration = 'b89_ferrispector'
           event_type = 'watch_root_unavailable'
           endpoint = $env:COMPUTERNAME
           error_code = 'WATCH_ROOT_MISSING'
@@ -1036,7 +1036,7 @@ function Connect-FerrispectorWatchers {
       }
       $identifier = 'Ferrispector-' + [guid]::NewGuid().ToString('N')
       $subscription = Register-ObjectEvent -InputObject $watcher -EventName Error -SourceIdentifier $identifier -MessageData $script:Pending -Action {
-        try { $Event.MessageData.Add('__QAPAQ_FERRISPECTOR_RECONCILE__', [Threading.CancellationToken]::None) } catch { }
+        try { $Event.MessageData.Add('__B89_FERRISPECTOR_RECONCILE__', [Threading.CancellationToken]::None) } catch { }
       }
       $script:Subscriptions.Add($subscription)
       $script:Watchers.Add($watcher)
@@ -1048,7 +1048,7 @@ function Connect-FerrispectorWatchers {
     }
     catch {
       Write-FerrispectorEvent @{
-        integration = 'qapaq_ferrispector'
+        integration = 'b89_ferrispector'
         event_type = 'watch_root_unavailable'
         endpoint = $env:COMPUTERNAME
         error_code = 'WATCH_ROOT_ATTACH_FAILED'
@@ -1083,7 +1083,7 @@ function Write-FerrispectorUsbEvent {
   $model = if ($disk -and $disk.FriendlyName) { ([string]$disk.FriendlyName).Trim() } else { '' }
   $size = if ($disk) { [long]$disk.Size } elseif ($logical) { [long]$logical.Size } else { [long]0 }
   Write-FerrispectorEvent @{
-    integration = 'qapaq_ferrispector'
+    integration = 'b89_ferrispector'
     event_type = 'usb_storage_connected'
     endpoint = $env:COMPUTERNAME
     device_model = $model.Substring(0, [Math]::Min(128, $model.Length))
@@ -1099,7 +1099,7 @@ try {
   # Heartbeat first: whatever happens with folders or USB monitoring, the console must know the
   # agent is alive and reachable.
   if ($script:ControlPlaneUrl -and $script:AgentToken) {
-    $script:HeartbeatPinger = [QapaqFerrispectorHeartbeat]::new(
+    $script:HeartbeatPinger = [B89FerrispectorHeartbeat]::new(
       $script:ControlPlaneUrl, $script:AgentToken, $script:EventPath, $script:AgentVersion, $script:AgentPlatform
     )
   }
@@ -1112,7 +1112,7 @@ try {
     $usbSubscription = Register-CimIndicationEvent -Query 'SELECT * FROM Win32_VolumeChangeEvent WHERE EventType = 2' `
       -SourceIdentifier ('Ferrispector-usb-' + [guid]::NewGuid().ToString('N')) -MessageData $script:Pending -Action {
         $drive = [string]$Event.SourceEventArgs.NewEvent.DriveName
-        try { $Event.MessageData.Add('__QAPAQ_FERRISPECTOR_USB__' + $drive, [Threading.CancellationToken]::None) } catch { }
+        try { $Event.MessageData.Add('__B89_FERRISPECTOR_USB__' + $drive, [Threading.CancellationToken]::None) } catch { }
       }
     $script:Subscriptions.Add($usbSubscription)
   }
@@ -1153,7 +1153,7 @@ try {
     }
     if ($path -eq $script:ReconcileSentinel) {
       Write-FerrispectorEvent @{
-        integration = 'qapaq_ferrispector'
+        integration = 'b89_ferrispector'
         event_type = 'watcher_resync'
         error_code = 'WATCHER_BUFFER_OVERFLOW'
       }
@@ -1185,7 +1185,7 @@ try {
       }
     } catch {
       Write-FerrispectorEvent @{
-        integration = 'qapaq_ferrispector'
+        integration = 'b89_ferrispector'
         event_type = 'scan_error'
         file_sha256 = ''
         error_code = 'FILE_SCAN_FAILED'

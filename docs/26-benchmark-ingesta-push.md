@@ -27,23 +27,23 @@ solo si cumple estos controles; no es una garantía de capacidad en producción.
 ## Preparación y ejecución
 
 Usa una base PostgreSQL desechable, exclusiva para el benchmark, cuyo nombre incluya `bench` o
-`benchmark`; por ejemplo, `qapaq_wazuh_benchmark`. Créala mediante el procedimiento local habitual.
+`benchmark`; por ejemplo, `b89_wazuh_benchmark`. Créala mediante el procedimiento local habitual.
 No apuntes a una base compartida ni a producción. La base debe estar vacía y contener las
 migraciones actuales de `platform/database`.
 
 En PowerShell, desde la raíz del repositorio:
 
 ```powershell
-$env:DATABASE_URL = 'postgresql://usuario:clave@localhost:5432/qapaq_wazuh_benchmark'
-$env:QAPAQ_WAZUH_BENCHMARK_ALLOW_DATABASE_MUTATION = '1'
-pnpm.cmd --filter @qapaq/database exec prisma migrate deploy --schema prisma/schema.prisma
-pnpm.cmd --filter @qapaq/api exec tsx --conditions=development scripts/measure-wazuh-push-load.ts smoke
+$env:DATABASE_URL = 'postgresql://usuario:clave@localhost:5432/b89_wazuh_benchmark'
+$env:B89_WAZUH_BENCHMARK_ALLOW_DATABASE_MUTATION = '1'
+pnpm.cmd --filter @b89/database exec prisma migrate deploy --schema prisma/schema.prisma
+pnpm.cmd --filter @b89/api exec tsx --conditions=development scripts/measure-wazuh-push-load.ts smoke
 ```
 
 Una vez que `smoke` termina correctamente, ejecuta el perfil de aceptación:
 
 ```powershell
-pnpm.cmd --filter @qapaq/api exec tsx --conditions=development scripts/measure-wazuh-push-load.ts acceptance
+pnpm.cmd --filter @b89/api exec tsx --conditions=development scripts/measure-wazuh-push-load.ts acceptance
 ```
 
 El programa exige la variable explícita de mutación, que el nombre de la base tenga el marcador

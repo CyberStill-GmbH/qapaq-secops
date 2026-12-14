@@ -34,11 +34,8 @@ import {
   normalizeRunPage,
   normalizeRunReport,
   normalizeSettingsView,
-} from '../../wazuh/dashboard/plugins/qapaq_ops/common/ai_investigations';
-import {
-  feedSentence,
-  normalizeActivity,
-} from '../../wazuh/dashboard/plugins/qapaq_ops/common/ai_activity';
+} from '../../wazuh/dashboard/plugins/b89_ops/common/ai_investigations';
+import { feedSentence, normalizeActivity } from '../../wazuh/dashboard/plugins/b89_ops/common/ai_activity';
 
 const AT = new Date('2026-11-14T10:00:00.000Z');
 const ID = '0f8e2c1a-1111-4222-8333-444455556666';
@@ -46,15 +43,15 @@ const ID = '0f8e2c1a-1111-4222-8333-444455556666';
 const job: InvestigationJob = {
   id: ID,
   tenantId: 't1',
-  subject: { kind: 'alert', id: 'alert-1', title: 'QAPAQ Wazuh: acceso', ruleId: '5716' },
+  subject: { kind: 'alert', id: 'alert-1', title: 'B89 Wazuh: acceso', ruleId: '5716' },
   alertIds: ['alert-1'],
   priority: 'P2',
   trigger: 'user',
   source: 'manual',
-  initiatedBy: 'jperez@qapaq.pe',
+  initiatedBy: 'jperez@b89.example',
   idempotencyKey: 'manual:alert-1:1',
   fingerprint: 'f'.repeat(64),
-  policyVersion: 'qapaq-analyst-2026-11-14.1',
+  policyVersion: 'b89-analyst-2026-11-14.1',
   status: 'completed',
   stage: null,
   inference: 'economy',
@@ -100,22 +97,8 @@ const job: InvestigationJob = {
 };
 
 const events: InvestigationEvent[] = [
-  {
-    jobId: ID,
-    sequence: 1,
-    at: AT,
-    stage: 'fetching_evidence',
-    kind: 'started',
-    detail: { attempt: 1 },
-  },
-  {
-    jobId: ID,
-    sequence: 2,
-    at: AT,
-    stage: 'writing',
-    kind: 'completed',
-    detail: { status: 'completed', mode: 'assisted' },
-  },
+  { jobId: ID, sequence: 1, at: AT, stage: 'fetching_evidence', kind: 'started', detail: { attempt: 1 } },
+  { jobId: ID, sequence: 2, at: AT, stage: 'writing', kind: 'completed', detail: { status: 'completed', mode: 'assisted' } },
 ];
 const invocations: InvestigationInvocation[] = [
   {
@@ -156,16 +139,14 @@ const actions: InvestigationAction[] = [
 
 describe('contrato del Analista IA (API ↔ consola)', () => {
   it('detalle, página y resumen se normalizan sin pérdidas', () => {
-    const detail = normalizeRunDetail(
-      JSON.parse(JSON.stringify(runDetailView(job, events, { invocations, actions }))),
-    );
+    const detail = normalizeRunDetail(JSON.parse(JSON.stringify(runDetailView(job, events, { invocations, actions }))));
     expect(detail).not.toBeNull();
     expect(detail).toMatchObject({
       id: ID,
       status: 'completed',
       priority: 'P2',
       trigger: 'user',
-      initiatedBy: 'jp***@qapaq.pe',
+      initiatedBy: 'jp***@b89.example',
       inference: 'economy',
       verdict: 'likely_true_positive',
       revision: 3,
@@ -178,26 +159,13 @@ describe('contrato del Analista IA (API ↔ consola)', () => {
     // Citas de los hechos: ids planos que coinciden con `citations[].id`.
     expect(detail!.result!.facts[0]!.citations).toEqual(['alert-1']);
     expect(detail!.result!.citations.map((citation) => citation.id)).toContain('alert-1');
-    expect(detail!.actions[0]).toMatchObject({
-      kind: 'request_review',
-      state: 'executed',
-      ref: { kind: 'notification' },
-    });
-    expect(detail!.invocations[0]).toMatchObject({
-      tier: 'economy',
-      state: 'settled',
-      estimatedMicroUsd: 181,
-    });
+    expect(detail!.actions[0]).toMatchObject({ kind: 'request_review', state: 'executed', ref: { kind: 'notification' } });
+    expect(detail!.invocations[0]).toMatchObject({ tier: 'economy', state: 'settled', estimatedMicroUsd: 181 });
     // El modo con que corrió viaja en el DTO (la consola puede mostrarlo).
     expect(runDetailView(job, events, { invocations, actions }).mode).toBe('assisted');
 
     const page = normalizeRunPage(
-      JSON.parse(
-        JSON.stringify({
-          items: [runSummaryView(job, { invocations, actions })],
-          nextCursor: 'abc',
-        }),
-      ),
+      JSON.parse(JSON.stringify({ items: [runSummaryView(job, { invocations, actions })], nextCursor: 'abc' })),
     );
     expect(page.items[0]).toMatchObject({ id: ID, status: 'completed' });
     expect(page.nextCursor).toBe('abc');
@@ -215,71 +183,44 @@ describe('contrato del Analista IA (API ↔ consola)', () => {
     };
     const review = { ...job, status: 'requires_review' as const };
     const alert = runAlertView(
-      {
-        status: 'acknowledged',
-        assigneeId: 'jperez@qapaq.pe',
-        verdict: null,
-        incidentId: 'inc-analyst',
-      },
+      { status: 'acknowledged', assigneeId: 'jperez@b89.example', verdict: null, incidentId: 'inc-analyst' },
       [...actions, escalated],
-      'jperez@qapaq.pe',
+      'jperez@b89.example',
     );
     expect(alert).toEqual({
       status: 'acknowledged',
-      assigneeId: 'jp***@qapaq.pe',
+      assigneeId: 'jp***@b89.example',
       assignedToYou: true,
       verdict: null,
       incidentId: 'inc-analyst',
       incidentByAnalyst: true,
     });
     const page = normalizeRunPage(
-      JSON.parse(
-        JSON.stringify({
-          items: [runSummaryView(review, { invocations, actions, alert })],
-          nextCursor: null,
-        }),
-      ),
+      JSON.parse(JSON.stringify({ items: [runSummaryView(review, { invocations, actions, alert })], nextCursor: null })),
     );
     expect(page.items[0]!.alert).toEqual(alert);
     expect(JSON.stringify(page)).not.toContain('jperez@');
     const detail = normalizeRunDetail(
-      JSON.parse(
-        JSON.stringify(runDetailView(review, events, { invocations, actions, alert: null })),
-      ),
+      JSON.parse(JSON.stringify(runDetailView(review, events, { invocations, actions, alert: null }))),
     );
     expect(detail!.alert).toBeNull();
     // Sin consultar la alerta (`alert` ausente) el campo no viaja y la consola lo lee como «sin dato».
     expect('alert' in runSummaryView(review, { invocations, actions })).toBe(false);
     // Una persona vinculó un incidente propio: el analista no lo abrió.
     expect(
-      runAlertView(
-        { status: 'triaged', assigneeId: null, verdict: 'true_positive', incidentId: 'inc-human' },
-        [escalated],
-        'x',
-      ),
+      runAlertView({ status: 'triaged', assigneeId: null, verdict: 'true_positive', incidentId: 'inc-human' }, [escalated], 'x'),
     ).toMatchObject({ incidentByAnalyst: false, assignedToYou: false, assigneeId: null });
     expect(primaryAlertIdOf(job)).toBe('alert-1');
     expect(
-      primaryAlertIdOf({
-        subject: { kind: 'candidate', id: 'c', title: '' },
-        alertIds: ['a', 'b'],
-      } as never),
+      primaryAlertIdOf({ subject: { kind: 'candidate', id: 'c', title: '' }, alertIds: ['a', 'b'] } as never),
     ).toBeNull();
   });
 
   it('ajustes, presupuesto, informe y resumen se leen en estricto', () => {
     const view = normalizeSettingsView(
-      JSON.parse(
-        JSON.stringify({
-          settings: settingsView(undefined, DEFAULT_ANALYST_SETTINGS),
-          canConfigure: true,
-        }),
-      ),
+      JSON.parse(JSON.stringify({ settings: settingsView(undefined, DEFAULT_ANALYST_SETTINGS), canConfigure: true })),
     );
-    expect(view).toMatchObject({
-      canConfigure: true,
-      settings: { revision: 0, enabled: false, mode: 'shadow' },
-    });
+    expect(view).toMatchObject({ canConfigure: true, settings: { revision: 0, enabled: false, mode: 'shadow' } });
 
     const budget = normalizeBudget(
       JSON.parse(
@@ -312,23 +253,11 @@ describe('contrato del Analista IA (API ↔ consola)', () => {
       billing: 'not_connected',
     });
 
-    const report = normalizeRunReport(
-      reportView({ filename: `expediente-analista-${ID}.md`, markdown: '# x' }, AT),
-      ID,
-    );
-    expect(report).toMatchObject({
-      filename: `expediente-analista-${ID}.md`,
-      generatedAt: AT.toISOString(),
-    });
+    const report = normalizeRunReport(reportView({ filename: `expediente-analista-${ID}.md`, markdown: '# x' }, AT), ID);
+    expect(report).toMatchObject({ filename: `expediente-analista-${ID}.md`, generatedAt: AT.toISOString() });
 
     const digest = normalizeDigest(
-      JSON.parse(
-        JSON.stringify(
-          digestView(
-            buildDigest([job], actions, new Date(AT.getTime() - 1), new Date(AT.getTime() + 1)),
-          ),
-        ),
-      ),
+      JSON.parse(JSON.stringify(digestView(buildDigest([job], actions, new Date(AT.getTime() - 1), new Date(AT.getTime() + 1))))),
     );
     expect(digest).toMatchObject({ totals: { runs: 1 }, topRules: [{ ruleId: '5716', count: 1 }] });
   });
@@ -363,28 +292,15 @@ describe('contrato del panel de actividad (API ↔ consola)', () => {
           },
           settings: { ...DEFAULT_ANALYST_SETTINGS, enabled: true, mode: 'autonomous' },
           counts: {
-            queue: {
-              queued: 2,
-              running: 1,
-              oldestQueuedAt: AT,
-              byPriority: { P1: 1, P2: 0, P3: 1, P4: 0 },
-            },
-            finished: {
-              total: 1,
-              byInference: { none: 0, economy: 1, advanced: 0 },
-              byStatus: { completed: 1 },
-            },
+            queue: { queued: 2, running: 1, oldestQueuedAt: AT, byPriority: { P1: 1, P2: 0, P3: 1, P4: 0 } },
+            finished: { total: 1, byInference: { none: 0, economy: 1, advanced: 0 }, byStatus: { completed: 1 } },
             settledMicroUsd: 181,
           },
           actions: [...actions, escalate],
           escalations: [{ jobId: ID, at: AT, disposition: 'attached' }],
           jobs: new Map([[ID, job]]),
           backlog: { openAlertsWithoutCaseFile: null, openIncidentsWithoutCaseFile: 0 },
-          today: {
-            day: '2026-11-14',
-            from: new Date('2026-11-14T05:00:00.000Z'),
-            to: new Date('2026-11-15T05:00:00.000Z'),
-          },
+          today: { day: '2026-11-14', from: new Date('2026-11-14T05:00:00.000Z'), to: new Date('2026-11-15T05:00:00.000Z') },
           since: new Date(AT.getTime() - 86_400_000),
           inferenceConfigured: true,
         }),
@@ -423,18 +339,10 @@ describe('contrato del panel de actividad (API ↔ consola)', () => {
       failed: 0,
       estimatedMicroUsd: 181,
     });
-    expect(activity!.backlog).toEqual({
-      openAlertsWithoutCaseFile: null,
-      openIncidentsWithoutCaseFile: 0,
-    });
+    expect(activity!.backlog).toEqual({ openAlertsWithoutCaseFile: null, openIncidentsWithoutCaseFile: 0 });
     // Cada entrada del feed se lee entera; el título va enmascarado y sin texto del modelo.
     expect(activity!.feed).toHaveLength(view.feed.length);
-    expect(activity!.feed.map((item) => item.kind)).toEqual([
-      'run_finished',
-      'action',
-      'action',
-      'run_started',
-    ]);
+    expect(activity!.feed.map((item) => item.kind)).toEqual(['run_finished', 'action', 'action', 'run_started']);
     const sentences = activity!.feed.map((item) => feedSentence(item).text);
     expect(sentences).toContain('Adjuntó a incidente existente');
     expect(sentences).toContain('Pidió revisión humana (inmediata)');

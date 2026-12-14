@@ -6,8 +6,8 @@
  * lease evita gastar dos llamadas al destino por cada crítico.
  */
 
-import type { OutboxMessageDraft } from '@qapaq/soc';
-import type { AuditEventDraft, AuditStore } from '@qapaq/audit';
+import type { OutboxMessageDraft } from '@b89/soc';
+import type { AuditEventDraft, AuditStore } from '@b89/audit';
 
 import type { RenderedEmail } from './notification-content.js';
 import type { DeliveryEvidence, NotificationAttempt, NotificationChannel } from './notification.js';
@@ -140,7 +140,7 @@ export interface FallbackNotification {
    * dirige a ellas. Vacío si no hay padrón.
    */
   readonly recipients?: readonly NotificationRecipient[];
-  /** Enlace a QAPAQ para abrir el recurso (requiere sesión). */
+  /** Enlace a B89 para abrir el recurso (requiere sesión). */
   readonly link?: string;
   /** Correo explicativo ya renderizado (asunto, HTML y texto). */
   readonly email?: RenderedEmail;

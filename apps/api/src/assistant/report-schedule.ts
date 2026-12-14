@@ -3,17 +3,11 @@ import type { ProductKind } from './report-projection.js';
 const DAY = 86_400_000;
 const HOUR = DAY / 24;
 const limaDate = new Intl.DateTimeFormat('en-CA', {
-  timeZone: 'America/Lima',
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
+  timeZone: 'America/Lima', year: 'numeric', month: '2-digit', day: '2-digit',
 });
 
 export type ScheduledProduct = Exclude<ProductKind, 'hot'>;
-export interface ReportPeriod {
-  readonly from: string;
-  readonly to: string;
-}
+export interface ReportPeriod { readonly from: string; readonly to: string }
 
 /** Fecha civil en Lima. Las fechas del SOC actual usan UTC−05:00, sin horario de verano. */
 function midnight(at: Date): Date {
@@ -50,11 +44,7 @@ function workingDay(day: Date, holidays: ReadonlySet<string>): boolean {
 }
 
 /** Horario de la suscripción en ese día, o null si no corresponde. Calidad IA usa el lunes. */
-export function dueAt(
-  kind: ScheduledProduct,
-  dayMs: number,
-  holidays: ReadonlySet<string>,
-): number | null {
+export function dueAt(kind: ScheduledProduct, dayMs: number, holidays: ReadonlySet<string>): number | null {
   const day = new Date(dayMs);
   if (kind === 'weekly' || kind === 'ai_quality') {
     if (day.getUTCDay() !== 1) return null;

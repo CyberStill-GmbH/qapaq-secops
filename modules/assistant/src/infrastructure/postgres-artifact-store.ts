@@ -1,16 +1,16 @@
 /**
- * Adaptador PostgreSQL de los archivos de Qapaqzito (`@qapaq/assistant/postgres`).
+ * Adaptador PostgreSQL de los archivos de Bunny (`@b89/assistant/postgres`).
  */
 
 import {
   closeDatabaseClient,
   createDatabaseClient,
   type DatabaseConnectionOptions,
-} from '@qapaq/database';
+} from '@b89/database';
 import {
   PrismaAssistantArtifactStore,
   type AssistantArtifactMetaRow,
-} from '@qapaq/database/assistant-artifact-stores';
+} from '@b89/database/assistant-artifact-stores';
 
 import {
   ARTIFACT_CONTENT_TYPES,

@@ -1091,7 +1091,7 @@ model AccessRoleRequest {
   @@map("access_role_requests")
 }
 
-// Historial de conversaciones de Qapaqzito (asistente de IA). Una fila por conversación con sus
+// Historial de conversaciones de Bunny (asistente de IA). Una fila por conversación con sus
 // mensajes en `jsonb`: un turno se agrega con una sola escritura (compare-and-set sobre
 // `message_count`). Aislamiento por (tenant, dueño) en cada consulta; borrado real (el runtime
 // recibe DELETE solo sobre esta tabla en `post-migrate.sql`). Topes y CHECK en la migración.
@@ -1110,7 +1110,7 @@ model AssistantConversation {
   @@map("assistant_conversations")
 }
 
-// Archivos generados por Qapaqzito (informes PDF/XLSX/CSV). Efimeros (`expires_at`), contenido en bytea,
+// Archivos generados por Bunny (informes PDF/XLSX/CSV). Efimeros (`expires_at`), contenido en bytea,
 // aislados por (tenant, dueno). Borrado real: el runtime recibe DELETE solo sobre esta tabla y
 // `assistant_conversations` (`post-migrate.sql`).
 model AssistantArtifact {

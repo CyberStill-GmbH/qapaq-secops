@@ -38,7 +38,7 @@ ROOT = pathlib.Path(__file__).resolve().parent
 UNIX_DIR = ROOT / "installers" / "unix"
 MACOS_DIR = ROOT / "installers" / "macos"
 FIXED_MTIME = 315532800  # 1980-01-01T00:00:00Z, same epoch as the ZIP entries.
-PKG_IDENTIFIER = "io.qapaq.rabbitdlp.setup"
+PKG_IDENTIFIER = "io.b89.rabbitdlp.setup"
 EXECUTABLE_NAMES = {"bin/yr", "install-unix-endpoint.sh", "rabbitdlp-setup-wizard.sh", "rabbitdlp-setup-root.sh", "postinstall",
                     "diagnose-unix-endpoint.py"}
 
@@ -117,7 +117,7 @@ case "$(uname -m)" in
   aarch64|arm64) HOST=arm64 ;;
   *) HOST="$(uname -m)" ;;
 esac
-[ "$HOST" = "$ARCH" ] || message "Este instalador es para Linux $ARCH y este equipo es $HOST. Descarga el instalador de tu arquitectura en la consola QAPAQ."
+[ "$HOST" = "$ARCH" ] || message "Este instalador es para Linux $ARCH y este equipo es $HOST. Descarga el instalador de tu arquitectura en la consola B89."
 
 case "$0" in /*) SELF="$0" ;; *) SELF="$(pwd)/$0" ;; esac
 WORK="$(mktemp -d "${{TMPDIR:-/tmp}}/rabbitdlp-setup.XXXXXXXX")"
@@ -128,7 +128,7 @@ if command -v sha256sum >/dev/null 2>&1; then
 else
   ACTUAL="$(shasum -a 256 "$WORK/payload.tar.gz" | cut -d ' ' -f 1)"
 fi
-[ "$ACTUAL" = "$EXPECTED" ] || message "El instalador esta danado o fue modificado. Descargalo de nuevo desde la consola QAPAQ."
+[ "$ACTUAL" = "$EXPECTED" ] || message "El instalador esta danado o fue modificado. Descargalo de nuevo desde la consola B89."
 mkdir "$WORK/rabbitdlp"
 tar -xzf "$WORK/payload.tar.gz" -C "$WORK/rabbitdlp"
 rm -f "$WORK/payload.tar.gz"
@@ -293,7 +293,7 @@ def build_macos_pkg(zip_path: pathlib.Path, output: pathlib.Path, *, platform: s
         '<?xml version="1.0" encoding="utf-8"?>\n'
         '<installer-gui-script minSpecVersion="2">\n'
         "    <title>RabbitDLP</title>\n"
-        "    <organization>io.qapaq</organization>\n"
+        "    <organization>io.b89</organization>\n"
         '    <welcome file="welcome.html" mime-type="text/html"/>\n'
         '    <readme file="readme.html" mime-type="text/html"/>\n'
         '    <license file="license.txt" mime-type="text/plain"/>\n'
@@ -303,33 +303,33 @@ def build_macos_pkg(zip_path: pathlib.Path, output: pathlib.Path, *, platform: s
         f'    <volume-check><allowed-os-versions><os-version min="{escape(minimum_os)}"/></allowed-os-versions></volume-check>\n'
         '    <choices-outline><line choice="default"><line choice="rabbitdlp"/></line></choices-outline>\n'
         '    <choice id="default"/>\n'
-        '    <choice id="rabbitdlp" visible="false"><pkg-ref id="io.qapaq.rabbitdlp.setup"/></choice>\n'
+        '    <choice id="rabbitdlp" visible="false"><pkg-ref id="io.b89.rabbitdlp.setup"/></choice>\n'
         f'    <pkg-ref id="{PKG_IDENTIFIER}" version="{escape(version)}" onConclusion="none">#rabbitdlp.pkg</pkg-ref>\n'
         "</installer-gui-script>\n").encode("utf-8")
     welcome = _html_page(f"RabbitDLP {version}", [
-        "Este asistente instala RabbitDLP, la protección de datos de QAPAQ para endpoints.",
+        "Este asistente instala RabbitDLP, la protección de datos de B89 para endpoints.",
         "Antes de continuar necesitas el agente Wazuh de este Mac conectado, Python 3 "
         "(Command Line Tools de Xcode) y, si es una instalación nueva, una clave de inscripción de un solo uso "
-        "creada en <b>DLP de endpoints → Conectar un equipo</b> de la consola QAPAQ.",
+        "creada en <b>DLP de endpoints → Conectar un equipo</b> de la consola B89.",
         "Al final de la instalación se te pedirá elegir las carpetas aprobadas, la URL de la consola y la clave.",
     ])
     readme = _html_page("Antes de instalar", [
         "RabbitDLP solo inspecciona las carpetas locales que apruebes (incluidas sus subcarpetas) y envía sus "
-        "hallazgos al agente Wazuh. Detecta contenido según la política asignada en la consola QAPAQ.",
+        "hallazgos al agente Wazuh. Detecta contenido según la política asignada en la consola B89.",
         "Si RabbitDLP ya está instalado, este paquete lo <b>actualiza</b> y conserva las carpetas, la inscripción, "
         "los eventos y la cuarentena; no pide clave.",
-        "Para quitarlo: <code>sudo /opt/qapaq/ferrispector/uninstall.sh</code> y revoca el equipo en la consola.",
-        "Registro de instalación: <code>/Library/Logs/QAPAQ/rabbitdlp-setup.log</code>.",
+        "Para quitarlo: <code>sudo /opt/b89/ferrispector/uninstall.sh</code> y revoca el equipo en la consola.",
+        "Registro de instalación: <code>/Library/Logs/B89/rabbitdlp-setup.log</code>.",
     ])
     conclusion = _html_page("RabbitDLP está listo", [
-        "Comprueba el equipo en <b>DLP de endpoints</b> de la consola QAPAQ: debe aparecer conectado y con la "
+        "Comprueba el equipo en <b>DLP de endpoints</b> de la consola B89: debe aparecer conectado y con la "
         "política confirmada en menos de un minuto.",
     ])
     resources: list[_XarFile] = []
     for language in ("es.lproj", "en.lproj"):
         resources.append(_XarFile(language, children=[
             _XarFile("conclusion.html", conclusion),
-            _XarFile("license.txt", notices or b"RabbitDLP (c) QAPAQ."),
+            _XarFile("license.txt", notices or b"RabbitDLP (c) B89."),
             _XarFile("readme.html", readme),
             _XarFile("welcome.html", welcome),
         ]))
@@ -361,7 +361,7 @@ def build_windows_exe(zip_path: pathlib.Path, output: pathlib.Path, *, platform:
             return "Z:" + str(path.resolve()).replace("/", "\\")
         return str(path.resolve())
 
-    with tempfile.TemporaryDirectory(prefix="qapaq-rabbitdlp-iscc-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="b89-rabbitdlp-iscc-") as temporary:
         work = pathlib.Path(temporary)
         payload = work / f"RabbitDLP-Windows-{architecture}-payload.zip"
         payload.write_bytes(zip_path.read_bytes())

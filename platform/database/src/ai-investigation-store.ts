@@ -243,28 +243,19 @@ const json = (value: unknown): string | null =>
   value === null || value === undefined ? null : JSON.stringify(value);
 
 export class PrismaAiInvestigationStore {
-  public async recordInjection(review: {
-    tenantId: string;
-    alertId: string;
-    revision: number;
-    priority: string;
-    at: Date;
-  }): Promise<void> {
+  public async recordInjection(review: { tenantId: string; alertId: string; revision: number; priority: string; at: Date }): Promise<void> {
     await this.client.$executeRaw`
       INSERT INTO assistant_injection_reviews (tenant_id, alert_id, revision, original_priority, observed_at)
       VALUES (${review.tenantId}, ${review.alertId}, ${review.revision}, ${review.priority}, ${review.at})
       ON CONFLICT (tenant_id, alert_id, revision) DO NOTHING`;
   }
 
-  public async injectionAlerts(
-    tenantId: string,
-    ids: readonly string[],
-  ): Promise<readonly string[]> {
+  public async injectionAlerts(tenantId: string, ids: readonly string[]): Promise<readonly string[]> {
     if (ids.length === 0) return [];
     const rows = await this.client.$queryRaw<{ id: string }[]>`
       SELECT DISTINCT alert_id AS id FROM assistant_injection_reviews
       WHERE tenant_id = ${tenantId} AND alert_id IN (${Prisma.join([...ids])})`;
-    return rows.map((row) => row.id);
+    return rows.map(row => row.id);
   }
   public constructor(private readonly client: PrismaClient) {}
 
@@ -1007,11 +998,7 @@ export class PrismaAiInvestigationStore {
    * Panel de actividad: cola actual (índice de estado), terminados en `[from, to)` (índice
    * `tenant_finished`) y estimado de invocaciones `settled` creadas en la ventana.
    */
-  public async activityCounts(
-    tenantId: string,
-    from: Date,
-    to: Date,
-  ): Promise<AiActivityCountsRow> {
+  public async activityCounts(tenantId: string, from: Date, to: Date): Promise<AiActivityCountsRow> {
     const queue = await this.client.$queryRaw<
       { status: string; priority: string; total: bigint | number; oldest: Date | null }[]
     >`

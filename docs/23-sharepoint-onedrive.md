@@ -4,20 +4,20 @@
 > fixtures sintéticos, sin eventos reales; **[bloqueado]** falta un permiso de Entra. Estado al 2026-11-10.
 > Integración de [18](18-integraciones.md); detecciones en [`detections/sharepoint/`](../detections/sharepoint);
 > runbook [Exfiltración desde SharePoint y OneDrive](detection-engineering/runbooks/exfiltracion-sharepoint.md).
-> Todo es de **solo lectura**: QAPAQ no cambia nada en Microsoft 365.
+> Todo es de **solo lectura**: B89 no cambia nada en Microsoft 365.
 
 ## Alcance y estado
 
 | Área | Qué | Vía | Estado |
 | --- | --- | --- | --- |
 | Actividad (auditoría) | Descargas y sincronización, accesos, borrados y papelera, enlaces anónimos creados/usados, invitaciones, cambios de política, administradores de sitio, etiquetas, DLP | **A1** módulo `office365` de Wazuh (`Audit.SharePoint`) o **A2** collector Purview Audit Search | **[verificado]** A1 activo desde 2026-11-10 (`ActivityFeed.Read`): 753 eventos SharePoint/OneDrive en 24 h; A2 sin `AuditLogsQuery-*` (no hace falta) |
-| Contexto | Fuera de horario (Lima 08–20, fin de semana), red nueva para el usuario (línea base 30 días), cuenta deshabilitada, invitado, IP en Spamhaus/Feodo/Tor | Collector A2 (`qapaq.*`) y listas CDB de reputación | Cuentas deshabilitadas **[verificado]** (Graph `User.Read.All`) |
+| Contexto | Fuera de horario (Lima 08–20, fin de semana), red nueva para el usuario (línea base 30 días), cuenta deshabilitada, invitado, IP en Spamhaus/Feodo/Tor | Collector A2 (`b89.*`) y listas CDB de reputación | Cuentas deshabilitadas **[verificado]** (Graph `User.Read.All`) |
 | Postura | Configuración de uso compartido del tenant (diff con dirección *weakened*), inventario de sitios y sitios nuevos, enlaces anónimos y permisos externos en las bibliotecas | Collector de postura (Graph) | **[bloqueado]** |
 | Salud de la fuente | Estado de cada función según los permisos; aviso si un permiso que funcionaba se pierde | Ambos collectors (eventos `capability`) | **[verificado]** timers activos en AWS (auditoría 5 min en modo `native`, postura 60 min) |
 
 La integración aparece en **Resumen del SOC** e **Integraciones** (tarjeta «SharePoint y OneDrive»,
-`qapaq_ops.integrations.sharepoint.*`) y tiene su dashboard «QAPAQ · SharePoint y OneDrive»
-(`qapaq-dashboard-sharepoint-onedrive`, en `wazuh/dashboard/saved-objects/qapaq-provider-dashboards.ndjson`). En el
+`b89_ops.integrations.sharepoint.*`) y tiene su dashboard «B89 · SharePoint y OneDrive»
+(`b89-dashboard-sharepoint-onedrive`, en `wazuh/dashboard/saved-objects/b89-provider-dashboards.ndjson`). En el
 monitor de plataforma es la fuente `sharepoint` (collectors `sharepoint-audit` y `sharepoint-posture`),
 deshabilitada con motivo mientras A1 y A2 estén bloqueadas.
 
@@ -25,12 +25,12 @@ deshabilitada con motivo mientras A1 y A2 estén bloqueadas.
 
 `wazuh/office365/ossec-office365.xml.tmpl` ya suscribe `Audit.SharePoint` (y `DLP.All` si se activa DLP). Necesita
 **Office 365 Management APIs › `ActivityFeed.Read`**. Cuando el token lo trae, el collector A2 pasa a modo `native`
-y no consulta nada (sin duplicados). Las reglas QAPAQ de SharePoint cuelgan de la cadena oficial
+y no consulta nada (sin duplicados). Las reglas B89 de SharePoint cuelgan de la cadena oficial
 `0755-office365_rules.xml` (91532, 91536–91538, 91542, 91544, 91702) y de 100515.
 
 ### A2 · Collector Purview Audit Search (alternativa)
 
-`wazuh/provider-ingestion/sharepoint/sharepoint.py audit` (timer `qapaq-collector-sharepoint-audit`):
+`wazuh/provider-ingestion/sharepoint/sharepoint.py audit` (timer `b89-collector-sharepoint-audit`):
 
 1. Sin consulta pendiente crea `POST /v1.0/security/auditLog/queries` para `[cursor − 2 h, ahora − 30 min]`
    (máx. 24 h; primera vez, últimas 24 h) con `recordTypeFilters` según el permiso: `SharePoint`,
@@ -41,12 +41,12 @@ y no consulta nada (sin duplicados). Las reglas QAPAQ de SharePoint cuelgan de l
 2. En las siguientes ejecuciones sondea el estado; `succeeded` → pagina `/records` (hasta 15 000 por ejecución y
    retoma el `@odata.nextLink`); `failed`/`cancelled` o más de 3 h corriendo → la recrea.
 3. Cada registro se emite con la **misma forma que el módulo** (`integration: office365`, `office365.*` = `auditData`,
-   `RecordType` numérico) + `qapaq.*`; deduplica por id de registro (20 000 recientes) y el solape de 2 h absorbe la
-   demora de Purview. JSONL con checkpoint write-ahead y `fsync` (`common/qapaq_collector.py`).
+   `RecordType` numérico) + `b89.*`; deduplica por id de registro (20 000 recientes) y el solape de 2 h absorbe la
+   demora de Purview. JSONL con checkpoint write-ahead y `fsync` (`common/b89_collector.py`).
 
 ### Postura
 
-`sharepoint.py posture` (timer `qapaq-collector-sharepoint-posture`): `GET /v1.0/admin/sharepoint/settings` (foto
+`sharepoint.py posture` (timer `b89-collector-sharepoint-posture`): `GET /v1.0/admin/sharepoint/settings` (foto
 diaria y diff de `sharingCapability`, dominios permitidos/bloqueados, re-compartir de externos, invitación con el
 mismo correo, sincronización no administrada, autenticación heredada, cierre de sesión por inactividad…),
 `GET /v1.0/sites/getAllSites` (sitios nuevos; en la primera pasada solo los creados en los últimos 7 días) y un
@@ -88,9 +88,9 @@ Conjunto recomendado de **mínimo privilegio**:
 **todos** los servicios: preferir los acotados salvo que se quiera DLP/etiquetas sin `ActivityFeed.ReadDlp`.
 `Sites.Read.All` lee el contenido de todos los sitios; `Sites.Selected` no sirve para inventariar.
 
-## Detecciones (rango 101900–101979, grupo `qapaq_sharepoint`)
+## Detecciones (rango 101900–101979, grupo `b89_sharepoint`)
 
-Escala QAPAQ: 12–15 P1, 8–11 P2, 4–7 P3, 0–3 P4. Correo desde nivel 8. MITRE por regla en el XML.
+Escala B89: 12–15 P1, 8–11 P2, 4–7 P3, 0–3 P4. Correo desde nivel 8. MITRE por regla en el XML.
 
 | Caso de uso | Reglas | Qué | Nivel |
 | --- | --- | --- | --- |
@@ -102,8 +102,8 @@ Escala QAPAQ: 12–15 P1, 8–11 P2, 4–7 P3, 0–3 P4. Correo desde nivel 8. M
 | `posture` | 101960–101972 | Tenant debilitado (12) o cambiado (8), tenant con «Cualquier persona» (6), sitio nuevo (5), sitio reciente con enlaces externos (10), enlace anónimo (7) o de edición (10), permiso externo (5), función perdida (7) | 0–12 |
 
 Reducción de falsos positivos: listas CDB **versionadas** (el repo es la fuente de verdad, cambio por PR, las
-instala `deploy-detections.sh`) `qapaq-m365-service-accounts` (sincronización y servicios; `app@sharepoint` en el
-aprovisionamiento de OneDrive) y `qapaq-m365-sharing-approved` (publicación con enlaces anónimos y socios; hoy solo
+instala `deploy-detections.sh`) `b89-m365-service-accounts` (sincronización y servicios; `app@sharepoint` en el
+aprovisionamiento de OneDrive) y `b89-m365-sharing-approved` (publicación con enlaces anónimos y socios; hoy solo
 una cuenta sintética `.example`), que **degradan sin suprimir**; umbrales por usuario; la señal fuerte (P1) exige un
 segundo indicio (horario, red nueva, reputación, etiqueta quitada); la línea base de redes tiene 7 días de
 calentamiento e ignora redes internas; las marcas quedan en nivel 3 (por debajo del 4 oficial de `FileDownloaded`).
@@ -119,38 +119,38 @@ nivel ≥ 4 de estas reglas (70 marcas de descarga 101900 y 3 de enlace anónimo
 el manager con `wazuh-analysisd -t` OK y agente 001 activo; los eventos de capacidad del collector (101969) llegan a
 `wazuh-alerts-*`.
 
-**Calibración con datos reales (2026-11-10 13:01 → 2026-11-11 14:47 UTC):** 7893 alertas `qapaq_sharepoint`, todas
+**Calibración con datos reales (2026-11-10 13:01 → 2026-11-11 14:47 UTC):** 7893 alertas `b89_sharepoint`, todas
 marcas salvo 45 de 101902 (P2) de 3 usuarios, 44 de ellas del cliente de sincronización: el 97 % de las descargas
 eran `FileSyncDownloadedFull` («OneDrive SyncEngine», WinDesktop) y un solo equipo resincronizó 6449 archivos. Se
 separó la sincronización (101912/101913, 500/10 min, P3 sin correo; 101914 P2 desde red nueva) de la descarga web o
 por API (101900/101902). Réplica de 2000 eventos reales con la regla nueva: una sola alerta 101913 (nivel 7) y 0 de
 nivel ≥ 8. También dispararon en real 101915 (borrado, marca), 101910 (enlace anónimo usado), 101928 (compartido con
 externo, 2) y 100515 (enlace anónimo, 4). Los nombres de
-operación sin registro real llevan el grupo `qapaq_pending_provider_evidence` (como en `wazuh/office365`) y los casos
+operación sin registro real llevan el grupo `b89_pending_provider_evidence` (como en `wazuh/office365`) y los casos
 de uso están en `pending-provider-evidence` hasta el primer registro real redactado.
 
 ## Activación segura
 
 1. Conceder en Entra los permisos de la tabla y confirmar los efectivos (no basta con verlos configurados):
-   `sudo python3 /opt/qapaq/collectors/provider-ingestion/sharepoint/check_sharepoint_access.py`.
-2. A1: `sudo bash /opt/qapaq/src/wazuh/office365/apply-office365-docker.sh` y esperar hasta 12 h a que Microsoft active
+   `sudo python3 /opt/b89/collectors/provider-ingestion/sharepoint/check_sharepoint_access.py`.
+2. A1: `sudo bash /opt/b89/src/wazuh/office365/apply-office365-docker.sh` y esperar hasta 12 h a que Microsoft active
    las suscripciones.
-3. Collectors: `sudo env QAPAQ_ENABLE_SHAREPOINT=true bash /opt/qapaq/src/wazuh/provider-ingestion/install-qapaq-collectors.sh`.
+3. Collectors: `sudo env B89_ENABLE_SHAREPOINT=true bash /opt/b89/src/wazuh/provider-ingestion/install-b89-collectors.sh`.
    El instalador falla cerrado: si la auditoría está bloqueada o el diagnóstico recibe HTTP 403, deja ambos timers
-   apagados. Revisar `systemctl status qapaq-collector-sharepoint-audit.timer qapaq-collector-sharepoint-posture.timer`
-   y los JSONL en `/var/ossec/logs/qapaq-collectors/`.
-4. Reglas y listas: `sudo bash /opt/qapaq/src/detections/tools/deploy-detections.sh` (respaldo, `analysisd -t`,
+   apagados. Revisar `systemctl status b89-collector-sharepoint-audit.timer b89-collector-sharepoint-posture.timer`
+   y los JSONL en `/var/ossec/logs/b89-collectors/`.
+4. Reglas y listas: `sudo bash /opt/b89/src/detections/tools/deploy-detections.sh` (respaldo, `analysisd -t`,
    reinicio y verificación del agente 001).
-5. Reemplazar por PR la cuenta sintética de `detections/lists/qapaq-m365-sharing-approved` y agregar las cuentas de
-   sincronización/servicio reales a `qapaq-m365-service-accounts` (claves exactas como `UserId`, sensibles a mayúsculas).
-6. Cambiar `qapaq_ops.integrations.sharepoint.state` a `auto`, habilitar la fuente `sharepoint` del monitor
+5. Reemplazar por PR la cuenta sintética de `detections/lists/b89-m365-sharing-approved` y agregar las cuentas de
+   sincronización/servicio reales a `b89-m365-service-accounts` (claves exactas como `UserId`, sensibles a mayúsculas).
+6. Cambiar `b89_ops.integrations.sharepoint.state` a `auto`, habilitar la fuente `sharepoint` del monitor
    (`install-platform-monitoring.sh`) y recrear el contenedor de OpenSearch Dashboards.
 
 ## Mapamundi
 
-> Al importar en AWS (2026-11-10) los dos objetos `map` (`qapaq-microsoft-365-verified-map`,
-> `qapaq-sharepoint-verified-map`) fallaron con tipo desconocido: la imagen del dashboard no trae el plugin Maps. El
-> resto (50 objetos, incluido `qapaq-dashboard-sharepoint-onedrive`) se importó.
+> Al importar en AWS (2026-11-10) los dos objetos `map` (`b89-microsoft-365-verified-map`,
+> `b89-sharepoint-verified-map`) fallaron con tipo desconocido: la imagen del dashboard no trae el plugin Maps. El
+> resto (50 objetos, incluido `b89-dashboard-sharepoint-onedrive`) se importó.
 
 Los dashboards M365 y SharePoint incluyen un mapa base real de OpenSearch Maps. La capa de eventos está
 desactivada y el estado vacío indica que `data.office365.geoip.location` aún debe existir en
@@ -162,7 +162,7 @@ Tras desplegar GeoIP confiable y confirmar el mapping y el plugin Maps en la ima
 
 - Purview Audit Search entrega con demora (30 min a varias horas): A2 no es de tiempo real. El horario se calcula
   con la hora del evento, no la de llegada.
-- El contexto `qapaq.*` (horario, red nueva, cuenta deshabilitada) solo existe en A2; con A1 aplican el volumen, la
+- El contexto `b89.*` (horario, red nueva, cuenta deshabilitada) solo existe en A2; con A1 aplican el volumen, la
   reputación de IP, el uso compartido, la política, las etiquetas y la DLP.
 - No hay país de origen: los registros de SharePoint no traen geolocalización del cliente; se usa reputación de IP
   y la línea base de redes por usuario.

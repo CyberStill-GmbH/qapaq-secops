@@ -9,7 +9,7 @@ import { inspect } from 'node:util';
 
 import { describe, expect, it } from 'vitest';
 
-import { SecretValue } from '@qapaq/configuration';
+import { SecretValue } from '@b89/configuration';
 
 import {
   EntraClientCredentialsTokenSource,
@@ -85,7 +85,7 @@ describe('token de workload por client credentials', () => {
   });
 });
 
-describe('token estático del gateway (QAPAQ_WAZUH_GATEWAY_AUTH=static-token)', () => {
+describe('token estático del gateway (B89_WAZUH_GATEWAY_AUTH=static-token)', () => {
   const STATIC = 'q3Vx9ZkL2mN8pR4tW7yB1cE5gH0jA6sD/uF+oI3eKw=';
 
   it('entrega el mismo token en cada llamada, sin red', async () => {

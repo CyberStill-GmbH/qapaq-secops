@@ -29,7 +29,7 @@ function hint(alertId: string, occurredAt = '2026-11-11T12:00:00.123+0000') {
 async function provisionDatabase() {
   if (!databaseUrl) throw new Error('DATABASE_URL is required for Wazuh push inbox integration');
   const parsed = new URL(databaseUrl);
-  const name = `qapaq_wazuh_inbox_${process.pid}_${Date.now()}`.toLowerCase();
+  const name = `b89_wazuh_inbox_${process.pid}_${Date.now()}`.toLowerCase();
   const adminUrl = new URL(parsed);
   adminUrl.pathname = '/postgres';
   const admin = new Client(adminUrl.toString());

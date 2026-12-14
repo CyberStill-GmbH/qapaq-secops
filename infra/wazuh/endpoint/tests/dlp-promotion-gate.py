@@ -94,7 +94,7 @@ def main() -> int:
         if args.matrix:
             matrix_path = Path(args.matrix)
         else:
-            work = Path(tempfile.mkdtemp(prefix="qapaq-dlp-gate-"))
+            work = Path(tempfile.mkdtemp(prefix="b89-dlp-gate-"))
             code = run_corpus(args, work)
             matrix_path = work / "matrix.json"
             if not matrix_path.exists():

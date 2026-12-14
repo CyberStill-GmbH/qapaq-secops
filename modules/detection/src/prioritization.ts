@@ -1,8 +1,8 @@
 /**
- * C-16 — priorización QAPAQ sobre alertas ya detectadas por el proveedor de origen.
+ * C-16 — priorización B89 sobre alertas ya detectadas por el proveedor de origen.
  *
  * Esto **no** es un motor de detección y no reimplementa el ruleset del SIEM. El
- * proveedor decide que algo es una alerta; QAPAQ decide qué merece la atención de un
+ * proveedor decide que algo es una alerta; B89 decide qué merece la atención de un
  * analista hoy, usando contexto que el SIEM no tiene: qué identidades son privilegiadas,
  * qué activos son críticos y qué ventanas de mantenimiento están abiertas.
  *
@@ -31,12 +31,12 @@
  *   por ventanas de mantenimiento o reglas benignas: cada llamada exige atención humana.
  */
 
-import type { SecurityEvent } from '@qapaq/contracts';
+import type { SecurityEvent } from '@b89/contracts';
 
 import type { CorrelationSignal } from './correlation.js';
 
-export const PRIORITIZATION_RULESET_ID = 'qapaq.detection.prioritization' as const;
-export const PRIORITIZATION_RULESET_VERSION = '1.5.0' as const;
+export const PRIORITIZATION_RULESET_ID = 'b89.detection.prioritization' as const;
+export const PRIORITIZATION_RULESET_VERSION = '1.4.0' as const;
 
 export const PRIORITIES = ['P1', 'P2', 'P3', 'P4'] as const;
 export type Priority = (typeof PRIORITIES)[number];
@@ -52,13 +52,10 @@ export const REASON_CODES = [
   'ATTACK_CHAIN',
   'DATA_EXPOSURE',
   'EXTERNAL_EXPOSURE',
-  'SENSITIVE_WORKSTATION',
-  'OFF_HOURS',
   'HIGH_IMPACT_API_OPERATION',
   'MAINTENANCE_WINDOW',
   'KNOWN_BENIGN',
   'INFORMATIONAL_ONLY',
-  'PROVIDER_TUNED_DOWN',
 ] as const;
 export type ReasonCode = (typeof REASON_CODES)[number];
 
@@ -68,7 +65,7 @@ export interface Reason {
   readonly detail: string;
 }
 
-/** Contexto QAPAQ. Lo aporta un puerto; el dominio no consulta inventarios. */
+/** Contexto B89. Lo aporta un puerto; el dominio no consulta inventarios. */
 export interface PrioritizationContext {
   readonly privilegedIdentities: ReadonlySet<string>;
   /**
@@ -165,19 +162,6 @@ export function isPromotable(
   return outcome.reasons.some((reason) => PROMOTION_CONTEXT_REASONS.has(reason.code));
 }
 
-/**
- * Grupos de regla con los que el SIEM declara contexto ya verificado contra sus listas.
- * Son contrato con las reglas de prioridad del SIEM (docs/security/agents/03-matriz-priorizacion.md).
- */
-export const PROVIDER_CONTEXT_GROUPS = Object.freeze({
-  criticalAsset: 'qapaq_ctx_critical_asset',
-  privilegedIdentity: 'qapaq_ctx_privileged_identity',
-  sensitiveWorkstation: 'qapaq_ctx_sensitive_workstation',
-  internetFacing: 'qapaq_ctx_internet_facing',
-  offHours: 'qapaq_ctx_off_hours',
-  tunedDown: 'qapaq_priority_lowered',
-});
-
 const REPEAT_THRESHOLD = 5;
 const PER_CALL_HIGH_IMPACT_RULE_IDS = new Set(['102071', '102072', '102073', '102074']);
 /** Alertas distintas sobre la misma entidad que justifican subir la atención. */
@@ -250,70 +234,31 @@ export function prioritize(
       detail: `Cuenta de emergencia (break-glass) involucrada: ${breakGlass}.`,
     });
   }
-  const groups = new Set(event.detection?.rule?.groups ?? []);
-  const declaredBy = `la regla ${ruleId ?? 'sin id'} del SIEM la verificó contra su lista`;
-  // El SIEM rebajó la regla por ruido conocido después de evaluar el contexto: volver a
-  // sumarlo aquí desharía ese ajuste. Break-glass y cadenas siguen aplicando.
-  const tunedDown = groups.has(PROVIDER_CONTEXT_GROUPS.tunedDown);
-  if (tunedDown) {
+  // Una break-glass ya es privilegiada; sumar ambos ajustes contaría dos veces lo mismo.
+  const privileged = breakGlass ? undefined : findIn(identities, context.privilegedIdentities);
+  if (privileged) {
     reasons.push({
-      code: 'PROVIDER_TUNED_DOWN',
-      delta: 0,
-      detail: `Regla ${ruleId ?? 'sin id'} rebajada en el SIEM por ruido conocido; no se suma contexto de activo ni de identidad.`,
+      code: 'PRIVILEGED_IDENTITY',
+      delta: 15,
+      detail: `Identidad privilegiada involucrada: ${privileged}.`,
     });
   }
-  const contextual = (
-    code: ReasonCode,
-    delta: number,
-    fromList: string | undefined,
-    group: string,
-    label: string,
-  ): void => {
-    if (tunedDown) return;
-    // Lista propia o etiqueta del SIEM: es el mismo hecho y cuenta una sola vez.
-    if (fromList) reasons.push({ code, delta, detail: `${label}: ${fromList}.` });
-    else if (groups.has(group)) reasons.push({ code, delta, detail: `${label} (${declaredBy}).` });
-  };
-
-  // Una break-glass ya es privilegiada; sumar ambos ajustes contaría dos veces lo mismo.
-  if (!breakGlass) {
-    contextual(
-      'PRIVILEGED_IDENTITY',
-      15,
-      findIn(identities, context.privilegedIdentities),
-      PROVIDER_CONTEXT_GROUPS.privilegedIdentity,
-      'Identidad privilegiada involucrada',
-    );
+  const criticalAsset = findIn(resources, context.criticalAssets);
+  if (criticalAsset) {
+    reasons.push({
+      code: 'CRITICAL_ASSET',
+      delta: 15,
+      detail: `Activo crítico involucrado: ${criticalAsset}.`,
+    });
   }
-  contextual(
-    'CRITICAL_ASSET',
-    15,
-    findIn(resources, context.criticalAssets),
-    PROVIDER_CONTEXT_GROUPS.criticalAsset,
-    'Activo crítico involucrado',
-  );
-  contextual(
-    'EXTERNAL_EXPOSURE',
-    10,
-    findIn(resources, context.internetFacingAssets),
-    PROVIDER_CONTEXT_GROUPS.internetFacing,
-    'Activo expuesto a Internet',
-  );
-  // Estas dos solo las conoce el SIEM (lista de estaciones sensibles y regla con horario).
-  contextual(
-    'SENSITIVE_WORKSTATION',
-    10,
-    undefined,
-    PROVIDER_CONTEXT_GROUPS.sensitiveWorkstation,
-    'Estación de área sensible (tesorería, operaciones, créditos o TI privilegiado)',
-  );
-  contextual(
-    'OFF_HOURS',
-    5,
-    undefined,
-    PROVIDER_CONTEXT_GROUPS.offHours,
-    'Actividad fuera del horario laboral',
-  );
+  const exposed = findIn(resources, context.internetFacingAssets);
+  if (exposed) {
+    reasons.push({
+      code: 'EXTERNAL_EXPOSURE',
+      delta: 10,
+      detail: `Activo expuesto a Internet: ${exposed}.`,
+    });
+  }
   const offensive = event.category.some((category) =>
     ['intrusion_detection', 'malware', 'threat'].includes(category),
   );

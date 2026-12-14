@@ -10,18 +10,18 @@ import {
   type ModelRequest,
   type ModelResponse,
 } from '../src/index.js';
-import { QAPAQZITO_SYSTEM_PROMPT } from '../src/prompt.js';
+import { BUNNY_SYSTEM_PROMPT } from '../src/prompt.js';
 
-const CONTEXT = { roles: ['qapaq.soc.analyst'], capabilities: ['alerts.read', 'incidents.read'] };
+const CONTEXT = { roles: ['b89.soc.analyst'], capabilities: ['alerts.read', 'incidents.read'] };
 
 describe('exportación guiada de informes', () => {
   it('describe la acción disponible en la consola sin afirmar que el modelo descarga archivos', () => {
-    expect(QAPAQZITO_SYSTEM_PROMPT).toContain('«Crear informe» debajo de cada respuesta de Qapaqzito');
-    expect(QAPAQZITO_SYSTEM_PROMPT).toContain('Excel (.xlsx)');
-    expect(QAPAQZITO_SYSTEM_PROMPT).toContain('guardar como PDF desde el navegador');
-    expect(QAPAQZITO_SYSTEM_PROMPT).toContain('No digas que generaste o descargaste un archivo');
-    expect(QAPAQZITO_SYSTEM_PROMPT).toContain('careces de una función de exportación');
-    expect(QAPAQZITO_SYSTEM_PROMPT).toContain('abre Crear informe');
+    expect(BUNNY_SYSTEM_PROMPT).toContain('«Crear informe» debajo de cada respuesta de Bunny');
+    expect(BUNNY_SYSTEM_PROMPT).toContain('Excel (.xlsx)');
+    expect(BUNNY_SYSTEM_PROMPT).toContain('guardar como PDF desde el navegador');
+    expect(BUNNY_SYSTEM_PROMPT).toContain('No digas que generaste o descargaste un archivo');
+    expect(BUNNY_SYSTEM_PROMPT).toContain('careces de una función de exportación');
+    expect(BUNNY_SYSTEM_PROMPT).toContain('abre Crear informe');
   });
 });
 
@@ -64,15 +64,15 @@ describe('Pseudonymizer', () => {
   it('enmascara y restituye correos e IPv4 de forma estable', () => {
     const p = new Pseudonymizer();
     const masked = p.mask(
-      'ana@qapaq.pe inició sesión desde 10.1.2.3; luego ANA@qapaq.pe desde 10.1.2.3',
+      'ana@b89.example inició sesión desde 10.1.2.3; luego ANA@b89.example desde 10.1.2.3',
     );
     expect(masked).toBe('<usuario_1> inició sesión desde <ip_1>; luego <usuario_1> desde <ip_1>');
-    expect(p.unmask('Revisa a <usuario_1> en <ip_1>')).toBe('Revisa a ana@qapaq.pe en 10.1.2.3');
+    expect(p.unmask('Revisa a <usuario_1> en <ip_1>')).toBe('Revisa a ana@b89.example en 10.1.2.3');
   });
 
   it('recorre estructuras JSON y deja intactos los números', () => {
     const p = new Pseudonymizer();
-    expect(p.maskJson({ who: 'luis@qapaq.pe', n: 3, list: ['8.8.8.8'] })).toEqual({
+    expect(p.maskJson({ who: 'luis@b89.example', n: 3, list: ['8.8.8.8'] })).toEqual({
       who: '<usuario_1>',
       n: 3,
       list: ['<ip_1>'],
@@ -81,7 +81,7 @@ describe('Pseudonymizer', () => {
 
   it('desactivado no altera nada', () => {
     const p = new Pseudonymizer(false);
-    expect(p.mask('ana@qapaq.pe')).toBe('ana@qapaq.pe');
+    expect(p.mask('ana@b89.example')).toBe('ana@b89.example');
   });
 });
 
@@ -100,13 +100,13 @@ describe('runAssistant', () => {
   });
 
   it('responde sin herramientas y devuelve el uso', async () => {
-    const { model } = scripted([say('Hola, soy Qapaqzito.')]);
+    const { model } = scripted([say('Hola, soy Bunny.')]);
     const result = await runAssistant({
       model,
       tools: [],
       turn: { message: 'hola', history: [], context: CONTEXT },
     });
-    expect(result).toMatchObject({ reply: 'Hola, soy Qapaqzito.', outcome: 'answered', steps: [] });
+    expect(result).toMatchObject({ reply: 'Hola, soy Bunny.', outcome: 'answered', steps: [] });
     expect(result.usage).toEqual({
       inputTokens: 100,
       outputTokens: 20,
@@ -227,7 +227,7 @@ describe('runAssistant', () => {
         received = input;
         return {
           ok: true,
-          data: { items: [{ id: 'a-1', title: 'Acceso de ana@qapaq.pe', ip: '10.0.0.9' }] },
+          data: { items: [{ id: 'a-1', title: 'Acceso de ana@b89.example', ip: '10.0.0.9' }] },
           citations: [{ kind: 'alert', id: 'a-1', label: 'Acceso inusual' }],
         };
       },
@@ -239,16 +239,16 @@ describe('runAssistant', () => {
     const result = await runAssistant({
       model,
       tools: [alerts],
-      turn: { message: '¿Qué pasó con ana@qapaq.pe?', history: [], context: CONTEXT },
+      turn: { message: '¿Qué pasó con ana@b89.example?', history: [], context: CONTEXT },
     });
     // El modelo vio marcadores; la herramienta recibió el correo real.
-    expect(JSON.stringify(requests[0]?.messages)).not.toContain('ana@qapaq.pe');
-    expect(received).toEqual({ q: 'ana@qapaq.pe' });
+    expect(JSON.stringify(requests[0]?.messages)).not.toContain('ana@b89.example');
+    expect(received).toEqual({ q: 'ana@b89.example' });
     const toolResult = JSON.stringify(requests[1]?.messages);
     expect(toolResult).toContain('<usuario_1>');
     expect(toolResult).not.toContain('10.0.0.9');
     // La persona ve la respuesta restituida, con pasos y citas.
-    expect(result.reply).toBe('La alerta a-1 involucra a ana@qapaq.pe desde 10.0.0.9.');
+    expect(result.reply).toBe('La alerta a-1 involucra a ana@b89.example desde 10.0.0.9.');
     expect(result.steps).toEqual([{ tool: 'list_alerts', label: 'Buscando alertas', ok: true }]);
     expect(result.citations).toEqual([{ kind: 'alert', id: 'a-1', label: 'Acceso inusual' }]);
   });
@@ -296,7 +296,7 @@ describe('runAssistant', () => {
       say('listo'),
     ]);
     const pseudonymizer = new Pseudonymizer();
-    pseudonymizer.mask('ana@qapaq.pe');
+    pseudonymizer.mask('ana@b89.example');
     const result = await runAssistant({
       model,
       tools: [t],
@@ -304,7 +304,7 @@ describe('runAssistant', () => {
       turn: { message: 'q', history: [], context: CONTEXT },
     });
     expect(result).not.toHaveProperty('reasoning');
-    expect(JSON.stringify(result)).not.toContain('ana@qapaq.pe');
+    expect(JSON.stringify(result)).not.toContain('ana@b89.example');
     expect(result.steps).toEqual([{ tool: 'list_alerts', label: 'Buscando alertas', ok: true }]);
     // El bloque firmado solo se reenvía durante este ciclo para cumplir el protocolo del proveedor.
     // No se desenmascara ni forma parte del resultado persistible que recibe la API.

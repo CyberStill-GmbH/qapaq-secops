@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { AlertFingerprint, DetectionCandidate } from '@qapaq/detection';
+import type { AlertFingerprint, DetectionCandidate } from '@b89/detection';
 
 import {
   assignToGroup,
@@ -149,7 +149,7 @@ describe('Aprendizaje SOC · etapa C · agrupación al ingerir', () => {
     components: {
       ruleKey: 'windows:101150',
       ruleName: 'regla',
-      user: 'ana@qapaq.example',
+      user: 'ana@b89.example',
       host: '017',
       srcIp: null,
       processImage: 'x.exe',
@@ -173,7 +173,7 @@ describe('Aprendizaje SOC · etapa C · agrupación al ingerir', () => {
       priority: 'P4',
       score: 35,
       reasons: [],
-      rulesetId: 'qapaq.detection.prioritization',
+      rulesetId: 'b89.detection.prioritization',
       rulesetVersion: '1.1.0',
       occurredAt: at(hours),
       createdAt: at(hours),
@@ -230,26 +230,13 @@ describe('Aprendizaje SOC · etapa C · agrupación al ingerir', () => {
     await ingestCandidate(deps, candidate(2, 1, { priority: 'P2' }));
     const [group] = soc.groupRows.values();
     const result = await closeAlertGroup(deps, {
-      actor: {
-        tenantId: 'tenant-1',
-        subjectId: 'analista',
-        sessionId: 'sesion',
-        roles: [],
-        capabilities: new Set(['alerts.read', 'alerts.triage']),
-      },
-      alertId: group!.primaryAlertId,
-      groupId: group!.id,
-      expectedAlertCount: 2,
-      correlationId: 'group-close-test',
-      verdict: 'duplicate',
-      closure: {
-        reason: 'DUPLICADA',
-        justification: {
-          evidenceType: 'log_correlation',
-          statement: 'Las dos alertas repiten el evento del incidente original.',
-        },
-        evidenceRefs: [{ kind: 'incident', ref: 'incidente-original' }],
-      },
+      actor: { tenantId: 'tenant-1', subjectId: 'analista', sessionId: 'sesion',
+        roles: [], capabilities: new Set(['alerts.read', 'alerts.triage']) },
+      alertId: group!.primaryAlertId, groupId: group!.id, expectedAlertCount: 2,
+      correlationId: 'group-close-test', verdict: 'duplicate',
+      closure: { reason: 'DUPLICADA', justification: { evidenceType: 'log_correlation',
+        statement: 'Las dos alertas repiten el evento del incidente original.' },
+        evidenceRefs: [{ kind: 'incident', ref: 'incidente-original' }] },
     });
     expect(result).toMatchObject({ ok: true, value: { closed: 2, skipped: [] } });
     expect([...soc.alertRows.values()].map((row) => row.status)).toEqual(['closed', 'closed']);

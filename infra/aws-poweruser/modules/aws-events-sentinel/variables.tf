@@ -1,14 +1,15 @@
-variable "rule_name" {
-  description = "Nombre de la regla de EventBridge en esta región."
-  type        = string
+variable "topic_name" {
+  type = string
 }
 
-variable "event_bus_arn" {
-  description = "ARN del bus default de la región principal (destino del reenvío)."
-  type        = string
+variable "account_id" {
+  type = string
 }
 
-variable "role_arn" {
-  description = "Rol que EventBridge asume para events:PutEvents en el bus principal."
-  type        = string
+variable "webhook_url" {
+  type = string
+}
+
+variable "delivery_policy" {
+  type = string
 }

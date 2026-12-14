@@ -110,7 +110,7 @@ export class EntraClientCredentialsTokenSource {
 }
 
 /**
- * Token estático del gateway (`QAPAQ_WAZUH_GATEWAY_AUTH=static-token`): para un solo nodo sin
+ * Token estático del gateway (`B89_WAZUH_GATEWAY_AUTH=static-token`): para un solo nodo sin
  * Entra. Misma forma que `EntraClientCredentialsTokenSource.token`, así el cliente C-28 no
  * cambia. El valor queda en un campo privado y solo sale por `token()`; la instancia se
  * serializa e inspecciona como `[REDACTED]`.

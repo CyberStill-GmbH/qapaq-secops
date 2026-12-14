@@ -1,0 +1,951 @@
+// B89 SecOps · logotipos de proveedores e investigación de alertas.
+// Logotipos oficiales siempre sobre placa clara: conservan sus colores en tema claro y oscuro.
+
+$b89InvMobile: 767px;
+$b89InvTablet: 1023px;
+$b89InvGradient: linear-gradient(110deg, #d6b27a 0%, #c49a5a 55%, #e0bd80 100%);
+
+// ---------------------------------------------------------------- Logotipos
+.b89Vendor {
+  display: inline-grid;
+  flex-shrink: 0;
+  place-items: center;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06);
+  vertical-align: middle;
+
+  img {
+    display: block;
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+  }
+
+  &--s {
+    width: 20px;
+    height: 20px;
+    padding: 2px;
+    border-radius: 5px;
+  }
+
+  &--m {
+    width: 28px;
+    height: 28px;
+    padding: 4px;
+  }
+
+  &--l {
+    width: 44px;
+    height: 44px;
+    padding: 7px;
+    border-radius: 12px;
+  }
+
+  // Imágenes propias de B89 (Respond, Bunny): ocupan toda la placa.
+  &--own {
+    overflow: hidden;
+    padding: 0;
+    border: 1.5px solid transparent;
+    background:
+      linear-gradient(#fff, #fff) padding-box,
+      $b89InvGradient border-box;
+
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  }
+}
+
+.b89SourceBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: $ouiTextSubduedColor;
+  font-size: $ouiFontSizeXS;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.b89CellTitle__main {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+
+  .b89Vendor {
+    margin-top: 1px;
+  }
+}
+
+// ------------------------------------------------------------ Investigación
+.b89Eyebrow {
+  margin: 0 0 4px;
+  background: $b89InvGradient;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.b89Investigation__back {
+  margin-bottom: $ouiSizeS;
+}
+
+.b89Investigation__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: $ouiSizeL;
+  padding: $ouiSizeL;
+  border: 1px solid $ouiBorderColor;
+  border-radius: 14px;
+  background:
+    linear-gradient($ouiColorEmptyShade, $ouiColorEmptyShade) padding-box,
+    linear-gradient(110deg, rgba(#d6b27a, 0.5), rgba(#c49a5a, 0.35), rgba(#e0bd80, 0.3)) border-box;
+
+  @media (max-width: $b89InvTablet) {
+    flex-direction: column;
+  }
+
+  @media (max-width: $b89InvMobile) {
+    padding: $ouiSize;
+  }
+}
+
+.b89Investigation__lead {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  gap: $ouiSize;
+
+  h1 {
+    overflow-wrap: anywhere;
+  }
+}
+
+.b89Investigation__leadText {
+  min-width: 0;
+}
+
+.b89Investigation__facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  margin: $ouiSizeS 0 0;
+  padding: 0;
+  color: $ouiTextColor;
+  font-size: $ouiFontSizeS;
+  list-style: none;
+
+  > li {
+    margin: 0;
+  }
+
+  &--compact {
+    margin-top: 4px;
+    gap: 4px 12px;
+  }
+}
+
+.b89Investigation__factLabel {
+  color: $ouiTextSubduedColor;
+}
+
+.b89Investigation__tech {
+  margin-top: $ouiSizeS;
+}
+
+.b89Investigation__techBody {
+  margin: 0;
+  color: $ouiTextSubduedColor;
+  font-size: $ouiFontSizeXS;
+  overflow-wrap: anywhere;
+}
+
+.b89Investigation__note {
+  margin: $ouiSizeS 0;
+  color: $ouiTextSubduedColor;
+  font-size: $ouiFontSizeXS;
+}
+
+.b89Investigation__incidentTitle {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.b89Investigation__actions {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: $ouiSizeS;
+  max-width: 560px;
+
+  @media (max-width: $b89InvTablet) {
+    max-width: none;
+    justify-content: flex-start;
+  }
+
+  @media (max-width: $b89InvMobile) {
+    > .euiButton,
+    > .euiPopover,
+    > .euiPopover .euiButton {
+      flex: 1 1 100%;
+      width: 100%;
+    }
+  }
+}
+
+// Exportar / Buscar en el SIEM: nota bajo el menú y estado de la exportación.
+.b89ExportMenu__hint {
+  margin: 0;
+  padding: $ouiSizeS $ouiSizeM;
+  border-top: 1px solid $ouiBorderColor;
+  color: $ouiTextSubduedColor;
+  font-size: $ouiFontSizeXS;
+  max-width: 320px;
+}
+
+.b89ExportStatus {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px $ouiSizeS;
+  color: $ouiTextSubduedColor;
+  font-size: $ouiFontSizeXS;
+  text-align: right;
+
+  progress {
+    width: 120px;
+    height: 8px;
+    accent-color: #d6b27a;
+  }
+
+  // Vacío: fuera del flujo pero presente para el lector de pantalla.
+  &:empty {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  @media (max-width: $b89InvTablet) {
+    justify-content: flex-start;
+    text-align: left;
+  }
+}
+
+// Quiénes están involucrados: una fila de tarjetas por entidad.
+.b89EntityCards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: $ouiSizeS;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.b89EntityCard {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+  padding: $ouiSizeS $ouiSizeM;
+  border: 1px solid $ouiBorderColor;
+  border-radius: 12px;
+  background: $ouiColorEmptyShade;
+
+  &--on {
+    border-color: rgba(#d6b27a, 0.7);
+  }
+
+  .euiSwitch {
+    margin-top: 2px;
+  }
+}
+
+.b89Entity__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 $ouiSizeS;
+}
+
+// Controles de la línea de tiempo (ventana · vista · orden).
+.b89TimelineControls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $ouiSizeS $ouiSize;
+}
+
+.b89TimelineControls__group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.b89TimelineControls__label {
+  color: $ouiTextSubduedColor;
+  font-size: $ouiFontSizeXS;
+  font-weight: 600;
+}
+
+.b89Investigation__main,
+.b89Investigation__side {
+  min-width: 0;
+}
+
+.b89Investigation__count {
+  margin-bottom: $ouiSizeS;
+  color: $ouiTextSubduedColor;
+  font-size: $ouiFontSizeXS;
+  overflow-wrap: anywhere;
+}
+
+.b89Card {
+  border-radius: 14px;
+}
+
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+
+  .b89Investigation,
+  .b89Investigation * {
+    visibility: visible !important;
+  }
+
+  .b89Investigation {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+  }
+
+  .b89Investigation__back,
+  .b89Investigation__actions,
+  .b89Investigation__tech,
+  .b89TimelineControls,
+  .b89Entity__actions,
+  .b89EntityCard .euiSwitch,
+  .b89Timeline__body > .euiButtonEmpty,
+  .b89Investigation__pagination {
+    display: none !important;
+  }
+
+  .b89Investigation {
+    color: #111 !important;
+    font-size: 10pt;
+  }
+
+  .b89Investigation::before {
+    display: block;
+    margin-bottom: 12pt;
+    border-bottom: 2px solid #b44335;
+    padding-bottom: 8pt;
+    content: 'QAPAQ SOC · Informe de investigación';
+    font-size: 17pt;
+    font-weight: 700;
+  }
+
+  .b89Investigation__header,
+  .b89Card {
+    border: 1px solid #aaa !important;
+    background: #fff !important;
+    box-shadow: none !important;
+    break-inside: avoid;
+  }
+
+  .b89Investigation__header {
+    display: block;
+    padding: 10pt;
+  }
+
+  .b89Investigation__lead,
+  .b89Investigation__facts,
+  .b89Timeline__meta {
+    color: #111 !important;
+  }
+
+  .b89Investigation__main,
+  .b89Investigation__side {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  .b89Timeline__item,
+  .b89EntityCard,
+  .b89Card li {
+    break-inside: avoid;
+  }
+
+  .b89Vendor,
+  .euiBadge {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  @page {
+    size: A4 portrait;
+    margin: 15mm;
+  }
+}
+
+// Chips de entidades (filtros) y de coincidencias.
+.b89Chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.b89Chip {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 3px 10px;
+  border: 1px solid $ouiBorderColor;
+  border-radius: 999px;
+  background: transparent;
+  color: $ouiTextColor;
+  cursor: pointer;
+  font-size: $ouiFontSizeXS;
+  overflow-wrap: anywhere;
+  text-align: left;
+
+  &:focus-visible {
+    outline: 2px solid #d6b27a;
+    outline-offset: 2px;
+  }
+
+  &--on {
+    border-color: #d6b27a;
+    background: rgba(#d6b27a, 0.14);
+  }
+
+  &--static {
+    min-height: 0;
+    cursor: default;
+    padding: 1px 8px;
+  }
+}
+
+.b89Chip__kind {
+  color: $ouiTextSubduedColor;
+  font-weight: 700;
+  text-transform: uppercase;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+}
+
+.b89Mitre {
+  display: inline-block;
+  padding: 1px 8px;
+  border: 1px solid rgba(#119cff, 0.55);
+  border-radius: 6px;
+  background: rgba(#119cff, 0.12);
+  color: $ouiTextColor;
+  font-family: $ouiCodeFontFamily;
+  font-size: 11px;
+
+  &--link {
+    text-decoration: none;
+
+    &:hover,
+    &:focus {
+      background: rgba(#119cff, 0.24);
+      text-decoration: underline;
+    }
+  }
+}
+
+// Línea de tiempo vertical.
+.b89Timeline {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  &::before {
+    position: absolute;
+    top: 6px;
+    bottom: 6px;
+    left: 6px;
+    width: 2px;
+    background: $ouiBorderColor;
+    content: '';
+  }
+}
+
+.b89Timeline__item {
+  position: relative;
+  display: flex;
+  gap: $ouiSize;
+  padding: 0 0 $ouiSize;
+
+  &[data-tone='very-high'] .b89Timeline__dot {
+    background: #c49a5a;
+  }
+
+  &[data-tone='high'] .b89Timeline__dot {
+    background: #f5a35c;
+  }
+
+  &[data-tone='medium'] .b89Timeline__dot {
+    background: #e0bd80;
+  }
+}
+
+.b89Timeline__dot {
+  position: relative;
+  z-index: 1;
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  margin-top: 4px;
+  border: 2px solid $ouiColorEmptyShade;
+  border-radius: 50%;
+  background: #7f95aa;
+}
+
+.b89Timeline__body {
+  min-width: 0;
+  flex: 1;
+}
+
+.b89Timeline__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  color: $ouiTextSubduedColor;
+  font-size: $ouiFontSizeXS;
+}
+
+.b89Timeline__title {
+  margin: 4px 0 2px;
+  color: $ouiTitleColor;
+  font-size: $ouiFontSizeS;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.b89Timeline__clock {
+  color: $ouiTextColor;
+  font-weight: 700;
+}
+
+// Nivel de la regla de Wazuh: palabra + número, el color solo acompaña.
+.b89Level {
+  padding: 0 6px;
+  border: 1px solid $ouiBorderColor;
+  border-radius: 4px;
+  color: $ouiTextColor;
+
+  &[data-tone='very-high'] {
+    border-color: #c49a5a;
+  }
+
+  &[data-tone='high'] {
+    border-color: #f5a35c;
+  }
+
+  &[data-tone='medium'] {
+    border-color: #e0bd80;
+  }
+}
+
+// «Coincide con: IP 10.0.0.4»: texto, no un chip (no parece un filtro).
+.b89Match {
+  margin: 0;
+  color: $ouiTextSubduedColor;
+  font-size: $ouiFontSizeXS;
+  overflow-wrap: anywhere;
+}
+
+.b89EventDetail {
+  margin-top: 4px;
+  padding: $ouiSizeS $ouiSizeM;
+  border: 1px solid $ouiBorderColor;
+  border-radius: 8px;
+}
+
+// Separador de día dentro de la línea de tiempo.
+.b89Timeline__day {
+  position: relative;
+  margin: 0 0 $ouiSizeS;
+  padding-left: 30px;
+
+  span {
+    display: inline-block;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: $ouiColorLightShade;
+    color: $ouiTextColor;
+    font-size: $ouiFontSizeXS;
+    font-weight: 700;
+  }
+}
+
+.b89Timeline__anchor {
+  position: relative;
+  margin: 0 0 $ouiSize;
+  padding-left: 30px;
+  color: #d6b27a;
+  font-size: $ouiFontSizeXS;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+
+  &::before {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: $b89InvGradient;
+    content: '';
+    transform: translateY(-50%);
+  }
+}
+
+// Ficha clave–valor del evento de origen.
+.b89KeyValues {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px $ouiSize;
+  margin: 0;
+  font-size: $ouiFontSizeS;
+
+  dt {
+    color: $ouiTextSubduedColor;
+  }
+
+  dd {
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  @media (max-width: $b89InvMobile) {
+    grid-template-columns: minmax(0, 1fr);
+
+    dd {
+      margin-bottom: 6px;
+    }
+  }
+}
+
+// Entidades con pivotes.
+.b89Entity__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $ouiSizeS;
+}
+
+.b89Entity__kind {
+  color: $ouiTextSubduedColor;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.b89Entity__value {
+  display: block;
+  font-family: $ouiCodeFontFamily;
+  font-size: $ouiFontSizeS;
+  overflow-wrap: anywhere;
+}
+
+
+// Chip «Riesgo» (motor de correlación).
+.b89Risk {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  color: $ouiTextColor;
+  font-size: 11px;
+
+  &:focus-visible {
+    outline: 2px solid #d6b27a;
+    outline-offset: 2px;
+  }
+
+  &--low {
+    background: rgba(#7f95aa, 0.2);
+  }
+
+  &--medium {
+    background: rgba(#e0bd80, 0.25);
+  }
+
+  &--high {
+    background: rgba(#c49a5a, 0.3);
+  }
+}
+
+// Cabecera común de las vistas B89 (misma identidad que «Resumen del SOC»).
+.b89Page > .b89Page__header {
+  padding: $ouiSize $ouiSizeL;
+  border: 1px solid $ouiBorderColor;
+  border-top: 3px solid transparent;
+  border-radius: 14px;
+  background:
+    linear-gradient($ouiColorEmptyShade, $ouiColorEmptyShade) padding-box,
+    $b89InvGradient border-box;
+
+  @media (max-width: $b89InvMobile) {
+    padding: $ouiSizeM;
+  }
+}
+
+// Salud de la plataforma (monitor B89, docs/20).
+.b89PlatformSources {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: $ouiSizeS;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.b89PlatformSource {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px $ouiSizeS;
+  padding: $ouiSizeS $ouiSizeM;
+  border: 1px solid $ouiBorderColor;
+  border-left-width: 3px;
+  border-radius: 10px;
+
+  &[data-state='failing'] {
+    border-left-color: #ff5f57;
+  }
+
+  &[data-state='silent'] {
+    border-left-color: #d8c35c;
+  }
+
+  &[data-state='ok'] {
+    border-left-color: #5fb98a;
+  }
+}
+
+.b89PlatformSource__name {
+  font-weight: 700;
+}
+
+.b89PlatformSource__time {
+  grid-column: 1 / -1;
+  color: $ouiTextSubduedColor;
+  font-size: $ouiFontSizeXS;
+}
+
+.b89PlatformSource__summary {
+  grid-column: 1 / -1;
+  color: $ouiTextSubduedColor;
+  font-size: $ouiFontSizeXS;
+  overflow-wrap: anywhere;
+}
+
+// Notificaciones agrupadas por alerta.
+.b89NotifList {
+  display: grid;
+  gap: $ouiSizeS;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.b89Notif {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: $ouiSizeM;
+  width: 100%;
+  padding: $ouiSizeM $ouiSize;
+  border: 1px solid $ouiBorderColor;
+  border-left: 3px solid $ouiBorderColor;
+  border-radius: 12px;
+  background: $ouiColorEmptyShade;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+
+  &:hover,
+  &:focus-visible {
+    border-color: #d6b27a;
+    outline: none;
+  }
+
+  &--pending {
+    border-left-color: #e0bd80;
+  }
+
+  @media (max-width: $b89InvMobile) {
+    grid-template-columns: auto minmax(0, 1fr);
+
+    .b89Notif__time {
+      grid-column: 2;
+    }
+  }
+}
+
+.b89Notif__lead {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.b89Notif__body {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.b89Notif__title {
+  color: $ouiTitleColor;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.b89Notif__count {
+  margin-left: 8px;
+}
+
+.b89Notif__deliveries {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: $ouiFontSizeXS;
+}
+
+.b89Notif__time {
+  color: $ouiTextSubduedColor;
+  font-size: $ouiFontSizeXS;
+  white-space: nowrap;
+}
+
+.b89DeliveryList {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.b89DeliveryList__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid $ouiBorderColor;
+}
+
+.b89DeliveryList__channel {
+  color: $ouiTitleColor;
+  font-weight: 600;
+}
+
+// Canales de notificación.
+.b89Channels {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: $ouiSize;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.b89Channel {
+  padding: $ouiSize;
+  border: 1px solid $ouiBorderColor;
+  border-top: 3px solid $ouiBorderColor;
+  border-radius: 14px;
+
+  &[data-state='active'] {
+    border-top-color: #5fb98a;
+  }
+
+  &[data-state='failing'] {
+    border-top-color: #ff5f57;
+  }
+
+  &[data-state='unconfigured'] {
+    border-top-color: #d8c35c;
+  }
+
+  h3 {
+    margin: 0;
+    font-size: $ouiFontSizeM;
+    font-weight: 700;
+  }
+}
+
+.b89Channel__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $ouiSizeS;
+  margin-bottom: 4px;
+}
+
+.b89Channel__test {
+  margin-top: $ouiSizeS;
+}
+
+.b89Channel__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $ouiSizeS;
+  margin-top: $ouiSizeM;
+}
+
+// Resumen en lenguaje llano de una alerta (alert_guide_panel.tsx): qué pasó, ¿es real?, qué hacer.
+.b89Guide__list {
+  ul,
+  ol {
+    margin: 0;
+    padding-left: $ouiSizeL;
+  }
+
+  li + li {
+    margin-top: $ouiSizeXS;
+  }
+}
+
+// Detalle plegable (motivos técnicos, actividad agrupada, tablas de análisis, gráficos).
+.b89Guide__details {
+  > summary {
+    cursor: pointer;
+    color: $ouiLinkColor;
+    font-size: $ouiFontSizeS;
+    font-weight: $ouiFontWeightMedium;
+  }
+
+  &[open] > summary {
+    margin-bottom: $ouiSizeS;
+  }
+}

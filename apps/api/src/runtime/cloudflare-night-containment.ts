@@ -1,13 +1,13 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { isIP } from 'node:net';
-import { matchesCidr, parseAddress } from '@qapaq/access';
+import { matchesCidr, parseAddress } from '@b89/access';
 
 export const NIGHT_CONTAINMENT_RULE_ID = 101517;
 export const NIGHT_CONTAINMENT_EVENT_MAX_AGE_MS = 20 * 60_000;
 export const NIGHT_CONTAINMENT_INITIAL_LEASE_MS = 60 * 60_000;
 export const NIGHT_CONTAINMENT_MAX_LEASE_MS = 4 * 60 * 60_000;
 const LIMA_TIME_ZONE = 'America/Lima';
-// Owner decision 2026-11-30: QAPAQ's durable allowlist classifies networks only as client/provider, and
+// Owner decision 2026-11-30: B89's durable allowlist classifies networks only as client/provider, and
 // there are no authorized scanners. customer/provider/admin must be present; payment and scanner are
 // accepted when an operator adds them but are not required to start containment.
 const REQUIRED_EXCLUSION_CATEGORIES = ['customer', 'provider', 'admin'] as const;
@@ -370,9 +370,9 @@ export function overlappingCloudflareLists(
   environment: Readonly<Record<string, string | undefined>>,
 ): string | undefined {
   const names = [
-    'QAPAQ_CLOUDFLARE_AUTO_BLOCK_LIST_ID',
-    'QAPAQ_CLOUDFLARE_NIGHT_BLOCK_LIST_ID',
-    'QAPAQ_CLOUDFLARE_EXCLUSION_LIST_ID',
+    'B89_CLOUDFLARE_AUTO_BLOCK_LIST_ID',
+    'B89_CLOUDFLARE_NIGHT_BLOCK_LIST_ID',
+    'B89_CLOUDFLARE_EXCLUSION_LIST_ID',
   ] as const;
   const seen = new Map<string, string>();
   for (const name of names) {
@@ -394,10 +394,10 @@ export function cloudflareBlockConfigError(
   environment: Readonly<Record<string, string | undefined>>,
 ): string | undefined {
   if (
-    environment['QAPAQ_CLOUDFLARE_AUTO_BLOCK_LIST_ID'] &&
-    (!environment['QAPAQ_CLOUDFLARE_RESPONSE_TOKEN'] || !environment['QAPAQ_CLOUDFLARE_ACCOUNT_ID'])
+    environment['B89_CLOUDFLARE_AUTO_BLOCK_LIST_ID'] &&
+    (!environment['B89_CLOUDFLARE_RESPONSE_TOKEN'] || !environment['B89_CLOUDFLARE_ACCOUNT_ID'])
   ) {
-    return 'CONFIG_REQUIRED_VALUE_MISSING: QAPAQ_CLOUDFLARE_RESPONSE_TOKEN/QAPAQ_CLOUDFLARE_ACCOUNT_ID/QAPAQ_CLOUDFLARE_AUTO_BLOCK_LIST_ID';
+    return 'CONFIG_REQUIRED_VALUE_MISSING: B89_CLOUDFLARE_RESPONSE_TOKEN/B89_CLOUDFLARE_ACCOUNT_ID/B89_CLOUDFLARE_AUTO_BLOCK_LIST_ID';
   }
   return undefined;
 }
@@ -463,7 +463,7 @@ export function commentForDispatch(input: NightContainmentDispatch, startedAt: D
     }),
     'utf8',
   ).toString('base64url');
-  return `qapaq-night-soar:v1:${payload}`;
+  return `b89-night-soar:v1:${payload}`;
 }
 
 export function dispatchIdempotencyHash(executionKey: string): string {
@@ -475,7 +475,7 @@ export interface NightContainmentServiceOptions {
   readonly zoneId: string;
   readonly provider: CloudflareNightProvider;
   readonly store: NightContainmentStore;
-  /** Reads the live durable QAPAQ payments/customer/provider/admin/scanner allowlist. */
+  /** Reads the live durable B89 payments/customer/provider/admin/scanner allowlist. */
   readonly isBusinessIpExcluded?: (ip: string) => Promise<boolean>;
   readonly clock?: () => Date;
   readonly audit?: (input: {
@@ -494,7 +494,7 @@ export interface NightContainmentServiceOptions {
 
 function alertRefFromComment(comment: string): string {
   try {
-    const prefix = 'qapaq-night-soar:v1:';
+    const prefix = 'b89-night-soar:v1:';
     const value = JSON.parse(
       Buffer.from(comment.slice(prefix.length), 'base64url').toString('utf8'),
     ) as { alertRef?: unknown };
@@ -556,18 +556,14 @@ export class CloudflareNightContainmentService {
       }
       return { ready: true, problem: null, exclusionsByCategory, listedNow: temporaryItems.length };
     } catch (error) {
-      const code =
-        error instanceof Error && /^[A-Z_]{3,80}$/u.test(error.message)
-          ? error.message
-          : 'CLOUDFLARE_CONTAINMENT_PROVIDER_ERROR';
+      const code = error instanceof Error && /^[A-Z_]{3,80}$/u.test(error.message) ? error.message : 'CLOUDFLARE_CONTAINMENT_PROVIDER_ERROR';
       return { ready: false, problem: code, exclusionsByCategory: {}, listedNow: 0 };
     }
   }
 
   /** Console read model: open leases and those removed in the last `sinceHours` hours. */
   public async leases(sinceHours = 72, limit = 200) {
-    if (!this.options.store.recentLeases)
-      throw new Error('NIGHT_CONTAINMENT_READ_MODEL_UNAVAILABLE');
+    if (!this.options.store.recentLeases) throw new Error('NIGHT_CONTAINMENT_READ_MODEL_UNAVAILABLE');
     const since = new Date(this.clock().getTime() - sinceHours * 60 * 60_000);
     const rows = await this.options.store.recentLeases(this.options.tenantId, since, limit);
     return rows.map((lease) => ({
@@ -586,12 +582,7 @@ export class CloudflareNightContainmentService {
     if (!lease || lease.status !== 'active') return 'not_active';
     if (lease.revision !== expectedRevision) return 'conflict';
     const at = this.clock();
-    await this.auditLease(
-      lease,
-      'cloudflare.night_containment.release_requested',
-      'operator_release',
-      at,
-    );
+    await this.auditLease(lease, 'cloudflare.night_containment.release_requested', 'operator_release', at);
     const saved = await this.updateStatus(
       lease,
       'active',

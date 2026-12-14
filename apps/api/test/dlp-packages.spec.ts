@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import { HttpException } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { InMemoryAuditStore } from '@qapaq/audit';
+import { InMemoryAuditStore } from '@b89/audit';
 
 import type { IncomingRequest, OutgoingReply } from '../src/http/http-contracts.js';
 import type { SecOpsRuntime } from '../src/runtime/secops-runtime.js';
@@ -23,13 +23,13 @@ import {
   readDlpPackageCatalog,
 } from '../src/soc/dlp-packages.controller.js';
 
-const TENANT = 'tenant-qapaq';
+const TENANT = 'tenant-b89';
 const sha = (value: string | Buffer) => createHash('sha256').update(value).digest('hex');
 
 let directory: string;
 
 beforeEach(async () => {
-  directory = await mkdtemp(join(tmpdir(), 'qapaq-dlp-packages-'));
+  directory = await mkdtemp(join(tmpdir(), 'b89-dlp-packages-'));
 });
 afterEach(async () => {
   await rm(directory, { recursive: true, force: true });
@@ -40,8 +40,7 @@ function zip(platform: string) {
 }
 
 const KIND: Record<string, string> = { windows: 'exe', macos: 'pkg', linux: 'run' };
-const setupName = (platform: string) =>
-  `RabbitDLP-Setup-${platform}.${KIND[platform.split('-')[0]!]}`;
+const setupName = (platform: string) => `RabbitDLP-Setup-${platform}.${KIND[platform.split('-')[0]!]}`;
 function setup(platform: string) {
   return Buffer.from(`synthetic graphical installer ${platform}`);
 }
@@ -78,12 +77,12 @@ async function writeRelease(
   signing: Record<string, unknown> = {},
 ) {
   const manifest = {
-    releaseManifestSchema: 'qapaq.rabbitdlp.release-manifest/1',
-    packageManifestSchema: 'qapaq.rabbitdlp.package-manifest/1',
+    releaseManifestSchema: 'b89.rabbitdlp.release-manifest/1',
+    packageManifestSchema: 'b89.rabbitdlp.package-manifest/1',
     product: 'RabbitDLP',
     productVersion: '1.1.0',
     releaseId: '1.1.0+abcdef123456.0123456789ab',
-    source: { repository: 'qapaq-secops', commit: 'abcdef1234567890' },
+    source: { repository: 'b89-secops', commit: 'abcdef1234567890' },
     engine: { name: 'YARA-X CLI', version: '1.24.0' },
     policy: { name: 'approved-dlp-rules', version: '1.0.0' },
     sbom: { file: 'rabbitdlp-sbom.cdx.json', sha256: 'f'.repeat(64) },
@@ -113,7 +112,7 @@ function harness(options: { capabilities?: readonly string[]; tenantId?: string 
         tenantId: options.tenantId ?? TENANT,
         subjectId: 'user-admin',
         sessionId: 'session-1',
-        roles: ['qapaq.platform.admin'],
+        roles: ['b89.platform.admin'],
         capabilities: new Set(options.capabilities ?? ['dlp.read', 'dlp.configure']),
       },
       session: { id: 'session-1', createdAt: new Date('2026-12-07T09:59:00.000Z') },
@@ -123,7 +122,7 @@ function harness(options: { capabilities?: readonly string[]; tenantId?: string 
 }
 
 const request = (): IncomingRequest => ({
-  headers: { cookie: 'qapaq_session=session-1' },
+  headers: { cookie: 'b89_session=session-1' },
   ip: '127.0.0.1',
 });
 

@@ -18,7 +18,7 @@ OS, per-component hashes, contract result and signing state) and ``rabbitdlp-sbo
 (CycloneDX 1.5).
 
 Signing: when ``RABBITDLP_SIGNING_HOOK`` names an executable (``.py`` runs with this Python),
-it is called as ``HOOK authenticode FILE`` for each QAPAQ Windows script (sign in place) and
+it is called as ``HOOK authenticode FILE`` for each B89 Windows script (sign in place) and
 ``HOOK detached FILE`` for the release manifest (write ``FILE.sig``). The hook reads its own
 certificate configuration (for example ``RABBITDLP_SIGNING_CERT``) from the environment.
 Without a hook the release manifest records ``"signed": false``; a failing hook fails the build.
@@ -48,7 +48,7 @@ import package_contract as contract  # noqa: E402
 import rabbitdlp_installers as installers  # noqa: E402
 
 VERSION = contract.ENGINE_VERSION
-RELEASE_MANIFEST_SCHEMA = "qapaq.rabbitdlp.release-manifest/1"
+RELEASE_MANIFEST_SCHEMA = "b89.rabbitdlp.release-manifest/1"
 RELEASE_MANIFEST = "release-manifest.json"
 SBOM_FILE = "rabbitdlp-sbom.cdx.json"
 POLICY_NAME = "approved-dlp-rules"
@@ -63,7 +63,7 @@ ASSETS = {
     "linux-x64": ("yara-x-v1.24.0-x86_64-unknown-linux-gnu.tar.gz", "b98628160a5dcbb6afcbba6886b0f4a275df930923ae3bb3553d83115744fb29", "unix"),
     "linux-arm64": ("yara-x-v1.24.0-aarch64-unknown-linux-gnu.tar.gz", "65ec287b7acb8fd815fe2ff4097f35937abeefe93427f49f68686e1394acecd8", "unix"),
 }
-# QAPAQ-authored Windows scripts shipped in the ZIP; these are what the signing hook signs.
+# B89-authored Windows scripts shipped in the ZIP; these are what the signing hook signs.
 WINDOWS_SCRIPTS = (
     "ferrispector.ps1",
     "install-windows-endpoint.ps1",
@@ -87,7 +87,7 @@ def sha256(data: bytes) -> str:
 def fetch_verified(name: str, expected: str, directory: pathlib.Path) -> bytes:
     path = directory / name
     url = f"https://github.com/VirusTotal/yara-x/releases/download/v{VERSION}/{name}"
-    request = urllib.request.Request(url, headers={"User-Agent": "QAPAQ-Ferrispector-Builder/1"})
+    request = urllib.request.Request(url, headers={"User-Agent": "B89-Ferrispector-Builder/1"})
     with urllib.request.urlopen(request, timeout=120) as response, path.open("wb") as output:
         shutil.copyfileobj(response, output)
     data = path.read_bytes()
@@ -192,7 +192,7 @@ def verify_package(path: pathlib.Path, platform: str) -> tuple[list[str], dict[s
     """Apply the installer's contract to the built ZIP; return (errors, component hashes)."""
     os_name, architecture = contract.split_platform(platform)
     components: dict[str, str] = {}
-    with tempfile.TemporaryDirectory(prefix="qapaq-rabbitdlp-verify-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="b89-rabbitdlp-verify-") as temporary:
         directory = pathlib.Path(temporary)
         with zipfile.ZipFile(path) as archive:
             for item in archive.infolist():
@@ -206,7 +206,7 @@ def verify_package(path: pathlib.Path, platform: str) -> tuple[list[str], dict[s
 
 
 def source_commit() -> str:
-    explicit = os.environ.get("QAPAQ_BUILD_COMMIT", "").strip()
+    explicit = os.environ.get("B89_BUILD_COMMIT", "").strip()
     if explicit:
         return explicit
     try:
@@ -253,8 +253,8 @@ def build_sbom(product_version: str, release_digest: str, packages: list[dict[st
             "hashes": [{"alg": "SHA-256", "content": archive_sha}],
             "externalReferences": [{"type": "distribution", "url": f"https://github.com/VirusTotal/yara-x/releases/download/v{VERSION}/{name}"}],
             "properties": [
-                {"name": "qapaq:platform", "value": package["platform"]},
-                {"name": "qapaq:engineBinarySha256", "value": package["manifest"]["engineBinarySha256"]},
+                {"name": "b89:platform", "value": package["platform"]},
+                {"name": "b89:engineBinarySha256", "value": package["manifest"]["engineBinarySha256"]},
             ],
         })
     own: dict[str, str] = {}
@@ -268,7 +268,7 @@ def build_sbom(product_version: str, release_digest: str, packages: list[dict[st
             "type": "file",
             "bom-ref": f"rabbitdlp:{archive_name}",
             "name": archive_name,
-            "supplier": {"name": "QAPAQ"},
+            "supplier": {"name": "B89"},
             "hashes": [{"alg": "SHA-256", "content": digest}],
         }
         if archive_name.endswith((".ps1", ".py", ".sh", ".md")):
@@ -277,7 +277,7 @@ def build_sbom(product_version: str, release_digest: str, packages: list[dict[st
     return {
         "bomFormat": "CycloneDX",
         "specVersion": "1.5",
-        "serialNumber": f"urn:uuid:{uuid.uuid5(uuid.NAMESPACE_URL, 'qapaq-rabbitdlp:' + release_digest)}",
+        "serialNumber": f"urn:uuid:{uuid.uuid5(uuid.NAMESPACE_URL, 'b89-rabbitdlp:' + release_digest)}",
         "version": 1,
         "metadata": {
             "component": {
@@ -285,7 +285,7 @@ def build_sbom(product_version: str, release_digest: str, packages: list[dict[st
                 "bom-ref": "rabbitdlp",
                 "name": "RabbitDLP",
                 "version": product_version,
-                "supplier": {"name": "QAPAQ"},
+                "supplier": {"name": "B89"},
             },
             "tools": {"components": [{
                 "type": "application",
@@ -312,7 +312,7 @@ def build_release(output: pathlib.Path, engines: Mapping[str, pathlib.Path], com
     """Build every platform in ``engines`` and write the release manifest and SBOM."""
     output.mkdir(parents=True, exist_ok=True)
     packages: list[dict[str, Any]] = []
-    with tempfile.TemporaryDirectory(prefix="qapaq-rabbitdlp-release-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="b89-rabbitdlp-release-") as temporary:
         scratch = pathlib.Path(temporary)
         signed_scripts = sign_windows_scripts(signing_hook, scratch / "signed")
         for platform, (_, expected, kind) in ASSETS.items():
@@ -391,7 +391,7 @@ def build_release(output: pathlib.Path, engines: Mapping[str, pathlib.Path], com
         "productVersion": product_version,
         "releaseId": f"{product_version}+{commit[:12] if commit != 'unknown' else 'nocommit'}.{release_digest[:12]}",
         "releaseDigest": release_digest,
-        "source": {"repository": "qapaq-secops", "commit": commit},
+        "source": {"repository": "b89-secops", "commit": commit},
         "builder": {
             "name": "infra/wazuh/endpoint/ferrispector/build-release-packages.py",
             "sha256": sha256(pathlib.Path(__file__).read_bytes()),
@@ -442,7 +442,7 @@ def main() -> None:
     catalog_sha = sha256(fingerprints.read_bytes())
     product_version = os.environ.get("RABBITDLP_VERSION", "").strip() or contract.PRODUCT_VERSION
     signing_hook = os.environ.get("RABBITDLP_SIGNING_HOOK", "").strip() or None
-    with tempfile.TemporaryDirectory(prefix="qapaq-ferrispector-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="b89-ferrispector-") as temporary:
         work = pathlib.Path(temporary)
         downloaded: dict[str, bytes] = {}
         for platform, (name, expected, _) in ASSETS.items():

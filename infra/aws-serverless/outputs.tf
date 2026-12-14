@@ -121,13 +121,3 @@ output "github_deploy_role_arn" {
 output "alerts_topic_arn" {
   value = aws_sns_topic.alerts.arn
 }
-
-output "queues" {
-  description = "Colas de trabajo (docs/11) y sus DLQ."
-  value = {
-    for k, q in aws_sqs_queue.work : k => {
-      url     = q.url
-      dlq_url = aws_sqs_queue.dlq[k].url
-    }
-  }
-}

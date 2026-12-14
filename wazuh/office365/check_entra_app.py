@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Report which QAPAQ integrations the Entra app can serve. Prints roles and HTTP codes, never secrets.
+"""Report which B89 integrations the Entra app can serve. Prints roles and HTTP codes, never secrets.
 
 Reads ``entra-tenant-id``, ``entra-client-id`` and ``entra-client-secret`` from ``--secrets``.
 Exit 0 when the Office 365 Management API (ActivityFeed.Read) is usable, 2 otherwise.
@@ -43,7 +43,7 @@ def roles(access_token: str | None) -> list[str]:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--secrets", type=pathlib.Path, default=pathlib.Path("/opt/qapaq/secrets/collectors"))
+    parser.add_argument("--secrets", type=pathlib.Path, default=pathlib.Path("/opt/b89/secrets/collectors"))
     args = parser.parse_args()
     read = lambda name: (args.secrets / name).read_text(encoding="utf-8").strip()  # noqa: E731
     tenant, client, secret = read("entra-tenant-id"), read("entra-client-id"), read("entra-client-secret")

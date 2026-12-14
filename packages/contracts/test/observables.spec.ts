@@ -20,7 +20,7 @@ const sha = (value: string) => createHash('sha256').update(value, 'utf8').digest
 const cmd = (value: string) => normalizeCommandLine(value, sha);
 const path = (value: string) => normalizePath(value, sha);
 
-describe('qapaq.observables · redacción de secretos', () => {
+describe('b89.observables · redacción de secretos', () => {
   it.each([
     ['opción --password', 'tool.exe --password S3cr3t! --user ana', 'S3cr3t!'],
     ['opción --token=', 'deploy --token=ghp_abcdefghijklmnop', 'ghp_abcdefghijklmnop'],
@@ -62,7 +62,7 @@ describe('qapaq.observables · redacción de secretos', () => {
   });
 });
 
-describe('qapaq.observables · valores variables', () => {
+describe('b89.observables · valores variables', () => {
   it('timestamps, GUID, rutas temporales y perfiles de usuario no cambian el valor', () => {
     const first = cmd(
       'C:\\Users\\ana\\AppData\\Local\\Temp\\tmp8F3A1.ps1 -run {3F2504E0-4F89-11D3-9A0C-0305E82C3301} 2026-11-24T09:00:00Z',
@@ -103,7 +103,7 @@ describe('qapaq.observables · valores variables', () => {
   });
 });
 
-describe('qapaq.observables · extensión', () => {
+describe('b89.observables · extensión', () => {
   it('sin observables de comportamiento no hay extensión, aunque haya agente', () => {
     expect(buildObservables({ agentId: '017' }, sha)).toBeUndefined();
   });
@@ -135,7 +135,7 @@ describe('qapaq.observables · extensión', () => {
   });
 });
 
-describe('qapaq.observables · normalizador v2 de temporales (por ubicación)', () => {
+describe('b89.observables · normalizador v2 de temporales (por ubicación)', () => {
   it('la versión del normalizador es 2', () => {
     expect(OBSERVABLES_NORMALIZER_VERSION).toBe('2');
   });

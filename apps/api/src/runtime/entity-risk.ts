@@ -1,5 +1,5 @@
 /**
- * Riesgo de entidad del correlador QAPAQ como búsqueda en memoria (clave `tipo:valor` → riesgo).
+ * Riesgo de entidad del correlador B89 como búsqueda en memoria (clave `tipo:valor` → riesgo).
  *
  * Alimenta dos consumidores que no deben depender de que el correlador esté arriba:
  * la cola «Alertas que requieren atención» (`/api/risk/attention`) y los avisos de Teams/correo.

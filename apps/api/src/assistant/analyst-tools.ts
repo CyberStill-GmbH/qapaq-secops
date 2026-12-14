@@ -1,5 +1,5 @@
 /**
- * Acción `start_investigation` de Qapaqzito/MCP ligada a la persona que pregunta (docs/27).
+ * Acción `start_investigation` de Bunny/MCP ligada a la persona que pregunta (docs/27).
  *
  * Mismas reglas que `POST /api/ai-investigations`: capacidad `investigations.run`, alerta del
  * tenant, analista activo, encolado idempotente y auditoría. El MCP ya exigió sesión y CSRF.
@@ -7,9 +7,9 @@
 
 import { randomUUID } from 'node:crypto';
 
-import type { Actor } from '@qapaq/access';
-import type { ToolOutcome } from '@qapaq/assistant';
-import { recordAudit } from '@qapaq/audit';
+import type { Actor } from '@b89/access';
+import type { ToolOutcome } from '@b89/assistant';
+import { recordAudit } from '@b89/audit';
 
 import type { SecOpsRuntime } from '../runtime/secops-runtime.js';
 
@@ -17,15 +17,10 @@ export function startInvestigationAction(
   runtime: SecOpsRuntime,
   actor: Actor,
   correlationId: string,
-  via: 'mcp' | 'qapaqzito',
+  via: 'mcp' | 'bunny',
 ): ((alertId: string) => Promise<ToolOutcome>) | undefined {
   const host = runtime.analyst;
-  if (
-    runtime.governedAssistant ||
-    !host ||
-    !actor.capabilities.has('investigations.run') ||
-    actor.tenantId !== runtime.tenantId
-  ) {
+  if (runtime.governedAssistant || !host || !actor.capabilities.has('investigations.run') || actor.tenantId !== runtime.tenantId) {
     return undefined;
   }
   return async (alertId) => {

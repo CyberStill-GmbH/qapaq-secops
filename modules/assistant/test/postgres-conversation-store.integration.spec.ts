@@ -1,5 +1,5 @@
 /**
- * Historial de Qapaqzito en PostgreSQL real (excluido del run unitario; requiere `DATABASE_URL`).
+ * Historial de Bunny en PostgreSQL real (excluido del run unitario; requiere `DATABASE_URL`).
  *
  * Fija lo que solo la base demuestra: aislamiento por (tenant, dueño) en cada consulta, el
  * tope de conversaciones por persona dentro de la transacción, el compare-and-set del turno
@@ -23,14 +23,14 @@ const databaseRoot = fileURLToPath(new URL('../../../platform/database/', import
 const removeThinkingMigration = readFileSync(
   fileURLToPath(
     new URL(
-      '../../../platform/database/prisma/migrations/20261112120000_remove_qapaqzito_thinking/migration.sql',
+      '../../../platform/database/prisma/migrations/20261112120000_remove_bunny_thinking/migration.sql',
       import.meta.url,
     ),
   ),
   'utf8',
 );
-const ANA = { tenantId: 'tenant-qapaqzito', ownerId: 'ana' };
-const LUIS = { tenantId: 'tenant-qapaqzito', ownerId: 'luis' };
+const ANA = { tenantId: 'tenant-bunny', ownerId: 'ana' };
+const LUIS = { tenantId: 'tenant-bunny', ownerId: 'luis' };
 const BASE = Date.UTC(2026, 10, 1, 12);
 
 let sequence = 0;
@@ -54,8 +54,8 @@ function turn(text: string, at: Date): StoredMessage[] {
   ];
 }
 
-describe.skipIf(!databaseUrl)('Qapaqzito · historial en PostgreSQL', () => {
-  const name = `qapaq_qapaqzito_${process.pid}_${Date.now()}`.toLowerCase();
+describe.skipIf(!databaseUrl)('Bunny · historial en PostgreSQL', () => {
+  const name = `b89_bunny_${process.pid}_${Date.now()}`.toLowerCase();
   let url: string;
   let store: PostgresConversationStore;
 

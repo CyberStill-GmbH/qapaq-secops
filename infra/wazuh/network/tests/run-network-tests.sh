@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# QAPAQ SecOps · pruebas de wazuh-logtest de la visibilidad de red (docs/18).
+# B89 SOC · pruebas de wazuh-logtest de la visibilidad de red (docs/18).
 #
 #   bash infra/wazuh/network/tests/run-network-tests.sh                 # manager DESECHABLE (todas las suites)
-#   bash infra/wazuh/network/tests/run-network-tests.sh --manager qapaq-wazuh.manager-1
+#   bash infra/wazuh/network/tests/run-network-tests.sh --manager b89-wazuh.manager-1
 #                                                                       # manager productivo, solo lectura
 #   bash infra/wazuh/network/tests/run-network-tests.sh --keep          # deja el desechable para depurar
 #
-# Desechable: wazuh/wazuh-manager:4.14.8 sin red con TODAS las reglas QAPAQ (catálogo + programa), los
+# Desechable: wazuh/wazuh-manager:4.14.8 sin red con TODAS las reglas B89 (catálogo + programa), los
 # decoders de red y las listas de ejemplo; wazuh-analysisd -t; luego los fixtures de cada caso de uso con
 # tests.runner = network-logtest. La regla 60000 se adapta a JSON igual que en test-in-container.sh para
 # leer los fixtures EventChannel (Windows).
@@ -18,8 +18,8 @@ set -Eeuo pipefail
 export MSYS_NO_PATHCONV=1
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "$here/../../../.." && pwd)"
-image="${QAPAQ_TEST_IMAGE:-wazuh/wazuh-manager:4.14.8}"
-name="${QAPAQ_TEST_CONTAINER:-qapaq-network-test}"
+image="${B89_TEST_IMAGE:-wazuh/wazuh-manager:4.14.8}"
+name="${B89_TEST_CONTAINER:-b89-network-test}"
 manager="" keep=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -34,9 +34,9 @@ for p in python3 python; do
   if command -v "$p" >/dev/null 2>&1 && "$p" -c 'import yaml' >/dev/null 2>&1; then py="$(command -v "$p")"; break; fi
 done
 [[ -n "$py" ]] || { echo "se requiere Python 3 con PyYAML" >&2; exit 1; }
-tool=("$py" "$(hp "$repo/detections/tools/qapaq_detections.py")")
+tool=("$py" "$(hp "$repo/detections/tools/b89_detections.py")")
 work="$(mktemp -d)"
-log() { printf '[qapaq-network-tests] %s\n' "$*"; }
+log() { printf '[b89-network-tests] %s\n' "$*"; }
 cleanup() {
   rm -rf "$work"
   if [[ -z "$manager" && $keep == 0 ]]; then docker rm -f "$name" >/dev/null 2>&1 || true; fi
@@ -63,14 +63,14 @@ if [[ -z "$manager" ]]; then
     docker cp "$(hp "$f")" "$name:/var/ossec/etc/rules/$(basename "$f")"
   done
   for f in "$work"/bundle/lists/*; do docker cp "$(hp "$f")" "$name:/var/ossec/etc/lists/$(basename "$f")"; done
-  docker cp "$(hp "$repo/infra/wazuh/network/decoders/qapaq_network_decoders.xml")" "$name:/var/ossec/etc/decoders/qapaq_network_decoders.xml"
+  docker cp "$(hp "$repo/infra/wazuh/network/decoders/b89_network_decoders.xml")" "$name:/var/ossec/etc/decoders/b89_network_decoders.xml"
   docker cp "$name:/var/ossec/ruleset/decoders/0040-auditd_decoders.xml" "$(hp "$work/0040-auditd_decoders.xml")"
-  "$py" "$(hp "$repo/infra/wazuh/network/decoders/build_auditd_override.py")" "$(hp "$work/0040-auditd_decoders.xml")" "$(hp "$work/qapaq_auditd_decoders.xml")" >/dev/null
-  docker cp "$(hp "$work/qapaq_auditd_decoders.xml")" "$name:/var/ossec/etc/decoders/qapaq_auditd_decoders.xml"
+  "$py" "$(hp "$repo/infra/wazuh/network/decoders/build_auditd_override.py")" "$(hp "$work/0040-auditd_decoders.xml")" "$(hp "$work/b89_auditd_decoders.xml")" >/dev/null
+  docker cp "$(hp "$work/b89_auditd_decoders.xml")" "$name:/var/ossec/etc/decoders/b89_auditd_decoders.xml"
   docker exec -u 0 "$name" sh -c '
-    chown wazuh:wazuh /var/ossec/etc/rules/*.xml /var/ossec/etc/decoders/*.xml /var/ossec/etc/lists/qapaq-*
+    chown wazuh:wazuh /var/ossec/etc/rules/*.xml /var/ossec/etc/decoders/*.xml /var/ossec/etc/lists/b89-*
     chmod 660 /var/ossec/etc/rules/*.xml /var/ossec/etc/decoders/*.xml
-    for l in /var/ossec/etc/lists/qapaq-*; do
+    for l in /var/ossec/etc/lists/b89-*; do
       case "$l" in *.cdb) continue ;; esac
       n="etc/lists/$(basename "$l")"
       grep -q "<list>$n</list>" /var/ossec/etc/ossec.conf || sed -i "0,/<\/ruleset>/s##  <list>$n</list>\n  </ruleset>#" /var/ossec/etc/ossec.conf

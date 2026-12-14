@@ -1,6 +1,6 @@
 /**
- * Adaptador PostgreSQL del historial de Qapaqzito. Se publica como subpath
- * (`@qapaq/assistant/postgres`) para que el runtime en memoria no cargue Prisma.
+ * Adaptador PostgreSQL del historial de Bunny. Se publica como subpath
+ * (`@b89/assistant/postgres`) para que el runtime en memoria no cargue Prisma.
  *
  * Los mensajes se guardan como arreglo `jsonb` con fechas ISO. Al leer, cada mensaje se valida
  * campo por campo: un valor fuera de forma se omite del campo opcional o, si rompe el mensaje,
@@ -11,11 +11,11 @@ import {
   closeDatabaseClient,
   createDatabaseClient,
   type DatabaseConnectionOptions,
-} from '@qapaq/database';
+} from '@b89/database';
 import {
   PrismaAssistantConversationStore,
   type AssistantConversationRow,
-} from '@qapaq/database/assistant-conversation-stores';
+} from '@b89/database/assistant-conversation-stores';
 
 import {
   assertStorableMessages,
@@ -62,8 +62,8 @@ interface MessageJson {
 
 function toJson(message: StoredMessage): MessageJson {
   return {
-    ...(message.caseDecision ? { caseDecision: message.caseDecision } : {}),
-    ...(message.governedScope ? { governedScope: message.governedScope } : {}),
+    ...(message.caseDecision ? {caseDecision:message.caseDecision} : {}),
+    ...(message.governedScope ? {governedScope:message.governedScope} : {}),
     id: message.id,
     role: message.role,
     text: message.text,
@@ -154,10 +154,7 @@ function fromJson(value: unknown): StoredMessage {
   if (Number.isNaN(createdAt.getTime())) throw new ConversationIntegrityError();
   const steps = stepsOf(value['steps']);
   const citations = citationsOf(value['citations']);
-  const caseDecision = readCaseDecision(
-    value['caseDecision'],
-    new Set(citations?.map((c) => c.id)),
-  );
+  const caseDecision = readCaseDecision(value['caseDecision'], new Set(citations?.map(c=>c.id)));
   const artifacts = artifactsOf(value['artifacts']);
   const tone = value['tone'] === 'error' || value['tone'] === 'notice' ? value['tone'] : undefined;
   const feedback =
@@ -169,16 +166,12 @@ function fromJson(value: unknown): StoredMessage {
     createdAt,
     ...(steps ? { steps } : {}),
     ...(citations ? { citations } : {}),
-    ...(caseDecision ? { caseDecision } : {}),
-    ...(typeof value['governedScope'] === 'string'
-      ? { governedScope: value['governedScope'] }
-      : {}),
+    ...(caseDecision ? {caseDecision} : {}),
+    ...(typeof value['governedScope'] === 'string' ? {governedScope:value['governedScope']} : {}),
     ...(artifacts && artifacts.length > 0 ? { artifacts } : {}),
     ...(tone ? { tone } : {}),
     ...(feedback ? { feedback } : {}),
-    ...(feedback && isFeedbackReason(value['feedbackReason'])
-      ? { feedbackReason: value['feedbackReason'] }
-      : {}),
+    ...(feedback && isFeedbackReason(value['feedbackReason']) ? { feedbackReason: value['feedbackReason'] } : {}),
   };
 }
 
@@ -315,8 +308,7 @@ export class PostgresConversationStore implements ConversationStore {
       const next = withFeedback(messages, messageId, feedback, reason);
       if (!next) return false;
       const previous = messages.find((message) => message.id === messageId)!;
-      if ((previous.feedback ?? null) === feedback && previous.feedbackReason === reason)
-        return true;
+      if ((previous.feedback ?? null) === feedback && previous.feedbackReason === reason) return true;
       // Mismo conteo y misma fecha: la valoración no reordena el historial.
       const written = await this.store.replaceMessages(
         owner,

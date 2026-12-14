@@ -42,13 +42,12 @@ export class PrismaAllowlistStore {
     updatedAt: Date,
   ): Promise<boolean> {
     const encoded = JSON.stringify(document);
-    const count =
-      expectedRevision === 0
-        ? await this.client.$executeRaw`
+    const count = expectedRevision === 0
+      ? await this.client.$executeRaw`
           INSERT INTO "cloudflare_allowlists" ("tenant_id", "document", "revision", "updated_at", "updated_by")
           VALUES (${tenantId}, ${encoded}::jsonb, 1, ${updatedAt}, ${updatedBy})
           ON CONFLICT ("tenant_id") DO NOTHING`
-        : await this.client.$executeRaw`
+      : await this.client.$executeRaw`
           UPDATE "cloudflare_allowlists"
              SET "document" = ${encoded}::jsonb, "revision" = "revision" + 1,
                  "updated_at" = ${updatedAt}, "updated_by" = ${updatedBy}

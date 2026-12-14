@@ -3,9 +3,9 @@
  *
  * - Almacén: PostgreSQL con pool propio y mínimo (importación diferida, `ready()` al arrancar)
  *   cuando el SOC es durable; si no, los gemelos en memoria.
- * - Con `QAPAQ_ANALYST_ENABLED=false` y la tabla no disponible, la fachada no se publica (la consola
+ * - Con `B89_ANALYST_ENABLED=false` y la tabla no disponible, la fachada no se publica (la consola
  *   muestra «no habilitado») y el API arranca igual; con el analista activo, el arranque falla.
- * - Proveedor y credenciales: los de Qapaqzito; cliente sin reintentos (`analyst-model.ts`).
+ * - Proveedor y credenciales: los de Bunny; cliente sin reintentos (`analyst-model.ts`).
  */
 
 import {
@@ -15,7 +15,7 @@ import {
   type EvidenceSourceHealth,
   type InvestigationRunnerOptions,
   type InvestigationStore,
-} from '@qapaq/assistant';
+} from '@b89/assistant';
 
 import { correlatorGet } from '../runtime/correlator-link.js';
 import { AnalystHost, type AnalystLog } from '../runtime/analyst-host.js';
@@ -74,7 +74,7 @@ export async function composeAnalyst(input: {
   let settings: AnalystSettingsStore;
   let close: () => Promise<void> = async () => undefined;
   if (input.connection) {
-    const { PostgresInvestigationStore } = await import('@qapaq/assistant/postgres-investigations');
+    const { PostgresInvestigationStore } = await import('@b89/assistant/postgres-investigations');
     const postgres = PostgresInvestigationStore.connect({ maxConnections: 2, ...input.connection });
     try {
       await postgres.ready();

@@ -1,7 +1,7 @@
 /**
- * Búsqueda de solo lectura en el tráfico de Cloudflare (`qapaq-cloudflare-traffic-*`) a través del
+ * Búsqueda de solo lectura en el tráfico de Cloudflare (`b89-cloudflare-traffic-*`) a través del
  * gateway del Indexer (`POST /wazuh/traffic/_search`, mismo token que la ingesta). La consultan
- * Qapaqzito y el MCP con una query construida en el servidor; nunca DSL del usuario.
+ * Bunny y el MCP con una query construida en el servidor; nunca DSL del usuario.
  */
 
 export type CloudflareTrafficSearch = (

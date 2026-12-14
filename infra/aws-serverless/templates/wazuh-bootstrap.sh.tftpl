@@ -4,7 +4,7 @@
 # en 443 con su certificado autofirmado y el SG lo limita a allowed_admin_cidrs.
 # Es idempotente: si Wazuh ya está instalado, solo reaplica authd y el overlay.
 set -Eeuo pipefail
-exec > >(tee -a /var/log/qapaq-wazuh-bootstrap.log | logger -t qapaq-wazuh-bootstrap -s 2>/dev/console) 2>&1
+exec > >(tee -a /var/log/b89-wazuh-bootstrap.log | logger -t b89-wazuh-bootstrap -s 2>/dev/console) 2>&1
 
 REGION='${aws_region}'
 WAZUH_VERSION='${wazuh_version}'
@@ -92,15 +92,15 @@ if '<auth>' in text:
 PY
 systemctl restart wazuh-manager
 
-# --- Overlay QAPAQ opcional ----------------------------------------------------------------
+# --- Overlay B89 opcional ----------------------------------------------------------------
 if [ -n "$OVERLAY_S3_URI" ]; then
-  rm -rf /opt/qapaq-overlay && mkdir -p /opt/qapaq-overlay
-  aws s3 cp --region "$REGION" "$OVERLAY_S3_URI" /tmp/qapaq-overlay.tar.gz
-  tar -xzf /tmp/qapaq-overlay.tar.gz -C /opt/qapaq-overlay
-  rm -f /tmp/qapaq-overlay.tar.gz
-  if [ -x /opt/qapaq-overlay/install.sh ]; then
-    QAPAQ_AWS_REGION="$REGION" QAPAQ_WAZUH_ADMIN_SECRET_ARN="$ADMIN_SECRET_ARN" \
-      /opt/qapaq-overlay/install.sh
+  rm -rf /opt/b89-overlay && mkdir -p /opt/b89-overlay
+  aws s3 cp --region "$REGION" "$OVERLAY_S3_URI" /tmp/b89-overlay.tar.gz
+  tar -xzf /tmp/b89-overlay.tar.gz -C /opt/b89-overlay
+  rm -f /tmp/b89-overlay.tar.gz
+  if [ -x /opt/b89-overlay/install.sh ]; then
+    B89_AWS_REGION="$REGION" B89_WAZUH_ADMIN_SECRET_ARN="$ADMIN_SECRET_ARN" \
+      /opt/b89-overlay/install.sh
   fi
 fi
 

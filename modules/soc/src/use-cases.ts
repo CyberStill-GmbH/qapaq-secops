@@ -10,9 +10,9 @@
  * auditor necesita ver.
  */
 
-import { authorize, type Actor } from '@qapaq/access';
-import { recordAudit, type AuditEventDraft } from '@qapaq/audit';
-import type { DetectionCandidate } from '@qapaq/detection';
+import { authorize, type Actor } from '@b89/access';
+import { recordAudit, type AuditEventDraft } from '@b89/audit';
+import type { DetectionCandidate } from '@b89/detection';
 
 import {
   applyAlertCommand,
@@ -137,7 +137,7 @@ export interface SocDependencies {
   /** Sin factory, la alerta no tiene referencias y no se puede pivotar por entidad. */
   readonly entityRefs?: EntityRefFactory;
   /**
-   * Aprendizaje SOC · etapa A (`QAPAQ_SOC_CLOSURE_REASON_REQUIRED`). Sin política, el cierre sin
+   * Aprendizaje SOC · etapa A (`B89_SOC_CLOSURE_REASON_REQUIRED`). Sin política, el cierre sin
    * motivo se acepta como heredado: es el comportamiento anterior.
    */
   readonly closurePolicy?: { readonly reasonRequired: boolean };
@@ -568,11 +568,7 @@ export async function closeAlertGroup(
     request.expectedAlertCount < 2 ||
     request.expectedAlertCount > ALERT_GROUP_CLOSE_LIMIT
   ) {
-    return failure(
-      'INVALID_COMMAND',
-      'GROUP_COUNT_INVALID',
-      'El conteo esperado del grupo no es válido.',
-    );
+    return failure('INVALID_COMMAND', 'GROUP_COUNT_INVALID', 'El conteo esperado del grupo no es válido.');
   }
   if (!(TRIAGE_VERDICTS as readonly string[]).includes(request.verdict)) {
     return failure('INVALID_COMMAND', 'GROUP_VERDICT_INVALID', 'El veredicto no es válido.');
@@ -637,11 +633,7 @@ export async function closeAlertGroup(
             reason: 'HUMAN_ACTOR_REQUIRED',
           }),
         );
-        return failure(
-          'FORBIDDEN',
-          'HUMAN_ACTOR_REQUIRED',
-          'El cierre grupal requiere una sesión humana.',
-        );
+        return failure('FORBIDDEN', 'HUMAN_ACTOR_REQUIRED', 'El cierre grupal requiere una sesión humana.');
       }
       if (group.level === 'coarse' && request.confirmCoarse !== true) {
         await recordAudit(
@@ -930,12 +922,9 @@ export async function closeAlertGroup(
             closed: planned.length,
             skipped: skipped.length,
             skippedP1P2: skipped.filter((item) => item.reason === 'P1_P2').length,
-            skippedIncidentLinked: skipped.filter((item) => item.reason === 'INCIDENT_LINKED')
-              .length,
-            skippedAssignedElsewhere: skipped.filter((item) => item.reason === 'ASSIGNED_TO_OTHER')
-              .length,
-            skippedVerdictMismatch: skipped.filter((item) => item.reason === 'VERDICT_MISMATCH')
-              .length,
+            skippedIncidentLinked: skipped.filter((item) => item.reason === 'INCIDENT_LINKED').length,
+            skippedAssignedElsewhere: skipped.filter((item) => item.reason === 'ASSIGNED_TO_OTHER').length,
+            skippedVerdictMismatch: skipped.filter((item) => item.reason === 'VERDICT_MISMATCH').length,
             verdict: request.verdict,
             closureReason: closure.reason,
             level: group.level,

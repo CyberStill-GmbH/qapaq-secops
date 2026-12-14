@@ -1,8 +1,8 @@
 import { Body, Controller, HttpCode, Inject, Post, Req, Res } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 
-import { recordAudit } from '@qapaq/audit';
-import { ARTIFACT_URL_PREFIX, type AssistantTool } from '@qapaq/assistant';
+import { recordAudit } from '@b89/audit';
+import { ARTIFACT_URL_PREFIX, type AssistantTool } from '@b89/assistant';
 
 import { ApiError } from '../http/api-error.js';
 import type { IncomingRequest, OutgoingReply } from '../http/http-contracts.js';
@@ -26,12 +26,7 @@ function withArtifactDownload(tool: AssistantTool, consoleBaseUrl: string): Assi
     readOnly: false,
     async run(input, signal) {
       const outcome = await tool.run(input, signal);
-      if (
-        !outcome.ok ||
-        !outcome.data ||
-        typeof outcome.data !== 'object' ||
-        Array.isArray(outcome.data)
-      ) {
+      if (!outcome.ok || !outcome.data || typeof outcome.data !== 'object' || Array.isArray(outcome.data)) {
         return outcome;
       }
       const data = outcome.data as Record<string, unknown>;
@@ -65,7 +60,7 @@ const READ_CAPABILITIES = [
 export class AssistantMcpController {
   public constructor(@Inject(SECOPS_RUNTIME) private readonly runtime: SecOpsRuntime) {}
 
-  /** MCP Streamable HTTP stateless endpoint. QAPAQ session, CSRF and per-request capabilities apply. */
+  /** MCP Streamable HTTP stateless endpoint. B89 session, CSRF and per-request capabilities apply. */
   @Post('mcp')
   @HttpCode(200)
   public async handle(
@@ -92,8 +87,7 @@ export class AssistantMcpController {
       },
     );
     const service = this.runtime.assistant;
-    const canReadReports =
-      actor.capabilities.has('alerts.read') || actor.capabilities.has('incidents.read');
+    const canReadReports = actor.capabilities.has('alerts.read') || actor.capabilities.has('incidents.read');
     const reportTools =
       !this.runtime.governedAssistant &&
       service !== undefined &&
@@ -139,11 +133,8 @@ export class AssistantMcpController {
           ]
         : [];
     const tools = [...socTools, ...reportTools];
-    const result = await dispatchMcpRequest(
-      body,
-      this.runtime.governedAssistant ? governedTools(tools) : tools,
-      { governed: this.runtime.governedAssistant },
-    );
+    const result = await dispatchMcpRequest(body, this.runtime.governedAssistant ? governedTools(tools) : tools,
+      { governed: this.runtime.governedAssistant });
     if (result === null) {
       response.status(202).send();
       return;

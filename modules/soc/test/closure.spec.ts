@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { capabilitiesForRoles, type Actor } from '@qapaq/access';
-import type { DetectionCandidate } from '@qapaq/detection';
+import { capabilitiesForRoles, type Actor } from '@b89/access';
+import type { DetectionCandidate } from '@b89/detection';
 
 import { applyAlertCommand, createAlert, type Alert, type TriageVerdict } from '../src/alert.js';
 import {
@@ -68,9 +68,9 @@ describe('Aprendizaje SOC · etapa A · catálogo de cierre', () => {
 
   it('el origen sale del actor, nunca del cliente', () => {
     expect(closureOriginFor('analyst-1')).toBe('human');
-    expect(closureOriginFor('svc:qapaq-ai-analyst')).toBe('ai_analyst');
-    expect(closureOriginFor('svc:qapaq-detection-engineering')).toBe('bulk_script');
-    expect(closureOriginFor('svc:qapaq-soc-learning')).toBe('learning_engine');
+    expect(closureOriginFor('svc:b89-ai-analyst')).toBe('ai_analyst');
+    expect(closureOriginFor('svc:b89-detection-engineering')).toBe('bulk_script');
+    expect(closureOriginFor('svc:b89-soc-learning')).toBe('learning_engine');
     expect(closureOriginFor('svc:otro')).toBe('service_other');
   });
 
@@ -145,7 +145,7 @@ describe('Aprendizaje SOC · etapa A · cierre de la alerta', () => {
   });
 
   it('marca como ai_analyst el cierre del Analista IA', () => {
-    const result = close(triaged('false_positive'), { closure: LEGIT }, 'svc:qapaq-ai-analyst');
+    const result = close(triaged('false_positive'), { closure: LEGIT }, 'svc:b89-ai-analyst');
     expect(result.ok && result.alert.closureOrigin).toBe('ai_analyst');
   });
 
@@ -226,12 +226,12 @@ describe('Aprendizaje SOC · etapa A · bitácora y estadísticas', () => {
     priority: 'P4',
     score: 30,
     reasons: [],
-    rulesetId: 'qapaq.detection.prioritization',
+    rulesetId: 'b89.detection.prioritization',
     rulesetVersion: '1.1.0',
     occurredAt: AT,
     createdAt: AT,
     title: 'Proceso sospechoso',
-    entityKeys: ['user:ana@qapaq.example'],
+    entityKeys: ['user:ana@b89.example'],
     signal: 'other',
     ruleId: '100100',
     relatedAlertIds: [],
@@ -242,8 +242,8 @@ describe('Aprendizaje SOC · etapa A · bitácora y estadísticas', () => {
       subjectId,
       tenantId: 'tenant-1',
       sessionId: 'sess-1',
-      roles: ['qapaq.soc.analyst'],
-      capabilities: capabilitiesForRoles(['qapaq.soc.analyst']),
+      roles: ['b89.soc.analyst'],
+      capabilities: capabilitiesForRoles(['b89.soc.analyst']),
     };
   }
 
@@ -318,8 +318,8 @@ describe('Aprendizaje SOC · etapa A · bitácora y estadísticas', () => {
   });
 
   it('el historial de FP solo cuenta cierres humanos (sin autorrefuerzo)', async () => {
-    await triageAndClose('svc:qapaq-ai-analyst', LEGIT);
-    const ref = `ent_${'user:ana@qapaq.example'.length}`;
+    await triageAndClose('svc:b89-ai-analyst', LEGIT);
+    const ref = `ent_${'user:ana@b89.example'.length}`;
     const byAi = await soc.alertStats({ tenantId: 'tenant-1', entityRef: ref });
     expect(byAi.falsePositive).toBe(0);
     const withAi = await soc.alertStats({

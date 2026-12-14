@@ -10,7 +10,7 @@
  *   La comprobación cuesta lo mismo para un usuario inexistente que para una contraseña
  *   errónea (siempre se calcula el scrypt con la sal configurada) y compara en tiempo constante.
  * - **Identidad**: una sola persona sintética con `sub` estable `demo-admin:<hash corto>`, el rol
- *   `qapaq.platform.admin` y nada más, `amr: ['pwd']` (no se inventa MFA). No tiene `oid`: no
+ *   `b89.platform.admin` y nada más, `amr: ['pwd']` (no se inventa MFA). No tiene `oid`: no
  *   cruza con el padrón de Entra ni hereda grants.
  * - **JWT**: tras verificar la contraseña se emite un código de un solo uso (ligado al `nonce` y
  *   al `code_verifier` PKCE del handshake) que se canjea por un JWT RS256 firmado con una clave
@@ -19,7 +19,7 @@
  *   persona recibe solo la cookie HttpOnly de una sesión servidor-side revocable.
  * - **Vigencia**: `activeAt` corta en `until` sin reinicio; el runtime invalida además las
  *   sesiones de esta cuenta al vencer.
- * - **Cuentas adicionales** (opcional, `QAPAQ_DEMO_ACCOUNTS`): hasta `DEMO_ACCOUNTS_MAX` cuentas
+ * - **Cuentas adicionales** (opcional, `B89_DEMO_ACCOUNTS`): hasta `DEMO_ACCOUNTS_MAX` cuentas
  *   sintéticas más, cada una con exactamente uno de los cuatro roles runtime (nunca un rol
  *   aprobador). Comparten emisor, clave, vencimiento, tope de intentos y verificación en tiempo
  *   constante con el administrador; cada una tiene su propio `sub` (derivado de usuario y rol), así
@@ -37,17 +37,17 @@ import {
   type KeyObject,
 } from 'node:crypto';
 
-import type { JsonWebKey, JwksProvider, TokenExchange, TokenExchangeResult } from '@qapaq/access';
+import type { JsonWebKey, JwksProvider, TokenExchange, TokenExchangeResult } from '@b89/access';
 import {
   ConfigurationError,
   DEMO_ACCOUNT_ROLES,
   DEMO_ACCOUNTS_MAX,
   type ConfigurationProfileName,
   type DemoAccountRole,
-} from '@qapaq/configuration';
+} from '@b89/configuration';
 
 /** Único rol que concede la excepción. */
-export const DEMO_ADMIN_ROLE = 'qapaq.platform.admin';
+export const DEMO_ADMIN_ROLE = 'b89.platform.admin';
 export const DEMO_ADMIN_SUBJECT_PREFIX = 'demo-admin:';
 /** Vida absoluta máxima de una sesión abierta por la excepción (nunca más allá de `until`). */
 export const DEMO_ADMIN_SESSION_MAX_MS = 8 * 60 * 60 * 1000;
@@ -216,16 +216,16 @@ export async function verifyScryptPassword(password: string, hash: ScryptHash): 
 /** `sub` de una cuenta demo adicional: depende del usuario y del rol (cambiar el rol lo cambia). */
 export function demoAccountSubjectOf(username: string, role: string): string {
   const digest = createHash('sha256')
-    .update(`qapaq-demo-account:${role}:${username}`, 'utf8')
+    .update(`b89-demo-account:${role}:${username}`, 'utf8')
     .digest('hex');
   return `${DEMO_ADMIN_SUBJECT_PREFIX}${digest.slice(0, 16)}`;
 }
 
 const ROLE_DISPLAY_NAMES: Readonly<Record<DemoAccountRole, string>> = Object.freeze({
-  'qapaq.platform.admin': 'Administrador demo',
-  'qapaq.soc.analyst': 'Analista SOC demo',
-  'qapaq.soc.lead': 'Líder SOC demo',
-  'qapaq.auditor': 'Auditor demo',
+  'b89.platform.admin': 'Administrador demo',
+  'b89.soc.analyst': 'Analista SOC demo',
+  'b89.soc.lead': 'Líder SOC demo',
+  'b89.auditor': 'Auditor demo',
 });
 
 /** Cuenta sintética ya validada: el hash se conserva interpretado, nunca su texto. */
@@ -251,7 +251,7 @@ export function isDemoAdminSubject(subjectId: string): boolean {
 
 /** `sub` estable derivado del usuario: no revela el usuario y no cambia entre arranques. */
 export function demoAdminSubjectOf(username: string): string {
-  const digest = createHash('sha256').update(`qapaq-demo-admin:${username}`, 'utf8').digest('hex');
+  const digest = createHash('sha256').update(`b89-demo-admin:${username}`, 'utf8').digest('hex');
   return `${DEMO_ADMIN_SUBJECT_PREFIX}${digest.slice(0, 16)}`;
 }
 
@@ -265,7 +265,7 @@ export interface DemoAdminLoginOptions {
   readonly audience: string;
   readonly tenantId: string;
   readonly profile: ConfigurationProfileName;
-  /** Cuentas demo adicionales (`QAPAQ_DEMO_ACCOUNTS`); como máximo `DEMO_ACCOUNTS_MAX`. */
+  /** Cuentas demo adicionales (`B89_DEMO_ACCOUNTS`); como máximo `DEMO_ACCOUNTS_MAX`. */
   readonly accounts?: readonly DemoAccountOptions[];
 }
 
@@ -310,7 +310,7 @@ export class DemoAdminLogin {
     const hash = parseScryptHash(options.passwordHash);
     if (!hash) {
       throw invalid(
-        'QAPAQ_DEMO_ADMIN_PASSWORD_HASH',
+        'B89_DEMO_ADMIN_PASSWORD_HASH',
         'El hash de la contraseña demo no es un scrypt válido.',
       );
     }
@@ -324,19 +324,19 @@ export class DemoAdminLogin {
     });
     const extra = options.accounts ?? [];
     if (extra.length > DEMO_ACCOUNTS_MAX) {
-      throw invalid('QAPAQ_DEMO_ACCOUNTS', 'Demasiadas cuentas demo.');
+      throw invalid('B89_DEMO_ACCOUNTS', 'Demasiadas cuentas demo.');
     }
     const accounts: DemoAccount[] = [admin];
     for (const account of extra) {
       const accountHash = parseScryptHash(account.passwordHash);
       if (!accountHash) {
-        throw invalid('QAPAQ_DEMO_ACCOUNTS', 'El hash de una cuenta demo no es un scrypt válido.');
+        throw invalid('B89_DEMO_ACCOUNTS', 'El hash de una cuenta demo no es un scrypt válido.');
       }
       if (!(DEMO_ACCOUNT_ROLES as readonly string[]).includes(account.role)) {
-        throw invalid('QAPAQ_DEMO_ACCOUNTS', 'Una cuenta demo tiene un rol no admitido.');
+        throw invalid('B89_DEMO_ACCOUNTS', 'Una cuenta demo tiene un rol no admitido.');
       }
       if (accounts.some((existing) => existing.username === account.username)) {
-        throw invalid('QAPAQ_DEMO_ACCOUNTS', 'Una cuenta demo repite usuario.');
+        throw invalid('B89_DEMO_ACCOUNTS', 'Una cuenta demo repite usuario.');
       }
       const role = account.role as DemoAccountRole;
       accounts.push(
@@ -352,7 +352,7 @@ export class DemoAdminLogin {
     }
     const bySubject = new Map(accounts.map((account) => [account.subjectId, account]));
     if (bySubject.size !== accounts.length) {
-      throw invalid('QAPAQ_DEMO_ACCOUNTS', 'Dos cuentas demo comparten sujeto.');
+      throw invalid('B89_DEMO_ACCOUNTS', 'Dos cuentas demo comparten sujeto.');
     }
     this.accounts = Object.freeze(accounts);
     this.#bySubject = bySubject;
@@ -362,7 +362,7 @@ export class DemoAdminLogin {
     this.issuer = options.issuer;
     const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
     this.#privateKey = privateKey;
-    this.#kid = `qapaq-demo-admin-${randomUUID()}`;
+    this.#kid = `b89-demo-admin-${randomUUID()}`;
     const jwk = publicKey.export({ format: 'jwk' }) as { n: string; e: string };
     this.jwks = Object.freeze([
       { kid: this.#kid, kty: 'RSA', n: jwk.n, e: jwk.e, alg: 'RS256', use: 'sig' } as const,

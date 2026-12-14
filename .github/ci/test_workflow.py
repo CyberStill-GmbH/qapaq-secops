@@ -29,34 +29,30 @@ class CodeQLWorkflowTests(unittest.TestCase):
 
 
 class WorkflowPolicyTests(unittest.TestCase):
-    def test_qapaq_ops_plugin_tests_are_in_the_required_entrypoints_job(self):
+    def test_b89_ops_plugin_tests_are_in_the_required_entrypoints_job(self):
         workflow = WORKFLOW.read_text(encoding="utf-8")
         entrypoints = workflow.split("  entrypoints:\n", 1)[1].split(
             "\n  c04-postgres:", 1
         )[0]
 
         self.assertIn("pnpm run test:unit", entrypoints)
-        self.assertIn("pnpm --dir wazuh/dashboard/plugins/qapaq_ops test", entrypoints)
+        self.assertIn("pnpm --dir wazuh/dashboard/plugins/b89_ops test", entrypoints)
 
     def test_aws_poweruser_terraform_applies_only_the_reviewed_short_lived_plan(self):
         workflow = (WORKFLOWS / "terraform-aws-poweruser.yml").read_text(encoding="utf-8")
 
         self.assertIn("  workflow_dispatch:\n", workflow)
         self.assertNotRegex(workflow, r"(?m)^  (?:push|pull_request):")
-        self.assertIn("        default: plan\n        options:\n          - plan\n          - plan-retire-compute\n          - plan-destroy\n          - apply", workflow)
+        self.assertIn("        default: plan\n        options:\n          - plan\n          - apply", workflow)
         self.assertIn("      plan_run_id:", workflow)
         self.assertIn("      plan_sha256:", workflow)
-        self.assertIn('group: qapaq-secops-aws-poweruser-terraform', workflow)
+        self.assertIn('group: b89-secops-aws-poweruser-terraform', workflow)
         self.assertIn("cancel-in-progress: false", workflow)
         self.assertIn("  actions: read", workflow)
         self.assertIn("  id-token: write", workflow)
         self.assertIn("working-directory: infra/aws-poweruser", workflow)
-        self.assertIn(
-            "AWS_POWERUSER_TERRAFORM_ROLE_ARN: ${{ vars.QAPAQ_AWS_POWERUSER_TERRAFORM_ROLE_ARN || "
-            "'arn:aws:iam::170817959217:role/SOC' }}",
-            workflow,
-        )
-        self.assertIn('allowed-account-ids: \'170817959217\'', workflow)
+        self.assertIn("AWS_POWERUSER_TERRAFORM_ROLE_ARN: ${{ vars.B89_AWS_POWERUSER_TERRAFORM_ROLE_ARN }}", workflow)
+        self.assertIn('allowed-account-ids: \'061098277310\'', workflow)
         self.assertNotIn("123456789012", workflow)
         self.assertNotIn("aws iam ", workflow)
         self.assertIn('[[ "$GITHUB_REF" != "refs/heads/main" ]]', workflow)
@@ -70,7 +66,7 @@ class WorkflowPolicyTests(unittest.TestCase):
         backend = (Path(__file__).resolve().parents[2] / "infra/aws-poweruser/backend.hcl").read_text(
             encoding="utf-8"
         )
-        self.assertIn('bucket       = "qapaq-tfstate-170817959217-us-east-2"', backend)
+        self.assertIn('bucket       = "b89-tfstate-061098277310-us-east-1"', backend)
         self.assertIn('key          = "aws-poweruser/dev/terraform.tfstate"', backend)
         self.assertIn("use_lockfile = true", backend)
 
@@ -99,30 +95,6 @@ class WorkflowPolicyTests(unittest.TestCase):
         self.assertIn(".root == \"infra/aws-poweruser\"", workflow)
         self.assertLess(workflow.index("Verify reviewed plan hash and metadata"), workflow.index("Configure AWS credentials via OIDC"))
         self.assertLess(workflow.index("terraform plan"), workflow.index("terraform apply"))
-
-    def test_aws_serverless_terraform_supports_reviewed_full_destroy(self):
-        workflow = (WORKFLOWS / "terraform-aws-serverless.yml").read_text(encoding="utf-8")
-
-        self.assertIn("        options:\n          - plan\n          - plan-destroy\n          - apply\n", workflow)
-        plan_step = workflow.split("      - name: Terraform Plan\n", 1)[1].split(
-            "\n      - name: Upload short-lived reviewed plan", 1
-        )[0]
-        self.assertIn("if: inputs.action == 'plan' || inputs.action == 'plan-destroy'", plan_step)
-        self.assertIn("PLAN_ARGS=(-destroy)", plan_step)
-        self.assertIn("mode:$mode", plan_step)
-        upload_step = workflow.split("      - name: Upload short-lived reviewed plan\n", 1)[1]
-        self.assertIn("if: inputs.action == 'plan' || inputs.action == 'plan-destroy'", upload_step.split("\n", 1)[0])
-        self.assertIn('[[ "$ACTION" == apply && "$mode" != destroy ]]', workflow)
-        empty_step = workflow.split("      - name: Empty stack S3 buckets before full destroy\n", 1)[1].split(
-            "\n      - name: Terraform Apply reviewed saved plan", 1
-        )[0]
-        self.assertIn('[[ "$mode" == destroy ]] || {', empty_step)
-        self.assertIn("--bypass-governance-retention", empty_step)
-        self.assertIn('select(.type? == "aws_s3_bucket")', empty_step)
-        self.assertLess(
-            workflow.index("Empty stack S3 buckets before full destroy"),
-            workflow.index("Terraform Apply reviewed saved plan"),
-        )
 
     def test_pr_workflow_uses_read_only_permissions_and_no_privileged_pr_event(self):
         workflow = WORKFLOW.read_text(encoding="utf-8")
@@ -160,8 +132,8 @@ class WorkflowPolicyTests(unittest.TestCase):
         self.assertIn("if: always()", workflow)
         self.assertIn("jobs[name]['result'] != 'success'", workflow)
 
-    def test_qapaq_dashboard_pr_build_is_read_only(self):
-        workflow = (WORKFLOWS / "qapaq-dashboard.yml").read_text(encoding="utf-8")
+    def test_b89_dashboard_pr_build_is_read_only(self):
+        workflow = (WORKFLOWS / "b89-dashboard.yml").read_text(encoding="utf-8")
         validate_job = workflow.split("  validate-dashboard:\n", 1)[1].split(
             "\n  build-dashboard:\n", 1
         )[0]
@@ -173,7 +145,7 @@ class WorkflowPolicyTests(unittest.TestCase):
         self.assertIn("bash wazuh/dashboard/build.sh", validate_job)
         self.assertIn("sha256sum -c SHA256SUMS", validate_job)
 
-    def test_qapaq_dashboard_uses_its_pinned_yarn_outside_corepack_context(self):
+    def test_b89_dashboard_uses_its_pinned_yarn_outside_corepack_context(self):
         build = (Path(__file__).resolve().parents[2] / "wazuh/dashboard/build.sh").read_text(
             encoding="utf-8"
         )
@@ -207,11 +179,7 @@ class WorkflowPolicyTests(unittest.TestCase):
             for index, header in enumerate(headers):
                 end = headers[index + 1].start() if index + 1 < len(headers) else len(job_section)
                 block = job_section[header.start():end]
-                self.assertRegex(
-                    block,
-                    r"(?m)^    timeout-minutes:\s*\d+\s*(?:#.*)?$",
-                    f"{path.name}: {header.group(1)}",
-                )
+                self.assertRegex(block, r"(?m)^    timeout-minutes:\s*\d+\s*$", f"{path.name}: {header.group(1)}")
 
     def test_evidence_runs_only_after_successful_main_push_and_scans_before_upload(self):
         workflow = (WORKFLOWS / "evidence.yml").read_text(encoding="utf-8")
@@ -239,7 +207,7 @@ class WorkflowPolicyTests(unittest.TestCase):
         self.assertIn("printf '%s\\n'", summary_step)
         self.assertIn(r"\`$RELEASE_SHA\`", summary_step)
         self.assertNotIn(
-            'echo "- QAPAQ source commit: `${{ inputs.release_sha }}`', summary_step
+            'echo "- B89 source commit: `${{ inputs.release_sha }}`', summary_step
         )
 
 

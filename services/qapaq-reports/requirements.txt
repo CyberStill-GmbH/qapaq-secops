@@ -1,6 +1,0 @@
-# Versiones fijadas. WeasyPrint 70 corrige los avisos de seguridad de las versiones 66 a 69.
-weasyprint==70.0
-matplotlib==3.9.4
-xlsxwriter==3.2.5
-markdown-it-py==3.0.0
-tzdata==2025.2

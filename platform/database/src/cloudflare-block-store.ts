@@ -1,41 +1,18 @@
 import type { PrismaClient } from '../generated/client/client.js';
 import { createDatabaseClient, type DatabaseConnectionOptions } from './client.js';
-interface BlockItem {
-  readonly id: string;
-  readonly ip: string;
-  readonly comment: string;
-  readonly createdAt: Date;
-  readonly expiresAt: Date | null;
-}
+interface BlockItem { readonly id: string; readonly ip: string; readonly comment: string; readonly createdAt: Date; readonly expiresAt: Date | null; }
 interface BlockOperation {
-  readonly tenantId: string;
-  readonly itemId: string;
-  readonly revision: number;
-  readonly status: 'unblocking' | 'unblocked' | 'failed';
-  readonly operationId: string | null;
-  readonly item: BlockItem;
-  readonly actorId: string;
-  readonly justification: string;
-  readonly mode: 'once' | 'false_positive';
-  readonly exclusionHours: number | null;
+  readonly tenantId: string; readonly itemId: string; readonly revision: number;
+  readonly status: 'unblocking' | 'unblocked' | 'failed'; readonly operationId: string | null;
+  readonly item: BlockItem; readonly actorId: string; readonly justification: string;
+  readonly mode: 'once' | 'false_positive'; readonly exclusionHours: number | null;
   readonly exclusionStatus: 'applied' | 'pending' | 'failed' | 'not_requested';
-  readonly requestedAt: Date;
-  readonly updatedAt: Date;
+  readonly requestedAt: Date; readonly updatedAt: Date;
 }
-interface BlockExclusion {
-  readonly tenantId: string;
-  readonly ip: string;
-  readonly justification: string;
-  readonly actorId: string;
-  readonly createdAt: Date;
-  readonly expiresAt: Date;
-}
+interface BlockExclusion { readonly tenantId: string; readonly ip: string; readonly justification: string; readonly actorId: string; readonly createdAt: Date; readonly expiresAt: Date; }
 
 function normalizeOperation(row: BlockOperation): BlockOperation {
-  const item = row.item as BlockOperation['item'] & {
-    readonly createdAt: Date | string;
-    readonly expiresAt: Date | string | null;
-  };
+  const item = row.item as BlockOperation['item'] & { readonly createdAt: Date | string; readonly expiresAt: Date | string | null };
   return {
     ...row,
     requestedAt: new Date(row.requestedAt),
@@ -62,9 +39,7 @@ export class PrismaCloudflareBlockStore {
     await this.client.$queryRaw`SELECT "tenant_id" FROM "cloudflare_ip_exclusions" LIMIT 0`;
   }
 
-  public close(): Promise<void> {
-    return this.client.$disconnect();
-  }
+  public close(): Promise<void> { return this.client.$disconnect(); }
 
   public operations(tenantId: string): Promise<readonly BlockOperation[]> {
     return this.client.$queryRaw<BlockOperation[]>`
@@ -88,16 +63,7 @@ export class PrismaCloudflareBlockStore {
     return rows[0] ? normalizeOperation(rows[0]) : undefined;
   }
 
-  public async beginOperation(
-    input: Omit<
-      BlockOperation,
-      'revision' | 'status' | 'operationId' | 'exclusionStatus' | 'updatedAt'
-    > & {
-      readonly expectedRevision: number;
-      readonly status: 'unblocking';
-      readonly exclusionStatus: 'pending' | 'not_requested';
-    },
-  ): Promise<BlockOperation | undefined> {
+  public async beginOperation(input: Omit<BlockOperation, 'revision' | 'status' | 'operationId' | 'exclusionStatus' | 'updatedAt'> & { readonly expectedRevision: number; readonly status: 'unblocking'; readonly exclusionStatus: 'pending' | 'not_requested' }): Promise<BlockOperation | undefined> {
     const itemDocument = JSON.stringify(input.item);
     const inserted = await this.client.$queryRaw<BlockOperation[]>`
       INSERT INTO "cloudflare_block_operations"
@@ -124,15 +90,7 @@ export class PrismaCloudflareBlockStore {
     return inserted[0] ? normalizeOperation(inserted[0]) : undefined;
   }
 
-  public async updateOperation(input: {
-    readonly tenantId: string;
-    readonly itemId: string;
-    readonly expectedRevision: number;
-    readonly status: BlockOperation['status'];
-    readonly operationId: string | null;
-    readonly exclusionStatus: BlockOperation['exclusionStatus'];
-    readonly at: Date;
-  }): Promise<BlockOperation | undefined> {
+  public async updateOperation(input: { readonly tenantId: string; readonly itemId: string; readonly expectedRevision: number; readonly status: BlockOperation['status']; readonly operationId: string | null; readonly exclusionStatus: BlockOperation['exclusionStatus']; readonly at: Date }): Promise<BlockOperation | undefined> {
     const rows = await this.client.$queryRaw<BlockOperation[]>`
       UPDATE "cloudflare_block_operations"
          SET "revision" = "revision" + 1, "status" = ${input.status},

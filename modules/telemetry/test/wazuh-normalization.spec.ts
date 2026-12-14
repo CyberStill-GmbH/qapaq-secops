@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { SECURITY_EVENT_LIMITS, validateSecurityEvent } from '@qapaq/contracts';
+import { SECURITY_EVENT_LIMITS, validateSecurityEvent } from '@b89/contracts';
 
 import {
   normalizeWazuhAlert,
@@ -13,16 +13,16 @@ import {
 } from '../src/wazuh-normalization.js';
 
 const context: WazuhNormalizationContext = {
-  tenantId: 'tenant-qapaq-001',
-  instanceId: 'siem-qapaq-lab',
-  connector: 'qapaq-wazuh-indexer',
+  tenantId: 'tenant-b89-001',
+  instanceId: 'siem-b89-lab',
+  connector: 'b89-wazuh-indexer',
   connectorVersion: '1.0.0',
   receivedAt: new Date('2026-09-30T12:00:00.000Z'),
 };
 
 function rawProof(sizeBytes = 2048, suffix = '01') {
   return {
-    ref: `raw:tenant-qapaq-001/2026/09/30/evt-${suffix}`,
+    ref: `raw:tenant-b89-001/2026/09/30/evt-${suffix}`,
     sha256: `${suffix.padStart(2, '0').repeat(32)}`.slice(0, 64),
     mediaType: 'application/json',
     sizeBytes,
@@ -43,8 +43,8 @@ function alert(overrides: Record<string, unknown> = {}, suffix = '01'): WazuhAle
           description: 'SSHD authentication failed',
           groups: ['sshd', 'authentication_failed'],
         },
-        agent: { id: '003', name: 'workstation.qapaq.local' },
-        data: { srcuser: 'jperez@qapaq.pe', srcip: '10.4.21.88' },
+        agent: { id: '003', name: 'workstation.b89.local' },
+        data: { srcuser: 'jperez@b89.example', srcip: '10.4.21.88' },
         ...overrides,
       },
     },
@@ -75,23 +75,19 @@ describe('C-12 normalización de alertas Wazuh', () => {
     expect(outcome.event.occurredAt).toBe('2026-11-03T18:52:19.984Z');
   });
 
-  it('las alertas de los collectors QAPAQ llevan categoría y proveedor de origen (1.3.0)', () => {
+  it('las alertas de los collectors B89 llevan categoría y proveedor de origen (1.3.0)', () => {
     const cases = [
       {
-        groups: ['qapaq_provider', 'snyk', 'qapaq_vulnerability'],
+        groups: ['b89_provider', 'snyk', 'b89_vulnerability'],
         category: 'vulnerability',
         product: 'Snyk',
       },
       {
-        groups: ['qapaq_provider', 'bitdefender', 'qapaq_malware'],
+        groups: ['b89_provider', 'bitdefender', 'b89_malware'],
         category: 'malware',
         product: 'GravityZone',
       },
-      {
-        groups: ['qapaq_provider', 'cloudflare', 'qapaq_waf'],
-        category: 'web',
-        product: 'Cloudflare',
-      },
+      { groups: ['b89_provider', 'cloudflare', 'b89_waf'], category: 'web', product: 'Cloudflare' },
     ];
     for (const item of cases) {
       const outcome = normalizeWazuhAlert(
@@ -99,7 +95,7 @@ describe('C-12 normalización de alertas Wazuh', () => {
           rule: {
             id: '101455',
             level: 10,
-            description: 'QAPAQ proveedor sintético',
+            description: 'B89 proveedor sintético',
             groups: item.groups,
           },
           data: {},
@@ -126,8 +122,8 @@ describe('C-12 normalización de alertas Wazuh', () => {
         rule: {
           id: ruleId,
           level: 12,
-          description: 'QAPAQ proveedor sintético',
-          groups: ['qapaq_provider', group, 'qapaq_privilege_change'],
+          description: 'B89 proveedor sintético',
+          groups: ['b89_provider', group, 'b89_privilege_change'],
         },
         data:
           group === 'jira'
@@ -170,7 +166,7 @@ describe('C-12 normalización de alertas Wazuh', () => {
     expect(validateSecurityEvent(outcome.event).valid).toBe(true);
     expect(outcome.event.kind).toBe('alert');
     expect(outcome.event.source.product).toBe('Wazuh');
-    expect(outcome.event.eventUid).toBe('siem-qapaq-lab:alerts:evt-01');
+    expect(outcome.event.eventUid).toBe('siem-b89-lab:alerts:evt-01');
     expect(outcome.event.detection?.rule.id).toBe('5716');
   });
 
@@ -189,14 +185,14 @@ describe('C-12 normalización de alertas Wazuh', () => {
 
   it('quita grupos repetidos en vez de mandar la alerta a cuarentena (hallazgos DLP 1011xx)', () => {
     // El manager concatena el `<group>` del fichero con los grupos de la regla: así llegan
-    // los hallazgos de Ferrispector, con `qapaq_endpoint` dos veces.
+    // los hallazgos de Ferrispector, con `b89_endpoint` dos veces.
     const outcome = normalizeWazuhAlert(
       alert({
         rule: {
           id: '101111',
           level: 8,
-          description: 'QAPAQ DLP: Ferrispector encontró una credencial guardada en un archivo.',
-          groups: ['windows', 'sysmon', 'qapaq_endpoint', 'qapaq_dlp', 'qapaq_endpoint'],
+          description: 'B89 DLP: Ferrispector encontró una credencial guardada en un archivo.',
+          groups: ['windows', 'sysmon', 'b89_endpoint', 'b89_dlp', 'b89_endpoint'],
         },
       }),
       context,
@@ -207,8 +203,8 @@ describe('C-12 normalización de alertas Wazuh', () => {
     expect(outcome.event.detection.rule.groups).toEqual([
       'windows',
       'sysmon',
-      'qapaq_endpoint',
-      'qapaq_dlp',
+      'b89_endpoint',
+      'b89_dlp',
     ]);
   });
 
@@ -232,14 +228,14 @@ describe('C-12 normalización de alertas Wazuh', () => {
     expect(outcome.event.provenance.mappingVersion).toBe(WAZUH_MAPPING_VERSION);
     expect(outcome.event.provenance.parserVersion).toBe(WAZUH_PARSER_VERSION);
     expect(outcome.event.severity.mappingVersion).toBe(WAZUH_MAPPING_VERSION);
-    expect(outcome.event.provenance.ingestionPath.at(-1)?.product).toBe('QAPAQ SecOps');
+    expect(outcome.event.provenance.ingestionPath.at(-1)?.product).toBe('B89 SecOps');
   });
 
   it('no deja pasar al evento ningún campo no declarado por el mapping', () => {
     const outcome = normalizeWazuhAlert(
       alert({
         campo_no_declarado: 'VALOR-FILTRADO',
-        data: { srcuser: 'jperez@qapaq.pe', password: 'super-secreta' },
+        data: { srcuser: 'jperez@b89.example', password: 'super-secreta' },
       }),
       context,
     );

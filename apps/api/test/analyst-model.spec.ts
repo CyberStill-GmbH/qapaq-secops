@@ -6,7 +6,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { describe, expect, it } from 'vitest';
 
-import { InferenceNotSentError, type ModelRequest } from '@qapaq/assistant';
+import { InferenceNotSentError, type ModelRequest } from '@b89/assistant';
 
 import {
   BUILT_IN_ANALYST_RATE_CARD,
@@ -169,22 +169,22 @@ describe('configuración de despliegue del analista', () => {
     expect(config).toMatchObject({ concurrency: 1, backlogSweep: true });
   });
 
-  it('reutiliza el proveedor de Qapaqzito y respeta el prefijo de Bedrock', () => {
+  it('reutiliza el proveedor de Bunny y respeta el prefijo de Bedrock', () => {
     const anthropic = loadAnalystConfig({
-      QAPAQ_ANALYST_ENABLED: 'true',
-      QAPAQ_QAPAQZITO_PROVIDER: 'anthropic',
-      QAPAQ_QAPAQZITO_API_KEY: 'sk-ant-test-not-real',
-      QAPAQ_ANALYST_DAILY_CEILING_USD: '3',
-      QAPAQ_ANALYST_CONCURRENCY: '2',
+      B89_ANALYST_ENABLED: 'true',
+      B89_BUNNY_PROVIDER: 'anthropic',
+      B89_BUNNY_API_KEY: 'sk-ant-test-not-real',
+      B89_ANALYST_DAILY_CEILING_USD: '3',
+      B89_ANALYST_CONCURRENCY: '2',
     });
     expect(anthropic.models.economy).toBe('claude-haiku-5-5');
     expect(anthropic.provider).toMatchObject({ provider: 'anthropic' });
     expect(anthropic.dailyCeilingMicroUsd).toBe(3_000_000);
     expect(anthropic.concurrency).toBe(2);
-    expect(() => loadAnalystConfig({ QAPAQ_ANALYST_ENABLED: 'true' })).toThrow(/AWS_REGION/u);
+    expect(() => loadAnalystConfig({ B89_ANALYST_ENABLED: 'true' })).toThrow(/AWS_REGION/u);
     expect(() =>
-      loadAnalystConfig({ QAPAQ_ANALYST_ENABLED: 'true', QAPAQ_QAPAQZITO_PROVIDER: 'anthropic' }),
-    ).toThrow(/QAPAQ_QAPAQZITO_API_KEY/u);
-    expect(() => loadAnalystConfig({ QAPAQ_ANALYST_CONCURRENCY: '9' })).toThrow();
+      loadAnalystConfig({ B89_ANALYST_ENABLED: 'true', B89_BUNNY_PROVIDER: 'anthropic' }),
+    ).toThrow(/B89_BUNNY_API_KEY/u);
+    expect(() => loadAnalystConfig({ B89_ANALYST_CONCURRENCY: '9' })).toThrow();
   });
 });

@@ -10,7 +10,7 @@
  * movimiento fuera de la tabla es un error de dominio, no un no-op silencioso.
  */
 
-import type { Priority, Reason, SignalClass } from '@qapaq/detection';
+import type { Priority, Reason, SignalClass } from '@b89/detection';
 
 import {
   CLOSURE_REASON_VERDICTS,
@@ -131,7 +131,7 @@ export interface AlertCommand {
   /** Cierre estructurado (motivo, justificación y evidencia). Lo valida el dominio. */
   readonly closure?: ClosureInput;
   /**
-   * Política del ambiente (`QAPAQ_SOC_CLOSURE_REASON_REQUIRED`). Con `true`, `close` sin
+   * Política del ambiente (`B89_SOC_CLOSURE_REASON_REQUIRED`). Con `true`, `close` sin
    * `closure` se rechaza; con `false` se acepta como cierre heredado sin motivo.
    */
   readonly closureReasonRequired?: boolean;

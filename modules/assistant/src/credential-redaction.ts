@@ -23,15 +23,11 @@ const SECRET_ASSIGNMENT =
 
 export function scrubCredentials(text: string): string {
   let output = text;
-  for (const [pattern, replacement] of CREDENTIAL_PATTERNS)
-    output = output.replace(pattern, replacement);
-  return output.replace(
-    SECRET_ASSIGNMENT,
-    (_match, key: string, separator: string, value: string) => {
-      const quote = value[0] === '"' || value[0] === "'" ? value[0] : '';
-      return key + separator + quote + REDACTED + quote;
-    },
-  );
+  for (const [pattern, replacement] of CREDENTIAL_PATTERNS) output = output.replace(pattern, replacement);
+  return output.replace(SECRET_ASSIGNMENT, (_match, key: string, separator: string, value: string) => {
+    const quote = value[0] === '"' || value[0] === "'" ? value[0] : '';
+    return key + separator + quote + REDACTED + quote;
+  });
 }
 
 export function scrubCredentialsJson(value: unknown): unknown {

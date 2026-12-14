@@ -82,7 +82,7 @@ class TelemetryTest(unittest.TestCase):
         self.assertEqual(scan["files_failed"], 1)
         self.assertEqual(ferrispector.process_file(self.config, self.watch / "no-existe.txt", self.state), "vanished")
         self.state["remote_policy_ready"] = False
-        self.config["control_plane_url"] = "https://qapaq.invalid"
+        self.config["control_plane_url"] = "https://b89.invalid"
         (self.watch / "b.txt").write_text("y", encoding="utf-8")
         self.assertEqual(ferrispector.process_file(self.config, self.watch / "b.txt", self.state), "policy_not_ready")
 

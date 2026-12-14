@@ -9,7 +9,6 @@ export {
   priorityForScore,
   PROMOTION_CONTEXT_REASONS,
   PROMOTION_THRESHOLD,
-  PROVIDER_CONTEXT_GROUPS,
   REASON_CODES,
   type PrioritizationContext,
   type PrioritizationOutcome,

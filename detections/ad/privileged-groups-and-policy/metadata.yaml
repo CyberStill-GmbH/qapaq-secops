@@ -1,6 +1,6 @@
-# QAPAQ SecOps · metadatos de detección (estándar: docs/detection-engineering/01-ciclo-de-vida.md#metadatos)
+# B89 SOC · metadatos de detección (estándar: docs/detection-engineering/01-ciclo-de-vida.md#metadatos)
 # Referencia: las reglas viven en su ruta canónica y no se mueven.
-id: QAPAQ-DET-AD-001
+id: B89-DET-AD-001
 title: Grupos privilegiados, política de auditoría, GPO y borrado de Security
 source: ad
 use_case: privileged-groups-and-policy
@@ -8,14 +8,14 @@ status: experimental
 version: 1.0.0
 owner: soc-detection-engineering
 reviewers:
-- qapaq.soc.lead
+- b89.soc.lead
 created: '2026-11-04'
 updated: '2026-11-04'
 hypothesis: En AD, el atacante se agrega a grupos integrados, toca AdminSDHolder/GPO o borra el log de Security.
 data_sources:
 - Windows Security de controladores de dominio (4728/4732/4756, 4719, 1102, 5136)
 rules:
-  file: infra/wazuh/active-directory/rules/qapaq_active_directory_rules.xml
+  file: infra/wazuh/active-directory/rules/b89_active_directory_rules.xml
   ids:
   - 101300
   - 101301

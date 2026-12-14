@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/reference/assets/qapaq-logo.png" alt="Qapaq, una financiera solidaria" width="320" />
+  <img src="docs/reference/assets/qapaq-logo.png" alt="QAPAQ" width="160" />
 </p>
 
 # QAPAQ SecOps
@@ -8,7 +8,7 @@
 (Wazuh con marca QAPAQ), a la cola de alertas, los incidentes y la auditoría del motor QAPAQ, a la
 respuesta gobernada de **Ankay** y al asistente **Qapaqzito**.
 
-- **En producción de demo:** `https://dev.security.qapaq.pe`, un nodo EC2 en la cuenta AWS de QAPAQ con
+- **Entorno de referencia de B89:** `https://dev.security.b89.io`, un nodo EC2 en la cuenta AWS de B89 con
   ALB + WAF, sin recursos IAM ([arquitectura](docs/02-arquitectura.md)).
 - **Fuentes:** agentes Wazuh, Microsoft 365, Bitdefender GravityZone, Snyk, Cloudflare y la propia
   cuenta AWS ([integraciones](docs/18-integraciones.md)).
@@ -25,11 +25,11 @@ Empieza por [`docs/README.md`](docs/README.md). Accesos directos:
 
 | Ruta                                 | Contenido                                                                                                                                                                   |
 | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `wazuh/`                             | Overlay QAPAQ de Wazuh: dashboard (marca, `qapaq_ops`, `qapaq_i18n`), seguridad e ISM del indexer, políticas del manager, Office 365, collectors, correo de alertas, receptor AWS |
+| `wazuh/`                             | Overlay B89 de Wazuh: dashboard (marca, `b89_ops`, `b89_i18n`), seguridad e ISM del indexer, políticas del manager, Office 365, collectors, correo de alertas, receptor AWS |
 | `detections/`                        | Reglas, casos de prueba, catálogo de IDs y herramientas de despliegue                                                                                                       |
-| `apps/api`                           | Motor QAPAQ: sesión, alertas, incidentes, auditoría, avisos y Qapaqzito                                                                                                           |
+| `apps/api`                           | Motor B89: sesión, alertas, incidentes, auditoría, avisos y Qapaqzito                                                                                                           |
 | `modules/`, `platform/`, `packages/` | Dominio hexagonal, configuración, base de datos, auditoría y contrato `SecurityEvent`                                                                                       |
-| `ankay/`                       | Ankay: frontend rebrandeado, puente SSO y playbooks                                                                                                                   |
+| `b89-respond/`                       | Ankay: frontend rebrandeado, puente SSO y playbooks                                                                                                                   |
 | `infra/aws-poweruser`                | Terraform y scripts del nodo vigente                                                                                                                                        |
 | `infra/local`                        | Stack Docker local                                                                                                                                                          |
 | `infra/aws-serverless`               | Diseño objetivo serverless (requiere IAM; no desplegado)                                                                                                                    |
@@ -48,7 +48,7 @@ Requisitos: Node 24.21 y pnpm 12.4 ([toolchain](docs/reference/toolchain-and-cap
 
 ## Licencias y atribución
 
-Código QAPAQ: ver [LICENSE](LICENSE). QAPAQ SecOps se basa en software abierto que conserva sus licencias:
+Código B89: ver [LICENSE](LICENSE). B89 SOC se basa en software abierto que conserva sus licencias:
 Wazuh (manager, reglas y decoders, GPLv2), Wazuh Indexer y Dashboard / OpenSearch (Apache-2.0) y
-Shuffle (AGPL-3.0), base de Ankay, cuyo código fuente modificado se publica dentro de la imagen
+Shuffle (AGPL-3.0), base de B89 Respond, cuyo código fuente modificado se publica dentro de la imagen
 del frontend. Las reglas derivadas que viven en `wazuh/` y `detections/` mantienen la atribución GPLv2.

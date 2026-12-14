@@ -6,12 +6,12 @@
  *
  * Redacción (docs/16, N2): un canal de chat o un buzón no aplican autorización. Correos e IPs se
  * enmascaran siempre (también dentro del título); el detalle completo vive detrás de la sesión
- * QAPAQ, a un clic.
+ * B89, a un clic.
  */
 
 import { createHash } from 'node:crypto';
 
-import type { OutboxMessageDraft } from '@qapaq/soc';
+import type { OutboxMessageDraft } from '@b89/soc';
 import { isIndividualPagingRule } from './notification-routing.js';
 
 export const PRIORITIES = ['P1', 'P2', 'P3', 'P4'] as const;
@@ -61,7 +61,7 @@ export interface NotificationContext {
   readonly test: boolean;
 }
 
-/** Proveedor por prefijo del título QAPAQ («QAPAQ M365: …») o por id de fuente. */
+/** Proveedor por prefijo del título B89 («B89 M365: …») o por id de fuente. */
 const VENDORS: Readonly<Record<string, string>> = Object.freeze({
   m365: 'Microsoft 365',
   office365: 'Microsoft 365',
@@ -77,11 +77,11 @@ const VENDORS: Readonly<Record<string, string>> = Object.freeze({
   sophos: 'Sophos',
   linux: 'Linux (agente Wazuh)',
   ad: 'Active Directory',
-  edge: 'Portal QAPAQ (proxy de borde)',
-  plataforma: 'Plataforma QAPAQ (monitor)',
-  platform: 'Plataforma QAPAQ (monitor)',
-  correlador: 'Correlador QAPAQ',
-  'qapaq-correlator': 'Correlador QAPAQ',
+  edge: 'Portal B89 (proxy de borde)',
+  plataforma: 'Plataforma B89 (monitor)',
+  platform: 'Plataforma B89 (monitor)',
+  correlador: 'Correlador B89',
+  'b89-correlator': 'Correlador B89',
   remittance: 'Remittance Platform · remittance-api',
   wazuh: 'Wazuh',
   red: 'Red (Wazuh)',
@@ -92,14 +92,14 @@ export function vendorFor(id: string): string {
   return VENDORS[id.toLowerCase()] ?? id;
 }
 
-/** Fuente por el prefijo del título (`QAPAQ M365: …`) o por la regla del correlador. */
+/** Fuente por el prefijo del título (`B89 M365: …`) o por la regla del correlador. */
 export function sourceFromTitle(
   title: string,
   ruleId: string | null,
 ): { readonly id: string; readonly vendor: string } | null {
-  if (ruleId?.startsWith('qapaq-correlator:'))
-    return { id: 'qapaq-correlator', vendor: vendorFor('qapaq-correlator') };
-  const match = /^QAPAQ\s+([A-Za-zÁÉÍÓÚáéíóú0-9 ._-]{2,40}?):/u.exec(title.trim());
+  if (ruleId?.startsWith('b89-correlator:'))
+    return { id: 'b89-correlator', vendor: vendorFor('b89-correlator') };
+  const match = /^B89\s+([A-Za-zÁÉÍÓÚáéíóú0-9 ._-]{2,40}?):/u.exec(title.trim());
   if (!match) return null;
   const raw = match[1]!.trim();
   const key = raw.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/gu, '').split(/\s+/u)[0]!;
@@ -174,7 +174,7 @@ export function groupKeyFor(input: {
   readonly ruleId?: string | null;
   readonly entityKeys?: readonly string[];
   readonly title?: string;
-  /** Fuente normalizada (`sourceFromTitle(...).id`): entra, m365, aws, qapaq-platform… */
+  /** Fuente normalizada (`sourceFromTitle(...).id`): entra, m365, aws, b89-platform… */
   readonly sourceId?: string | null;
   readonly priority?: string | null;
   /** Recipient subject key: makes a Remittance page unique per person as well as per alert. */

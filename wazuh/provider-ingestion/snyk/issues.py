@@ -20,17 +20,18 @@ import urllib.parse
 from datetime import timedelta
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "common"))
-from qapaq_collector import (  # noqa: E402
+from b89_collector import (  # noqa: E402
     ProviderError,
     bounded_ids,
     http_json,
     iso,
+    oldest_cursor,
     parse_iso,
     read_secret,
     run_collector,
     utc_now,
 )
-import qapaq_vuln_priority as vulnprio  # noqa: E402
+import b89_vuln_priority as vulnprio  # noqa: E402
 
 API_VERSION = "2024-10-15"
 DEFAULT_API = "https://api.snyk.io"
@@ -113,7 +114,7 @@ def issue_event(issue: dict, org_id: str, projects: dict, now: str) -> dict:
     resolution = attributes.get("resolution") if isinstance(attributes.get("resolution"), dict) else {}
     fixable = any(c.get("is_fixable_snyk") or c.get("is_upgradeable") or c.get("is_patchable") for c in coordinates)
     return {
-        "qapaq": {"vendor": "snyk", "source": "issues", "event_type": "issue", "collected_at": now},
+        "b89": {"vendor": "snyk", "source": "issues", "event_type": "issue", "collected_at": now},
         "snyk": {
             "issue": {
                 "id": str(issue.get("id") or ""),
@@ -181,7 +182,7 @@ def collect(config: dict, state: dict, client: Snyk | None = None) -> tuple[list
 
 
 def enrich_events(events: list[dict], config: dict) -> int:
-    """Add ``qapaq.vuln`` (KEV/EPSS/exposure priority) when the daily intel cache is available.
+    """Add ``b89.vuln`` (KEV/EPSS/exposure priority) when the daily intel cache is available.
 
     Optional and fail-safe: without ``vulnprio_dir`` or with a missing/stale cache the events keep
     their original shape and the rules keep the original Snyk level (docs/20).
@@ -192,7 +193,7 @@ def enrich_events(events: list[dict], config: dict) -> int:
     try:
         intel = vulnprio.load_intel(pathlib.Path(directory))
     except (OSError, ValueError, KeyError, TypeError) as error:
-        print(f"qapaq-snyk: vulnerability intel unavailable ({type(error).__name__}); events not enriched", file=sys.stderr)
+        print(f"b89-snyk: vulnerability intel unavailable ({type(error).__name__}); events not enriched", file=sys.stderr)
         return 0
     enriched = 0
     for event in events:
@@ -208,15 +209,31 @@ def enrich_events(events: list[dict], config: dict) -> int:
             exploit_mature=str(issue.get("exploit_maturity") or "").lower() == "mature",
         )
         block["source"] = "inline"
-        event["qapaq"]["vuln"] = block
+        event["b89"]["vuln"] = block
         enriched += 1
     return enriched
+
+
+def probe(config: dict, opener=None) -> None:
+    """Read-only auth check: ``GET /rest/self`` identifies the token owner and returns no data."""
+    api = (config.get("api_url") or DEFAULT_API).rstrip("/")
+    if not API_PATTERN.fullmatch(api):
+        raise ProviderError("Snyk API URL is not an official snyk.io host", code="config_invalid")
+    token = read_secret(pathlib.Path(config["token_file"]))
+    status, payload = http_json("GET", f"{api}/rest/self?version={API_VERSION}",
+                                {"Authorization": f"token {token}", "Accept": "application/vnd.api+json"},
+                                opener=opener)
+    if status in (401, 403):
+        raise ProviderError("Snyk refused the token", status, auth="denied")
+    if status != 200 or not isinstance(payload, dict) or not isinstance(payload.get("data"), dict):
+        raise ProviderError("Snyk self check failed", status)
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", required=True, type=pathlib.Path)
-    return run_collector("qapaq-snyk", parser.parse_args().config, collect)
+    return run_collector("b89-snyk", parser.parse_args().config, collect, source_id="snyk", vendor="snyk",
+                         source="issues", probe=probe, watermark=oldest_cursor("cursors"))
 
 
 if __name__ == "__main__":

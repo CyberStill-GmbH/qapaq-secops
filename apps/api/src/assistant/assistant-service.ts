@@ -1,5 +1,5 @@
 /**
- * Servicio de Qapaqzito: configuración validada, puerto del modelo y límite de tasa por persona.
+ * Servicio de Bunny: configuración validada, puerto del modelo y límite de tasa por persona.
  *
  * El límite es en memoria (por proceso): suficiente contra abuso y costo accidental; en Lambda
  * aplica por instancia, así que el tope real depende de la concurrencia. Un límite global exigiría
@@ -13,7 +13,7 @@ import {
   type AssistantLimits,
   type AssistantModel,
   type ConversationStore,
-} from '@qapaq/assistant';
+} from '@b89/assistant';
 
 import {
   loadAssistantConfig,
@@ -59,11 +59,11 @@ export interface AssistantService {
   readonly model: AssistantModel;
   readonly limits: AssistantLimits;
   readonly limiter: SlidingWindowLimiter;
-  /** Historial de conversaciones; ausente con `QAPAQ_QAPAQZITO_HISTORY_ENABLED=false`. */
+  /** Historial de conversaciones; ausente con `B89_BUNNY_HISTORY_ENABLED=false`. */
   readonly history?: ConversationHistory;
   /** Archivos generados (informes); ausente en pruebas que no lo configuran. */
   readonly artifacts?: ArtifactVault;
-  /** Cliente del servicio de informes; ausente si `QAPAQ_REPORTS_URL` no está configurado. */
+  /** Cliente del servicio de informes; ausente si `B89_REPORTS_URL` no está configurado. */
   readonly reports?: ReportsClient;
 }
 
