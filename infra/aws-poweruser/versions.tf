@@ -6,6 +6,10 @@ terraform {
       source  = "hashicorp/aws"
       version = "~> 6.0"
     }
+    tls = {
+      source  = "hashicorp/tls"
+      version = "~> 4.0"
+    }
   }
 
   # Configuración parcial: ver backend.hcl.
@@ -17,7 +21,7 @@ provider "aws" {
 
   default_tags {
     tags = {
-      project     = "b89"
+      project     = "qapaq"
       environment = var.environment
       managed-by  = "terraform"
       stack       = "aws-poweruser"

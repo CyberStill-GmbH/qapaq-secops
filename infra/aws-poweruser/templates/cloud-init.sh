@@ -1,8 +1,8 @@
 #!/bin/bash
-# Bootstrap base del nodo B89 SOC (sin secretos). El runtime lo instala el operador con
+# Bootstrap base del nodo QAPAQ SecOps (sin secretos). El runtime lo instala el operador con
 # infra/aws-poweruser/scripts/deploy-host.sh por SSH.
 set -euxo pipefail
-exec > >(tee -a /var/log/b89-cloud-init.log) 2>&1
+exec > >(tee -a /var/log/qapaq-cloud-init.log) 2>&1
 
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
@@ -19,10 +19,18 @@ apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin do
 systemctl enable --now docker
 usermod -aG docker ubuntu
 
+# Colchón de memoria para el nodo de 16 GB (dos JVM OpenSearch de 3 GB + servicios). Idempotente.
+if ! swapon --show=NAME --noheadings | grep -q '^/swapfile$'; then
+  [ -f /swapfile ] || { fallocate -l 4G /swapfile; chmod 600 /swapfile; mkswap /swapfile; }
+  swapon /swapfile
+  grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
+fi
+echo 'vm.swappiness=10' > /etc/sysctl.d/98-qapaq-swap.conf
+
 # Requisito del Wazuh Indexer.
 echo 'vm.max_map_count=262144' > /etc/sysctl.d/99-wazuh.conf
 sysctl --system
 
-install -d -m 0755 /opt/b89
-install -d -m 0700 /opt/b89/secrets
-touch /var/lib/b89-cloud-init.done
+install -d -m 0755 /opt/qapaq
+install -d -m 0700 /opt/qapaq/secrets
+touch /var/lib/qapaq-cloud-init.done

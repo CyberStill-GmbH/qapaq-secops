@@ -1,7 +1,7 @@
 name: Terraform AWS PowerUser
 
-# Manual plan/apply for infra/aws-poweruser in account 061098277310.
-# Required repository variable: B89_AWS_POWERUSER_TERRAFORM_ROLE_ARN.
+# Manual plan/apply for infra/aws-poweruser in account 170817959217.
+# Required repository variable: QAPAQ_AWS_POWERUSER_TERRAFORM_ROLE_ARN.
 # The role and GitHub OIDC provider are provisioned separately by an AWS administrator.
 
 on:
@@ -14,6 +14,8 @@ on:
         default: plan
         options:
           - plan
+          - plan-retire-compute
+          - plan-destroy
           - apply
       plan_run_id:
         description: Successful plan workflow run ID (required for apply)
@@ -30,13 +32,13 @@ permissions:
   id-token: write
 
 concurrency:
-  group: b89-secops-aws-poweruser-terraform
+  group: qapaq-secops-aws-poweruser-terraform
   cancel-in-progress: false
 
 env:
   TF_IN_AUTOMATION: "true"
   TF_INPUT: "false"
-  AWS_REGION: us-east-1
+  AWS_REGION: us-east-2
   TERRAFORM_VERSION: 1.16.5
 
 jobs:
@@ -59,15 +61,15 @@ jobs:
           ACTION: ${{ inputs.action }}
           PLAN_RUN_ID: ${{ inputs.plan_run_id }}
           PLAN_SHA256: ${{ inputs.plan_sha256 }}
-          AWS_POWERUSER_TERRAFORM_ROLE_ARN: ${{ vars.B89_AWS_POWERUSER_TERRAFORM_ROLE_ARN }}
+          AWS_POWERUSER_TERRAFORM_ROLE_ARN: ${{ vars.QAPAQ_AWS_POWERUSER_TERRAFORM_ROLE_ARN || 'arn:aws:iam::170817959217:role/SOC' }}
         run: |
           set -euo pipefail
           if [[ "$GITHUB_REF" != "refs/heads/main" ]]; then
             echo '::error::Terraform AWS PowerUser can run only from main.'
             exit 1
           fi
-          if [[ ! "$AWS_POWERUSER_TERRAFORM_ROLE_ARN" =~ ^arn:aws:iam::061098277310:role/.+ ]]; then
-            echo '::error::Set B89_AWS_POWERUSER_TERRAFORM_ROLE_ARN to a role ARN in account 061098277310.'
+          if [[ ! "$AWS_POWERUSER_TERRAFORM_ROLE_ARN" =~ ^arn:aws:iam::170817959217:role/.+ ]]; then
+            echo '::error::Set QAPAQ_AWS_POWERUSER_TERRAFORM_ROLE_ARN to a role ARN in account 170817959217.'
             exit 1
           fi
           if [[ "$ACTION" == "apply" ]]; then
@@ -98,7 +100,7 @@ jobs:
             '.event == "workflow_dispatch" and
              .head_branch == "main" and
              .head_repository.full_name == $repository and
-             (.path | startswith(".github/workflows/terraform-aws-poweruser.yml@")) and
+             ((.path | split("@")[0]) == ".github/workflows/terraform-aws-poweruser.yml") and
              .status == "completed" and
              .conclusion == "success" and
              .head_sha == $commit' \
@@ -164,10 +166,10 @@ jobs:
       - name: Configure AWS credentials via OIDC
         uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
         with:
-          role-to-assume: ${{ vars.B89_AWS_POWERUSER_TERRAFORM_ROLE_ARN }}
+          role-to-assume: ${{ vars.QAPAQ_AWS_POWERUSER_TERRAFORM_ROLE_ARN || 'arn:aws:iam::170817959217:role/SOC' }}
           aws-region: ${{ env.AWS_REGION }}
-          role-session-name: b89-poweruser-terraform-${{ github.run_id }}
-          allowed-account-ids: '061098277310'
+          role-session-name: qapaq-poweruser-terraform-${{ github.run_id }}
+          allowed-account-ids: '170817959217'
 
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
@@ -185,10 +187,28 @@ jobs:
         run: terraform validate -no-color
 
       - name: Terraform Plan
-        if: inputs.action == 'plan'
+        if: inputs.action == 'plan' || inputs.action == 'plan-retire-compute' || inputs.action == 'plan-destroy'
         run: |
           set -euo pipefail
-          terraform plan \
+          MODE=normal
+          RETIRE_ARGS=()
+          if [[ "${{ inputs.action }}" == plan-retire-compute ]]; then
+            # Retire only the paid compute/edge path (node, EIP, ALB, WAF, cert, DNS records,
+            # EC2 Instance Connect endpoint). VPC, S3 evidence/trail, CloudTrail, KMS and the aws-events SQS queue stay.
+            MODE=retire-compute
+            RETIRE_ARGS=(-destroy
+              -target=aws_instance.soc -target=aws_eip.soc
+              -target=aws_lb.soc -target=aws_lb_target_group.edge
+              -target=aws_wafv2_web_acl.soc
+              -target=aws_acm_certificate.soc
+              -target=aws_route53_record.soc -target=aws_route53_record.agents
+              -target=aws_ec2_instance_connect_endpoint.admin)
+          elif [[ "${{ inputs.action }}" == plan-destroy ]]; then
+            # Full teardown of every resource in this state.
+            MODE=destroy
+            RETIRE_ARGS=(-destroy)
+          fi
+          terraform plan "${RETIRE_ARGS[@]}" \
             -input=false \
             -refresh=true \
             -lock=true \
@@ -197,6 +217,21 @@ jobs:
             -var-file=environments/dev.tfvars \
             -out=poweruser.tfplan
           terraform show -no-color poweruser.tfplan > plan.txt
+          if [[ "$MODE" == normal ]]; then
+            # An ordinary plan must never delete or replace what holds data or identity: the node (its
+            # root volume is the SOC database), keys, buckets, the trail, the queue, the public address.
+            # Retiring them on purpose has its own plan modes. Fails before the plan is published.
+            terraform show -json poweruser.tfplan | jq -r '
+              .resource_changes[]? | select(.change.actions | index("delete"))
+              | select(.type | test("^aws_(instance|ebs_volume|volume_attachment|eip|key_pair|kms_key|kms_alias|s3_bucket|s3_bucket_versioning|cloudtrail|sqs_queue|lb|lb_target_group|lb_listener|acm_certificate|route53_zone|route53_record|vpc|subnet|wafv2_web_acl)$"))
+              | "\(.address): \(.change.actions | join("+"))"' > protected-changes.txt
+            if [[ -s protected-changes.txt ]]; then
+              echo '::error::The plan deletes or replaces protected resources; it is not published for apply.'
+              cat protected-changes.txt
+              { echo '### Plan rejected: protected resources would be deleted or replaced'; sed 's/^/- /' protected-changes.txt; } >> "$GITHUB_STEP_SUMMARY"
+              exit 1
+            fi
+          fi
           PLAN_SHA256="$(sha256sum poweruser.tfplan | cut -d ' ' -f 1)"
           REVIEW_SHA256="$(sha256sum plan.txt | cut -d ' ' -f 1)"
           jq -n \
@@ -206,20 +241,21 @@ jobs:
             --arg root "infra/aws-poweruser" \
             --arg workflow ".github/workflows/terraform-aws-poweruser.yml" \
             --arg backend_key "aws-poweruser/dev/terraform.tfstate" \
+            --arg mode "$MODE" \
             --arg terraform_version "$TERRAFORM_VERSION" \
             --arg plan_sha256 "$PLAN_SHA256" \
             --arg review_sha256 "$REVIEW_SHA256" \
             '{run_id:$run_id, commit_sha:$commit_sha, repository:$repository,
               root:$root, workflow:$workflow,
-              backend_key:$backend_key, terraform_version:$terraform_version,
+              backend_key:$backend_key, mode:$mode, terraform_version:$terraform_version,
               plan_sha256:$plan_sha256, review_sha256:$review_sha256}' \
             > plan-manifest.json
           {
             echo '### Terraform AWS PowerUser plan'
             echo
-            echo "- Commit: `$GITHUB_SHA`"
-            echo "- Plan run ID: `$GITHUB_RUN_ID`"
-            echo "- Plan SHA-256: `$PLAN_SHA256`"
+            echo "- Commit: \`$GITHUB_SHA\`"
+            echo "- Plan run ID: \`$GITHUB_RUN_ID\`"
+            echo "- Plan SHA-256: \`$PLAN_SHA256\`"
             echo '- Review `plan.txt` in artifact `poweruser-plan-'"$GITHUB_RUN_ID"'` before starting a separate manual Apply run.'
             echo '- Artifact expires after one day. Apply requires this run ID and SHA-256.'
             echo
@@ -229,7 +265,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload short-lived reviewed plan
-        if: inputs.action == 'plan'
+        if: inputs.action == 'plan' || inputs.action == 'plan-retire-compute' || inputs.action == 'plan-destroy'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: poweruser-plan-${{ github.run_id }}
@@ -239,6 +275,47 @@ jobs:
             infra/aws-poweruser/plan-manifest.json
           if-no-files-found: error
           retention-days: 1
+
+      - name: Snapshot node volumes before retiring compute
+        if: inputs.action == 'apply'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mode="$(jq -r '.mode // "normal"' downloaded-plan/plan-manifest.json)"
+          [[ "$mode" == retire-compute ]] || { echo "Plan mode $mode: no snapshot needed."; exit 0; }
+          vols="$(aws ec2 describe-instances --filters Name=tag:Name,Values=qapaq-soc-dev-node \
+            Name=instance-state-name,Values=running,stopped \
+            --query 'Reservations[].Instances[].BlockDeviceMappings[].Ebs.VolumeId' --output text)"
+          [[ -n "$vols" ]] || { echo '::error::No node volumes found to snapshot; refusing to retire.'; exit 1; }
+          ids=()
+          for v in $vols; do
+            id="$(aws ec2 create-snapshot --volume-id "$v" \
+              --description "qapaq-soc-dev-node retire ${GITHUB_RUN_ID} (kept)" \
+              --tag-specifications "ResourceType=snapshot,Tags=[{Key=Name,Value=qapaq-soc-dev-node-retire},{Key=Retain,Value=true},{Key=Source,Value=$v}]" \
+              --query SnapshotId --output text)"
+            ids+=("$id"); echo "Snapshot $id from $v"
+          done
+          for i in 1 2 3; do aws ec2 wait snapshot-completed --snapshot-ids "${ids[@]}" && break; done
+          echo "### Retire snapshots (kept): ${ids[*]}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Empty stack S3 buckets before full destroy
+        if: inputs.action == 'apply'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mode="$(jq -r '.mode // "normal"' downloaded-plan/plan-manifest.json)"
+          [[ "$mode" == destroy ]] || { echo "Plan mode $mode: buckets untouched."; exit 0; }
+          # Only buckets tracked in this Terraform state (force_destroy=false needs them empty).
+          buckets="$(terraform show -json | jq -r '.values.root_module | [.. | objects | select(.type? == "aws_s3_bucket") | .values.bucket] | .[]')"
+          for b in $buckets; do
+            echo "Emptying s3://$b"
+            while :; do
+              batch="$(aws s3api list-object-versions --bucket "$b" --max-items 500 --output json \
+                | jq -c '{Objects: ([(.Versions // [])[], (.DeleteMarkers // [])[]] | map({Key, VersionId})), Quiet: true}')"
+              [[ "$(jq '.Objects | length' <<<"$batch")" -gt 0 ]] || break
+              aws s3api delete-objects --bucket "$b" --delete "$batch" >/dev/null
+            done
+          done
 
       - name: Terraform Apply reviewed saved plan
         if: inputs.action == 'apply'
