@@ -79,6 +79,11 @@ Estas decisiones definen B89 SOC frente a la base heredada. Detalle en
 
 **Alcance aclarado 2026-11-13:** `terraform-demo.yml` aplica `infra/aws` en la cuenta `123456789012`; no aplica `infra/aws-poweruser`, cuyo backend es `b89-tfstate-061098277310-us-east-1/aws-poweruser/dev/terraform.tfstate`. El PR actual añade `.github/workflows/terraform-aws-poweruser.yml` para esa raíz: plan manual de un día y apply manual del mismo artefacto después de revisar su salida y hash. No reutilizar `terraform-demo` para el nodo PowerUser ni hacer `terraform apply` local. El workflow exige el rol y la variable OIDC `B89_AWS_POWERUSER_TERRAFORM_ROLE_ARN`; su existencia y trust policy aún deben verificarse por el operador autorizado. Esta rama no está desplegada y el workflow aún no se ha ejecutado.
 
+**Alcance 2026-12-15:** el nodo vigente de QAPAQ está en la cuenta `170817959217` (`us-east-2`). Lo operan
+`terraform-aws-poweruser.yml` (estado `qapaq-tfstate-170817959217-us-east-2`) y `aws-poweruser-node-ops.yml`,
+ambos manuales, solo desde `main` y por OIDC. La cuenta `061098277310` es de otra organización: nada de este
+repositorio se aplica allí.
+
 ## Abiertas
 
 | ID | Pregunta | Owner | Cierra cuando |

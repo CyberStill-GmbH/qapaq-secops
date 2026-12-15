@@ -8,7 +8,7 @@
 (Wazuh con marca QAPAQ), a la cola de alertas, los incidentes y la auditoría del motor QAPAQ, a la
 respuesta gobernada de **Ankay** y al asistente **Qapaqzito**.
 
-- **Entorno de referencia de B89:** `https://dev.security.b89.io`, un nodo EC2 en la cuenta AWS de B89 con
+- **Entorno:** `https://app.jappi.net.pe`, un nodo EC2 en la cuenta AWS de QAPAQ (us-east-2) con
   ALB + WAF, sin recursos IAM ([arquitectura](docs/02-arquitectura.md)).
 - **Fuentes:** agentes Wazuh, Microsoft 365, Bitdefender GravityZone, Snyk, Cloudflare y la propia
   cuenta AWS ([integraciones](docs/18-integraciones.md)).

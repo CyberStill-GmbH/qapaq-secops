@@ -37,7 +37,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-UA = "b89-soc-threat-intel/1.0 (+https://dev.security.b89.io; soc@b89.io)"
+UA = "b89-soc-threat-intel/1.0 (+https://app.jappi.net.pe; soc@qapaq.pe)"
 FEEDS = {
     "spamhaus-drop": "https://www.spamhaus.org/drop/drop_v4.json",
     "feodo": "https://feodotracker.abuse.ch/downloads/ipblocklist_recommended.txt",

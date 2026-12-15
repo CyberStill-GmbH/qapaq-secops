@@ -19,7 +19,7 @@
 | Cloudflare | Collector `security.py` (systemd) | 5 min | 101500–101521 (+ 101740–101749) | Activo |
 | Bitbucket Cloud | Collector `atlassian.py bitbucket` (postura, diferencias) | 60 min | 102030–102045 | **Instalado sin activar**: faltan `BITBUCKET_*` en `services.env` ([abajo](#bitbucket-y-jira-atlassian)) |
 | Jira Cloud | Collector `atlassian.py jira` (auditoría) | 10 min | 102050–102059 | **Instalado sin activar**: faltan `JIRA_*` en `services.env` |
-| AWS (cuenta B89) | EventBridge → SNS → webhook → receptor `aws-events` | Push, casi tiempo real | 101600–101699 (+ 101710–101719) | Activo (17 suscripciones) |
+| AWS (cuenta B89) | EventBridge → SQS → poller `aws-events` | Push, casi tiempo real | 101600–101699 (+ 101710–101719) | Activo |
 | Correo de alertas | `b89_alert_mail.py` → Microsoft Graph `sendMail` | `ALERT_INTERVAL_MIN` | Nivel ≥ 8 | **Bloqueado**: falta `Mail.Send` |
 | Bunny | API de Anthropic (Claude) | Bajo demanda | — | Activo si hay clave ([15](15-bunny-asistente.md)) |
 | AbuseIPDB (reputación de IP) | `GET /api/v2/check` desde el API | Bajo demanda, caché 6 h | — | Activo si hay clave ([abajo](#abuseipdb--reputación-de-ip)) |
@@ -59,7 +59,7 @@ canario en un veredicto (Sana, Silenciosa, Degradada, Fallando, Desconocida). Mo
 | Cloudflare | `security.py` | `/user/tokens/verify` (`expired` ⇒ vencido); token de cuenta ⇒ `GET /accounts?per_page=1` | — (atraso = `recovery.lag_seconds`) |
 | SharePoint | `sharepoint.py audit/posture` (`vendor: m365`) | token Graph nuevo; AADSTS7000222/700027 ⇒ `expired` | Una credencial rechazada ya no escribe los eventos `capability` de esa corrida: lo informa el latido |
 | Microsoft 365 / Entra | `third_party.py m365` (`b89-provider-m365-health.timer`, credenciales de `/opt/b89/secrets/provider-services`) | token `manage.office.com` + `subscriptions/list`; luego lista blobs (no los consume) de las últimas 3 h por tipo | Los datos los recoge el wodle `office365`: el latido prueba API y suscripciones, no el wodle en sí |
-| AWS | receptor `aws-events`, cada `B89_AWS_HEARTBEAT_SECONDS` (300) | `auth: ok` si alguna firma SNS se verificó desde el arranque; si no, `unknown` | Estado de suscripción en SNS (solo las confirmadas por este proceso) |
+| AWS | receptor `aws-events`, cada `B89_AWS_HEARTBEAT_SECONDS` (300) | `auth: ok` si el último ciclo leyó la cola | Antigüedad de los mensajes en la DLQ |
 | Agentes Wazuh | — | — | Solo el canario diario `b89-canary` (101835) |
 
 Sophos y Cato no tienen latido: no son fuentes contratadas.
@@ -68,7 +68,7 @@ Sophos y Cato no tienen latido: no son fuentes contratadas.
 
 - **Recoge:** logs del sistema (journald, Windows Event Log), FIM, SCA (CIS), inventario y
   vulnerabilidades, rootcheck.
-- **Enrolamiento:** `agents.dev.security.b89.io`, contraseña obligatoria
+- **Enrolamiento:** `agents.app.jappi.net.pe`, contraseña obligatoria
   (`/opt/b89/secrets/wazuh-authd.pass`, distribuir por gestor de secretos o MDM). Instrucciones
   Linux y Windows en [AGENTS.md](../infra/aws-poweruser/AGENTS.md).
 - **Grupos instalados en el nodo:** `linux-pilot`, `windows-pilot`, `windows-sysmon-pilot`,
@@ -234,14 +234,12 @@ eventos recientes. Los colectores también publican su estado en **Salud de fuen
   `CLOUDFLARE_API_TOKEN`.
 - **Nota:** los bloqueos del WAF dependen del tráfico real; 0 eventos puede ser normal.
 
-## AWS (cuenta 061098277310)
+## AWS (cuenta 170817959217)
 
-- **Mecanismo (sin IAM):** trail de la cuenta → EventBridge (bus default; reglas por categoría en
-  `us-east-1` y un centinela que reenvía toda escritura en cada una de las otras 16 regiones
-  habilitadas) → SNS cifrado con CMK propia (política de recurso con `aws:SourceArn`) →
-  `https://dev.security.b89.io/hooks/aws-sns` (ALB + WAF → edge: solo POST, 300 KB, 50 r/s) →
-  receptor `aws-events` (firma SNS v2, `TopicArn` permitido, deduplicación, timestamp ≤ 1 h) →
-  `/var/ossec/logs/b89-collectors/aws/aws-events.jsonl`.
+- **Mecanismo:** trail de la cuenta → EventBridge (reglas por categoría en `us-east-2` y un centinela en
+  cada una de las otras 16 regiones habilitadas, que reenvía a su bus) → cola SQS con DLQ → poller
+  `aws-events` del nodo (long polling saliente con el rol de instancia, deduplicación) →
+  `/var/ossec/logs/b89-collectors/aws/aws-events.jsonl`. No hay webhook ni ruta pública.
 - **Recoge:** consola y root, IAM/Identity Center/Organizations/Access Analyzer, red y EC2 sensible,
   S3 (políticas, ACL, bloqueo público, cifrado), KMS, CloudTrail/GuardDuty/Security Hub/Config,
   manipulación del propio pipeline y actividad en regiones no habituales. Solo **eventos de
@@ -252,9 +250,8 @@ eventos recientes. Los colectores también publican su estado en **Salud de fuen
 - **No recoge:** eventos de lectura ni de datos (S3 GetObject), VPC Flow Logs, CloudWatch Logs,
   cambios de Identity Center (viven en la cuenta de administración). GuardDuty y Security Hub están
   apagados: sus reglas (101663–101673) quedan listas sin datos.
-- **Habilitar en un nodo nuevo:** `terraform apply`, copiar `terraform output -raw
-  aws_events_receiver_env` a `infra/aws-poweruser/host/aws-events.env`, `sudo bash
-  wazuh/aws-events/install-aws-events.sh` y recrear `aws-events`. Las suscripciones se confirman solas.
+- **Habilitar en un nodo nuevo:** apply del workflow de Terraform y `ship`; `deploy-host.sh` instala el
+  localfile, las reglas y el poller.
 
 La plataforma remittance-api es otra fuente AWS, independiente de la cuenta y del colector CloudTrail
 de B89. Sus llamadas HTTP, logs ALB/CloudWatch y eventos de aplicación **no** llegan por esta integración.

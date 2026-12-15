@@ -25,15 +25,15 @@ flowchart LR
     CF[Cloudflare]
     CT[CloudTrail<br/>trail de la cuenta]
   end
-  subgraph AWS["AWS 061098277310 · us-east-1"]
-    EB[EventBridge<br/>us-east-1 + 16 centinelas]
-    SNS[SNS cifrado KMS<br/>17 temas]
-    R53[Route 53<br/>dev.security.b89.io<br/>agents.dev.security.b89.io]
+  subgraph AWS["AWS 170817959217 · us-east-2"]
+    EB[EventBridge<br/>us-east-2 + 16 centinelas]
+    SQS[SQS con DLQ]
+    R53[Route 53<br/>app.jappi.net.pe<br/>agents.app.jappi.net.pe]
     ALB[ALB + WAFv2<br/>ACM TLS 1.3/1.2]
     S3[(S3: evidencia,<br/>logs ALB, CloudTrail)]
-    subgraph EC2["EC2 r7i.xlarge · Ubuntu 24.04 · EBS gp3 cifrado (KMS)"]
+    subgraph EC2["EC2 r6a.large · Ubuntu 24.04 · EBS gp3 cifrado (KMS)"]
       EDGE[edge nginx<br/>auth_request]
-      AWSR[aws-events<br/>receptor SNS]
+      AWSR[aws-events<br/>poller SQS]
       COL[Collectors systemd<br/>Bitdefender · Snyk · Cloudflare]
       MGR[Wazuh manager<br/>reglas B89]
       IDX[(Wazuh indexer<br/>wazuh-alerts-*)]
@@ -51,9 +51,10 @@ flowchart LR
   AG -->|TCP 1514/1515| MGR
   M365 -->|Audit.* activo; revisar frescura| MGR
   BD & SN & CF --> COL -->|JSONL| MGR
-  CT --> EB --> SNS -->|HTTPS /hooks/aws-sns| ALB
+  CT --> EB --> SQS
   CT --> S3
-  EDGE -->|/hooks/aws-sns| AWSR -->|JSONL| MGR
+  AWSR -->|long polling saliente| SQS
+  AWSR -->|JSONL| MGR
   MGR -->|filebeat| IDX
   DSB --> IDX
   EDGE -->|/ con x-proxy-user| DSB
@@ -77,15 +78,15 @@ cuando se conceda el permiso, recibir el **correo** de alertas de nivel ≥ 8.
 | Recurso | Detalle | Archivo |
 | --- | --- | --- |
 | Red | VPC `10.89.0.0/24`, dos subredes públicas (dos AZ, exigidas por el ALB), IGW; SG por defecto cerrado | `main.tf`, `public.tf` |
-| Nodo | EC2 `r7i.xlarge` (x86_64: las imágenes del API están fijadas a amd64), Ubuntu 24.04, IMDSv2 obligatorio, **sin perfil de instancia**, gp3 100 GB cifrado con CMK, EIP | `main.tf`, `templates/cloud-init.sh` |
+| Nodo | EC2 `r6a.large` (x86_64: las imágenes del API están fijadas a amd64), Ubuntu 24.04, IMDSv2 obligatorio, perfil de instancia limitado a consumir la cola aws-events, gp3 100 GB cifrado con CMK, EIP | `main.tf`, `templates/cloud-init.sh` |
 | SG del nodo | 443 solo desde el ALB; 22 desde `allowed_admin_cidrs`; TCP 1514–1515 desde `agent_cidrs` (hoy `0.0.0.0/0`, aprobado por el dueño el 2026-11-03) | `main.tf`, `environments/dev.tfvars` |
 | Borde | ALB público con ACM (`ELBSecurityPolicy-TLS13-1-2-2021-06`), HTTP→HTTPS, access logs a S3 (90 días); WAFv2 con IpReputation, KnownBadInputs, CommonRuleSet y límite de 2000 peticiones/5 min por IP | `public.tf` |
-| DNS | `dev.security.b89.io` alias al ALB; `agents.dev.security.b89.io` registro A a la EIP (los agentes no pasan por el ALB) | `main.tf` |
-| Cifrado | CMK `alias/b89-soc-dev-data` (EBS y S3 de evidencia) y CMK del tema SNS, ambas con rotación | `main.tf`, `aws-monitoring.tf` |
+| DNS | `app.jappi.net.pe` alias al ALB; `agents.app.jappi.net.pe` registro A a la EIP (los agentes no pasan por el ALB) | `main.tf` |
+| Cifrado | CMK `alias/b89-soc-dev-data` (EBS y S3 de evidencia); con rotación | `main.tf`, `aws-monitoring.tf` |
 | Evidencia | Bucket S3 con KMS, versionado, TLS obligatorio, sin acceso público, `force_destroy = false` | `main.tf` |
-| Monitoreo de la cuenta | Trail de la cuenta (solo escritura de management events, multirregión, S3 SSE-S3 con expiración a 90 días); EventBridge → SNS → webhook en 17 regiones | `aws-trail.tf`, `aws-monitoring.tf`, `modules/aws-events-sentinel` |
+| Monitoreo de la cuenta | Trail de la cuenta (solo escritura de management events, multirregión, S3 SSE-S3 con expiración a 90 días); EventBridge → cola SQS, con centinelas en otras 16 regiones | `aws-trail.tf`, `aws-monitoring.tf`, `modules/aws-events-sentinel` |
 | Presupuesto | AWS Budget mensual por etiqueta `project=b89` | `main.tf` |
-| Estado | S3 `b89-tfstate-061098277310-us-east-1`, clave `aws-poweruser/dev/terraform.tfstate`, lock nativo | `backend.hcl` |
+| Estado | S3 `qapaq-tfstate-170817959217-us-east-2`, clave `aws-poweruser/dev/terraform.tfstate`, lock nativo | `backend.hcl` |
 
 El trail de la organización vive en la cuenta de administración (258231095330) y no entrega a
 EventBridge de esta cuenta; por eso existe el trail propio (`598294a`). Desde entonces llegan
@@ -101,12 +102,12 @@ Proyecto Compose `b89`, red `172.30.89.0/24`. Base: `wazuh-docker` v4.14.8 (sing
 | `wazuh.manager` | `wazuh/wazuh-manager:4.14.8` | Agentes, reglas, módulos (office365, vulnerabilidades, SCA) | 1514/1515 públicos; API 55000 solo loopback |
 | `wazuh.indexer` | `wazuh/wazuh-indexer:4.14.8` (heap 3 GB) | Almacena alertas, estados e inventario | 9200 solo loopback |
 | `wazuh.dashboard` | `b89/wazuh-dashboard:4.14.8` (overlay B89) | UI; IP fija `172.30.89.10`, la única en la que el indexer confía para proxy auth | No |
-| `edge` | `nginx:1.29.3` (IP fija `172.30.89.11`) | TLS (Let's Encrypt), `auth_request` a la API, rutas `/`, `/api`, `/b89-respond`, `/hooks/aws-sns` | 80/443 (443 solo desde el ALB) |
+| `edge` | `nginx:1.29.3` (IP fija `172.30.89.11`) | TLS (Let's Encrypt), `auth_request` a la API, rutas `/`, `/api`, `/b89-respond` | 80/443 (443 solo desde el ALB) |
 | `api` | `b89/api:local` | Motor B89: sesión, alertas, incidentes, auditoría, avisos, Bunny | No |
 | `postgres` | `postgres:18.6` | Estado del motor, TLS con CA interna | No |
 | `wazuh-gateway` | `nginx:1.29.3` | Valida el token estático e inyecta la credencial `b89_reader` hacia el indexer | No |
-| `aws-events` | `node:24.21.0` (solo lectura, sin capacidades, 128 MB) | Verifica firma SNS v2, deduplica y escribe JSONL para el manager | No |
-| B89 Respond | `shuffle-backend`, `shuffle-orborus`, `shuffle-opensearch`, `b89-respond-frontend`, `b89-respond-sso` | SOAR embebido y puente SSO | No (`compose.respond.yaml`) |
+| `aws-events` | `node:24.21.0` (solo lectura, sin capacidades, 128 MB) | Lee la cola SQS con el rol del nodo, deduplica y escribe JSONL para el manager | No |
+| B89 Respond | `shuffle-backend`, `shuffle-orborus`, `shuffle-opensearch`, `b89-respond-b89-frontend`, `b89-respond-sso` | SOAR embebido y puente SSO | No (`compose.respond.yaml`) |
 
 Fuera de Docker, en el host: el agente Wazuh del propio nodo (`001 b89-soc-dev-node`, grupo
 `linux-pilot`), los collectors y el notificador de correo como timers systemd
