@@ -66,7 +66,8 @@ export function edgeTokenMatches(presented, expected) {
 export function safeNext(raw) {
   if (typeof raw !== 'string' || raw.length === 0 || raw.length > 2048) return DEFAULT_NEXT;
   if (!raw.startsWith('/ankay/')) return DEFAULT_NEXT;
-  if (raw.includes('//') || raw.includes('\\') || /[\u0000-\u001f\u007f]/u.test(raw)) return DEFAULT_NEXT;
+  if (raw.includes('//') || raw.includes('\\') || /[\u0000-\u001f\u007f]/u.test(raw))
+    return DEFAULT_NEXT;
   if (/%(2f|5c|00)/iu.test(raw)) return DEFAULT_NEXT;
   if (/^\/ankay\/(login|sso|adminsetup|register)/u.test(raw)) return DEFAULT_NEXT;
   if (raw.split(/[?#]/u)[0].split('/').includes('..')) return DEFAULT_NEXT;
@@ -78,7 +79,10 @@ function cookie(name, value, path, maxAge) {
 }
 
 export function isSessionToken(value) {
-  return typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu.test(value);
+  return (
+    typeof value === 'string' &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu.test(value)
+  );
 }
 
 /** Cookies de sesión de Shuffle acotadas a /ankay y la copia que usa el logout de QAPAQ. */

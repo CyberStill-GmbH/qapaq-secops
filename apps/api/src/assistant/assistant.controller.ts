@@ -190,7 +190,7 @@ function ownerOf(actor: Actor): ConversationOwner {
 /** Mensaje tal como lo recibe la interfaz. */
 function messageView(message: StoredMessage) {
   return {
-    ...(message.caseDecision ? {caseDecision:message.caseDecision} : {}),
+    ...(message.caseDecision ? { caseDecision: message.caseDecision } : {}),
     id: message.id,
     role: message.role,
     text: message.text,
@@ -214,7 +214,7 @@ function assistantMessage(
   return {
     id: randomUUID(),
     role: 'assistant',
-    ...(result.caseDecision ? {caseDecision:result.caseDecision} : {}),
+    ...(result.caseDecision ? { caseDecision: result.caseDecision } : {}),
     text: clampStoredText(result.reply),
     steps: result.steps.slice(0, max),
     citations: result.citations.slice(0, max),
@@ -519,18 +519,35 @@ export class AssistantController {
     );
     const governed = this.runtime.governedAssistant;
     const pseudonymizer = new Pseudonymizer(governed || service.config.redactPii, governed);
-    const caseEvidence = governed && body?.caseId !== undefined
-      ? await chatCaseEvidence(this.runtime,actor,body.caseId,correlationId,handlers) : undefined;
-    const scope = governed ? createHash('sha256').update(JSON.stringify([actor.tenantId,actor.subjectId,
-      capabilities,caseEvidence?.caseId ?? null,caseEvidence?.evidenceRevision ?? null])).digest('hex') : undefined;
-    const connected = await connectMcpInProcess(governed ? governedTools(handlers, true) : handlers);
+    const caseEvidence =
+      governed && body?.caseId !== undefined
+        ? await chatCaseEvidence(this.runtime, actor, body.caseId, correlationId, handlers)
+        : undefined;
+    const scope = governed
+      ? createHash('sha256')
+          .update(
+            JSON.stringify([
+              actor.tenantId,
+              actor.subjectId,
+              capabilities,
+              caseEvidence?.caseId ?? null,
+              caseEvidence?.evidenceRevision ?? null,
+            ]),
+          )
+          .digest('hex')
+      : undefined;
+    const connected = await connectMcpInProcess(
+      governed ? governedTools(handlers, true) : handlers,
+    );
     // Informes: la herramienta escribe un archivo propio de la persona (no es una lectura MCP), así
     // que se añade aquí y no en `buildSocTools`. Disponible con alguna capacidad de lectura de
     // alertas o incidentes; sin servicio de informes responde `unavailable`.
     const generated: ArtifactRef[] = [];
     const vault = service.artifacts;
     const reportTools =
-      !governed && vault && (actor.capabilities.has('alerts.read') || actor.capabilities.has('incidents.read'))
+      !governed &&
+      vault &&
+      (actor.capabilities.has('alerts.read') || actor.capabilities.has('incidents.read'))
         ? [
             buildReportTool({
               get: createInternalGet(server, request, signal),
@@ -558,7 +575,9 @@ export class AssistantController {
     // el del cliente sigue sirviendo por compatibilidad.
     const turnHistory = stored
       ? stored.messages
-          .filter((entry) => entry.tone === undefined && (!governed || entry.governedScope === scope))
+          .filter(
+            (entry) => entry.tone === undefined && (!governed || entry.governedScope === scope),
+          )
           .map((entry) => ({ role: entry.role, content: entry.text }))
       : history
         ? []
@@ -580,8 +599,15 @@ export class AssistantController {
           },
         },
         pseudonymizer,
-        ...(governed ? {governance: {decisionId: randomUUID(),modelId:service.config.model,
-          ...(caseEvidence ? {evidence:caseEvidence} : {})}} : {}),
+        ...(governed
+          ? {
+              governance: {
+                decisionId: randomUUID(),
+                modelId: service.config.model,
+                ...(caseEvidence ? { evidence: caseEvidence } : {}),
+              },
+            }
+          : {}),
         limits: this.runtime.assistant?.limits ?? DEFAULT_ASSISTANT_LIMITS,
         now: () => this.runtime.now(),
         ...(onProgress ? { onProgress } : {}),
@@ -593,8 +619,12 @@ export class AssistantController {
         correlationId,
         'succeeded',
         [...new Set(result.steps.map((step) => step.tool))],
-        { provider: service.config.provider, model: service.config.model, usage: result.usage,
-          ...(result.securityCode ? {securityCode:result.securityCode} : {}) },
+        {
+          provider: service.config.provider,
+          model: service.config.model,
+          usage: result.usage,
+          ...(result.securityCode ? { securityCode: result.securityCode } : {}),
+        },
       );
     } catch (error) {
       if (error instanceof AssistantCancelledError) {
@@ -629,15 +659,15 @@ export class AssistantController {
     return {
       correlationId,
       reply: result.reply,
-      ...(governed ? {responseKind:caseEvidence ? 'case_decision' : 'general_help'} : {}),
-      ...(result.caseDecision ? {caseDecision:result.caseDecision} : {}),
+      ...(governed ? { responseKind: caseEvidence ? 'case_decision' : 'general_help' } : {}),
+      ...(result.caseDecision ? { caseDecision: result.caseDecision } : {}),
       outcome: result.outcome,
       steps: result.steps,
       citations: result.citations,
       ...(generated.length > 0 ? { artifacts: generated } : {}),
       usage: result.usage,
       conversationId: saved?.id ?? null,
-      title: governed && saved?.title ? pseudonymizer.mask(saved.title) : saved?.title ?? null,
+      title: governed && saved?.title ? pseudonymizer.mask(saved.title) : (saved?.title ?? null),
       saved: saved?.saved ?? false,
       // Id del mensaje guardado de Qapaqzito: la consola lo usa para la valoración 👍/👎.
       messageId: saved?.saved ? saved.messageId : null,
@@ -650,7 +680,9 @@ export class AssistantController {
     const { actor, correlationId } = await readingActor(this.runtime, request);
     const vault = this.artifactsFor(actor, correlationId);
     const items = await this.guarded(correlationId, () => vault.list(ownerOf(actor)));
-    const allowed = await Promise.all(items.map(item => this.canReadReport(request, actor, item.reportId)));
+    const allowed = await Promise.all(
+      items.map((item) => this.canReadReport(request, actor, item.reportId)),
+    );
     return { correlationId, items: items.filter((_, index) => allowed[index]).map(artifactRefOf) };
   }
 
@@ -724,7 +756,9 @@ export class AssistantController {
       correlationId,
       items: page.items.map((item) => ({
         id: item.id,
-        title: this.runtime.governedAssistant ? new Pseudonymizer(true,true).mask(item.title) : item.title,
+        title: this.runtime.governedAssistant
+          ? new Pseudonymizer(true, true).mask(item.title)
+          : item.title,
         updatedAt: item.updatedAt.toISOString(),
         messageCount: item.messageCount,
       })),
@@ -740,16 +774,23 @@ export class AssistantController {
     return {
       correlationId,
       id: conversation.id,
-      title: this.runtime.governedAssistant ? new Pseudonymizer(true,true).mask(conversation.title) : conversation.title,
+      title: this.runtime.governedAssistant
+        ? new Pseudonymizer(true, true).mask(conversation.title)
+        : conversation.title,
       createdAt: conversation.createdAt.toISOString(),
       updatedAt: conversation.updatedAt.toISOString(),
-      messages: conversation.messages.map(message => {
+      messages: conversation.messages.map((message) => {
         const view = messageView(message);
         if (!this.runtime.governedAssistant) return view;
         if (message.caseDecision && !actor.capabilities.has('alerts.read')) {
-          return {id:message.id,role:message.role,text:'Se requieren permisos para leer este caso.',createdAt:view.createdAt};
+          return {
+            id: message.id,
+            role: message.role,
+            text: 'Se requieren permisos para leer este caso.',
+            createdAt: view.createdAt,
+          };
         }
-        return new Pseudonymizer(true,true).maskJson(view);
+        return new Pseudonymizer(true, true).maskJson(view);
       }),
     };
   }
@@ -765,7 +806,7 @@ export class AssistantController {
     let title: string;
     try {
       title = normalizeConversationTitle(body?.title);
-      if (this.runtime.governedAssistant) title = new Pseudonymizer(true,true).mask(title);
+      if (this.runtime.governedAssistant) title = new Pseudonymizer(true, true).mask(title);
     } catch {
       throw new ApiError('VALIDATION_FAILED', correlationId, ['title']);
     }
@@ -807,7 +848,14 @@ export class AssistantController {
     const store = history.store;
     const stored = store.setFeedback
       ? await this.guarded(correlationId, () =>
-          store.setFeedback!(owner, id, messageId, rating as MessageFeedback | null, reason, this.runtime.now()),
+          store.setFeedback!(
+            owner,
+            id,
+            messageId,
+            rating as MessageFeedback | null,
+            reason,
+            this.runtime.now(),
+          ),
         )
       : false;
     if (!stored) throw new ApiError('RESOURCE_UNAVAILABLE', correlationId);
@@ -820,7 +868,11 @@ export class AssistantController {
       resource: { type: 'assistant_conversation', id },
       outcome: 'succeeded',
       correlationId,
-      metadata: { messageId, rating: typeof rating === 'string' ? rating : 'none', reason: reason ?? null },
+      metadata: {
+        messageId,
+        rating: typeof rating === 'string' ? rating : 'none',
+        reason: reason ?? null,
+      },
     }).catch(() => undefined);
     return { correlationId, id, messageId, rating: rating ?? null };
   }
@@ -878,13 +930,22 @@ export class AssistantController {
     return service.artifacts;
   }
 
-  private async canReadReport(request: IncomingRequest, actor: Actor, reportId: string | undefined) {
+  private async canReadReport(
+    request: IncomingRequest,
+    actor: Actor,
+    reportId: string | undefined,
+  ) {
     if (!reportId) return true;
     const server = this.runtime.internalServer;
     const snapshots = this.runtime.assistant?.snapshots;
     if (!snapshots || !server) return false;
     try {
-      await snapshots.authorized(ownerOf(actor), reportId, actor.capabilities, createInternalGet(server, request));
+      await snapshots.authorized(
+        ownerOf(actor),
+        reportId,
+        actor.capabilities,
+        createInternalGet(server, request),
+      );
       return true;
     } catch {
       return false;
@@ -969,8 +1030,14 @@ export class AssistantController {
     const answeredAt = this.runtime.now();
     const reply = assistantMessage(result, answeredAt, artifacts);
     const turn: StoredMessage[] = [
-      { id: randomUUID(), role: 'user', text: question.trim(), createdAt: askedAt, ...(scope ? {governedScope:scope} : {}) },
-      { ...reply, ...(scope ? {governedScope:scope} : {}) },
+      {
+        id: randomUUID(),
+        role: 'user',
+        text: question.trim(),
+        createdAt: askedAt,
+        ...(scope ? { governedScope: scope } : {}),
+      },
+      { ...reply, ...(scope ? { governedScope: scope } : {}) },
     ];
 
     let outcome: { id: string | null; title: string | null; saved: boolean };

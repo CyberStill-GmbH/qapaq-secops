@@ -586,12 +586,7 @@
     }
   ],
   "execution_variables": [],
-  "tags": [
-    "qapaq",
-    "ankay",
-    "triage",
-    "solo-lectura"
-  ],
+  "tags": ["qapaq", "ankay", "triage", "solo-lectura"],
   "configuration": {
     "exit_on_error": false,
     "start_from_top": false,
@@ -608,10 +603,7 @@
     "version": "1.0.0",
     "risk": "low",
     "approval": "not-required-read-only",
-    "external_effects": [
-      "nota en incidente QAPAQ",
-      "correo al SOC"
-    ],
+    "external_effects": ["nota en incidente QAPAQ", "correo al SOC"],
     "containment": false,
     "status": "exportable-no-importado",
     "docs": "docs/detection-engineering/04-playbooks-ankay.md"

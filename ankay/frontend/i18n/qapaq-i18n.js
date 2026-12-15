@@ -56,7 +56,8 @@
     'No workflows found in this org. Feel free to look into our public workflows!':
       'No hay flujos en esta organización. Puedes revisar los flujos públicos.',
     'Explore Workflow Runs': 'Explorar ejecuciones',
-    'Show/Hide Workflow Runs for top workflows': 'Mostrar u ocultar ejecuciones de los flujos principales',
+    'Show/Hide Workflow Runs for top workflows':
+      'Mostrar u ocultar ejecuciones de los flujos principales',
     'Show/Hide Workflow image': 'Mostrar u ocultar la imagen del flujo',
     'List view (Org Workflows only)': 'Vista de lista (solo flujos de la organización)',
     'Import workflows': 'Importar flujos',
@@ -264,7 +265,13 @@
   ];
 
   /** Marketing de Shuffle y su propio logout: se ocultan (la sesión la gobierna QAPAQ SOC). */
-  var HIDE = { 'Book a Demo': 1, 'Join Discord community': 1, 'Discord Chat': 1, Logout: 1, 'Log out': 1 };
+  var HIDE = {
+    'Book a Demo': 1,
+    'Join Discord community': 1,
+    'Discord Chat': 1,
+    Logout: 1,
+    'Log out': 1,
+  };
 
   // «Shuffle» como marca visible; los nombres de apps del backend se conservan.
   var BRAND = /(^|[^A-Za-z0-9_./-])Shuffle(?![A-Za-z0-9_-])(?! (?:Tools|DB|AI|Subflow)\b)/gu;
@@ -294,7 +301,11 @@
   }
 
   function inEditor(el) {
-    return !!(el && el.closest && el.closest('[contenteditable="true"],.cm-editor,.monaco-editor,.ace_editor,.CodeMirror'));
+    return !!(
+      el &&
+      el.closest &&
+      el.closest('[contenteditable="true"],.cm-editor,.monaco-editor,.ace_editor,.CodeMirror')
+    );
   }
 
   function hideIfMarketing(el, text) {
@@ -364,7 +375,12 @@
     };
     fixTitle();
     var head = doc.querySelector('title');
-    if (head) new MutationObserver(fixTitle).observe(head, { childList: true, characterData: true, subtree: true });
+    if (head)
+      new MutationObserver(fixTitle).observe(head, {
+        childList: true,
+        characterData: true,
+        subtree: true,
+      });
   }
 
   var api = { translate: translate, DICT: DICT, HIDE: HIDE };

@@ -66,7 +66,7 @@
   </rule>
   <rule id="101114" level="7" frequency="10" timeframe="600">
     <if_matched_sid>101113</if_matched_sid>
-    <same_field>agent.id</same_field>
+    <same_location />
     <description>QAPAQ DLP: Ferrispector lleva más de 5 minutos sin recibir la política (credencial revocada o servidor inaccesible).</description>
     <options>no_full_log</options>
     <group>qapaq_dlp,qapaq_dlp_health,</group>
@@ -81,7 +81,7 @@
   </rule>
   <rule id="101116" level="6" frequency="20" timeframe="900">
     <if_matched_sid>101115</if_matched_sid>
-    <same_field>agent.id</same_field>
+    <same_location />
     <description>QAPAQ DLP: Ferrispector falla al revisar muchos archivos del mismo equipo; la protección puede estar incompleta.</description>
     <options>no_full_log</options>
     <group>qapaq_dlp,qapaq_dlp_health,</group>
@@ -96,7 +96,7 @@
   </rule>
   <rule id="101118" level="7" frequency="10" timeframe="600">
     <if_matched_sid>101117</if_matched_sid>
-    <same_field>agent.id</same_field>
+    <same_location />
     <description>QAPAQ DLP: el equipo lleva unos 5 minutos sin poder confirmar su conexión con el servidor.</description>
     <options>no_full_log</options>
     <group>qapaq_dlp,qapaq_dlp_health,</group>
@@ -121,7 +121,7 @@
   </rule>
   <rule id="101120" level="7" frequency="3" timeframe="3600" ignore="1800">
     <if_matched_sid>101119</if_matched_sid>
-    <same_field>agent.id</same_field>
+    <same_location />
     <different_field>device_serial</different_field>
     <description>QAPAQ DLP: tres o más dispositivos USB distintos conectados en una hora en el mismo equipo; revisar posible copia masiva de datos.</description>
     <options>no_full_log</options>

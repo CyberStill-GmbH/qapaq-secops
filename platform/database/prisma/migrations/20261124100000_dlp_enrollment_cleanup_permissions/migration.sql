@@ -20,9 +20,7 @@ BEGIN
 END;
 $$;
 
-ALTER FUNCTION public.dlp_cleanup_expired_enrollment_tokens(TEXT) OWNER TO qapaq_migrator;
 REVOKE ALL ON FUNCTION public.dlp_cleanup_expired_enrollment_tokens(TEXT) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.dlp_cleanup_expired_enrollment_tokens(TEXT) TO qapaq_soc_runtime;
 
 CREATE FUNCTION public.dlp_cancel_enrollment_token(p_tenant_id TEXT, p_id TEXT)
 RETURNS BOOLEAN
@@ -42,8 +40,20 @@ BEGIN
 END;
 $$;
 
-ALTER FUNCTION public.dlp_cancel_enrollment_token(TEXT, TEXT) OWNER TO qapaq_migrator;
 REVOKE ALL ON FUNCTION public.dlp_cancel_enrollment_token(TEXT, TEXT) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.dlp_cancel_enrollment_token(TEXT, TEXT) TO qapaq_soc_runtime;
+
+-- Same guard as the other migrations: the roles are created by the deployment, not by Prisma.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'qapaq_migrator') THEN
+    ALTER FUNCTION public.dlp_cleanup_expired_enrollment_tokens(TEXT) OWNER TO qapaq_migrator;
+    ALTER FUNCTION public.dlp_cancel_enrollment_token(TEXT, TEXT) OWNER TO qapaq_migrator;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'qapaq_soc_runtime') THEN
+    GRANT EXECUTE ON FUNCTION public.dlp_cleanup_expired_enrollment_tokens(TEXT) TO qapaq_soc_runtime;
+    GRANT EXECUTE ON FUNCTION public.dlp_cancel_enrollment_token(TEXT, TEXT) TO qapaq_soc_runtime;
+  END IF;
+END
+$$;
 
 COMMIT;

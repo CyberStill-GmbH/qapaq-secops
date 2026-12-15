@@ -464,8 +464,7 @@ export function buildInvestigationTools(
             if (match) {
               sourceEvent = compactEvent(match, canRaw);
               sourceRaw = match['raw'];
-            }
-            else
+            } else
               sourceNote =
                 window.status === 'disabled'
                   ? 'El explorador de eventos no está configurado.'

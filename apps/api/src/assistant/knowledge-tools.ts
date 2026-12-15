@@ -33,7 +33,11 @@ export function buildKnowledgeTools(knowledge: SocKnowledge = SOC_KNOWLEDGE): As
         type: 'object',
         additionalProperties: false,
         properties: {
-          ruleId: { type: 'string', pattern: '^\\d{5,6}$', description: 'Id de regla Wazuh QAPAQ.' },
+          ruleId: {
+            type: 'string',
+            pattern: '^\\d{5,6}$',
+            description: 'Id de regla Wazuh QAPAQ.',
+          },
           technique: {
             type: 'string',
             maxLength: 80,
@@ -104,12 +108,15 @@ export function buildKnowledgeTools(knowledge: SocKnowledge = SOC_KNOWLEDGE): As
         const runbookId = text(input, 'runbookId', 80);
         const ruleId = text(input, 'ruleId', 6);
         const query = text(input, 'query');
-        let matches = runbookId ? knowledge.runbooks.filter((runbook) => runbook.id === runbookId) : [];
+        let matches = runbookId
+          ? knowledge.runbooks.filter((runbook) => runbook.id === runbookId)
+          : [];
         if (matches.length === 0 && ruleId) {
           matches = knowledge.runbooks.filter((runbook) => runbook.ruleIds.includes(ruleId));
         }
         if (matches.length === 0 && query) matches = searchRunbooks(knowledge, query);
-        const playbooks = input['includePlaybooks'] === true ? { playbooks: knowledge.playbooks } : {};
+        const playbooks =
+          input['includePlaybooks'] === true ? { playbooks: knowledge.playbooks } : {};
         if (matches.length === 0) {
           return {
             ok: true,
@@ -126,8 +133,15 @@ export function buildKnowledgeTools(knowledge: SocKnowledge = SOC_KNOWLEDGE): As
           ok: true,
           data: {
             found: true,
-            runbook: { id: best!.id, title: best!.title, path: best!.path, markdown: best!.markdown },
-            otherMatches: others.slice(0, 3).map((runbook) => ({ id: runbook.id, title: runbook.title })),
+            runbook: {
+              id: best!.id,
+              title: best!.title,
+              path: best!.path,
+              markdown: best!.markdown,
+            },
+            otherMatches: others
+              .slice(0, 3)
+              .map((runbook) => ({ id: runbook.id, title: runbook.title })),
             commonRules: knowledge.runbookIndex.split('Reglas comunes a todos:')[1]?.trim() ?? null,
             ...playbooks,
           },

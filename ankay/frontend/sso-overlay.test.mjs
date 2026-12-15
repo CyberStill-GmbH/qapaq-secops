@@ -26,7 +26,8 @@ test('App.jsx: quita la copia del token a cookie JS (CRLF o LF) y es idempotente
 });
 
 test('index.html: botón Volver al SIEM con comillas simples y script de i18n', () => {
-  const html = '<head>\r\n<title>Ankay</title>\r\n<style>a{}</style>\r\n</head><body>\r\n<div id="root"></div>\r\n</body>';
+  const html =
+    '<head>\r\n<title>Ankay</title>\r\n<style>a{}</style>\r\n</head><body>\r\n<div id="root"></div>\r\n</body>';
   const out = patchIndex(html);
   assert.ok(out.includes("href='/app/qapaq-alerts' target='_top'"));
   assert.ok(!out.includes('href="/app'), 'el sub_filter del edge no debe reescribirlo');

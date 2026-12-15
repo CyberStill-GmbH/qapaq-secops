@@ -757,6 +757,8 @@ describe.skipIf(!databaseUrl)('C-17 · persistencia SOC sobre PostgreSQL', () =>
       tenantId: TENANT,
       entityRef: refOf(TENANT, USER_KEY),
       ruleId: '100510',
+      // Las fechas de la suite son fijas: sin esto, el cierre caduca con el reloj real.
+      now: deps.clock.now(),
     });
     expect(stats.falsePositive).toBeGreaterThanOrEqual(1);
 

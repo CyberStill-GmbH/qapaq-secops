@@ -175,6 +175,12 @@ describe.skipIf(!databaseUrl)('Aprendizaje SOC D/E · roles e inmutabilidad', ()
       `INSERT INTO soc_learning_reversals VALUES (gen_random_uuid(), $1, $2, $3, $4, 'ana', 'motivo de prueba', true, now())`,
       [T, DECISION, ALERT, PATTERN],
     );
+    // Los triggers son por fila: sin una fila, UPDATE y DELETE no los dispararían.
+    await run(
+      runtimeUrl,
+      `INSERT INTO soc_learning_config_events VALUES (gen_random_uuid(), $1, $2, 'shadow', 0, false, NULL, now())`,
+      [T, 'a'.repeat(64)],
+    );
   });
 
   afterAll(async () => {

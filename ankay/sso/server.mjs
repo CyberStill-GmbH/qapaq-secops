@@ -84,9 +84,11 @@ export function createHandler({
   function withLock(key, task) {
     const previous = locks.get(key) ?? Promise.resolve();
     const run = previous.catch(() => undefined).then(task);
-    const tail = run.catch(() => undefined).finally(() => {
-      if (locks.get(key) === tail) locks.delete(key);
-    });
+    const tail = run
+      .catch(() => undefined)
+      .finally(() => {
+        if (locks.get(key) === tail) locks.delete(key);
+      });
     locks.set(key, tail);
     return run;
   }
@@ -137,20 +139,38 @@ export function createHandler({
     const username = normalizeUser(req.headers['x-qapaq-user']);
     const roles = parseRoles(req.headers['x-qapaq-roles']);
     if (!username) {
-      sendPage(res, 401, 'Sesión no válida', 'No se pudo identificar tu sesión de QAPAQ SOC. Vuelve a iniciar sesión.');
+      sendPage(
+        res,
+        401,
+        'Sesión no válida',
+        'No se pudo identificar tu sesión de QAPAQ SOC. Vuelve a iniciar sesión.',
+      );
       return;
     }
     if (reserved.has(username)) {
       log({ event: 'respond_sso.denied', user: username, reason: 'RESERVED_ACCOUNT' });
-      sendPage(res, 403, 'Cuenta reservada', 'Esta cuenta es de servicio de Ankay Qapaq y no entra por el SOC.');
+      sendPage(
+        res,
+        403,
+        'Cuenta reservada',
+        'Esta cuenta es de servicio de Ankay Qapaq y no entra por el SOC.',
+      );
       return;
     }
     const role = mapRole(roles);
     if (!role) {
-      if (!fixed.has(username)) await withLock(username, () => revoke(username)).catch(() => undefined);
+      if (!fixed.has(username))
+        await withLock(username, () => revoke(username)).catch(() => undefined);
       log({ event: 'respond_sso.denied', user: username, reason: 'NO_MAPPED_ROLE', roles });
-      send(res, 403, { 'content-type': 'text/html; charset=utf-8', 'set-cookie': clearCookies() },
-        page('Sin acceso a Ankay Qapaq', 'Tu rol en QAPAQ SOC no incluye Ankay Qapaq. Pide acceso a tu Líder SOC.'));
+      send(
+        res,
+        403,
+        { 'content-type': 'text/html; charset=utf-8', 'set-cookie': clearCookies() },
+        page(
+          'Sin acceso a Ankay Qapaq',
+          'Tu rol en QAPAQ SOC no incluye Ankay Qapaq. Pide acceso a tu Líder SOC.',
+        ),
+      );
       return;
     }
     const next = safeNext(url.searchParams.get('next'));
@@ -163,21 +183,42 @@ export function createHandler({
       const code = error instanceof ShuffleError ? error.code : 'RESPOND_SSO_ERROR';
       log({ event: 'respond_sso.error', user: username, code, status: error?.status ?? null });
       if (code === 'FIXED_ACCOUNT_NEEDS_ADMIN') {
-        sendPage(res, 403, 'Sin acceso a Ankay Qapaq', 'Esta cuenta solo entra a Ankay Qapaq con el rol de administración de plataforma.');
+        sendPage(
+          res,
+          403,
+          'Sin acceso a Ankay Qapaq',
+          'Esta cuenta solo entra a Ankay Qapaq con el rol de administración de plataforma.',
+        );
         return;
       }
       if (code === 'SHUFFLE_RATE_LIMITED') {
-        send(res, 503, { 'content-type': 'text/html; charset=utf-8', 'retry-after': '30' },
-          page('Ankay Qapaq está ocupado', 'Demasiados inicios de sesión seguidos. Espera unos segundos y vuelve a intentarlo.'));
+        send(
+          res,
+          503,
+          { 'content-type': 'text/html; charset=utf-8', 'retry-after': '30' },
+          page(
+            'Ankay Qapaq está ocupado',
+            'Demasiados inicios de sesión seguidos. Espera unos segundos y vuelve a intentarlo.',
+          ),
+        );
         return;
       }
-      sendPage(res, 502, 'Ankay Qapaq no está disponible', 'No se pudo abrir tu sesión en Ankay Qapaq. Inténtalo de nuevo en un momento.');
+      sendPage(
+        res,
+        502,
+        'Ankay Qapaq no está disponible',
+        'No se pudo abrir tu sesión en Ankay Qapaq. Inténtalo de nuevo en un momento.',
+      );
     }
   }
 
   async function handleLogout(req, res) {
     const cookies = parseCookies(req.headers.cookie);
-    const token = [cookies.get(LOGOUT_COOKIE), cookies.get('session_token'), cookies.get('__session')].find(isSessionToken);
+    const token = [
+      cookies.get(LOGOUT_COOKIE),
+      cookies.get('session_token'),
+      cookies.get('__session'),
+    ].find(isSessionToken);
     if (token) {
       const status = await shuffle.logout(token).catch(() => 0);
       log({ event: 'respond_sso.logout', status });
@@ -236,7 +277,9 @@ async function main() {
       const me = await shuffle.whoami();
       if (me?.username) reserved.add(String(me.username).toLowerCase());
       if (me?.admin !== 'true' && me?.admin !== true) {
-        console.error(JSON.stringify({ event: 'respond_sso.config_error', reason: 'APIKEY_NOT_ADMIN' }));
+        console.error(
+          JSON.stringify({ event: 'respond_sso.config_error', reason: 'APIKEY_NOT_ADMIN' }),
+        );
         process.exit(1);
       }
       break;
@@ -249,18 +292,27 @@ async function main() {
   // contraseña (que el puente no rota, para no romper el acceso de emergencia ni el bootstrap).
   const fixed = new Map();
   if (process.env.SHUFFLE_ADMIN_USERNAME && process.env.SHUFFLE_ADMIN_PASSWORD) {
-    fixed.set(process.env.SHUFFLE_ADMIN_USERNAME.trim().toLowerCase(), process.env.SHUFFLE_ADMIN_PASSWORD);
+    fixed.set(
+      process.env.SHUFFLE_ADMIN_USERNAME.trim().toLowerCase(),
+      process.env.SHUFFLE_ADMIN_PASSWORD,
+    );
   }
   const handler = createHandler({ edgeToken, shuffle, reserved, fixed });
   const port = Number(process.env.PORT ?? 8080);
   createServer((req, res) => {
-    handler(req, res).catch(() => send(res, 500, { 'content-type': 'application/json' }, '{"code":"INTERNAL"}'));
-  }).listen(port, () => console.log(JSON.stringify({ event: 'respond_sso.listening', port, reserved: reserved.size })));
+    handler(req, res).catch(() =>
+      send(res, 500, { 'content-type': 'application/json' }, '{"code":"INTERNAL"}'),
+    );
+  }).listen(port, () =>
+    console.log(JSON.stringify({ event: 'respond_sso.listening', port, reserved: reserved.size })),
+  );
 }
 
 if (process.argv[1] && resolve(fileURLToPath(import.meta.url)) === resolve(process.argv[1])) {
   main().catch((error) => {
-    console.error(JSON.stringify({ event: 'respond_sso.fatal', code: error?.code ?? error?.message }));
+    console.error(
+      JSON.stringify({ event: 'respond_sso.fatal', code: error?.code ?? error?.message }),
+    );
     process.exit(1);
   });
 }

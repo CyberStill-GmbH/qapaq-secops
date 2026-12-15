@@ -17,7 +17,12 @@
 import { parseAnalystCeilingUsd, parseAnalystRateCard } from '@qapaq/configuration';
 import { HARD_DAILY_CEILING_MICRO_USD, type RateCard } from '@qapaq/assistant';
 
-import { AssistantConfigError, QAPAQZITO_PROVIDERS, DEFAULT_QAPAQZITO_TIMEOUT_MS, type QapaqzitoProvider } from './assistant-config.js';
+import {
+  AssistantConfigError,
+  QAPAQZITO_PROVIDERS,
+  DEFAULT_QAPAQZITO_TIMEOUT_MS,
+  type QapaqzitoProvider,
+} from './assistant-config.js';
 
 export const DEFAULT_ANALYST_ECONOMY_MODEL = 'claude-haiku-5-5';
 export const DEFAULT_ANALYST_ADVANCED_MODEL = 'claude-sonnet-5-5';
@@ -86,7 +91,12 @@ function flag(environment: Environment, name: string, fallback: boolean): boolea
   throw new AssistantConfigError(name);
 }
 
-function modelId(environment: Environment, name: string, fallback: string, provider: QapaqzitoProvider) {
+function modelId(
+  environment: Environment,
+  name: string,
+  fallback: string,
+  provider: QapaqzitoProvider,
+) {
   const value = present(environment, name) ?? fallback;
   if (!/^[A-Za-z0-9._:-]{3,100}$/u.test(value)) throw new AssistantConfigError(name);
   return provider === 'bedrock' && !value.startsWith('anthropic.') ? `anthropic.${value}` : value;
@@ -94,30 +104,45 @@ function modelId(environment: Environment, name: string, fallback: string, provi
 
 export function loadAnalystConfig(environment: Environment): AnalystConfig {
   const enabled = flag(environment, 'QAPAQ_ANALYST_ENABLED', false);
-  const provider = (present(environment, 'QAPAQ_QAPAQZITO_PROVIDER') ?? 'bedrock') as QapaqzitoProvider;
-  if (!QAPAQZITO_PROVIDERS.includes(provider)) throw new AssistantConfigError('QAPAQ_QAPAQZITO_PROVIDER');
+  const provider = (present(environment, 'QAPAQ_QAPAQZITO_PROVIDER') ??
+    'bedrock') as QapaqzitoProvider;
+  if (!QAPAQZITO_PROVIDERS.includes(provider))
+    throw new AssistantConfigError('QAPAQ_QAPAQZITO_PROVIDER');
   const ceilingRaw = present(environment, 'QAPAQ_ANALYST_DAILY_CEILING_USD');
   const dailyCeilingMicroUsd = ceilingRaw === undefined ? null : parseAnalystCeilingUsd(ceilingRaw);
   if (dailyCeilingMicroUsd === undefined) {
     throw new AssistantConfigError('QAPAQ_ANALYST_DAILY_CEILING_USD');
   }
   const cardRaw = present(environment, 'QAPAQ_ANALYST_RATE_CARD');
-  const rateCard = cardRaw === undefined ? BUILT_IN_ANALYST_RATE_CARD : parseAnalystRateCard(cardRaw);
+  const rateCard =
+    cardRaw === undefined ? BUILT_IN_ANALYST_RATE_CARD : parseAnalystRateCard(cardRaw);
   if (!rateCard) throw new AssistantConfigError('QAPAQ_ANALYST_RATE_CARD');
   const concurrencyRaw = present(environment, 'QAPAQ_ANALYST_CONCURRENCY') ?? '1';
   const concurrency = /^[1-4]$/u.test(concurrencyRaw) ? Number(concurrencyRaw) : Number.NaN;
   if (!Number.isInteger(concurrency)) throw new AssistantConfigError('QAPAQ_ANALYST_CONCURRENCY');
   const backlogSweep = flag(environment, 'QAPAQ_ANALYST_BACKLOG_SWEEP', true);
   const models = {
-    economy: modelId(environment, 'QAPAQ_ANALYST_ECONOMY_MODEL', DEFAULT_ANALYST_ECONOMY_MODEL, provider),
-    advanced: modelId(environment, 'QAPAQ_ANALYST_ADVANCED_MODEL', DEFAULT_ANALYST_ADVANCED_MODEL, provider),
+    economy: modelId(
+      environment,
+      'QAPAQ_ANALYST_ECONOMY_MODEL',
+      DEFAULT_ANALYST_ECONOMY_MODEL,
+      provider,
+    ),
+    advanced: modelId(
+      environment,
+      'QAPAQ_ANALYST_ADVANCED_MODEL',
+      DEFAULT_ANALYST_ADVANCED_MODEL,
+      provider,
+    ),
   };
 
   let providerConfig: AnalystProviderConfig | undefined;
   if (enabled) {
     const apiKey = present(environment, 'QAPAQ_QAPAQZITO_API_KEY');
-    if (provider === 'anthropic' && !apiKey) throw new AssistantConfigError('QAPAQ_QAPAQZITO_API_KEY');
-    const awsRegion = present(environment, 'QAPAQ_AWS_REGION') ?? present(environment, 'AWS_REGION');
+    if (provider === 'anthropic' && !apiKey)
+      throw new AssistantConfigError('QAPAQ_QAPAQZITO_API_KEY');
+    const awsRegion =
+      present(environment, 'QAPAQ_AWS_REGION') ?? present(environment, 'AWS_REGION');
     if (provider === 'bedrock' && !awsRegion) throw new AssistantConfigError('AWS_REGION');
     const timeoutRaw = present(environment, 'QAPAQ_QAPAQZITO_TIMEOUT_MS');
     const timeoutMs = timeoutRaw ? Number(timeoutRaw) : DEFAULT_QAPAQZITO_TIMEOUT_MS;
@@ -137,7 +162,10 @@ export function loadAnalystConfig(environment: Environment): AnalystConfig {
     governed: flag(environment, 'QAPAQ_ASSISTANT_GOVERNED', false),
     provider: providerConfig,
     models,
-    dailyCeilingMicroUsd: dailyCeilingMicroUsd === null ? null : Math.min(dailyCeilingMicroUsd, HARD_DAILY_CEILING_MICRO_USD),
+    dailyCeilingMicroUsd:
+      dailyCeilingMicroUsd === null
+        ? null
+        : Math.min(dailyCeilingMicroUsd, HARD_DAILY_CEILING_MICRO_USD),
     rateCard,
     concurrency,
     backlogSweep,

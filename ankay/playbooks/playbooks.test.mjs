@@ -19,7 +19,10 @@ test('hay tres playbooks QAPAQ con nombre, etiquetas y metadatos de catálogo', 
     assert.ok(wf.tags.includes('qapaq') && wf.tags.includes('ankay'), name);
     assert.ok(wf.qapaq?.catalog_id?.startsWith('qapaq.'), name);
     assert.equal(wf.qapaq.status, 'exportable-no-importado', name);
-    assert.ok(wf.actions.some((a) => a.id === wf.start), `${name}: start apunta a una acción`);
+    assert.ok(
+      wf.actions.some((a) => a.id === wf.start),
+      `${name}: start apunta a una acción`,
+    );
   }
 });
 
@@ -63,12 +66,18 @@ test('la contención exige aprobación humana y la compuerta apagada por defecto
       wf.branches.some((b) => b.source_id === approval.id && b.destination_id === gate.id),
       `${name}: la aprobación debe llevar a la compuerta`,
     );
-    const effectful = wf.actions.filter((a) => a.app_name === 'http' && a.label !== 'resultado_en_incidente_qapaq');
+    const effectful = wf.actions.filter(
+      (a) => a.app_name === 'http' && a.label !== 'resultado_en_incidente_qapaq',
+    );
     assert.ok(effectful.length > 0, name);
     for (const action of effectful) {
       const incoming = wf.branches.filter((b) => b.destination_id === action.id);
       assert.equal(incoming.length, 1, `${name}/${action.label}: una sola entrada`);
-      assert.equal(incoming[0].source_id, gate.id, `${name}/${action.label}: solo desde la compuerta`);
+      assert.equal(
+        incoming[0].source_id,
+        gate.id,
+        `${name}/${action.label}: solo desde la compuerta`,
+      );
       assert.deepEqual(
         incoming[0].conditions.map((c) => [c.source.value, c.condition.value, c.destination.value]),
         [['$verificar_compuerta.message.proceed', 'equals', 'true']],

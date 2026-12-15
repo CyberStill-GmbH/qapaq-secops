@@ -14,6 +14,8 @@ EVIDENCE = "12da6f44f80af9fa8bd09999713fe4acb1c8ea5e"
 # Never read nor rewritten. The tool itself must keep spelling the old names.
 EXCLUDE_PATHS = [
     r"^scripts/rebrand/",
+    # Fingerprints of past commits: they must keep the path each file had then.
+    r"^\.gitleaksignore$",
 ]
 
 # Spans that contain "b89" by chance, or that identify an object by its content or history.

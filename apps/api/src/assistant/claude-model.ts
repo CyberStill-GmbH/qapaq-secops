@@ -149,7 +149,9 @@ export function createClaudeModel(
         })),
         ...(request.allowTools ? {} : { tool_choice: { type: 'none' as const } }),
         // El proveedor puede incluir bloques internos; el dominio no los persiste ni los expone.
-        ...(governed ? {} : { thinking: { type: 'adaptive' as const, display: 'summarized' as const } }),
+        ...(governed
+          ? {}
+          : { thinking: { type: 'adaptive' as const, display: 'summarized' as const } }),
         output_config: { effort: config.effort },
       };
       const options = signal ? { signal } : undefined;

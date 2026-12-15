@@ -20,10 +20,13 @@ import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { randomPassword } from './lib.mjs';
 import { createShuffleClient } from './shuffle-client.mjs';
 
-const SERVICE_USER = (process.env.RESPOND_SSO_SERVICE_USER ?? 'ankay-sso@qapaq.internal').toLowerCase();
+const SERVICE_USER = (
+  process.env.RESPOND_SSO_SERVICE_USER ?? 'ankay-sso@qapaq.internal'
+).toLowerCase();
 const OUT = process.env.OUT_DIR ?? '/out';
 const baseUrl = process.env.SHUFFLE_URL ?? 'http://shuffle-backend:5001';
-const log = (event, extra = {}) => console.log(JSON.stringify({ event: `respond_sso.bootstrap.${event}`, ...extra }));
+const log = (event, extra = {}) =>
+  console.log(JSON.stringify({ event: `respond_sso.bootstrap.${event}`, ...extra }));
 
 function write(name, content) {
   // Dueño: `node` (uid 1000, el mismo del puente). El edge (nginx, root) también lo lee.
@@ -37,7 +40,10 @@ async function main() {
     log('edge_token_created');
   }
   const edgeToken = readFileSync(`${OUT}/edge-token`, 'utf8').trim();
-  write('edge-token.map', `# Generado por ankay/sso/bootstrap.mjs. Secreto: no versionar.\n~. "${edgeToken}";\n`);
+  write(
+    'edge-token.map',
+    `# Generado por ankay/sso/bootstrap.mjs. Secreto: no versionar.\n~. "${edgeToken}";\n`,
+  );
 
   if (existsSync(`${OUT}/shuffle-apikey`)) {
     const current = readFileSync(`${OUT}/shuffle-apikey`, 'utf8').trim();
@@ -54,7 +60,8 @@ async function main() {
 
   const username = process.env.SHUFFLE_ADMIN_USERNAME;
   const password = process.env.SHUFFLE_ADMIN_PASSWORD;
-  if (!username || !password) throw new Error('faltan SHUFFLE_ADMIN_USERNAME / SHUFFLE_ADMIN_PASSWORD');
+  if (!username || !password)
+    throw new Error('faltan SHUFFLE_ADMIN_USERNAME / SHUFFLE_ADMIN_PASSWORD');
   const anon = createShuffleClient({ baseUrl, apiKey: null });
   const adminSession = await anon.login(username.toLowerCase(), password);
   if (!adminSession) throw new Error('el admin inicial de Shuffle no pudo iniciar sesión');
@@ -76,12 +83,18 @@ async function main() {
   const apiKey = await anon.generateOwnApiKey(serviceSession);
   await anon.logout(serviceSession);
   await admin.setRole(service.id, 'admin');
-  if (typeof apiKey !== 'string' || apiKey.length < 32) throw new Error('Shuffle no devolvió una API key');
+  if (typeof apiKey !== 'string' || apiKey.length < 32)
+    throw new Error('Shuffle no devolvió una API key');
   write('shuffle-apikey', `${apiKey}\n`);
   log('apikey_written', { user: SERVICE_USER });
 }
 
 main().catch((error) => {
-  console.error(JSON.stringify({ event: 'respond_sso.bootstrap.failed', reason: error?.code ?? error?.message }));
+  console.error(
+    JSON.stringify({
+      event: 'respond_sso.bootstrap.failed',
+      reason: error?.code ?? error?.message,
+    }),
+  );
   process.exit(1);
 });

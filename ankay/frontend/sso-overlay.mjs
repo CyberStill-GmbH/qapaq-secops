@@ -51,7 +51,11 @@ export function patchApp(source) {
 
 export function patchIndex(source) {
   if (source.includes("id='qapaq-back-to-siem'")) return source;
-  if (!/<\/style>/u.test(source) || !/<div id="root"><\/div>/u.test(source) || !/<\/title>/u.test(source)) {
+  if (
+    !/<\/style>/u.test(source) ||
+    !/<div id="root"><\/div>/u.test(source) ||
+    !/<\/title>/u.test(source)
+  ) {
     throw new Error('SSO_OVERLAY_ANCHOR_MISSING: index.html');
   }
   return source

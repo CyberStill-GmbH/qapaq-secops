@@ -189,16 +189,30 @@ export class RuntimeSocActions implements SocActions {
     let alert = await this.load(job);
     if (alert.incidentId) return { incidentId: alert.incidentId };
     if (alert.status === 'closed') {
-      const fingerprint = fingerprintOf(alert.tenantId, [alert.id],
-        `${alert.id}:${alert.revision}:${alert.updatedAt.toISOString()}`, job.policyVersion);
-      if (this.options.governed || fingerprint !== job.fingerprint || !result.verified ||
-          result.confidence !== 'high' || result.verdict !== 'likely_true_positive') {
+      const fingerprint = fingerprintOf(
+        alert.tenantId,
+        [alert.id],
+        `${alert.id}:${alert.revision}:${alert.updatedAt.toISOString()}`,
+        job.policyVersion,
+      );
+      if (
+        this.options.governed ||
+        fingerprint !== job.fingerprint ||
+        !result.verified ||
+        result.confidence !== 'high' ||
+        result.verdict !== 'likely_true_positive'
+      ) {
         throw new AnalystActionError('ALERT_CHANGED');
       }
       const reopened = await executeAlertCommand(this.options.soc(), {
-        actor: this.actor, alertId: alert.id, correlationId: correlationOf(job),
-        command: { name: 'reopen', expectedRevision: alert.revision,
-          note: `Reapertura por investigación verificada ${job.id}.` },
+        actor: this.actor,
+        alertId: alert.id,
+        correlationId: correlationOf(job),
+        command: {
+          name: 'reopen',
+          expectedRevision: alert.revision,
+          note: `Reapertura por investigación verificada ${job.id}.`,
+        },
       });
       if (!reopened.ok) throw new AnalystActionError(reopened.reason);
       alert = reopened.value;

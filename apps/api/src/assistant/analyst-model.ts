@@ -61,7 +61,12 @@ export function analystThinkingFor(model: string): ThinkingParam | undefined {
 }
 
 /** Códigos de conexión que prueban que la petición nunca se escribió. */
-const NOT_SENT_CONNECTION_CODES = new Set(['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'ENETUNREACH']);
+const NOT_SENT_CONNECTION_CODES = new Set([
+  'ECONNREFUSED',
+  'ENOTFOUND',
+  'EAI_AGAIN',
+  'ENETUNREACH',
+]);
 /** Rechazos explícitos del proveedor: no procesó la solicitud ni reporta uso. */
 const NOT_SENT_STATUSES = new Set([400, 401, 403, 404, 413, 422, 429, 529]);
 
@@ -130,23 +135,23 @@ export function createAnalystModel(
           {
             type: 'text' as const,
             text: scrubCredentials(request.system),
-            ...(isGovernedModelRequest(request) ? {} : { cache_control: { type: 'ephemeral' as const } }),
+            ...(isGovernedModelRequest(request)
+              ? {}
+              : { cache_control: { type: 'ephemeral' as const } }),
           },
         ],
-        messages: request.messages.map(
-          (message): Anthropic.MessageParam => ({
-            role: message.role,
-            content:
-              typeof message.content === 'string'
-                ? scrubCredentials(message.content)
-                : message.content
-                    .filter((block) => block.type === 'text')
-                    .map((block) => ({
-                      type: 'text' as const,
-                      text: scrubCredentials((block as { text: string }).text),
-                    })),
-          }),
-        ),
+        messages: request.messages.map((message): Anthropic.MessageParam => ({
+          role: message.role,
+          content:
+            typeof message.content === 'string'
+              ? scrubCredentials(message.content)
+              : message.content
+                  .filter((block) => block.type === 'text')
+                  .map((block) => ({
+                    type: 'text' as const,
+                    text: scrubCredentials((block as { text: string }).text),
+                  })),
+        })),
         ...(thinking ? { thinking } : {}),
         output_config: { effort },
       } as Anthropic.MessageCreateParamsNonStreaming;
