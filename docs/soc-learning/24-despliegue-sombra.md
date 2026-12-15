@@ -30,8 +30,8 @@ registraría escaladas, pero ningún cierre hipotético**, y los 21 días no dar
 precisión. El reloj útil empieza cuando, por regla:
 
 1. las compuertas de la etapa D pasan y hay patrones `active` (aprobados A/A+B);
-2. `B89_DETECTION_*` tiene activos críticos e identidades privilegiadas, y
-   `B89_LEARNING_CHANGE_CALENDAR_ACK_UNTIL` está vigente;
+2. `QAPAQ_DETECTION_*` tiene activos críticos e identidades privilegiadas, y
+   `QAPAQ_LEARNING_CHANGE_CALENDAR_ACK_UNTIL` está vigente;
 3. la fuente de ingesta está `healthy`.
 
 ## 3. Aislamiento y rendimiento
@@ -73,7 +73,7 @@ dentro de su rango 102100–102149 (renumerado desde 1018xx el 2026-11-25).
   En staging: `DATABASE_URL=<admin de staging> pnpm exec vitest run --config vitest.integration.config.ts modules/soc/test/learning-canaries.integration.spec.ts`.
   Crea su base desechable y un tenant `canary-*`; no toca datos.
 - **Producción (propuesta, sin activar):** reutilizar el canal de canarios del monitor
-  (`b89_canary.py`, grupo `b89_synthetic`, nivel 3). Diseño: (1) tenant o fuente sintética dedicada;
+  (`qapaq_canary.py`, grupo `qapaq_synthetic`, nivel 3). Diseño: (1) tenant o fuente sintética dedicada;
   (2) el candidato lleva una marca `synthetic` que el motor registra pero con la que **nunca** cierra;
   (3) `learningEvidence`, el informe de sombra y `alertStats` excluyen esa marca; (4) el registro
   sellado de cada canario (qué se espera) vive fuera de la base del motor y lo verifica un job aparte;
@@ -87,14 +87,14 @@ dentro de su rango 102100–102149 (renumerado desde 1018xx el 2026-11-25).
 2. Merge con el trabajo de la otra sesión según `COORDINACION-CLAUDE-CODEX.md` y suites ×3 integradas.
 3. CI verde en la rama (requiere push: decisión del dueño).
 4. Canarios al 100 % en staging.
-5. Monitor de plataforma reinstalado (grants a `b89_monitor`) y su chequeo `learning` visible.
+5. Monitor de plataforma reinstalado (grants a `qapaq_monitor`) y su chequeo `learning` visible.
 6. Registro de cambio en `docs/22-registro-de-cambios.md` con: quién aprueba, ventana, observadores,
    métricas de salida y vuelta atrás (abajo).
 
 **Clave de muestreo propia de la sombra** (fuera del repo; el comando se muestra, no se ejecutó):
 
 ```bash
-openssl rand -base64 48   # guardar en el gestor de secretos como B89_LEARNING_SAMPLING_KEY (sombra)
+openssl rand -base64 48   # guardar en el gestor de secretos como QAPAQ_LEARNING_SAMPLING_KEY (sombra)
 ```
 
 La bitácora de configuración registra solo su identificador (`kid-…`), nunca la clave.
@@ -102,16 +102,16 @@ La bitácora de configuración registra solo su identificador (`kid-…`), nunca
 **Configuración del entorno (sombra):**
 
 ```dotenv
-B89_LEARNING_ENABLED=true
-B89_LEARNING_MAX_MODE=shadow
-B89_LEARNING_ACTIVE_RULES=            # vacío: nada por encima de la sombra
-B89_LEARNING_SAMPLING_KEY=<del gestor de secretos>
-B89_LEARNING_CHANGE_CALENDAR_ACK_UNTIL=<fecha ≤ 30 días>
-B89_SOC_LEARNING_APPROVERS=<dos o más personas>
-B89_SOC_CLOSURE_REASON_REQUIRED=true  # compuerta 3 de la etapa D
+QAPAQ_LEARNING_ENABLED=true
+QAPAQ_LEARNING_MAX_MODE=shadow
+QAPAQ_LEARNING_ACTIVE_RULES=            # vacío: nada por encima de la sombra
+QAPAQ_LEARNING_SAMPLING_KEY=<del gestor de secretos>
+QAPAQ_LEARNING_CHANGE_CALENDAR_ACK_UNTIL=<fecha ≤ 30 días>
+QAPAQ_SOC_LEARNING_APPROVERS=<dos o más personas>
+QAPAQ_SOC_CLOSURE_REASON_REQUIRED=true  # compuerta 3 de la etapa D
 ```
 
-**Despliegue:** migraciones (`prisma migrate deploy` como `b89_migrator`), `post-migrate.sql`, imagen
+**Despliegue:** migraciones (`prisma migrate deploy` como `qapaq_migrator`), `post-migrate.sql`, imagen
 del API, variables de arriba, reinicio. Comprobación: `GET /api/learning/health` → `OK` o solo
 `SOURCE_NOT_HEALTHY`/`GUARD_CONTEXT` esperados; fila nueva en `soc_learning_config_events`.
 
@@ -121,7 +121,7 @@ del API, variables de arriba, reinicio. Comprobación: `GET /api/learning/health
 contexto completo; cota inferior Clopper–Pearson ≥ 0,97 con ≥ 30 adjudicadas; 0 TP suprimidos;
 SLOs cumplidos; 0 dead-letter.
 
-**Vuelta atrás:** `B89_LEARNING_ENABLED=false` y reinicio (la ingesta sigue igual; la cola deja de
+**Vuelta atrás:** `QAPAQ_LEARNING_ENABLED=false` y reinicio (la ingesta sigue igual; la cola deja de
 llenarse). Las tablas quedan (son evidencia). Rollback de esquema solo sin datos
 (`rollback-learning-engine.sql`).
 

@@ -20,8 +20,8 @@ import {
   type ProviderRecord,
   type SecurityEventProvider,
   type WazuhAlertHintLookupProvider,
-} from '@b89/connectors';
-import { normalizeWazuhAlert } from '@b89/telemetry/wazuh';
+} from '@qapaq/connectors';
+import { normalizeWazuhAlert } from '@qapaq/telemetry/wazuh';
 
 import { createEventsReader, type EventsReader } from './events-reader.js';
 import { createIngestionPass, type RecordConversion } from './ingestion-poller.js';
@@ -42,18 +42,11 @@ export const OFFICE365_SUBSCRIPTIONS = Object.freeze([
   'Audit.SharePoint',
 ]);
 /**
- * Proveedores integrados por los collectors B89 (wazuh/provider-ingestion) y por el receptor
+ * Proveedores integrados por los collectors QAPAQ (wazuh/provider-ingestion) y por el receptor
  * de AWS: grupo de regla que los identifica en `wazuh-alerts-*`. Cada uno se mide como stream
  * `provider.<grupo>` en la salud de la fuente, junto a las suscripciones de Office 365.
  */
-export const PROVIDER_ACTIVITY_GROUPS = Object.freeze([
-  'bitdefender',
-  'snyk',
-  'cloudflare',
-  'aws',
-  'bitbucket',
-  'jira',
-]);
+export const PROVIDER_ACTIVITY_GROUPS = Object.freeze(['aws', 'sophos', 'cato']);
 export const PROVIDER_STREAMS = Object.freeze(
   PROVIDER_ACTIVITY_GROUPS.map((group) => `provider.${group}`),
 );
@@ -127,7 +120,7 @@ export function createWazuhEventProvider(options: {
   readonly accessToken: () => Promise<string>;
   /**
    * `true` con un token estático (no vence): solo HTTPS, o HTTP a loopback. Sin la excepción
-   * de HTTP hacia `*.b89.internal`, que solo vale para tokens de workload de vida corta.
+   * de HTTP hacia `*.qapaq.internal`, que solo vale para tokens de workload de vida corta.
    */
   readonly tlsOrLoopbackOnly?: boolean;
 }): SecurityEventProvider & WazuhAlertHintLookupProvider {

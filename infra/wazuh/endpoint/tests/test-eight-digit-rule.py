@@ -10,8 +10,8 @@ from unittest.mock import Mock, patch
 import yara_x
 
 FERRISPECTOR = Path(__file__).resolve().parents[1] / "ferrispector"
-RULE_ID = "B89_PII_EIGHT_DIGITS"
-CONTEXTUAL_RULE_ID = "B89_PII_PERU_DNI_CONTEXTUAL"
+RULE_ID = "QAPAQ_PII_EIGHT_DIGITS"
+CONTEXTUAL_RULE_ID = "QAPAQ_PII_PERU_DNI_CONTEXTUAL"
 spec = importlib.util.spec_from_file_location("ferrispector", FERRISPECTOR / "ferrispector.py")
 agent = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(agent)

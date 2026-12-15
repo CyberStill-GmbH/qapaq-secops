@@ -16,7 +16,7 @@ import {
 } from '../src/notification-context.js';
 import { maskWebhookUrl, validateTeamsWebhookUrl } from '../src/notification-channels.js';
 
-const BASE = 'https://dev.security.b89.io';
+const BASE = 'https://dev.security.qapaq.pe';
 const ALERT = '0199c3a5-0000-7000-8000-000000000001';
 
 function context(overrides: Partial<NotificationContext> = {}): NotificationContext {
@@ -24,13 +24,13 @@ function context(overrides: Partial<NotificationContext> = {}): NotificationCont
     kind: 'alert',
     alertId: ALERT,
     incidentId: null,
-    title: maskText('B89 M365: rodrigo@b89.io creó o modificó una regla de bandeja que reenvía u oculta correo.'),
+    title: maskText('QAPAQ M365: rodrigo@qapaq.pe creó o modificó una regla de bandeja que reenvía u oculta correo.'),
     priority: 'P1',
     severity: null,
     source: { id: 'm365', vendor: 'Microsoft 365' },
-    entity: entityFromKeys(['ip:38.25.11.230', 'user:rodrigo@b89.io']),
+    entity: entityFromKeys(['ip:38.25.11.230', 'user:rodrigo@qapaq.pe']),
     ruleId: '100510',
-    summary: 'Ro***@b89.io creó una regla de bandeja que reenvía u oculta correo.',
+    summary: 'Ro***@qapaq.pe creó una regla de bandeja que reenvía u oculta correo.',
     whyItMatters: 'Caso de uso «Persistencia en buzón (BEC)».',
     mitre: [{ id: 'T1564.008', name: 'Email Hiding Rules' }],
     correlation: null,
@@ -62,17 +62,17 @@ function input(overrides: Partial<NotificationContext> = {}): AlertNotificationI
 
 describe('enmascarado y fuente', () => {
   it('enmascara correos e IPs en texto libre y en la entidad', () => {
-    expect(maskText('rodrigo@b89.io desde 38.25.11.230')).toBe('ro***@b89.io desde 38.25.x.x');
-    expect(entityFromKeys(['ip:38.25.11.230', 'user:rodrigo@b89.io'])).toEqual({
+    expect(maskText('rodrigo@qapaq.pe desde 38.25.11.230')).toBe('ro***@qapaq.pe desde 38.25.x.x');
+    expect(entityFromKeys(['ip:38.25.11.230', 'user:rodrigo@qapaq.pe'])).toEqual({
       kind: 'user',
-      display: 'ro***@b89.io',
+      display: 'ro***@qapaq.pe',
     });
   });
 
   it('reconoce el proveedor por el prefijo del título o la regla del correlador', () => {
-    expect(sourceFromTitle('B89 M365: algo', '100510')?.vendor).toBe('Microsoft 365');
-    expect(sourceFromTitle('B89 Plataforma: disco', '102107')?.vendor).toBe('Plataforma B89 (monitor)');
-    expect(sourceFromTitle('Cadena', 'b89-correlator:bec-chain')?.vendor).toBe('Correlador B89');
+    expect(sourceFromTitle('QAPAQ M365: algo', '100510')?.vendor).toBe('Microsoft 365');
+    expect(sourceFromTitle('QAPAQ Plataforma: disco', '102107')?.vendor).toBe('Plataforma QAPAQ (monitor)');
+    expect(sourceFromTitle('Cadena', 'qapaq-correlator:bec-chain')?.vendor).toBe('Correlador QAPAQ');
   });
 
   it('sin enriquecedor, el contexto mínimo también enmascara el título', () => {
@@ -84,10 +84,10 @@ describe('enmascarado y fuente', () => {
       messageType: 'soc.alert.created',
       schemaVersion: '1.0.0',
       idempotencyKey: 'k',
-      payload: { title: 'B89 Entra: franco.clavo@b89.io concedió permisos', priority: 'P2', ruleId: '100522' },
+      payload: { title: 'QAPAQ Entra: franco.clavo@qapaq.pe concedió permisos', priority: 'P2', ruleId: '100522' },
       availableAt: new Date('2026-11-10T00:00:00Z'),
     });
-    expect(minimal.title).toBe('B89 Entra: fr***@b89.io concedió permisos');
+    expect(minimal.title).toBe('QAPAQ Entra: fr***@qapaq.pe concedió permisos');
     expect(minimal.priority).toBe('P2');
     expect(minimal.source?.vendor).toBe('Microsoft Entra ID');
   });
@@ -103,17 +103,17 @@ describe('tarjeta de Teams', () => {
     expect(actions[0]).toEqual({
       type: 'Action.OpenUrl',
       title: 'Abrir investigación',
-      url: `${BASE}/app/b89-alerts?id=${ALERT}&investigate=1`,
+      url: `${BASE}/app/qapaq-alerts?id=${ALERT}&investigate=1`,
       style: 'positive',
     });
     expect(actions.map((action) => action.title)).toEqual([
       'Abrir investigación',
-      'Playbook en B89 Respond',
-      'Preguntar a Bunny',
+      'Playbook en Ankay Qapaq',
+      'Preguntar a Qapaqzito',
       'Acusar recibo',
     ]);
     expect(actions.find((action) => action.title === 'Acusar recibo')?.url).toBe(
-      `${BASE}/app/b89-notifications?id=att-1`,
+      `${BASE}/app/qapaq-notifications?id=att-1`,
     );
   });
 
@@ -151,7 +151,7 @@ describe('tarjeta de Teams', () => {
             candidateId: 'cand-1',
             narrative: 'Acceso anómalo seguido de regla de reenvío.',
             stages: ['Etapa 1: acceso · regla 100505 · m365'],
-            entities: ['ro***@b89.io'],
+            entities: ['ro***@qapaq.pe'],
           },
         }),
         clientRequestId: 'c',
@@ -166,17 +166,17 @@ describe('tarjeta de Teams', () => {
 
 describe('correo', () => {
   it('HTML escapado con botón primario y versión de texto equivalente', () => {
-    const email = buildAlertEmail(input({ title: 'B89 <script>alert(1)</script>' }));
-    expect(email.subject).toMatch(/^B89 SOC · P1 Crítica · /u);
+    const email = buildAlertEmail(input({ title: 'QAPAQ <script>alert(1)</script>' }));
+    expect(email.subject).toMatch(/^QAPAQ SOC · P1 Crítica · /u);
     expect(email.html).not.toContain('<script>');
     expect(email.html).toContain('&lt;script&gt;');
-    expect(email.html).toContain(`href="${BASE}/app/b89-alerts?id=${ALERT}&amp;investigate=1"`);
-    expect(email.text).toContain(`Abrir investigación: ${BASE}/app/b89-alerts?id=${ALERT}&investigate=1`);
+    expect(email.html).toContain(`href="${BASE}/app/qapaq-alerts?id=${ALERT}&amp;investigate=1"`);
+    expect(email.text).toContain(`Abrir investigación: ${BASE}/app/qapaq-alerts?id=${ALERT}&investigate=1`);
     expect(buildAlertEmail(input({ test: true })).subject.startsWith('[PRUEBA] ')).toBe(true);
   });
 
   it('el enlace profundo es estable', () => {
-    expect(investigationLink(`${BASE}/`, 'a b')).toBe(`${BASE}/app/b89-alerts?id=a%20b&investigate=1`);
+    expect(investigationLink(`${BASE}/`, 'a b')).toBe(`${BASE}/app/qapaq-alerts?id=a%20b&investigate=1`);
   });
 });
 

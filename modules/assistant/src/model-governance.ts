@@ -77,7 +77,7 @@ export function createGovernedGateway(input: {
   readonly pseudonymizer?: Pseudonymizer;
 }): GovernedGateway {
   const privacy = input.pseudonymizer?.governed ? input.pseudonymizer : new Pseudonymizer(true, true);
-  const canary = 'B89_CANARY_' + randomBytes(16).toString('hex');
+  const canary = 'QAPAQ_CANARY_' + randomBytes(16).toString('hex');
   const prompt = privacy.mask(input.system) + CANARY_INSTRUCTION + canary;
   let leakDetected = false;
   return {

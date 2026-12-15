@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { ConfigurationError } from '../src/configuration.errors.js';
 import { loadSocClosurePolicy, loadSocGrouping } from '../src/configuration-loader.js';
 
-const BASE = { B89_PROFILE: 'test' } as const;
+const BASE = { QAPAQ_PROFILE: 'test' } as const;
 
 describe('Aprendizaje SOC · etapa A · política de cierre', () => {
   it('por defecto acepta el cierre heredado sin motivo', () => {
@@ -15,14 +15,14 @@ describe('Aprendizaje SOC · etapa A · política de cierre', () => {
     ['false', false],
   ])('lee %s', (value, expected) => {
     expect(
-      loadSocClosurePolicy({ ...BASE, B89_SOC_CLOSURE_REASON_REQUIRED: value }).reasonRequired,
+      loadSocClosurePolicy({ ...BASE, QAPAQ_SOC_CLOSURE_REASON_REQUIRED: value }).reasonRequired,
     ).toBe(expected);
   });
 
   it('rechaza un valor que no es true/false en vez de ignorarlo', () => {
-    expect(() => loadSocClosurePolicy({ ...BASE, B89_SOC_CLOSURE_REASON_REQUIRED: 'yes' })).toThrow(
-      ConfigurationError,
-    );
+    expect(() =>
+      loadSocClosurePolicy({ ...BASE, QAPAQ_SOC_CLOSURE_REASON_REQUIRED: 'yes' }),
+    ).toThrow(ConfigurationError);
   });
 });
 
@@ -37,11 +37,11 @@ describe('Aprendizaje SOC · etapa C · agrupación', () => {
   });
 
   it('el tope de alertas por grupo se ajusta dentro de 2–10000', () => {
-    expect(loadSocGrouping({ ...BASE, B89_SOC_GROUPING_MAX_ALERTS: '50' }).maxAlerts).toBe(50);
-    expect(() => loadSocGrouping({ ...BASE, B89_SOC_GROUPING_MAX_ALERTS: '1' })).toThrow(
+    expect(loadSocGrouping({ ...BASE, QAPAQ_SOC_GROUPING_MAX_ALERTS: '50' }).maxAlerts).toBe(50);
+    expect(() => loadSocGrouping({ ...BASE, QAPAQ_SOC_GROUPING_MAX_ALERTS: '1' })).toThrow(
       ConfigurationError,
     );
-    expect(() => loadSocGrouping({ ...BASE, B89_SOC_GROUPING_MAX_ALERTS: '10001' })).toThrow(
+    expect(() => loadSocGrouping({ ...BASE, QAPAQ_SOC_GROUPING_MAX_ALERTS: '10001' })).toThrow(
       ConfigurationError,
     );
   });
@@ -50,9 +50,9 @@ describe('Aprendizaje SOC · etapa C · agrupación', () => {
     expect(
       loadSocGrouping({
         ...BASE,
-        B89_SOC_GROUPING_ENABLED: 'false',
-        B89_SOC_GROUPING_WINDOW_HOURS: '6',
-        B89_SOC_GROUPING_MAX_SPAN_DAYS: '2',
+        QAPAQ_SOC_GROUPING_ENABLED: 'false',
+        QAPAQ_SOC_GROUPING_WINDOW_HOURS: '6',
+        QAPAQ_SOC_GROUPING_MAX_SPAN_DAYS: '2',
       }),
     ).toEqual({
       enabled: false,
@@ -63,11 +63,11 @@ describe('Aprendizaje SOC · etapa C · agrupación', () => {
   });
 
   it.each([
-    { B89_SOC_GROUPING_ENABLED: 'si' },
-    { B89_SOC_GROUPING_WINDOW_HOURS: '0' },
-    { B89_SOC_GROUPING_WINDOW_HOURS: '200' },
-    { B89_SOC_GROUPING_MAX_SPAN_DAYS: '31' },
-    { B89_SOC_GROUPING_WINDOW_HOURS: '72', B89_SOC_GROUPING_MAX_SPAN_DAYS: '2' },
+    { QAPAQ_SOC_GROUPING_ENABLED: 'si' },
+    { QAPAQ_SOC_GROUPING_WINDOW_HOURS: '0' },
+    { QAPAQ_SOC_GROUPING_WINDOW_HOURS: '200' },
+    { QAPAQ_SOC_GROUPING_MAX_SPAN_DAYS: '31' },
+    { QAPAQ_SOC_GROUPING_WINDOW_HOURS: '72', QAPAQ_SOC_GROUPING_MAX_SPAN_DAYS: '2' },
   ])('rechaza %o', (overrides) => {
     expect(() => loadSocGrouping({ ...BASE, ...overrides })).toThrow(ConfigurationError);
   });

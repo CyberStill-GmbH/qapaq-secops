@@ -1,7 +1,7 @@
 # 18 · Visibilidad de red y capacidades de Wazuh
 
 Wazuh no ve conexiones de red por sí solo: no es un sensor de red (no inspecciona paquetes ni flujos). Lo
-que analiza son **eventos** que alguien le entrega. Este documento describe cómo el SOC B89 le entrega la
+que analiza son **eventos** que alguien le entrega. Este documento describe cómo el SOC QAPAQ le entrega la
 red —en el host, en el edge de la propia consola y desde fuentes públicas de reputación— y cómo se
 aprovechan los demás módulos de Wazuh para que cada vista de la app (MITRE ATT&CK, Threat Hunting, Docker,
 IT Hygiene, Vulnerabilidades) tenga datos con sentido.
@@ -29,22 +29,22 @@ Código: [`infra/wazuh/network/`](../infra/wazuh/network/), políticas de grupo 
 ## Conexiones y puertos
 
 **Cómo.** El grupo `linux-servers` distribuye
-[`b89-netconn.sh`](../wazuh/manager/policy/shared/linux-servers/b89-netconn.sh) (archivo del grupo: el
+[`qapaq-netconn.sh`](../wazuh/manager/policy/shared/linux-servers/qapaq-netconn.sh) (archivo del grupo: el
 manager lo empaqueta en `merged.mg` y el agente lo deja en `/var/ossec/etc/shared/`; lo instala
 `apply-agent-groups.sh`) y lo ejecuta con dos `<localfile>` de comando del `agent.conf`:
 
-- `listen` cada 300 s, `full_command`, alias `b89 listening ports`: foto ordenada de escuchas TCP/UDP con el
+- `listen` cada 300 s, `full_command`, alias `qapaq listening ports`: foto ordenada de escuchas TCP/UDP con el
   proceso dueño y **sin PIDs** (si no, cada reinicio de un servicio sería un «cambio»). La regla 101800 usa
   `check_diff`, la misma lógica que la 533 oficial. El alias es propio porque el `ossec.conf` local del
   agente ya trae el `netstat` por defecto con el alias `netstat listening ports`; sin `net-tools` devuelve
   vacío y, compartiendo alias, la 533 saltaría en cada pasada.
 - `events` cada 120 s, `command` (una línea = un evento): emite solo lo **nuevo** respecto a la pasada
-  anterior —escuchas y conexiones TCP establecidas— con el estado en `/var/ossec/tmp/b89-netconn`. La clave
+  anterior —escuchas y conexiones TCP establecidas— con el estado en `/var/ossec/tmp/qapaq-netconn`. La clave
   de deduplicación ignora el puerto efímero: una conexión larga se informa una vez y un destino que reaparece
   después de cerrarse se informa de nuevo. Primera pasada: inventario de escuchas. Tope de 200 líneas.
 
-El decoder `b89-netconn` ([`b89_network_decoders.xml`](../infra/wazuh/network/decoders/b89_network_decoders.xml))
-deja `srcip`, `dstip`, `dstport`, `protocol`, `b89.net.process`, `b89.net.uid` y `b89.net.direction`, así
+El decoder `qapaq-netconn` ([`qapaq_network_decoders.xml`](../infra/wazuh/network/decoders/qapaq_network_decoders.xml))
+deja `srcip`, `dstip`, `dstport`, `protocol`, `qapaq.net.process`, `qapaq.net.uid` y `qapaq.net.direction`, así
 que las listas CDB y el GeoIP del indexer funcionan sobre estos eventos.
 
 | Regla | Nivel | Qué |
@@ -52,11 +52,11 @@ que las listas CDB y el GeoIP del indexer funcionan sobre estos eventos.
 | 101800 | 7 | Cambió la foto de escuchas (alta o baja) |
 | 101802 | 0 | Escucha nueva solo en loopback |
 | 101803 | 12 | Shell, netcat o intérprete escuchando (bind shell, túnel) |
-| 101804 | 0 | Escucha esperada ([`b89-expected-listeners`](../infra/wazuh/network/lists/b89-expected-listeners), versionada) |
+| 101804 | 0 | Escucha esperada ([`qapaq-expected-listeners`](../infra/wazuh/network/lists/qapaq-expected-listeners), versionada) |
 | 101805 | 8 | Escucha nueva **no esperada** |
 | 101806 | 0 | Conexión interna (RFC 1918, CGNAT, loopback, link-local) |
 | 101807 | 10 | Shell/netcat abre conexión saliente (reverse shell) |
-| 101808 | 5 | Saliente a **destino poco común**: fuera de `b89-egress-known` (rangos AWS de la región + [`b89-egress-static`](../infra/wazuh/network/lists/b89-egress-static)) |
+| 101808 | 5 | Saliente a **destino poco común**: fuera de `qapaq-egress-known` (rangos AWS de la región + [`qapaq-egress-static`](../infra/wazuh/network/lists/qapaq-egress-static)) |
 | 101809 | 3 | Entrante desde IP pública (caza; `GeoLocation` la agrega el indexer) |
 
 «Destino poco común» es una aproximación sin aprendizaje: Wazuh no guarda historial por destino, así que se
@@ -70,11 +70,11 @@ web de la consola se ve en el edge. UDP solo como escucha.
 ## auditd
 
 **Cómo.** El grupo distribuye
-[`b89-audit-network.rules`](../wazuh/manager/policy/shared/linux-servers/b89-audit-network.rules) y en el host
-`b89-audit-sync.path` lo aplica en cuanto cambia ([`b89-audit-sync.sh`](../infra/wazuh/network/agent/b89-audit-sync.sh)).
-La carga es **aditiva**: quita y vuelve a poner solo las reglas con clave `b89_net_*`; nunca `augenrules
+[`qapaq-audit-network.rules`](../wazuh/manager/policy/shared/linux-servers/qapaq-audit-network.rules) y en el host
+`qapaq-audit-sync.path` lo aplica en cuanto cambia ([`qapaq-audit-sync.sh`](../infra/wazuh/network/agent/qapaq-audit-sync.sh)).
+La carga es **aditiva**: quita y vuelve a poner solo las reglas con clave `qapaq_net_*`; nunca `augenrules
 --load`, que vaciaría las reglas who-data que el agente agrega para FIM. Persiste en
-`/etc/audit/rules.d/60-b89-network.rules`.
+`/etc/audit/rules.d/60-qapaq-network.rules`.
 
 Alcance pensado para que el volumen sea el de una persona, no el del servidor:
 
@@ -117,19 +117,19 @@ bruta en 30 min) y 101761–101763 (IP no administrativa, fuera de horario). Est
 ## Docker
 
 El grupo **`linux-docker-hosts`** (adicional; agente 001) activa el wodle `docker-listener`, que se suscribe a
-los eventos del daemon. Alimenta la vista **Docker** de la app y las reglas oficiales 87900–87999. B89 sube la
+los eventos del daemon. Alimenta la vista **Docker** de la app y las reglas oficiales 87900–87999. QAPAQ sube la
 severidad cuando la acción toca un contenedor crítico del SOC (manager, indexer, dashboard, Postgres, API,
 edge, backend de Respond): 101850 (shell interactiva, nivel 10), 101851 (cualquier comando, 6) y 101852 (se
-crea un contenedor de propósito general o de herramientas —alpine, kali, netshoot—, 8). Los scripts B89 de
+crea un contenedor de propósito general o de herramientas —alpine, kali, netshoot—, 8). Los scripts QAPAQ de
 despliegue hacen `docker exec` en el manager: durante un despliegue 101851 es esperable.
 
 ## Edge
 
-**Cómo.** [`b89-edge-logging.conf`](../infra/wazuh/network/edge/b89-edge-logging.conf) se monta en el edge como
-`conf.d/b89-logging.conf` (contexto http: aplica a todos los `server{}` sin tocar `edge.conf`) y escribe
-`access.json` y `error.log` en `/var/log/b89-edge`, que es el *subpath* `b89-collectors/edge` del volumen de
-logs del manager (el mismo patrón que `aws-events`, `compose.b89.yaml`). El manager los lee con un
-`<localfile>` `json` y otro `syslog` (decoder oficial de errores de nginx) entre marcadores `B89:edge-logs`.
+**Cómo.** [`qapaq-edge-logging.conf`](../infra/wazuh/network/edge/qapaq-edge-logging.conf) se monta en el edge como
+`conf.d/qapaq-logging.conf` (contexto http: aplica a todos los `server{}` sin tocar `edge.conf`) y escribe
+`access.json` y `error.log` en `/var/log/qapaq-edge`, que es el *subpath* `qapaq-collectors/edge` del volumen de
+logs del manager (el mismo patrón que `aws-events`, `compose.qapaq.yaml`). El manager los lee con un
+`<localfile>` `json` y otro `syslog` (decoder oficial de errores de nginx) entre marcadores `QAPAQ:edge-logs`.
 
 - **IP real.** `edge.conf` confía en `X-Forwarded-For` solo desde la VPC del ALB (`set_real_ip_from
   10.89.0.0/24`, `real_ip_recursive on`), así que `$remote_addr` —el `srcip` del JSON— es el cliente. Se guarda
@@ -137,9 +137,9 @@ logs del manager (el mismo patrón que `aws-events`, `compose.b89.yaml`). El man
 - **Login.** `POST /api/auth/password` responde 303 en ambos casos; el edge clasifica con la cabecera
   `Location` (`authError=` = fallo) en `auth_result`. El usuario no se registra (el cuerpo no se loguea): la
   correlación es por IP; el usuario está en la auditoría del API.
-- **Privacidad.** Sin cuerpos, cookies ni `Authorization`; en el callback OIDC y el SSO de B89 Respond se
+- **Privacidad.** Sin cuerpos, cookies ni `Authorization`; en el callback OIDC y el SSO de Ankay Qapaq se
   registra la ruta sin query (código y `state`). Los health checks del ALB no se registran.
-- **Rotación.** `/etc/logrotate.d/b89-edge` (diario, 100 MB, 7 copias, `copytruncate`).
+- **Rotación.** `/etc/logrotate.d/qapaq-edge` (diario, 100 MB, 7 copias, `copytruncate`).
 
 **ALB.** Los *access logs* del ALB van a S3; leerlos exige un rol IAM o una política de bucket que la cuenta en
 modo PowerUser no puede crear (sin IAM ni PassRole). La fuente HTTP es el edge: ve todo lo que el ALB reenvía,
@@ -173,21 +173,21 @@ historial. Por eso las bases 4xx/5xx son nivel 1 (bajo el umbral de alerta 3: no
 
 | Lista | Fuente | Licencia / términos | Uso |
 | --- | --- | --- | --- |
-| `b89-ti-blocklist` | Spamhaus **DROP** (`drop_v4.json`) | Libre para cualquier uso con atribución a The Spamhaus Project; no más de una descarga por hora (aquí, diaria) | Redes secuestradas o de operadores criminales |
-| `b89-ti-blocklist` | abuse.ch **Feodo Tracker** (lista recomendada) | CC0 (términos de abuse.ch §3.4) | C2 de botnets activos |
-| `b89-ti-tor` | Tor Project, *bulk exit list* | Datos públicos del Tor Project | Nodos de salida de Tor |
-| `b89-egress-known` | AWS `ip-ranges.json` (us-east-1 + GLOBAL) + `b89-egress-static` | Publicación oficial de AWS | Destinos de salida conocidos |
-| `b89-cf-waf-attackers` | Alertas del WAF de Cloudflare en el indexer (5+ en 7 días) | Datos propios | Correlación Cloudflare → SOC |
-| (opcional) | FireHOL **level1** (`B89_TI_FIREHOL=1`) | Agregado de dshield, feodo, fullbogons y spamhaus_drop; los términos de DShield no son explícitos para uso comercial | Apagado por defecto |
+| `qapaq-ti-blocklist` | Spamhaus **DROP** (`drop_v4.json`) | Libre para cualquier uso con atribución a The Spamhaus Project; no más de una descarga por hora (aquí, diaria) | Redes secuestradas o de operadores criminales |
+| `qapaq-ti-blocklist` | abuse.ch **Feodo Tracker** (lista recomendada) | CC0 (términos de abuse.ch §3.4) | C2 de botnets activos |
+| `qapaq-ti-tor` | Tor Project, *bulk exit list* | Datos públicos del Tor Project | Nodos de salida de Tor |
+| `qapaq-egress-known` | AWS `ip-ranges.json` (us-east-1 + GLOBAL) + `qapaq-egress-static` | Publicación oficial de AWS | Destinos de salida conocidos |
+| `qapaq-cf-waf-attackers` | Alertas del WAF de Cloudflare en el indexer (5+ en 7 días) | Datos propios | Correlación Cloudflare → SOC |
+| (opcional) | FireHOL **level1** (`QAPAQ_TI_FIREHOL=1`) | Agregado de dshield, feodo, fullbogons y spamhaus_drop; los términos de DShield no son explícitos para uso comercial | Apagado por defecto |
 
 URLhaus y ThreatFox (abuse.ch) no se usan: su uso comercial requiere suscripción. La lista de ejemplo
 `malicious-ioc/malicious-ip` que trae Wazuh tampoco: es estática.
 
-**Cómo.** `b89-threat-intel.timer` (diario, 05:20 UTC ± 15 min) corre `deploy-network.sh lists`:
-[`b89_threat_intel.py`](../infra/wazuh/network/threat-intel/b89_threat_intel.py) descarga, descarta lo que no
+**Cómo.** `qapaq-threat-intel.timer` (diario, 05:20 UTC ± 15 min) corre `deploy-network.sh lists`:
+[`qapaq_threat_intel.py`](../infra/wazuh/network/threat-intel/qapaq_threat_intel.py) descarga, descarta lo que no
 es global (FireHOL trae bogons y RFC 1918), expande cada CIDR a prefijos de octeto (la búsqueda
 `address_match_key` de Wazuh entiende `198.51.100.` como /24, no CIDR arbitrarios) y, si una fuente falla, usa
-su última copia buena (`/var/lib/b89-threat-intel`). Si alguna lista cambió: respaldo, `wazuh-analysisd -t`,
+su última copia buena (`/var/lib/qapaq-threat-intel`). Si alguna lista cambió: respaldo, `wazuh-analysisd -t`,
 reinicio del manager (CDB se compila al arrancar), verificación del agente 001 y *rollback* ante cualquier
 fallo. Cada lista lleva claves **canario** de TEST-NET (RFC 5737: 203.0.113.211/.212/.221/.231 y 192.0.2.0/24)
 que nunca aparecen en tráfico real y permiten probar las reglas con `wazuh-logtest` en el manager productivo.
@@ -207,7 +207,7 @@ si su padre fue la regla que ganó): 101865, por ejemplo, es hija de 5715, 10175
 ## Correlación
 
 Cloudflare guarda la IP en `cloudflare.firewall.client_ip`; analysisd solo correlaciona campos con el mismo
-nombre, así que el puente es la lista diaria `b89-cf-waf-attackers`. Edge y SSH comparten `srcip` y se
+nombre, así que el puente es la lista diaria `qapaq-cf-waf-attackers`. Edge y SSH comparten `srcip` y se
 correlacionan en tiempo real.
 
 | Regla | Nivel | Cadena |
@@ -241,7 +241,7 @@ ruleset oficial (`windows-firewall`, reglas 4101/4151).
 
 No hay agentes Windows en el entorno: estas reglas se prueban solo en el manager desechable.
 
-## Lo que aporta cada módulo de Wazuh al SOC B89
+## Lo que aporta cada módulo de Wazuh al SOC QAPAQ
 
 **Recolección de logs (logcollector).** Es la puerta de entrada de todo lo anterior: journald, auditd, la
 bitácora JSON del edge, los collectors de proveedores y los comandos `ss`. Le da al SOC una sola tubería —con
@@ -261,14 +261,14 @@ entrar a él.
 
 **Detección de vulnerabilidades.** El manager cruza los paquetes del inventario con el feed CTI de Wazuh y
 publica el estado en `wazuh-states-vulnerabilities-*`. Con syscollector cada hora, la vista Vulnerabilidades
-refleja los parches el mismo día; la priorización B89 (listas `b89-vuln-kev` y `b89-vuln-noise`) separa lo
+refleja los parches el mismo día; la priorización QAPAQ (listas `qapaq-vuln-kev` y `qapaq-vuln-noise`) separa lo
 explotable del ruido.
 
 **SCA (CIS).** El agente evalúa el benchmark CIS de su distro (Ubuntu 24.04 en el nodo) cada 12 h. Da una medida
 de *hardening* comparable en el tiempo y alertas cuando un control pasa de *passed* a *failed*.
 
 **FIM con who-data.** Las rutas de persistencia, credenciales y PAM (`/etc/ssh`, `sudoers`, `pam.d`, cron,
-systemd, `passwd`/`shadow`, `authorized_keys` de root y de `/home/*`, `/etc/audit` y `/opt/b89/secrets`) se
+systemd, `passwd`/`shadow`, `authorized_keys` de root y de `/home/*`, `/etc/audit` y `/opt/qapaq/secrets`) se
 vigilan con auditd: el evento dice **quién** (usuario de login, efectivo, proceso, PID) hizo el cambio, no solo
 qué cambió. El resto de `/etc` y los binarios se escanea cada 12 h. Los secretos del SOC se vigilan sin guardar
 diferencias (`nodiff`).
@@ -283,15 +283,15 @@ y para detectar acceso interactivo a los contenedores que guardan alertas y secr
 campo, ventanas de tiempo y listas de reputación sin servicios externos. Todo vive como código en `detections/`
 con pruebas de `wazuh-logtest`.
 
-**MITRE ATT&CK y Threat Hunting.** Cada regla B89 lleva su técnica; la vista MITRE agrupa las alertas por
+**MITRE ATT&CK y Threat Hunting.** Cada regla QAPAQ lleva su técnica; la vista MITRE agrupa las alertas por
 táctica/técnica y Threat Hunting permite pivotar por `data.srcip`, `data.dstip`, `GeoLocation.*`,
-`agent.name` o `rule.groups` (`b89_netconn`, `b89_audit_net`, `b89_edge`, `b89_ti_hit`, `b89_correlation`).
+`agent.name` o `rule.groups` (`qapaq_netconn`, `qapaq_audit_net`, `qapaq_edge`, `qapaq_ti_hit`, `qapaq_correlation`).
 
 **GeoIP.** No es un módulo del manager: lo aplica el pipeline de ingesta del indexer sobre `data.srcip` (y otros
 campos de IP) con la base GeoLite2 que trae `ingest-geoip`. Se aprovecha tal cual.
 
-**Active response.** Sigue **opt-in**: ningún bloqueo automático. La contención la decide un analista en B89
-Respond con aprobación (docs/13); estas reglas y listas dan el contexto para decidir.
+**Active response.** Sigue **opt-in**: ningún bloqueo automático. La contención la decide un analista en Ankay
+Qapaq con aprobación (docs/13); estas reglas y listas dan el contexto para decidir.
 
 **Archives.** `logall`/`logall_json` siguen en `no`: solo se indexan alertas (nivel ≥ 3). Activarlos duplicaría
 el volumen del indexer con eventos de nivel 0 y 1 (cada línea del edge, cada flujo interno). Para una
@@ -310,35 +310,35 @@ investigación puntual se habilita temporalmente y se vuelve a apagar.
 
 ## Despliegue y reversión
 
-En el host (EC2 PowerUser), como root, desde la copia del repo en `/opt/b89/src` (no usar `deploy-host.sh` ni
+En el host (EC2 PowerUser), como root, desde la copia del repo en `/opt/qapaq/src` (no usar `deploy-host.sh` ni
 `ship.sh`):
 
 ```bash
-cd /opt/b89/src
+cd /opt/qapaq/src
 bash wazuh/manager/policy/apply-agent-groups.sh                      # verify-agent-conf + grupos y archivos
-docker exec b89-wazuh.manager-1 /var/ossec/bin/agent_groups -a -i 001 -g linux-docker-hosts -q
+docker exec qapaq-wazuh.manager-1 /var/ossec/bin/agent_groups -a -i 001 -g linux-docker-hosts -q
 bash infra/wazuh/network/agent/install-linux-network-visibility.sh --docker   # auditd, comandos remotos, docker
 bash infra/wazuh/network/deploy-network.sh check                      # qué cambiaría
 bash infra/wazuh/network/deploy-network.sh manager                    # decoders, reglas, listas, <localfile>
 bash infra/wazuh/network/edge/deploy-edge-logging.sh                  # bitácora del edge (recrea solo el edge)
-install -m 0644 infra/wazuh/network/threat-intel/b89-threat-intel.{service,timer} /etc/systemd/system/
-systemctl daemon-reload && systemctl enable --now b89-threat-intel.timer
-bash infra/wazuh/network/tests/run-network-tests.sh --manager b89-wazuh.manager-1   # logtest en productivo
+install -m 0644 infra/wazuh/network/threat-intel/qapaq-threat-intel.{service,timer} /etc/systemd/system/
+systemctl daemon-reload && systemctl enable --now qapaq-threat-intel.timer
+bash infra/wazuh/network/tests/run-network-tests.sh --manager qapaq-wazuh.manager-1   # logtest en productivo
 bash infra/wazuh/network/tests/run-network-tests.sh                   # todas las suites en un manager desechable
 ```
 
-Cada paso de manager deja un respaldo en `etc/b89-backup-<ts>-network/` dentro del contenedor, valida con
+Cada paso de manager deja un respaldo en `etc/qapaq-backup-<ts>-network/` dentro del contenedor, valida con
 `wazuh-analysisd -t` antes de reiniciar y restaura si el manager no arranca o el agente 001 no vuelve a
 `Active`. Revertir a mano: copiar `rules`, `lists`, `decoders` y `ossec.conf` del respaldo y `wazuh-control
-restart`; para el edge, quitar los dos montajes de `compose.b89.yaml` y `docker compose … up -d --no-deps
-edge`; en el agente, `systemctl disable --now b89-audit-sync.path`, borrar
-`/etc/audit/rules.d/60-b89-network.rules` y quitar `logcollector.remote_commands=1`.
+restart`; para el edge, quitar los dos montajes de `compose.qapaq.yaml` y `docker compose … up -d --no-deps
+edge`; en el agente, `systemctl disable --now qapaq-audit-sync.path`, borrar
+`/etc/audit/rules.d/60-qapaq-network.rules` y quitar `logcollector.remote_commands=1`.
 
 ## Cómo extenderlo a endpoints
 
-- **Linux (servidores de B89):** enrolar con `WAZUH_AGENT_GROUP=linux-servers` (y `linux-docker-hosts` si corre
-  Docker) y correr una vez `install-linux-network-visibility.sh`. Ajustar `b89-expected-listeners` y
-  `b89-egress-static` por PR con los servicios de cada rol; si un rol tiene escuchas muy distintas, crear un
+- **Linux (servidores de QAPAQ):** enrolar con `WAZUH_AGENT_GROUP=linux-servers` (y `linux-docker-hosts` si corre
+  Docker) y correr una vez `install-linux-network-visibility.sh`. Ajustar `qapaq-expected-listeners` y
+  `qapaq-egress-static` por PR con los servicios de cada rol; si un rol tiene escuchas muy distintas, crear un
   grupo por rol con su propia lista.
 - **Windows:** `windows-servers` o `windows-workstations` + `windows-telemetry-extended` tras la aprobación de
   privacidad, Sysmon con la configuración revisada, `auditpol /set /subcategory:"Filtering Platform
@@ -352,8 +352,8 @@ edge`; en el agente, `systemctl disable --now b89-audit-sync.path`, borrar
 
 [`run-network-tests.sh`](../infra/wazuh/network/tests/run-network-tests.sh) corre los fixtures (casos
 verdaderos y benignos) de los nueve casos de uso: en un manager desechable `wazuh/wazuh-manager:4.14.8` sin red
-con todo el ruleset B89 y, con `--manager`, en el manager productivo con `wazuh-logtest` (sesión aislada; no
+con todo el ruleset QAPAQ y, con `--manager`, en el manager productivo con `wazuh-logtest` (sesión aislada; no
 genera alertas; omite Windows, cuyos fixtures necesitan la adaptación de la regla 60000 que solo se hace en el
-desechable). `detections/tools/b89_detections.py lint` valida metadatos, rangos y MITRE. Los fixtures de auditd
+desechable). `detections/tools/qapaq_detections.py lint` valida metadatos, rangos y MITRE. Los fixtures de auditd
 usan un espacio donde auditd real escribe el separador `\x1d` (GS) del formato enriquecido: el lint cuenta
 `\x1d` como salto de línea y el decoder no depende de ese carácter.

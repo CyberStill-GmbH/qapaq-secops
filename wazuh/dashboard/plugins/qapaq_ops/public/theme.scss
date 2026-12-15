@@ -1,0 +1,198 @@
+// QAPAQ SOC identity layer for OpenSearch Dashboards 2.19.6.
+// Brand accents never replace Wazuh's operational severity and state semantics.
+$qapaqBg: #080808;
+$qapaqSurface: #0d0d0f;
+$qapaqRaised: #131315;
+$qapaqLine: #29292d;
+$qapaqLineStrong: #49494e;
+$qapaqText: #f4f4f5;
+$qapaqText2: #b0b0b5;
+$qapaqCoral: #c49a5a;
+$qapaqFuchsia: #d6b27a;
+$qapaqYellow: #e0bd80;
+$qapaqBlue: #119cff;
+$qapaqEase: cubic-bezier(0.16, 1, 0.3, 1);
+$qapaqIsDark: lightness($euiColorEmptyShade) < 50%;
+
+:root {
+  --qapaq-brand-coral: #{$qapaqCoral};
+  --qapaq-brand-fuchsia: #{$qapaqFuchsia};
+  --qapaq-brand-yellow: #{$qapaqYellow};
+  --qapaq-brand-lime: #d0e870;
+  --qapaq-brand-turquoise: #00dfc2;
+  --qapaq-brand-blue: #{$qapaqBlue};
+  --qapaq-brand-lavender: #cdcced;
+  --qapaq-font-sans: 'Segoe UI', Inter, 'Helvetica Neue', Arial, sans-serif;
+  // Tonos de salud (HealthMark): el tema oscuro usa estos; el claro los oscurece abajo.
+  --qapaq-tone-ok: #5fb98a;
+  --qapaq-tone-warn: #d8c35c;
+  --qapaq-tone-fail: #ff5f57;
+  --qapaq-tone-neutral: #8f8f95;
+  --qapaq-tone-info: #8fb3d9;
+  --qapaq-focus-ring: #{$qapaqBlue};
+}
+
+html,
+body,
+button,
+input,
+select,
+textarea,
+.euiBody,
+.euiText,
+.euiTitle {
+  font-family: 'Segoe UI', Inter, 'Helvetica Neue', Arial, sans-serif;
+}
+
+::selection {
+  background-color: rgba($qapaqFuchsia, 0.34);
+  color: inherit;
+}
+
+@if $qapaqIsDark {
+  :root {
+    color-scheme: dark;
+  }
+
+  body,
+  .app-wrapper,
+  .euiPage,
+  .euiPageBody {
+    background-color: $qapaqBg;
+  }
+
+  .euiHeader,
+  .euiHeader--dark,
+  .euiHeader--default {
+    background-color: $qapaqBg;
+    border-bottom: 1px solid $qapaqLine;
+    box-shadow: none;
+  }
+
+  .euiHeader::after {
+    position: absolute;
+    right: 0;
+    bottom: -1px;
+    left: 0;
+    height: 2px;
+    background: linear-gradient(90deg, $qapaqFuchsia, $qapaqCoral 55%, $qapaqYellow);
+    content: '';
+    pointer-events: none;
+  }
+
+  .euiHeaderLogo__text,
+  .euiHeaderLink,
+  .euiHeaderSectionItemButton {
+    color: $qapaqText2;
+  }
+
+  .euiCollapsibleNav,
+  .euiFlyout.euiCollapsibleNav {
+    background-color: $qapaqSurface;
+    border-right: 1px solid $qapaqLine;
+  }
+
+  .euiCollapsibleNavGroup {
+    border-color: $qapaqLine;
+  }
+
+  .euiCollapsibleNav .euiListGroupItem-isActive {
+    box-shadow: inset 3px 0 0 $qapaqFuchsia;
+    background-color: $qapaqRaised;
+  }
+
+  .euiCollapsibleNav .euiListGroupItem-isActive .euiListGroupItem__label {
+    color: $qapaqText;
+    font-weight: 700;
+  }
+
+  .euiFlyout,
+  .euiModal,
+  .euiPopover__panel,
+  .euiContextMenuPanel {
+    background-color: $qapaqSurface;
+    border-color: $qapaqLine;
+  }
+
+  .euiHorizontalRule {
+    background-color: $qapaqLine;
+  }
+
+  .osdLoadingIndicator__bar,
+  .euiProgress--indeterminate.euiProgress--accent::before {
+    background: linear-gradient(90deg, $qapaqFuchsia, $qapaqCoral, $qapaqYellow);
+  }
+
+  * {
+    scrollbar-color: $qapaqLineStrong transparent;
+  }
+} @else {
+  :root {
+    color-scheme: light;
+    // ≥ 3:1 sobre blanco para glifos, bordes y el anillo de foco (WCAG 1.4.11).
+    --qapaq-tone-ok: #1f7a4d;
+    --qapaq-tone-warn: #8a6d00;
+    --qapaq-tone-fail: #c4302b;
+    --qapaq-tone-neutral: #6b6b72;
+    --qapaq-tone-info: #2f6ca3;
+    --qapaq-focus-ring: #006bb8;
+  }
+
+  .euiHeader,
+  .euiHeader--default,
+  .euiHeader--dark {
+    border-bottom: 1px solid #e8e5ed;
+    box-shadow: none;
+  }
+
+  .euiHeader::after {
+    position: absolute;
+    right: 0;
+    bottom: -1px;
+    left: 0;
+    height: 2px;
+    background: linear-gradient(90deg, $qapaqFuchsia, $qapaqCoral 55%, $qapaqYellow);
+    content: '';
+    pointer-events: none;
+  }
+
+  .euiListGroupItem-isActive {
+    box-shadow: inset 3px 0 0 $qapaqFuchsia;
+  }
+}
+
+:focus-visible {
+  outline: 2px solid var(--qapaq-focus-ring, #{$qapaqBlue});
+  outline-offset: 2px;
+}
+
+.qapaqApp {
+  animation: qapaqAppEnter 200ms $qapaqEase both;
+}
+
+@keyframes qapaqAppEnter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qapaqApp,
+  .qapaqApp *,
+  .qapaqApp *::before,
+  .qapaqApp *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .qapaqApp {
+    animation: none;
+  }
+}

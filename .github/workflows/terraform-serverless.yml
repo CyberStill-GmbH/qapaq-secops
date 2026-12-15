@@ -1,14 +1,14 @@
 name: Terraform Serverless
 
-# Plan/apply de infra/aws-serverless en la cuenta AWS de B89 vía OIDC (sin claves).
+# Plan/apply de infra/aws-serverless en la cuenta AWS de QAPAQ vía OIDC (sin claves).
 # - push a main: plan.
 # - workflow_dispatch: plan o apply. El apply corre en el environment "aws-<env>" de GitHub
 #   (agregar reviewers ahí para exigir aprobación manual).
 #
 # Variables de repositorio (Settings → Secrets and variables → Actions → Variables):
-#   B89_AWS_TERRAFORM_ROLE_ARN  arn del rol creado por scripts/bootstrap-github-oidc.sh
-#   B89_AWS_ACCOUNT_ID          cuenta AWS de B89 (allowed-account-ids)
-#   B89_TFSTATE_BUCKET          bucket creado por scripts/bootstrap-state.sh
+#   QAPAQ_AWS_TERRAFORM_ROLE_ARN  arn del rol creado por scripts/bootstrap-github-oidc.sh
+#   QAPAQ_AWS_ACCOUNT_ID          cuenta AWS de QAPAQ (allowed-account-ids)
+#   QAPAQ_TFSTATE_BUCKET          bucket creado por scripts/bootstrap-state.sh
 
 on:
   push:
@@ -66,10 +66,10 @@ jobs:
       - name: Configure AWS credentials via OIDC
         uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
         with:
-          role-to-assume: ${{ vars.B89_AWS_TERRAFORM_ROLE_ARN }}
+          role-to-assume: ${{ vars.QAPAQ_AWS_TERRAFORM_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
-          role-session-name: b89-terraform-serverless-plan
-          allowed-account-ids: ${{ vars.B89_AWS_ACCOUNT_ID }}
+          role-session-name: qapaq-terraform-serverless-plan
+          allowed-account-ids: ${{ vars.QAPAQ_AWS_ACCOUNT_ID }}
 
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
@@ -83,7 +83,7 @@ jobs:
       - name: Terraform Init
         run: >
           terraform init
-          -backend-config="bucket=${{ vars.B89_TFSTATE_BUCKET }}"
+          -backend-config="bucket=${{ vars.QAPAQ_TFSTATE_BUCKET }}"
           -backend-config="key=aws-serverless/${TF_ENV}/terraform.tfstate"
           -backend-config="region=${AWS_REGION}"
           -backend-config="encrypt=true"
@@ -104,7 +104,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload plan
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: tfplan-${{ env.TF_ENV }}
           path: infra/aws-serverless/plan.txt
@@ -127,10 +127,10 @@ jobs:
       - name: Configure AWS credentials via OIDC
         uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
         with:
-          role-to-assume: ${{ vars.B89_AWS_TERRAFORM_ROLE_ARN }}
+          role-to-assume: ${{ vars.QAPAQ_AWS_TERRAFORM_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
-          role-session-name: b89-terraform-serverless-apply
-          allowed-account-ids: ${{ vars.B89_AWS_ACCOUNT_ID }}
+          role-session-name: qapaq-terraform-serverless-apply
+          allowed-account-ids: ${{ vars.QAPAQ_AWS_ACCOUNT_ID }}
           role-duration-seconds: 3600
 
       - name: Setup Terraform
@@ -142,7 +142,7 @@ jobs:
       - name: Terraform Init
         run: >
           terraform init
-          -backend-config="bucket=${{ vars.B89_TFSTATE_BUCKET }}"
+          -backend-config="bucket=${{ vars.QAPAQ_TFSTATE_BUCKET }}"
           -backend-config="key=aws-serverless/${TF_ENV}/terraform.tfstate"
           -backend-config="region=${AWS_REGION}"
           -backend-config="encrypt=true"

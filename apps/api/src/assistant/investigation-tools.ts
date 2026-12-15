@@ -1,11 +1,11 @@
 /**
- * Herramientas compuestas de investigación de Bunny. Como las demás, solo hacen `GET` por la API
+ * Herramientas compuestas de investigación de Qapaqzito. Como las demás, solo hacen `GET` por la API
  * **con la sesión de la persona** (`InternalGet`): heredan la autorización, la proyección de campos
  * (p. ej. `raw` solo con `events.read_raw`) y las redacciones. Lo que añaden es filtrado y resumen
  * del lado del servidor para que el modelo reciba datos compactos y citables:
  *
  * - `find_alerts`: proveedor, entidad (IP, usuario, host) y rango de tiempo sobre `/api/alerts`.
- * - `get_alert_context`: alerta + regla B89 con MITRE y runbook + evento de origen (+ crudo).
+ * - `get_alert_context`: alerta + regla QAPAQ con MITRE y runbook + evento de origen (+ crudo).
  * - `entity_activity`: alertas y eventos de una entidad en una ventana.
  * - `get_entity_risk`: riesgo de entidad del motor de correlación, si está desplegado.
  *
@@ -13,7 +13,7 @@
  */
 
 import { isIP } from 'node:net';
-import type { AssistantTool, Citation, ToolInput, ToolOutcome } from '@b89/assistant';
+import type { AssistantTool, Citation, ToolInput, ToolOutcome } from '@qapaq/assistant';
 
 import { ruleForAlert, ruleView, type SocKnowledge } from './soc-knowledge.js';
 
@@ -35,17 +35,7 @@ const MAX_ALERT_PAGES = 5;
 const MAX_EVENT_PAGES = 3;
 const RAW_MAX_CHARS = 4_000;
 
-export const PROVIDERS = [
-  'snyk',
-  'bitdefender',
-  'cloudflare',
-  'aws',
-  'm365',
-  'bitbucket',
-  'jira',
-  'dlp',
-  'wazuh',
-] as const;
+export const PROVIDERS = ['sophos', 'cato', 'aws', 'm365', 'dlp', 'wazuh'] as const;
 export type Provider = (typeof PROVIDERS)[number];
 
 class InputError extends Error {}
@@ -59,19 +49,14 @@ export function limaLabel(iso: unknown): string | null {
   return `${lima.slice(0, 10)} ${lima.slice(11, 16)} Lima (${iso.slice(11, 16)} UTC)`;
 }
 
-/** Proveedor de origen según el prefijo «B89 <Fuente>:» del título (o palabras clave). */
+/** Proveedor de origen según el prefijo «QAPAQ <Fuente>:» del título (o palabras clave). */
 export function providerOf(title: unknown): Provider {
   const text = typeof title === 'string' ? title.toLocaleLowerCase('es') : '';
-  if (text.startsWith('b89 jira:')) return 'jira';
-  if (text.startsWith('b89 bitbucket:')) return 'bitbucket';
   // DLP de endpoints (RabbitDLP/Ferrispector, reglas 101110–101125): llega por Wazuh con el
-  // prefijo «B89 DLP:», pero el analista lo busca como fuente propia.
-  if (/b89 dlp:|ferrispector|rabbitdlp/u.test(text)) return 'dlp';
-  if (text.includes('snyk')) return 'snyk';
-  if (text.includes('bitbucket')) return 'bitbucket';
-  if (/\bjira\b/u.test(text)) return 'jira';
-  if (text.includes('bitdefender') || text.includes('gravityzone')) return 'bitdefender';
-  if (text.includes('cloudflare')) return 'cloudflare';
+  // prefijo «QAPAQ DLP:», pero el analista lo busca como fuente propia.
+  if (/qapaq dlp:|ferrispector|rabbitdlp/u.test(text)) return 'dlp';
+  if (text.includes('sophos')) return 'sophos';
+  if (/\bcato\b/u.test(text)) return 'cato';
   if (/\baws\b|cloudtrail|guardduty|\biam\b/u.test(text)) return 'aws';
   if (/\bm365\b|office 365|office365|\bentra\b|exchange|sharepoint/u.test(text)) return 'm365';
   return 'wazuh';
@@ -359,7 +344,7 @@ export function buildInvestigationTools(
       name: 'find_alerts',
       label: 'Buscando alertas',
       description:
-        'Busca alertas del SOC combinando filtros que la consola no ofrece juntos: proveedor de origen, entidad (IP, usuario/UPN, host o referencia ent_…), rango de tiempo, prioridad, estado y texto. Devuelve conteos por prioridad, proveedor y estado, y hasta `limit` alertas compactas (id, título, prioridad, estado, hora Lima/UTC, entidades, regla y MITRE si se conoce). Úsala para colas («P1 abiertas»), panoramas por proveedor («alertas de Snyk de la semana»), resúmenes semanales y para saber qué alertas tocan una entidad. Recorre como máximo 1000 alertas recientes; si `complete` es false, acota con fechas. `provider=dlp` son los hallazgos del DLP de endpoints (RabbitDLP: dato sensible, credencial o copia exacta de un documento protegido en un archivo de un equipo, y la salud del agente); `provider=wazuh` son las demás detecciones propias de Wazuh (Linux, Windows, AD, FIM); `m365` hoy no tiene datos (fuente bloqueada).',
+        'Busca alertas del SOC combinando filtros que la consola no ofrece juntos: proveedor de origen, entidad (IP, usuario/UPN, host o referencia ent_…), rango de tiempo, prioridad, estado y texto. Devuelve conteos por prioridad, proveedor y estado, y hasta `limit` alertas compactas (id, título, prioridad, estado, hora Lima/UTC, entidades, regla y MITRE si se conoce). Úsala para colas («P1 abiertas»), panoramas por proveedor («alertas de Sophos de la semana»), resúmenes semanales y para saber qué alertas tocan una entidad. Recorre como máximo 1000 alertas recientes; si `complete` es false, acota con fechas. `provider=dlp` son los hallazgos del DLP de endpoints (RabbitDLP: dato sensible, credencial o copia exacta de un documento protegido en un archivo de un equipo, y la salud del agente); `provider=wazuh` son las demás detecciones propias de Wazuh (Linux, Windows, AD, FIM); `m365` hoy no tiene datos (fuente bloqueada).',
       inputSchema: {
         type: 'object',
         additionalProperties: false,
@@ -438,7 +423,7 @@ export function buildInvestigationTools(
       name: 'get_alert_context',
       label: 'Abriendo la alerta con su contexto',
       description:
-        'Expediente completo de UNA alerta por su id: detalle (razones de prioridad, puntaje, entidades, señal, relacionadas, incidente), la regla B89 que la generó con su mapeo MITRE ATT&CK, casos de uso, falsos positivos conocidos y runbook aplicable, y el evento de origen de Wazuh (con el documento crudo si el rol tiene events.read_raw). En un hallazgo DLP (reglas 101110–101112) incluye `dlpFinding`: tipo de dato y detector legible, equipo, extensión, tamaño y SHA-256 del archivo, versión de la política, por qué importa y primer paso (nunca nombre, ruta ni contenido del archivo). Úsala para triage, «explícame esta alerta» y antes de recomendar acciones.',
+        'Expediente completo de UNA alerta por su id: detalle (razones de prioridad, puntaje, entidades, señal, relacionadas, incidente), la regla QAPAQ que la generó con su mapeo MITRE ATT&CK, casos de uso, falsos positivos conocidos y runbook aplicable, y el evento de origen de Wazuh (con el documento crudo si el rol tiene events.read_raw). En un hallazgo DLP (reglas 101110–101112) incluye `dlpFinding`: tipo de dato y detector legible, equipo, extensión, tamaño y SHA-256 del archivo, versión de la política, por qué importa y primer paso (nunca nombre, ruta ni contenido del archivo). Úsala para triage, «explícame esta alerta» y antes de recomendar acciones.',
       inputSchema: {
         type: 'object',
         additionalProperties: false,
@@ -479,8 +464,7 @@ export function buildInvestigationTools(
             if (match) {
               sourceEvent = compactEvent(match, canRaw);
               sourceRaw = match['raw'];
-            }
-            else
+            } else
               sourceNote =
                 window.status === 'disabled'
                   ? 'El explorador de eventos no está configurado.'
@@ -515,7 +499,8 @@ export function buildInvestigationTools(
             ...(rule
               ? {}
               : {
-                  ruleNote: 'No identifiqué la regla B89 de esta alerta: sin mapeo MITRE conocido.',
+                  ruleNote:
+                    'No identifiqué la regla QAPAQ de esta alerta: sin mapeo MITRE conocido.',
                 }),
             sourceEvent,
             ...(sourceNote ? { sourceNote } : {}),
@@ -672,12 +657,12 @@ export function buildInvestigationTools(
       data: { available: false, note },
     });
     const ENGINE_DOWN =
-      'El motor de riesgo de entidades (correlador B89) no está disponible ahora. No hay un valor de riesgo que informar: no lo estimes; usa entity_activity para describir la actividad.';
+      'El motor de riesgo de entidades (correlador QAPAQ) no está disponible ahora. No hay un valor de riesgo que informar: no lo estimes; usa entity_activity para describir la actividad.';
     tools.push({
       name: 'get_entity_risk',
       label: 'Consultando el riesgo de la entidad',
       description:
-        'Riesgo de entidades calculado por el correlador de B89 (puntaje, pico, observaciones, tácticas, fuentes, contribuyentes por regla y candidatos a alerta). Con `value` (UPN/correo, IP, host o referencia `ent_…`) devuelve el detalle de esa entidad; sin `value` devuelve el ranking de entidades con más riesgo (opcionalmente de un `type`). Si el motor no está desplegado o la entidad no tiene puntaje, lo indica: en ese caso no estimes un riesgo numérico.',
+        'Riesgo de entidades calculado por el correlador de QAPAQ (puntaje, pico, observaciones, tácticas, fuentes, contribuyentes por regla y candidatos a alerta). Con `value` (UPN/correo, IP, host o referencia `ent_…`) devuelve el detalle de esa entidad; sin `value` devuelve el ranking de entidades con más riesgo (opcionalmente de un `type`). Si el motor no está desplegado o la entidad no tiene puntaje, lo indica: en ese caso no estimes un riesgo numérico.',
       inputSchema: {
         type: 'object',
         additionalProperties: false,
@@ -757,7 +742,7 @@ export function buildInvestigationTools(
         const { correlationId: _omit, ...data } = (response.body ?? {}) as Row;
         const candidates = Array.isArray(data['candidates']) ? (data['candidates'] as Row[]) : [];
         const alertIds = candidates.flatMap((candidate) =>
-          Array.isArray(candidate['b89AlertIds']) ? (candidate['b89AlertIds'] as string[]) : [],
+          Array.isArray(candidate['qapaqAlertIds']) ? (candidate['qapaqAlertIds'] as string[]) : [],
         );
         const shadow = Array.isArray(data['shadowCandidates']) ? data['shadowCandidates'] : [];
         return {

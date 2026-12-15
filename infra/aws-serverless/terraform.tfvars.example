@@ -1,7 +1,7 @@
 # Copiar a terraform.tfvars (ignorado por git) o usar environments/<env>.tfvars.
 # Nunca poner secretos aquí: entra_client_secret va por TF_VAR_entra_client_secret.
 
-project     = "b89"
+project     = "qapaq"
 environment = "dev"
 aws_region  = "us-east-1"
 
@@ -21,7 +21,7 @@ enable_guardduty           = true
 enable_security_hub        = false
 enable_cloudtrail          = true
 enable_waf                 = true
-enable_bunny               = false
+enable_qapaqzito               = false
 
 # Agentes
 agent_target_mode       = "tag"

@@ -1,6 +1,6 @@
-# B89 SOC · metadatos de detección (estándar: docs/detection-engineering/01-ciclo-de-vida.md#metadatos)
+# QAPAQ SOC · metadatos de detección (estándar: docs/detection-engineering/01-ciclo-de-vida.md#metadatos)
 # Referencia: las reglas viven en su ruta canónica y no se mueven.
-id: B89-DET-ENTRA-002
+id: QAPAQ-DET-ENTRA-002
 title: Consentimiento OAuth y credenciales nuevas en aplicaciones
 source: entra
 use_case: app-consent-and-credentials
@@ -8,7 +8,7 @@ status: pending-provider-evidence
 version: 1.0.0
 owner: soc-detection-engineering
 reviewers:
-- b89.soc.lead
+- qapaq.soc.lead
 created: '2026-11-04'
 updated: '2026-11-04'
 hypothesis: 'El atacante persiste vía una app: consentimiento ilícito o secreto/certificado nuevo en un service
@@ -17,7 +17,7 @@ data_sources:
 - 'Office 365 Management Activity API (módulo office365 de Wazuh): Audit.AzureActiveDirectory, Audit.Exchange, Audit.SharePoint,
   Audit.General'
 rules:
-  file: wazuh/office365/rules/b89_office365_rules.xml
+  file: wazuh/office365/rules/qapaq_office365_rules.xml
   ids:
   - 100522
   - 100523

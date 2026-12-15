@@ -2,9 +2,9 @@ import type {
   ProviderRecord,
   WazuhAlertHintLookup,
   WazuhAlertHintLookupProvider,
-} from '@b89/connectors';
-import type { SecurityEvent } from '@b89/contracts';
-import type { ClaimedWazuhPushHint, WazuhPushInboxStore } from '@b89/soc';
+} from '@qapaq/connectors';
+import type { SecurityEvent } from '@qapaq/contracts';
+import type { ClaimedWazuhPushHint, WazuhPushInboxStore } from '@qapaq/soc';
 import { wazuhRecordToEvent } from './wazuh-ingestion.js';
 
 export const WAZUH_PUSH_INBOX_POLICY = Object.freeze({

@@ -5,8 +5,8 @@
 --
 -- Rollback normal (convención del repo, docs/06-operacion.md): las migraciones son aditivas y
 -- no se revierten. Se vuelve atrás con banderas y la imagen anterior de la API:
---   B89_SOC_CLOSURE_REASON_REQUIRED=false   (el cierre sin motivo vuelve a aceptarse)
---   B89_SOC_GROUPING_ENABLED=false          (la ingesta deja de agrupar)
+--   QAPAQ_SOC_CLOSURE_REASON_REQUIRED=false   (el cierre sin motivo vuelve a aceptarse)
+--   QAPAQ_SOC_GROUPING_ENABLED=false          (la ingesta deja de agrupar)
 -- La API anterior ignora columnas nulas y tablas nuevas.
 --
 -- Este script existe para el caso en que hay que dejar la base exactamente como antes (p. ej.
@@ -25,11 +25,11 @@
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 -- psql no interpola variables dentro de $$…$$: la confirmación entra por un parámetro de sesión.
-SELECT set_config('b89.rollback_confirm', :'confirm', true);
+SELECT set_config('qapaq.rollback_confirm', :'confirm', true);
 
 DO $$
 DECLARE
-    confirm text := current_setting('b89.rollback_confirm', true);
+    confirm text := current_setting('qapaq.rollback_confirm', true);
     populated text := '';
 BEGIN
     IF confirm IS DISTINCT FROM 'rollback-soc-learning' THEN

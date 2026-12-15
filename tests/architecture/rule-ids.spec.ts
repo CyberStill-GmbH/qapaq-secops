@@ -3,7 +3,7 @@
  *
  * 1. `detections/catalog.yaml#id_ranges` no tiene rangos solapados ni invertidos.
  * 2. `modules/detection/src/rule-sources.generated.ts` está al día con el catálogo.
- * 3. Ningún ID de regla B89 (≥ 100000) se define en dos archivos de reglas distintos.
+ * 3. Ningún ID de regla QAPAQ (≥ 100000) se define en dos archivos de reglas distintos.
  *
  * El punto 3 tuvo una deuda conocida: el monitor de plataforma reutilizaba el rango 1018xx de las
  * detecciones de red (42 IDs). Se corrigió el 2026-11-25 renumerando el monitor a 102100-102179;
@@ -34,7 +34,7 @@ function ruleFiles(): readonly string[] {
     .filter(Boolean);
 }
 
-/** IDs B89 definidos por archivo; ignora comentarios y `overwrite="yes"` (redefinición deliberada). */
+/** IDs QAPAQ definidos por archivo; ignora comentarios y `overwrite="yes"` (redefinición deliberada). */
 function definedIds(file: string): readonly number[] {
   const text = readFileSync(resolve(ROOT, file), 'utf8').replace(/<!--[\s\S]*?-->/gu, '');
   const ids: number[] = [];
@@ -83,7 +83,7 @@ describe('T5 · rangos e IDs de regla', () => {
     }
   });
 
-  it('ningún ID B89 se define en dos archivos de reglas (salvo la deuda conocida, exacta)', () => {
+  it('ningún ID QAPAQ se define en dos archivos de reglas (salvo la deuda conocida, exacta)', () => {
     const owners = new Map<number, Set<string>>();
     for (const file of ruleFiles()) {
       for (const id of definedIds(file)) {
@@ -101,7 +101,7 @@ describe('T5 · rangos e IDs de regla', () => {
     for (const ids of Object.values(collisions)) ids.sort((left, right) => left - right);
     expect(
       collisions,
-      'IDs de regla B89 repetidos entre archivos. Una colisión nueva debe resolverse renumerando; ' +
+      'IDs de regla QAPAQ repetidos entre archivos. Una colisión nueva debe resolverse renumerando; ' +
         'si se corrigió la deuda conocida, retírela de KNOWN_COLLISIONS.',
     ).toEqual(KNOWN_COLLISIONS);
   });

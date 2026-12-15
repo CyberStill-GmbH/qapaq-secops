@@ -10,7 +10,7 @@
  *   (sin --alerts)             Fixtures del repo: alertas sintéticas del correlador y las fixtures
  *                              JSON de detections/* convertidas a alerta con la regla declarada
  *                              en su metadata.yaml. Las líneas de texto que requieren un decoder
- *                              se cuentan como «no evaluables sin wazuh-logtest», salvo b89-netconn
+ *                              se cuentan como «no evaluables sin wazuh-logtest», salvo qapaq-netconn
  *                              (su decoder es un regex simple y se replica aquí).
  *
  *   pnpm exec tsx --conditions=development scripts/soc-learning/fingerprint-coverage.ts [--alerts f] [--out f.md]
@@ -63,8 +63,6 @@ const CONSUMED = new Set([
   'syscheck.sha256_after',
   'data.dstip',
   'data.dstport',
-  'data.cloudflare.http.host',
-  'data.cloudflare.firewall.host',
 ]);
 
 function leafPaths(value: unknown, prefix: string, out: string[]): string[] {
@@ -113,15 +111,15 @@ function useCaseOf(dir: string): UseCase {
   return { dir, title, ruleId, source };
 }
 
-/** Réplica del decoder `b89-netconn` (infra/wazuh/network/decoders/b89_network_decoders.xml). */
+/** Réplica del decoder `qapaq-netconn` (infra/wazuh/network/decoders/qapaq_network_decoders.xml). */
 function decodeNetconn(line: string): Raw | undefined {
   const match =
-    /'b89-netconn': type=(\S+) dir=(\S+) proto=(\S+) src=(\S+) sport=(\S+) dst=(\S+) dport=(\S+) proc=(\S+) uid=(\S+)/u.exec(
+    /'qapaq-netconn': type=(\S+) dir=(\S+) proto=(\S+) src=(\S+) sport=(\S+) dst=(\S+) dport=(\S+) proc=(\S+) uid=(\S+)/u.exec(
       line,
     );
   if (!match) return undefined;
   return {
-    b89: { net: { type: match[1], direction: match[2], process: match[8], uid: match[9] } },
+    qapaq: { net: { type: match[1], direction: match[2], process: match[8], uid: match[9] } },
     protocol: match[3],
     srcip: match[4],
     srcport: match[5],
@@ -133,7 +131,7 @@ function decodeNetconn(line: string): Raw | undefined {
 function fromFixtures(): { samples: Sample[]; skipped: Record<string, number> } {
   const samples: Sample[] = [];
   const skipped: Record<string, number> = {};
-  const correlator = join(ROOT, 'services/b89-correlator/testdata/wazuh-alerts.jsonl');
+  const correlator = join(ROOT, 'services/qapaq-correlator/testdata/wazuh-alerts.jsonl');
   samples.push(...fromDump(correlator).samples);
 
   const detections = join(ROOT, 'detections');

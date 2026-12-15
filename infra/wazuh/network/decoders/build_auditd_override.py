@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""B89 SOC · genera etc/decoders/b89_auditd_decoders.xml a partir del 0040-auditd_decoders.xml del manager.
+"""QAPAQ SOC · genera etc/decoders/qapaq_auditd_decoders.xml a partir del 0040-auditd_decoders.xml del manager.
 
 Los decoders hermanos (mismo nombre) solo se encadenan dentro del archivo del ruleset: uno agregado en otro
 archivo no se aplica. Para que los eventos de auditd traigan la IP del registro SOCKADDR enriquecido
@@ -15,12 +15,12 @@ import sys
 from pathlib import Path
 
 SIBLING = """
-<!-- B89 SOC (docs/18): dirección remota de connect()/bind()/accept() en el registro SOCKADDR enriquecido
+<!-- QAPAQ SOC (docs/18): dirección remota de connect()/bind()/accept() en el registro SOCKADDR enriquecido
      de auditd 3.x (log_format = ENRICHED). Insertado por infra/wazuh/network/decoders/build_auditd_override.py. -->
 <decoder name="auditd-syscall">
   <parent>auditd</parent>
   <regex>saddr_fam=(\\S+) laddr=(\\S+) lport=(\\d+)</regex>
-  <order>audit.b89.family,dstip,dstport</order>
+  <order>audit.qapaq.family,dstip,dstport</order>
 </decoder>
 """
 
@@ -31,10 +31,10 @@ def main(src: str, dst: str) -> int:
     if not blocks:
         sys.exit("no se encontró ningún decoder auditd-syscall en " + src)
     end = blocks[-1].end()
-    out = (f"<!-- Copia de {Path(src).name} del manager con un decoder B89 agregado; no editar a mano. -->\n"
+    out = (f"<!-- Copia de {Path(src).name} del manager con un decoder QAPAQ agregado; no editar a mano. -->\n"
            + text[:end] + SIBLING + text[end:])
     Path(dst).write_text(out, encoding="utf-8", newline="\n")
-    print(f"{dst}: {len(blocks)} hermanos auditd-syscall oficiales + 1 B89")
+    print(f"{dst}: {len(blocks)} hermanos auditd-syscall oficiales + 1 QAPAQ")
     return 0
 
 

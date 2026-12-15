@@ -1,10 +1,8 @@
 #!/usr/bin/env python3
-"""Read-only collectors for Cloudflare, Snyk, Bitdefender GravityZone, and M365 source health."""
+"""Read-only M365 source-health probe (Management Activity API coverage heartbeat)."""
 from __future__ import annotations
 
-import base64
 import datetime as dt
-import hashlib
 import json
 import os
 import pathlib
@@ -13,11 +11,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-OUTPUT = pathlib.Path(os.environ.get("B89_PROVIDER_OUTPUT_DIR", "/opt/b89/provider-ingestion/logs"))
-STATE = pathlib.Path(os.environ.get("B89_PROVIDER_STATE_DIR", "/opt/b89/provider-ingestion/state"))
-CLOUDFLARE_API = "https://api.cloudflare.com/client/v4"
-SNYK_API = "https://api.snyk.io/rest"
-BITDEFENDER_API = "https://cloud.gravityzone.bitdefender.com/api/v1.2/jsonrpc/incidents"
+OUTPUT = pathlib.Path(os.environ.get("QAPAQ_PROVIDER_OUTPUT_DIR", "/opt/qapaq/provider-ingestion/logs"))
+STATE = pathlib.Path(os.environ.get("QAPAQ_PROVIDER_STATE_DIR", "/opt/qapaq/provider-ingestion/state"))
 M365_API = "https://manage.office.com/api/v1.0"
 
 
@@ -34,22 +29,6 @@ def now_utc() -> dt.datetime:
 
 def iso(value: dt.datetime) -> str:
     return value.astimezone(dt.timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
-
-
-def request_json(url: str, headers: dict[str, str], method: str = "GET", body: dict | None = None) -> dict:
-    data = json.dumps(body, separators=(",", ":")).encode() if body is not None else None
-    request = urllib.request.Request(url, data=data, headers=headers, method=method)
-    try:
-        with urllib.request.urlopen(request, timeout=30) as response:
-            raw = response.read(16 * 1024 * 1024)
-            result = json.loads(raw)
-    except urllib.error.HTTPError as error:
-        raise ProviderError(error.code, "http_error") from None
-    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, OSError):
-        raise ProviderError(None, "connection_or_response_error") from None
-    if not isinstance(result, dict):
-        raise ProviderError(None, "invalid_response")
-    return result
 
 
 def append_json(path: pathlib.Path, event: dict) -> None:
@@ -81,21 +60,21 @@ def save_state(vendor: str, state: dict) -> None:
 def health(vendor: str, event_type: str, status: int | None = None) -> None:
     event = {
         "timestamp": iso(now_utc()),
-        "integration": "b89-provider",
-        "b89_vendor": vendor,
-        "b89_event_type": event_type,
-        "b89_severity": "low",
-        "b89_status": "degraded" if event_type != "provider_recovered" else "healthy",
+        "integration": "qapaq-provider",
+        "qapaq_vendor": vendor,
+        "qapaq_event_type": event_type,
+        "qapaq_severity": "low",
+        "qapaq_status": "degraded" if event_type != "provider_recovered" else "healthy",
     }
     if status is not None:
-        event["b89_http_status"] = str(status)
+        event["qapaq_http_status"] = str(status)
     append_json(OUTPUT / "health.jsonl", event)
 
 
 def secret(name: str) -> str:
     value = os.environ.get(name, "").strip()
     if not value:
-        path = pathlib.Path(os.environ.get("B89_PROVIDER_SECRET_DIR", "/opt/b89/secrets/provider-services")) / name
+        path = pathlib.Path(os.environ.get("QAPAQ_PROVIDER_SECRET_DIR", "/opt/qapaq/secrets/provider-services")) / name
         try:
             if path.is_symlink():
                 raise ProviderError(None, "secret_missing_or_malformed")
@@ -126,224 +105,6 @@ def succeeded(vendor: str, state: dict) -> None:
     state.pop("last_error", None)
     state["last_success"] = iso(now_utc())
     save_state(vendor, state)
-
-
-def seen_add(state: dict, key: str) -> bool:
-    seen = state.get("seen", {})
-    if not isinstance(seen, dict):
-        seen = {}
-    if key in seen:
-        state["seen"] = seen
-        return False
-    seen[key] = iso(now_utc())
-    if len(seen) > 20000:
-        seen = dict(list(seen.items())[-10000:])
-    state["seen"] = seen
-    return True
-
-
-def cf_account(token: str, configured: str) -> str:
-    if configured:
-        return configured
-    response = request_json(CLOUDFLARE_API + "/accounts?per_page=50", {"Authorization": "Bearer " + token})
-    accounts = response.get("result", [])
-    if not response.get("success") or len(accounts) != 1 or not accounts[0].get("id"):
-        raise ProviderError(None, "account_id_missing_or_ambiguous")
-    return accounts[0]["id"]
-
-
-def cloudflare() -> int:
-    vendor = "cloudflare"
-    state = begin(vendor)
-    try:
-        token = secret("CLOUDFLARE_API_TOKEN")
-        account = cf_account(token, os.environ.get("CLOUDFLARE_ACCOUNT_ID", "").strip())
-        end = now_utc()
-        previous = state.get("last_success")
-        try:
-            start = dt.datetime.fromisoformat(previous.replace("Z", "+00:00")) - dt.timedelta(minutes=10)
-        except (AttributeError, ValueError):
-            start = end - dt.timedelta(hours=1)
-        cursor = ""
-        pages = 0
-        while True:
-            params = {"since": iso(start), "before": iso(end), "limit": "1000", "direction": "asc"}
-            if cursor:
-                params["cursor"] = cursor
-            url = f"{CLOUDFLARE_API}/accounts/{urllib.parse.quote(account, safe='')}/logs/audit?{urllib.parse.urlencode(params)}"
-            response = request_json(url, {"Authorization": "Bearer " + token})
-            if not response.get("success"):
-                raise ProviderError(None, "cloudflare_api_unsuccessful")
-            records = response.get("result", [])
-            for record in records:
-                action = record.get("action") or {}
-                actor = record.get("actor") or {}
-                resource = record.get("resource") or {}
-                product = str(resource.get("product") or "")
-                action_type = str(action.get("type") or "")
-                description = str(action.get("description") or "")
-                words = (product + " " + description).lower()
-                sensitive_product = any(term in words for term in ("waf", "firewall", "security", "access", "zero trust", "dns", "api token", "member"))
-                destructive = action_type == "delete" or any(term in words for term in ("disable", "turned off", "removed"))
-                event_type = "security_control_disabled" if sensitive_product and destructive else "audit_change"
-                event_id = str(record.get("id") or hashlib.sha256(json.dumps(record, sort_keys=True).encode()).hexdigest())
-                if not seen_add(state, event_id):
-                    continue
-                event = {
-                    "timestamp": action.get("time") or iso(end),
-                    "integration": "b89-provider",
-                    "b89_vendor": vendor,
-                    "b89_event_id": event_id[:128],
-                    "b89_event_type": event_type,
-                    "b89_severity": "high" if event_type == "security_control_disabled" else "medium",
-                    "b89_status": str(action.get("result") or "unknown"),
-                    "b89_action": description[:256],
-                    "b89_action_type": action_type[:64],
-                    "b89_product": product[:128],
-                    "b89_actor": str(actor.get("id") or "")[:128],
-                    "b89_source_ip": str(actor.get("ip_address") or "")[:64],
-                    "b89_account_id": account,
-                }
-                append_json(OUTPUT / "cloudflare.jsonl", event)
-            pages += 1
-            info = response.get("result_info") or {}
-            cursor = str(info.get("cursor") or "")
-            if len(records) < 1000 or not cursor or pages >= 20:
-                if pages >= 20 and len(records) == 1000:
-                    raise ProviderError(None, "pagination_safety_limit")
-                break
-        succeeded(vendor, state)
-        return 0
-    except ProviderError as error:
-        return failed(vendor, state, error)
-
-
-def snyk_org(token: str, configured: str) -> str:
-    if configured:
-        return configured
-    url = SNYK_API + "/orgs?version=2024-10-15&limit=100"
-    response = request_json(url, {"Authorization": "token " + token, "Accept": "application/vnd.api+json"})
-    orgs = response.get("data", [])
-    matches = [item for item in orgs if str((item.get("attributes") or {}).get("name", "")).casefold() == "b89"]
-    if len(matches) != 1:
-        raise ProviderError(None, "snyk_org_id_missing_or_ambiguous")
-    return str(matches[0].get("id", ""))
-
-
-def snyk() -> int:
-    vendor = "snyk"
-    state = begin(vendor)
-    try:
-        token = secret("SNYK_TOKEN")
-        org_id = snyk_org(token, os.environ.get("SNYK_ORG_ID", "").strip())
-        end = now_utc()
-        previous = state.get("last_success")
-        try:
-            start = dt.datetime.fromisoformat(previous.replace("Z", "+00:00")) - dt.timedelta(minutes=10)
-        except (AttributeError, ValueError):
-            start = end - dt.timedelta(days=1)
-        base = f"{SNYK_API}/orgs/{urllib.parse.quote(org_id, safe='')}/issues"
-        params = {"version": "2024-10-15", "limit": "100", "updated_after": iso(start)}
-        url = base + "?" + urllib.parse.urlencode(params)
-        pages = 0
-        while url:
-            if urllib.parse.urlparse(url).hostname != "api.snyk.io":
-                raise ProviderError(None, "unsafe_pagination_url")
-            response = request_json(url, {"Authorization": "token " + token, "Accept": "application/vnd.api+json"})
-            for issue in response.get("data", []):
-                attributes = issue.get("attributes") or {}
-                severity = str(attributes.get("effective_severity_level") or "").lower()
-                status = str(attributes.get("status") or "").lower()
-                if status not in ("open", "active", "new") or severity not in ("critical", "high", "medium", "low"):
-                    continue
-                issue_id = str(issue.get("id") or "")
-                updated = str(attributes.get("updated_at") or attributes.get("created_at") or "")
-                fingerprint = issue_id + ":" + updated + ":" + status
-                if not issue_id or not seen_add(state, fingerprint):
-                    continue
-                relationships = issue.get("relationships") or {}
-                scan_item = (relationships.get("scan_item") or {}).get("data") or {}
-                risk = attributes.get("risk") or {}
-                event = {
-                    "timestamp": updated or iso(end),
-                    "integration": "b89-provider",
-                    "b89_vendor": vendor,
-                    "b89_event_id": issue_id[:128],
-                    "b89_event_type": "vulnerability_found",
-                    "b89_severity": severity,
-                    "b89_status": status,
-                    "b89_issue_type": str(attributes.get("type") or "")[:64],
-                    "b89_issue_title": str(attributes.get("title") or "")[:256],
-                    "b89_issue_id": issue_id[:128],
-                    "b89_project_id": str(scan_item.get("id") or "")[:128],
-                    "b89_risk_score": str((risk.get("score") or {}).get("value") or "")[:32],
-                    "b89_exploitable": "unknown",
-                    "b89_org_id": org_id,
-                }
-                append_json(OUTPUT / "snyk.jsonl", event)
-            pages += 1
-            links = response.get("links") or {}
-            next_link = links.get("next")
-            url = str(next_link) if next_link else ""
-            if pages >= 20 and url:
-                raise ProviderError(None, "pagination_safety_limit")
-        succeeded(vendor, state)
-        return 0
-    except ProviderError as error:
-        return failed(vendor, state, error)
-
-
-def bitdefender() -> int:
-    vendor = "bitdefender"
-    state = begin(vendor)
-    try:
-        key = secret("BITDEFENDER_API_KEY")
-        region = os.environ.get("BITDEFENDER_REGION", "us").lower()
-        hosts = {"us": "cloud.gravityzone.bitdefender.com", "eu": "cloud.gravityzone.bitdefender.net"}
-        if region not in hosts:
-            raise ProviderError(None, "unsupported_region")
-        url = "https://" + hosts[region] + "/api/v1.2/jsonrpc/incidents"
-        auth = base64.b64encode((key + ":").encode()).decode()
-        response = request_json(url, {"Authorization": "Basic " + auth, "Content-Type": "application/json"}, "POST", {
-            "id": "b89-monitor",
-            "jsonrpc": "2.0",
-            "method": "getIncidentsList",
-            "params": {"page": 1, "perPage": 100, "filters": {"status": ["open", "in_progress"]}},
-        })
-        result = response.get("result") or {}
-        pages = min(int(result.get("pagesCount") or 1), 20)
-        items = list(result.get("items") or [])
-        for page in range(2, pages + 1):
-            follow = request_json(url, {"Authorization": "Basic " + auth, "Content-Type": "application/json"}, "POST", {
-                "id": "b89-monitor-" + str(page), "jsonrpc": "2.0", "method": "getIncidentsList",
-                "params": {"page": page, "perPage": 100, "filters": {"status": ["open", "in_progress"]}},
-            })
-            items.extend((follow.get("result") or {}).get("items") or [])
-        for incident in items:
-            severity = str(incident.get("priority") or "unknown").lower()
-            status = str(incident.get("status") or "open").lower()
-            incident_id = str(incident.get("incidentId") or "")
-            changed = str(incident.get("lastIncidentChange") or incident.get("lastUpdated") or "")
-            fingerprint = incident_id + ":" + changed + ":" + status
-            if not incident_id or not seen_add(state, fingerprint):
-                continue
-            event = {
-                "timestamp": changed or iso(now_utc()),
-                "integration": "b89-provider",
-                "b89_vendor": vendor,
-                "b89_event_id": incident_id[:128],
-                "b89_event_type": "endpoint_incident",
-                "b89_severity": severity,
-                "b89_status": status,
-                "b89_endpoint_id": str(incident.get("endpointId") or "")[:128],
-                "b89_incident_number": str(incident.get("incidentNumber") or ""),
-                "b89_main_action": str(incident.get("mainAction") or "")[:64],
-            }
-            append_json(OUTPUT / "bitdefender.jsonl", event)
-        succeeded(vendor, state)
-        return 0
-    except ProviderError as error:
-        return failed(vendor, state, error)
 
 
 # Management Activity API content types that the Wazuh office365 wodle collects, by heartbeat key.
@@ -454,7 +215,7 @@ def m365_coverage(tenant: str, access_token: str, now: dt.datetime, fetch=reques
 
 def m365_heartbeat(started: dt.datetime, finished: dt.datetime, outcome: str, auth: str,
                    status: int | None, content: dict | None, error_code: str | None) -> dict:
-    """Same schema as ``common/b89_collector.heartbeat_event`` plus ``content`` coverage."""
+    """Same schema as ``common/qapaq_collector.heartbeat_event`` plus ``content`` coverage."""
     heartbeat = {
         "schema": 1,
         "source_id": "m365",
@@ -476,7 +237,7 @@ def m365_heartbeat(started: dt.datetime, finished: dt.datetime, outcome: str, au
             heartbeat["provider_lag_seconds"] = max(0, int((finished - max(blobs)).total_seconds()))
     if error_code:
         heartbeat["error_code"] = error_code
-    return {"b89": {"vendor": "m365", "source": "management_activity", "event_type": "source_heartbeat",
+    return {"qapaq": {"vendor": "m365", "source": "management_activity", "event_type": "source_heartbeat",
                     "collected_at": iso(finished), "heartbeat": heartbeat}}
 
 
@@ -500,7 +261,7 @@ def m365_error_code(error: ProviderError) -> tuple[str, str]:
 
 
 def m365_health() -> int:
-    """Read-only M365 probe run by ``b89-provider-m365-health.timer``. The Wazuh office365 wodle
+    """Read-only M365 probe run by ``qapaq-provider-m365-health.timer``. The Wazuh office365 wodle
     collects the data; this run proves the credential, the subscriptions and blob freshness, and
     emits one heartbeat into ``health.jsonl`` (rules 101980/101981)."""
     vendor = "m365"
@@ -521,13 +282,12 @@ def m365_health() -> int:
 
 
 def main() -> int:
-    if len(sys.argv) != 2 or sys.argv[1] not in {"cloudflare", "snyk", "bitdefender", "m365"}:
-        print("usage: third_party.py {cloudflare|snyk|bitdefender|m365}", file=sys.stderr)
+    if len(sys.argv) != 2 or sys.argv[1] != "m365":
+        print("usage: third_party.py m365", file=sys.stderr)
         return 2
     OUTPUT.mkdir(mode=0o750, parents=True, exist_ok=True)
     STATE.mkdir(mode=0o700, parents=True, exist_ok=True)
-    provider = sys.argv[1]
-    return {"cloudflare": cloudflare, "snyk": snyk, "bitdefender": bitdefender, "m365": m365_health}[provider]()
+    return m365_health()
 
 
 if __name__ == "__main__":

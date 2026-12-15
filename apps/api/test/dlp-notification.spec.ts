@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import type { Alert, OutboxMessageDraft } from '@b89/soc';
+import type { Alert, OutboxMessageDraft } from '@qapaq/soc';
 
 import { notificationEnricher } from '../src/runtime/notification-enricher.js';
 import { dlpFindingFacts, readableDlpTitle } from '../src/soc/dlp-alert-text.js';
@@ -29,7 +29,7 @@ const alert = {
   id: 'al_dlp',
   tenantId: 't',
   title:
-    'B89 DLP: Ferrispector encontró una credencial guardada en un archivo del equipo ADRIAN (regla B89_CRED_GITHUB_TOKEN). (wazuh 101111)',
+    'QAPAQ DLP: Ferrispector encontró una credencial guardada en un archivo del equipo ADRIAN (regla QAPAQ_CRED_GITHUB_TOKEN). (wazuh 101111)',
   priority: 'P2',
   score: 61,
   reasons: [{ code: 'DATA_EXPOSURE' }],
@@ -58,7 +58,7 @@ describe('aviso de un hallazgo RabbitDLP', () => {
     const { context } = await enricher.contextFor(message);
     expect(context.title).toContain('RabbitDLP encontró una credencial');
     expect(context.title).toContain('(tokens de GitHub)');
-    expect(context.title).not.toContain('B89_CRED_GITHUB_TOKEN');
+    expect(context.title).not.toContain('QAPAQ_CRED_GITHUB_TOKEN');
     expect(context.summary).toMatch(/^RabbitDLP encontró una credencial guardada .*\(tokens de GitHub\)\.$/u);
     expect(context.whyItMatters).toContain('guarda una credencial en texto');
     expect(context.nextStep).toMatch(/^Rota o revoca la credencial/u);
@@ -66,19 +66,19 @@ describe('aviso de un hallazgo RabbitDLP', () => {
   });
 
   it('deja intactos los títulos que no son DLP y los detectores desconocidos', () => {
-    expect(readableDlpTitle('B89 M365: inicio (regla X_Y_Z)')).toBe('B89 M365: inicio (regla X_Y_Z)');
-    expect(readableDlpTitle('B89 DLP: Ferrispector encontró algo (regla B89_NUEVO)')).toBe(
-      'B89 DLP: RabbitDLP encontró algo (regla B89_NUEVO)',
+    expect(readableDlpTitle('QAPAQ M365: inicio (regla X_Y_Z)')).toBe('QAPAQ M365: inicio (regla X_Y_Z)');
+    expect(readableDlpTitle('QAPAQ DLP: Ferrispector encontró algo (regla QAPAQ_NUEVO)')).toBe(
+      'QAPAQ DLP: RabbitDLP encontró algo (regla QAPAQ_NUEVO)',
     );
   });
 });
 
-describe('dlpFinding para Bunny', () => {
+describe('dlpFinding para Qapaqzito', () => {
   const raw = {
     rule: { id: '101111' },
     data: {
-      integration: 'b89_ferrispector',
-      yara_rule_id: 'B89_CRED_GITHUB_TOKEN',
+      integration: 'qapaq_ferrispector',
+      yara_rule_id: 'QAPAQ_CRED_GITHUB_TOKEN',
       endpoint: 'ADRIAN',
       file_extension: '.TXT',
       file_size_bytes: '36',
@@ -92,7 +92,7 @@ describe('dlpFinding para Bunny', () => {
     const facts = dlpFindingFacts('101111', raw)!;
     expect(facts).toMatchObject({
       kind: 'credencial',
-      detector: 'B89_CRED_GITHUB_TOKEN',
+      detector: 'QAPAQ_CRED_GITHUB_TOKEN',
       detectorLabel: 'tokens de GitHub',
       endpoint: 'ADRIAN',
       fileExtension: '.txt',

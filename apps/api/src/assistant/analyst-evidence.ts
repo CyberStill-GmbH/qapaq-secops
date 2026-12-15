@@ -2,7 +2,7 @@
  * Lector de evidencia del Analista IA (puerto `EvidenceReader` de docs/27).
  *
  * Reúne de forma determinista, sin cookie humana y sin llamadas a modelos, el mismo alcance que
- * Bunny consulta por herramientas: alerta y regla (MITRE, runbook, falsos positivos conocidos),
+ * Qapaqzito consulta por herramientas: alerta y regla (MITRE, runbook, falsos positivos conocidos),
  * relacionadas, historial de 30 días de la misma regla y entidad, incidentes abiertos de la entidad
  * (conteos y títulos, nunca notas), candidato y riesgo de la entidad del correlador, eventos de
  * origen ±15 min y actividad de la entidad (alertas 7 d / eventos 24 h) con el lector del servidor,
@@ -18,8 +18,8 @@
  */
 
 import { createHash } from 'node:crypto';
-import { entityKeysOf } from '@b89/detection';
-import { hasPromptInjection } from '@b89/assistant';
+import { entityKeysOf } from '@qapaq/detection';
+import { hasPromptInjection } from '@qapaq/assistant';
 import { findEmittingCandidate, readCandidateMembers } from './candidate-members.js';
 
 import type {
@@ -31,8 +31,8 @@ import type {
   EvidenceSourceHealth,
   InvestigationJob,
   InvestigationPriority,
-} from '@b89/assistant';
-import type { AuditStore } from '@b89/audit';
+} from '@qapaq/assistant';
+import type { AuditStore } from '@qapaq/audit';
 import type {
   EvidenceActivity,
   EvidenceAuditAction,
@@ -45,11 +45,11 @@ import type {
   EvidenceIpReputation,
   EvidenceNotification,
   EvidenceRule,
-} from '@b89/assistant';
-import type { Alert, SocReadModel } from '@b89/soc';
-import { maskText, type AttemptStore } from '@b89/soar';
-import type { SecurityEvent } from '@b89/contracts';
-import type { JsonObject } from '@b89/connectors';
+} from '@qapaq/assistant';
+import type { Alert, SocReadModel } from '@qapaq/soc';
+import { maskText, type AttemptStore } from '@qapaq/soar';
+import type { SecurityEvent } from '@qapaq/contracts';
+import type { JsonObject } from '@qapaq/connectors';
 
 import { AbuseIpdbError, publicIp, type IpReputationLookup } from '../runtime/abuseipdb.js';
 import type { EventsReader } from '../runtime/events-reader.js';
@@ -93,11 +93,8 @@ const PROVIDER_LABEL: Readonly<Record<string, string>> = {
   dlp: 'DLP de endpoints (RabbitDLP)',
   m365: 'Microsoft 365 / Entra / SharePoint',
   aws: 'AWS',
-  cloudflare: 'Cloudflare',
-  bitdefender: 'Bitdefender GravityZone',
-  snyk: 'Snyk',
-  bitbucket: 'Bitbucket',
-  jira: 'Jira',
+  sophos: 'Sophos Central',
+  cato: 'Cato Networks',
 };
 
 export interface AnalystEvidenceSources {
@@ -107,12 +104,16 @@ export interface AnalystEvidenceSources {
     Partial<
       Pick<
         SocReadModel,
-        'incidentById' | 'listIncidentTasks' | 'listIncidentNotes' | 'alertStats' | 'listClosureMemory'
+        | 'incidentById'
+        | 'listIncidentTasks'
+        | 'listIncidentNotes'
+        | 'alertStats'
+        | 'listClosureMemory'
       >
     >;
   /** Conocimiento SOC versionado (reglas, MITRE, runbooks). */
   readonly knowledge?: SocKnowledge;
-  /** Lector de eventos del servidor (el del explorador y de Bunny); ausente si no hay ingesta. */
+  /** Lector de eventos del servidor (el del explorador y de Qapaqzito); ausente si no hay ingesta. */
   readonly events?: EventsReader;
   /** Auditoría append-only (solo lectura de acciones recientes). */
   readonly audit?: Pick<AuditStore, 'read'>;
@@ -274,13 +275,25 @@ export class RuntimeEvidenceReader implements EvidenceReader {
         }
         if (this.sources.governed && soc.listClosureMemory) {
           const entries = await soc.listClosureMemory({
-            tenantId, ruleId: primary.ruleId, entityRef, now, excludeIds: [...ownIds],
+            tenantId,
+            ruleId: primary.ruleId,
+            entityRef,
+            now,
+            excludeIds: [...ownIds],
           });
-          history = { ...history, memory: entries.map((entry) => ({
-            closureId: entry.closureId, alertId: entry.alertId, revision: entry.revision,
-            origin: entry.origin, reason: entry.reason, closedAt: entry.closedAt.toISOString(),
-            expiresAt: entry.expiresAt.toISOString(), evidenceRefCount: entry.evidenceRefCount,
-          })) };
+          history = {
+            ...history,
+            memory: entries.map((entry) => ({
+              closureId: entry.closureId,
+              alertId: entry.alertId,
+              revision: entry.revision,
+              origin: entry.origin,
+              reason: entry.reason,
+              closedAt: entry.closedAt.toISOString(),
+              expiresAt: entry.expiresAt.toISOString(),
+              evidenceRefCount: entry.evidenceRefCount,
+            })),
+          };
         }
       } catch {
         complete = false;
@@ -292,16 +305,14 @@ export class RuntimeEvidenceReader implements EvidenceReader {
 
     // ── Correlador (solo alertas que nacieron de él) ──────────────────────────────────────
     let candidate: EvidenceCandidate | null = null;
-    if (primary?.ruleId?.startsWith('b89-correlator:')) {
+    if (primary?.ruleId?.startsWith('qapaq-correlator:')) {
       abortIf(signal);
       if (!this.sources.correlator) {
         complete = false;
         gaps.push('Correlador no configurado: sin detalle del candidato');
       } else {
         try {
-          const match = await findEmittingCandidate(
-            this.sources.correlator, primary,
-          );
+          const match = await findEmittingCandidate(this.sources.correlator, primary);
           if (match) {
             const explanation = record(match['explanation']);
             const label =
@@ -323,7 +334,11 @@ export class RuntimeEvidenceReader implements EvidenceReader {
               explanation: maskText(label).slice(0, 300),
             };
             const known = new Set([...ownIds, ...relatedAlerts.map((alert) => alert.id)]);
-            for (const member of await readCandidateMembers(this.sources.correlator, candidate.id, signal)) {
+            for (const member of await readCandidateMembers(
+              this.sources.correlator,
+              candidate.id,
+              signal,
+            )) {
               if (known.has(member)) continue;
               abortIf(signal);
               const related = await soc.alertById(tenantId, member);
@@ -359,7 +374,7 @@ export class RuntimeEvidenceReader implements EvidenceReader {
       gaps.push('Salud de fuentes no medida en este despliegue');
     }
 
-    // ── Contexto ampliado (mismo alcance que Bunny, sin modelo) ───────────────────────────
+    // ── Contexto ampliado (mismo alcance que Qapaqzito, sin modelo) ───────────────────────────
     const extra = primary
       ? await this.context(primary, entityRef, alerts, signal, gaps)
       : {
@@ -375,7 +390,7 @@ export class RuntimeEvidenceReader implements EvidenceReader {
         };
     if (extra.incomplete) complete = false;
     for (const provider of extra.unmeasured) {
-      gaps.push(`Salud de la fuente ${provider} no medida por B89`);
+      gaps.push(`Salud de la fuente ${provider} no medida por QAPAQ`);
     }
 
     const watermark = createHash('sha256')
@@ -634,8 +649,9 @@ export class RuntimeEvidenceReader implements EvidenceReader {
     };
     const refFor = (event: SecurityEvent): string[] => {
       const matched = new Set(entityKeysOf(event));
-      return primary.entityRefs.filter((ref, index) =>
-        matched.has(primary.entityKeys[index] ?? '') && ENTITY_REF.test(ref));
+      return primary.entityRefs.filter(
+        (ref, index) => matched.has(primary.entityKeys[index] ?? '') && ENTITY_REF.test(ref),
+      );
     };
     // Filtro por entidad que el proveedor compila a su consulta (usuario/IP, valor literal).
     const entityFilters = primary.entityKeys
@@ -674,7 +690,11 @@ export class RuntimeEvidenceReader implements EvidenceReader {
             primaryRaw = item.raw as JsonObject;
             severity = item.event.severity.normalized;
           }
-          if (this.sources.governed && !promptInjection && (isPrimary || scoped || mentions(item.event))) {
+          if (
+            this.sources.governed &&
+            !promptInjection &&
+            (isPrimary || scoped || mentions(item.event))
+          ) {
             promptInjection = hasPromptInjection(item.raw) || hasPromptInjection(item.event);
           }
         }
@@ -707,11 +727,18 @@ export class RuntimeEvidenceReader implements EvidenceReader {
           // Unos pocos eventos ilegibles no cambian la conclusión: se informan. Solo si son
           // significativos (más de 5 y más del 10 % de lo leído) la evidencia es incompleta.
           const total = window.read.length + window.unparsed;
-          if (window.unparsed > EVIDENCE_LIMITS.unparsedTolerance && window.unparsed / total > 0.1) {
+          if (
+            window.unparsed > EVIDENCE_LIMITS.unparsedTolerance &&
+            window.unparsed / total > 0.1
+          ) {
             incomplete = true;
-            gaps.push(`${window.unparsed} de ${total} eventos de la entidad no se pudieron normalizar`);
+            gaps.push(
+              `${window.unparsed} de ${total} eventos de la entidad no se pudieron normalizar`,
+            );
           } else {
-            gaps.push(`${window.unparsed} evento(s) de la entidad sin normalizar (no afecta la conclusión)`);
+            gaps.push(
+              `${window.unparsed} evento(s) de la entidad sin normalizar (no afecta la conclusión)`,
+            );
           }
         }
         // Con filtro por entidad el proveedor ya acotó; sin él, se compara en el proceso.
@@ -720,7 +747,11 @@ export class RuntimeEvidenceReader implements EvidenceReader {
         );
         let day: { read: SecurityEvent[]; unparsed: number; exhausted: boolean } | null = null;
         if (activity && scoped) {
-          day = await scan(new Date(now.getTime() - 86_400_000), now, EVIDENCE_LIMITS.maxEventPages);
+          day = await scan(
+            new Date(now.getTime() - 86_400_000),
+            now,
+            EVIDENCE_LIMITS.maxEventPages,
+          );
           eventsScanned += day.read.length;
           activity = {
             ...activity,
@@ -773,7 +804,8 @@ export class RuntimeEvidenceReader implements EvidenceReader {
         // Ejemplares conservados: el evento de la alerta y luego los más cercanos a ella.
         const isPrimary = (event: SecurityEvent): number =>
           event.recordId === primary.eventRecordId ? 1 : 0;
-        const distance = (event: SecurityEvent): number => Math.abs(Date.parse(event.occurredAt) - at);
+        const distance = (event: SecurityEvent): number =>
+          Math.abs(Date.parse(event.occurredAt) - at);
         const kept = [...matching].sort(
           (left, right) => isPrimary(right) - isPrimary(left) || distance(left) - distance(right),
         );

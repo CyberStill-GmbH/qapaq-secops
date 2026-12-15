@@ -43,8 +43,8 @@ resource "aws_rds_cluster" "main" {
   engine             = "aurora-postgresql"
   engine_mode        = "provisioned"
   engine_version     = var.aurora_engine_version
-  database_name      = "b89"
-  master_username    = "b89admin"
+  database_name      = "qapaq"
+  master_username    = "qapaqadmin"
 
   manage_master_user_password   = true
   master_user_secret_kms_key_id = aws_kms_key.data.arn

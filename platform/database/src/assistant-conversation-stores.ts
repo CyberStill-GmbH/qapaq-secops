@@ -1,5 +1,5 @@
 /**
- * Historial de conversaciones de Bunny en PostgreSQL. Filas planas: el dominio (topes, títulos,
+ * Historial de conversaciones de Qapaqzito en PostgreSQL. Filas planas: el dominio (topes, títulos,
  * aislamiento) vive en `modules/assistant`; aquí cada consulta filtra por (tenant, dueño) y los
  * mensajes viajan como JSON ya serializado por el adaptador del módulo.
  *

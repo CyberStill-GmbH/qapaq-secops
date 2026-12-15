@@ -24,10 +24,10 @@ describe('piso de impacto (reglas de alto impacto)', () => {
 
   it('reconoce la regla por su ID numérico con cualquier prefijo de fuente', () => {
     const [id] = [...HIGH_IMPACT_RULES.keys()];
-    expect(isHighImpactRuleKey(`cloudflare:${id}`)).toBe(true);
+    expect(isHighImpactRuleKey(`aws:${id}`)).toBe(true);
     expect(isHighImpactRuleKey(`otra-fuente:${id}`)).toBe(true);
     expect(isHighImpactRuleKey('linux-process:100200')).toBe(false);
-    expect(isHighImpactRuleKey('b89-correlator:edge-to-ssh')).toBe(false);
+    expect(isHighImpactRuleKey('qapaq-correlator:edge-to-ssh')).toBe(false);
     expect(isHighImpactRuleKey(null)).toBe(false);
   });
 

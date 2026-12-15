@@ -403,7 +403,7 @@ export function fingerprintOf(
   policyVersion: string,
 ): string {
   const canonical = JSON.stringify([
-    'b89-investigation-fingerprint/v1',
+    'qapaq-investigation-fingerprint/v1',
     tenantId,
     [...new Set(alertIds)].sort(),
     watermark,

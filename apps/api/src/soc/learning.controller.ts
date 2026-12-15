@@ -38,7 +38,7 @@ import {
   type PatternStatus,
   type SocFailureCode,
   type SocResult,
-} from '@b89/soc';
+} from '@qapaq/soc';
 
 import type { IncomingRequest } from '../http/http-contracts.js';
 import { ApiError, fromSocFailure } from '../http/api-error.js';

@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Detecta colisiones de IDs entre las reglas B89 y el resto del ruleset (docs/16-politicas.md).
+"""Detecta colisiones de IDs entre las reglas QAPAQ y el resto del ruleset (docs/16-politicas.md).
 
 Uso: check_rule_ids.py [--installed <ids.txt>] <regla.xml>...
 
-- Cada ID B89 aparece una sola vez entre todos los archivos B89 (salvo overwrite="yes").
-- Todos los IDs B89 están en el rango de usuario de Wazuh (100000–120000).
+- Cada ID QAPAQ aparece una sola vez entre todos los archivos QAPAQ (salvo overwrite="yes").
+- Todos los IDs QAPAQ están en el rango de usuario de Wazuh (100000–120000).
 - Con --installed: archivo "<id> <archivo>" por línea con los IDs que ya existen en el manager
-  fuera de los archivos B89 (ruleset oficial y etc/rules ajenos). Ninguno debe coincidir con un
-  ID B89 salvo overwrite="yes" deliberado.
+  fuera de los archivos QAPAQ (ruleset oficial y etc/rules ajenos). Ninguno debe coincidir con un
+  ID QAPAQ salvo overwrite="yes" deliberado.
 Sale 1 si hay colisiones; imprime un resumen por archivo.
 """
 
@@ -57,7 +57,7 @@ def main(argv):
     if errors:
         print("\n".join(errors))
         return 1
-    print(f"OK: {len(seen)} IDs B89 únicos, sin colisiones")
+    print(f"OK: {len(seen)} IDs QAPAQ únicos, sin colisiones")
     return 0
 
 

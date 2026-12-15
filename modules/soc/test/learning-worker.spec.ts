@@ -12,7 +12,7 @@ import {
   type AlertFingerprint,
   type DetectionCandidate,
   type FingerprintComponents,
-} from '@b89/detection';
+} from '@qapaq/detection';
 
 import { DEFAULT_ENGINE_SETTINGS, type EngineContext } from '../src/learning-engine.js';
 import type { LearningEngineDependencies } from '../src/learning-engine-use-cases.js';
@@ -128,7 +128,7 @@ function candidate(overrides: Partial<DetectionCandidate> = {}): DetectionCandid
     priority: 'P4',
     score: 20,
     reasons: [{ code: 'BASE_SEVERITY', delta: 20, detail: 'low' }],
-    rulesetId: 'b89.detection.prioritization',
+    rulesetId: 'qapaq.detection.prioritization',
     rulesetVersion: '1.1.0',
     occurredAt: START,
     createdAt: START,
@@ -325,7 +325,7 @@ describe('fase 2 · cola del motor', () => {
   });
 
   it('el código de error guardado nunca lleva texto crudo', () => {
-    expect(errorCode(new Error('usuario ana@b89 en host 10.0.0.1'))).toBe('ERROR');
+    expect(errorCode(new Error('usuario ana@qapaq en host 10.0.0.1'))).toBe('ERROR');
     expect(errorCode(Object.assign(new Error('x'), { code: 'P2034' }))).toBe('P2034');
     expect(errorCode(Object.assign(new Error('x'), { code: 'a b/c' }))).toBe('A_B_C');
   });

@@ -15,7 +15,7 @@
  *   espera las pasadas en curso.
  *
  * Los registros estructurados llevan códigos, etapas e ids; nunca prompts ni evidencia.
- * Sin `B89_ANALYST_ENABLED=true` no arranca ningún bucle, pero la fachada sigue sirviendo la
+ * Sin `QAPAQ_ANALYST_ENABLED=true` no arranca ningún bucle, pero la fachada sigue sirviendo la
  * lista, el presupuesto y los ajustes a la consola.
  */
 
@@ -44,16 +44,16 @@ import {
   type OperationsDigest,
   type SocActions,
   type StoredAnalystSettings,
-} from '@b89/assistant';
-import type { Alert, SocReadModel } from '@b89/soc';
-import type { AnalystDigestInput, DigestLine } from '@b89/soar';
+} from '@qapaq/assistant';
+import type { Alert, SocReadModel } from '@qapaq/soc';
+import type { AnalystDigestInput, DigestLine } from '@qapaq/soar';
 
 import type { AnalystConfig } from '../assistant/analyst-config.js';
 import { EVIDENCE_LIMITS } from '../assistant/analyst-evidence.js';
 import { NotificationDispatcher } from './notification-dispatcher.js';
 
 /** Autor de las notas del analista (marca durable del barrido de incidentes). */
-const ANALYST_ACTOR = 'svc:b89-ai-analyst';
+const ANALYST_ACTOR = 'svc:qapaq-ai-analyst';
 
 /** Lima no tiene horario de verano: UTC−5 fijo. */
 export const LIMA_OFFSET_MS = 5 * 3_600_000;
@@ -120,7 +120,7 @@ export interface AnalystHostOptions {
  * informa el suyo). Solo lectura: lo consume `GET /api/ai-investigations/activity`.
  */
 export interface AnalystHostStatus {
-  /** `B89_ANALYST_ENABLED` del despliegue. */
+  /** `QAPAQ_ANALYST_ENABLED` del despliegue. */
   readonly enabled: boolean;
   /** Bucles iniciados y no detenidos. */
   readonly running: boolean;
@@ -288,7 +288,7 @@ export class AnalystHost {
       : undefined;
   }
 
-  /** Bucle activo en este proceso (`B89_ANALYST_ENABLED`). */
+  /** Bucle activo en este proceso (`QAPAQ_ANALYST_ENABLED`). */
   public get enabled(): boolean {
     return this.options.config.enabled;
   }
@@ -431,7 +431,7 @@ export class AnalystHost {
       eligible.push(...page.items.filter((alert) => alert.tenantId === this.options.tenantId));
     }
     const group = (alert: Alert) =>
-      alert.ruleId?.startsWith('b89-correlator:') === true &&
+      alert.ruleId?.startsWith('qapaq-correlator:') === true &&
       alert.relatedAlertIds.length > 0 &&
       alert.relatedAlertIds.length <= EVIDENCE_LIMITS.maxRelatedAlerts;
     // Within a priority, enqueue the Go case first. Its evidence reader includes the members.
@@ -459,7 +459,7 @@ export class AnalystHost {
   }
 
   /**
-   * Incidentes ABIERTOS sin expediente del analista (ninguna nota de `svc:b89-ai-analyst`):
+   * Incidentes ABIERTOS sin expediente del analista (ninguna nota de `svc:qapaq-ai-analyst`):
    * los más graves y antiguos primero, en lote chico. Encola un trabajo (`backlog`, clave
    * `incident:<id>`) sobre la alerta de mayor prioridad del incidente; al terminar, el informe se
    * adjunta como nota del incidente y, según los ajustes, se pide revisión humana. Nunca cierra
@@ -563,7 +563,7 @@ export class AnalystHost {
       count: 1,
       firstSeen: from.toISOString(),
       lastSeen: to.toISOString(),
-      url: `${base}/app/b89-ai-analyst?id=${encodeURIComponent(item.jobId)}`,
+      url: `${base}/app/qapaq-ai-analyst?id=${encodeURIComponent(item.jobId)}`,
       reason: item.reason,
     }));
     await this.options.sendDigest({

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# B89 SOC · medición de ruido por regla (solo lectura). Doc: docs/detection-engineering/07-ajuste-falsos-positivos.md.
+# QAPAQ SecOps · medición de ruido por regla (solo lectura). Doc: docs/detection-engineering/07-ajuste-falsos-positivos.md.
 #
 #   bash detections/tools/measure-noise.sh [días]        # por defecto 7
 #
@@ -8,22 +8,21 @@
 # Salida: JSON por sección en stdout, para guardar como evidencia "antes" y "después" de un ajuste:
 #   1. Top 40 reglas por volumen (rule.id, nivel, descripción) en la ventana.
 #   2. MailItemsAccessed (91578 y overlay 100531-100535): por LogonType, top ClientAppId del dueño (para
-#      completar detections/lists/b89-m365-mail-apps) y top buzones ajenos (b89-m365-shared-mailboxes).
-#   3. Lista blanca de la API de pagos (101546-101549, 102020-102025): por regla, top IP/cliente/ruta/estado.
+#      completar detections/lists/qapaq-m365-mail-apps) y top buzones ajenos (qapaq-m365-shared-mailboxes).
 set -Eeuo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"
 # shellcheck source=../../wazuh/manager/policy/lib.sh
 source "$repo/wazuh/manager/policy/lib.sh"
 days="${1:-7}"
-[[ "$days" =~ ^[0-9]{1,2}$ ]] || b89_die "uso: $0 [días 1-99]"
+[[ "$days" =~ ^[0-9]{1,2}$ ]] || qapaq_die "uso: $0 [días 1-99]"
 
 query() {
-  local name="$1" body="$B89_WORK/$1.json"
+  local name="$1" body="$QAPAQ_WORK/$1.json"
   cat >"$body"
-  b89_indexer POST '/wazuh-alerts-*/_search' "$body"
-  [[ "$INDEXER_STATUS" == 200 ]] || b89_die "consulta $name: el indexer devolvió $INDEXER_STATUS"
-  b89_python - "$name" "$INDEXER_BODY" <<'PY'
+  qapaq_indexer POST '/wazuh-alerts-*/_search' "$body"
+  [[ "$INDEXER_STATUS" == 200 ]] || qapaq_die "consulta $name: el indexer devolvió $INDEXER_STATUS"
+  qapaq_python - "$name" "$INDEXER_BODY" <<'PY'
 import json, sys
 name, path = sys.argv[1:3]
 data = json.load(open(path, encoding="utf-8"))
@@ -62,15 +61,4 @@ query mail_items_accessed <<JSON
      "aggs":{"app":{"terms":{"field":"data.office365.ClientAppId","size":30,"missing":"(sin ClientAppId)"}}}},
    "foreign_mailboxes":{"filter":{"terms":{"data.office365.LogonType":["1","2"]}},
      "aggs":{"mailbox":{"terms":{"field":"data.office365.MailboxOwnerUPN","size":30}}}}}}
-JSON
-
-query payments_allowlist <<JSON
-{"size":0,"track_total_hits":true,"query":{"bool":{"filter":[${range_filter},
-   {"terms":{"rule.id":["101546","101547","101548","101549","102020","102021","102022","102023","102024","102025"]}}]}},
- "aggs":{"rule":{"terms":{"field":"rule.id","size":12}},
-   "source":{"terms":{"field":"data.b89.source","size":5}},
-   "client_ip":{"terms":{"field":"data.cloudflare.http.client_ip","size":30}},
-   "client":{"terms":{"field":"data.cloudflare.http.allowlist_client","size":20}},
-   "path":{"terms":{"field":"data.cloudflare.http.path","size":30}},
-   "status":{"terms":{"field":"data.cloudflare.http.status","size":15}}}}
 JSON

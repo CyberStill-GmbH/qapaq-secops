@@ -1,6 +1,6 @@
 # Producción: protecciones activas. Los valores de Object Lock los fija Legal (U-004);
 # COMPLIANCE es irreversible: confirmar audit_lock_days antes del primer apply.
-project     = "b89"
+project     = "qapaq"
 environment = "prod"
 aws_region  = "us-east-1"
 
@@ -17,9 +17,9 @@ enable_guardduty                = true
 enable_security_hub             = true
 enable_cloudtrail               = true
 enable_waf                      = true
-enable_bunny                    = true
-bunny_provider                  = "bedrock"
-bunny_model                     = "claude-opus-5-5"
+enable_qapaqzito                = true
+qapaqzito_provider              = "bedrock"
+qapaqzito_model                 = "claude-opus-5-5"
 
 aurora_min_capacity          = 0.5
 aurora_max_capacity          = 16
@@ -46,4 +46,4 @@ hybrid_activation_limit = 50
 # certificate_arn = "arn:aws:acm:us-east-1:123456789012:certificate/..."
 # entra_tenant_id = "00000000-0000-0000-0000-000000000000"
 # entra_client_id = "00000000-0000-0000-0000-000000000000"
-# github_repository = "org/b89-secops"
+# github_repository = "org/qapaq-secops"

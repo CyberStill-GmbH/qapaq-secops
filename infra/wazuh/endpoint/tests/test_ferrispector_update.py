@@ -96,7 +96,7 @@ class UpdateTest(unittest.TestCase):
         self.assertTrue(result)
         command = calls[0]
         self.assertEqual(command[:2], ["systemd-run", "--quiet"])
-        self.assertIn("systemctl start b89-ferrispector.service", command[command.index("-c") + 1])
+        self.assertIn("systemctl start qapaq-ferrispector.service", command[command.index("-c") + 1])
         script = Path(command[-2])
         self.assertEqual(script.name, "install-unix-endpoint.sh")
         self.assertTrue(script.is_file())

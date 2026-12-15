@@ -1,7 +1,7 @@
 /**
  * Activación diferida del padrón del grupo de admisión (Accesos_SOC).
  *
- * El despliegue puede declarar el grupo por nombre (`B89_DIRECTORY_GROUP_NAME`). Resolverlo exige
+ * El despliegue puede declarar el grupo por nombre (`QAPAQ_DIRECTORY_GROUP_NAME`). Resolverlo exige
  * el permiso de aplicación `GroupMember.Read.All` (o `Group.Read.All`) con consentimiento de
  * administrador. Antes, el nombre se resolvía una sola vez al arrancar: sin permiso, el padrón
  * quedaba apagado hasta reiniciar el API. Ahora:
@@ -16,10 +16,10 @@
  * Solo registra códigos (`DirectoryError.code`), nunca tokens ni respuestas de Graph.
  */
 
-import { DirectoryError, type DirectoryDiagnostic } from '@b89/access';
+import { DirectoryError, type DirectoryDiagnostic } from '@qapaq/access';
 
 export interface DirectoryGroupActivationOptions {
-  /** Grupo ya conocido (`B89_DIRECTORY_GROUP_ID`): queda resuelto desde el inicio. */
+  /** Grupo ya conocido (`QAPAQ_DIRECTORY_GROUP_ID`): queda resuelto desde el inicio. */
   readonly groupId?: string;
   /** Nombre exacto a resolver si no hay ID. */
   readonly groupName?: string;

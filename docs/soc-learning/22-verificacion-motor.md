@@ -1,6 +1,6 @@
 # Verificación independiente del motor de aprendizaje (fase 1)
 
-Fecha: 2026-11-24. Rama `feat/soc-learning-verify` (worktree limpio `C:\projects\b89-wt-verify`,
+Fecha: 2026-11-24. Rama `feat/soc-learning-verify` (worktree limpio `C:\projects\qapaq-wt-verify`,
 creado desde `f14b6f7`). Sin push. **Nada se encendió.**
 
 **Estado: hecho, pero NO verificado en PostgreSQL real.** La estación de desarrollo no soporta Docker
@@ -38,7 +38,7 @@ Cada hallazgo es una prueba (`modules/soc/test/learning-engine.adversarial.spec.
 | H11 | Orden de llegada manipulado (F3a) | Los topes reducen poco si el atacante elige el orden: defensa secundaria | F3a E4 (sintético) | documentado | laboratorio |
 | H12 | Un defecto de código que intentara autocerrar P1–P3 | Nueva barrera en base: `closure_origin = learning_engine` exige `priority = P4` | PG «la base rechaza»; PGlite | hecho `82a454a` | PGlite · Postgres pendiente |
 
-## 3. Cuenta `svc:b89-soc-learning`
+## 3. Cuenta `svc:qapaq-soc-learning`
 
 | Comprobación | Prueba | Verificado en |
 |---|---|---|
@@ -76,12 +76,12 @@ Todo escrito y tipado; **ejecución pendiente** en la máquina del dueño.
 
 | Rol | Qué se prueba | Estado | Verificado en |
 |---|---|---|---|
-| `b89_soc_runtime` (API **y motor**) | sin UPDATE/DELETE/TRUNCATE en firmas, eventos, decisiones, reversiones; sin DELETE/TRUNCATE en patrones y revisiones; sin DDL ni desactivar triggers | escrito | Postgres pendiente |
-| `b89_migrator` (dueño) | los triggers rechazan igual UPDATE/DELETE/TRUNCATE | escrito | PGlite (triggers) · Postgres pendiente |
+| `qapaq_soc_runtime` (API **y motor**) | sin UPDATE/DELETE/TRUNCATE en firmas, eventos, decisiones, reversiones; sin DELETE/TRUNCATE en patrones y revisiones; sin DDL ni desactivar triggers | escrito | Postgres pendiente |
+| `qapaq_migrator` (dueño) | los triggers rechazan igual UPDATE/DELETE/TRUNCATE | escrito | PGlite (triggers) · Postgres pendiente |
 | Solo lectura (rol creado por la spec) | SELECT sí; escribir no | escrito | Postgres pendiente |
-| **Rol propio del motor** | **No existe.** El motor corre en el proceso del API con `b89_soc_runtime`, que puede más de lo que el motor necesita | hallazgo abierto | — |
+| **Rol propio del motor** | **No existe.** El motor corre en el proceso del API con `qapaq_soc_runtime`, que puede más de lo que el motor necesita | hallazgo abierto | — |
 
-Propuesta para el rol del motor (fase 2, junto con sacarlo del camino de la ingesta): `b89_soc_learning_engine`
+Propuesta para el rol del motor (fase 2, junto con sacarlo del camino de la ingesta): `qapaq_soc_learning_engine`
 con SELECT en alertas, huellas, patrones, decisiones y revisiones; INSERT en decisiones, revisiones,
 cierres, auditoría y outbox; UPDATE solo en `soc_alerts` (cierre) y `soc_learning_patterns` (pausa); nada más.
 
@@ -120,7 +120,7 @@ conflictos (normalizando CRLF). Orden propuesto en `COORDINACION-CLAUDE-CODEX.md
 ## 8. Cómo correrlo (otra máquina)
 
 ```bash
-git switch feat/soc-learning-verify        # o el worktree C:\projects\b89-wt-verify
+git switch feat/soc-learning-verify        # o el worktree C:\projects\qapaq-wt-verify
 bash scripts/soc-learning/verify-engine.sh  # postgres + commits + suites; registros en verify-engine-out/
 ```
 

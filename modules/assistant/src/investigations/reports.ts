@@ -209,7 +209,7 @@ export function buildRunReport(
     '',
     '- Documento generado de forma determinista a partir del expediente; no incluye evidencia cruda ni texto sin validar del modelo.',
     '- Una coincidencia temporal no prueba causalidad. El veredicto es una recomendación para revisión humana.',
-    '- El analista no ejecuta contención ni respuesta; esas acciones requieren aprobación en B89 Respond.',
+    '- El analista no ejecuta contención ni respuesta; esas acciones requieren aprobación en Ankay Qapaq.',
     ...(job.lastErrorCode ? [`- Último código de error: ${code(job.lastErrorCode)}.`] : []),
     '',
   );

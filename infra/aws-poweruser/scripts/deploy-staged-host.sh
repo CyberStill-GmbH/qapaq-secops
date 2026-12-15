@@ -4,12 +4,12 @@
 set -euo pipefail
 umask 022
 
-ROOT=/opt/b89
-DEPLOY_LOCK=/run/lock/b89-wazuh-deploy.lock
-if [[ ${B89_DEPLOY_LOCK_HELD:-0} != 1 ]]; then
-  command -v flock >/dev/null || { echo 'flock is required to serialize B89 deployments' >&2; exit 69; }
+ROOT=/opt/qapaq
+DEPLOY_LOCK=/run/lock/qapaq-wazuh-deploy.lock
+if [[ ${QAPAQ_DEPLOY_LOCK_HELD:-0} != 1 ]]; then
+  command -v flock >/dev/null || { echo 'flock is required to serialize QAPAQ deployments' >&2; exit 69; }
   exec 9>"$DEPLOY_LOCK"
-  flock -n 9 || { echo 'another B89 deployment is active on this host' >&2; exit 75; }
+  flock -n 9 || { echo 'another QAPAQ deployment is active on this host' >&2; exit 75; }
 fi
 
 STAGING=$ROOT/staging
@@ -46,7 +46,7 @@ release=$RELEASES/$release_id
 if [[ $secret_present == 1 ]]; then
   secret_line=''
   IFS= read -r secret_line || { echo 'Entra secret input missing' >&2; exit 64; }
-  [[ $secret_line == B89_ENTRA_CLIENT_SECRET=* && ${secret_line#*=} != '' && $secret_line != *$'\r'* ]] || {
+  [[ $secret_line == QAPAQ_ENTRA_CLIENT_SECRET=* && ${secret_line#*=} != '' && $secret_line != *$'\r'* ]] || {
     echo 'Entra secret input invalid' >&2
     exit 64
   }
@@ -80,7 +80,7 @@ elif [[ -d $ROOT/src ]]; then
   previous_target=${previous_directory#"$ROOT/"}
   switched=1
 elif [[ -e $ROOT/src ]]; then
-  echo '/opt/b89/src is neither a directory nor symlink' >&2
+  echo '/opt/qapaq/src is neither a directory nor symlink' >&2
   exit 73
 fi
 
@@ -90,8 +90,8 @@ ln -s "$release" "$ROOT/src.next.$release_id"
 mv -Tf "$ROOT/src.next.$release_id" "$ROOT/src"
 
 find -H "$ROOT/src" -type f \( -name '*.sh' -o -name '*.tsv' -o -name '*.yml' -o -name '*.yaml' -o -name '*.template' -o -name '*.conf' \) -exec sed -i 's/\r$//' {} +
-B89_DEPLOY_LOCK_HELD=1 SKIP_API_BUILD=$skip_api_build SOC_HOSTNAME=$hostname \
+QAPAQ_DEPLOY_LOCK_HELD=1 SKIP_API_BUILD=$skip_api_build SOC_HOSTNAME=$hostname \
   bash "$ROOT/src/infra/aws-poweruser/scripts/deploy-host.sh"
 
 trap - EXIT
-echo "B89 deployment completed for release $release_id"
+echo "QAPAQ deployment completed for release $release_id"

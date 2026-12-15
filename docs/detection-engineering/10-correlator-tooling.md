@@ -6,8 +6,8 @@ La comprobación se hizo contra el árbol de trabajo local. El servicio se prob�
 
 | Objetivo | Comportamiento y alcance comprobado |
 | --- | --- |
-| Membresía durable | El resumen conserva hasta 50 alertas. El ledger de un solo escritor, ubicado en `B89_CORRELATOR_MEMBERS_DIR`, guarda alertas y observaciones por separado. La API pagina ambos conjuntos. La prueba de exportación recorre 101 referencias de cada tipo y comprueba los permisos. El anexo indica la fecha de consulta porque puede haber incorporaciones después del análisis. |
-| Reglas temporales | La configuración de inicio admite ajustes por patrón con `B89_CORRELATOR_PATTERNS_JSON`. La explicación registra la ventana efectiva, etapas, mínimo de fuentes y versión. Las pruebas cubren las secuencias y la corroboración. |
+| Membresía durable | El resumen conserva hasta 50 alertas. El ledger de un solo escritor, ubicado en `QAPAQ_CORRELATOR_MEMBERS_DIR`, guarda alertas y observaciones por separado. La API pagina ambos conjuntos. La prueba de exportación recorre 101 referencias de cada tipo y comprueba los permisos. El anexo indica la fecha de consulta porque puede haber incorporaciones después del análisis. |
+| Reglas temporales | La configuración de inicio admite ajustes por patrón con `QAPAQ_CORRELATOR_PATTERNS_JSON`. La explicación registra la ventana efectiva, etapas, mínimo de fuentes y versión. Las pruebas cubren las secuencias y la corroboración. |
 | Identidad y contexto | La resolución de entidades usa valores canónicos. Los identificadores disponibles de organización y sesión aportan contexto de M365. El lector del expediente compara claves tipadas para evitar coincidencias parciales. La cobertura de estos campos depende del registro de origen. |
 | Reinicio y repetición | El runner guarda el límite temporal de la última ventana terminada y reconstruye el estado al arrancar. Las pruebas de watermark y paginación cubren caída, ventana incompleta y checkpoint corrupto. El historial que aún pueda recuperarse depende de la retención del Indexer. |
 | Candidato e incidente | El motor propone un candidato con evidencia vinculada. La gestión del incidente corresponde al SOC. Una revisión del candidato puede añadir miembros al expediente existente. |
@@ -19,9 +19,9 @@ Los registros previos a la creación de un candidato solo pueden vincularse si e
 
 El 18 de noviembre se verificó el reemplazo del proceso en Docker. Un contenedor con UID/GID 65532 escribió un episodio sintético y confirmó la emisión de su alerta. Tras retirar ese contenedor, otro abrió el mismo volumen, localizó el episodio por la alerta emitida y recuperó las 101 referencias vinculadas en tres páginas y las dos observaciones de origen. Ambos trabajaron sin red y con el sistema de archivos raíz en solo lectura. La prueba ejercita el almacenamiento del motor con Docker local. La retención del Indexer y el montaje del host AWS requieren comprobación en ese entorno.
 
-La prueba se reproduce desde la raíz del repositorio con `services/b89-correlator/scripts/test-volume-replacement.ps1`. El script crea y retira su propio volumen. En la validación local se ejecutaron sus comandos Docker directamente porque Windows restringe la ejecución de archivos PowerShell.
+La prueba se reproduce desde la raíz del repositorio con `services/qapaq-correlator/scripts/test-volume-replacement.ps1`. El script crea y retira su propio volumen. En la validación local se ejecutaron sus comandos Docker directamente porque Windows restringe la ejecución de archivos PowerShell.
 
-Para reproducir la comparación, prepara las ventanas adjudicadas y ejecuta el [replay pareado](../../services/b89-correlator/cmd/replay-corpus/README.md) con las dos configuraciones de patrones y la misma instantánea de observaciones. El comando genera predicciones con dos instancias independientes del motor Go. Conserva ventanas sin detección y rechaza aperturas fuera del marco adjudicado. La [guía del evaluador](../../services/b89-correlator/cmd/evaluate-corpus/README.md) explica cómo interpretar los conteos, el resultado sintético y los códigos de salida.
+Para reproducir la comparación, prepara las ventanas adjudicadas y ejecuta el [replay pareado](../../services/qapaq-correlator/cmd/replay-corpus/README.md) con las dos configuraciones de patrones y la misma instantánea de observaciones. El comando genera predicciones con dos instancias independientes del motor Go. Conserva ventanas sin detección y rechaza aperturas fuera del marco adjudicado. La [guía del evaluador](../../services/qapaq-correlator/cmd/evaluate-corpus/README.md) explica cómo interpretar los conteos, el resultado sintético y los códigos de salida.
 
 ## Cómo rastrear una alerta hasta su candidato
 
@@ -69,7 +69,7 @@ repetida solo cuando el contexto sigue siendo equivalente y suficientemente cubi
 
 ## Límites registrados el 15 de noviembre, antes del ledger
 
-- `B89AlertIDs` conserva como máximo 50 referencias; la explicación también limita los IDs.
+- `QapaqAlertIDs` conserva como máximo 50 referencias; la explicación también limita los IDs.
   Son proyecciones, no una prueba de cobertura exhaustiva. No se debe prometer un informe
   completo sin recuperar y verificar todos los miembros mediante paginación durable.
 - Los candidatos se mantienen en memoria. Reinicios y actualización de miembros requieren

@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""Genera b89-provider-dashboards.ndjson: un dashboard de OSD por proveedor integrado.
+"""Genera qapaq-provider-dashboards.ndjson: un dashboard de OSD por proveedor integrado.
 
-Bitdefender GravityZone, Snyk y Cloudflare no tienen módulo nativo en la app de Wazuh; sus
-alertas llegan a wazuh-alerts-* por los collectors B89 (wazuh/provider-ingestion) y se filtran por
-grupo de regla. El de AWS vive aparte (b89-aws.ndjson, receptor EventBridge → SNS). Microsoft 365 sí tiene módulo (Cloud security → Office 365); su dashboard B89 lo
-complementa con las reglas B89 100502–100530.
+Cato Networks y Sophos Central no tienen módulo nativo en la app de Wazuh; sus alertas llegan a
+wazuh-alerts-* por los collectors QAPAQ (wazuh/provider-ingestion) normalizados al contrato
+`qapaq-provider` y se filtran por grupo de regla. Active Directory reúne las reglas de los
+controladores de dominio (agentes Wazuh) y las señales de identidad de Entra ID/AD. El de AWS vive aparte (qapaq-aws.ndjson, receptor EventBridge → SNS). Microsoft 365 sí tiene módulo (Cloud security → Office 365); su dashboard QAPAQ lo
+complementa con las reglas QAPAQ 100502–100530.
 
 Cada dashboard: nota de la integración, eventos, severidad en el tiempo, top de entidades, top de
-reglas y tabla de los últimos eventos. IDs estables (`b89-*`): importar con overwrite es
+reglas y tabla de los últimos eventos. IDs estables (`qapaq-*`): importar con overwrite es
 idempotente. Uso:
 
     python3 wazuh/dashboard/saved-objects/build_provider_dashboards.py
@@ -27,68 +28,72 @@ OSD_VERSION = "2.19.6"
 # los rangos tal cual al Indexer y `label` no es un campo de la agregación range de OpenSearch
 # (x_content_parse_exception «[range] failed to parse field [ranges]» y el panel queda en error).
 
-# Logotipo oficial del proveedor en la nota de cada panel (uso nominativo; fuentes y titulares en
-# wazuh/dashboard/assets/svg/vendors/NOTICE.md). El tema del dashboard es oscuro: Snyk usa su
-# variante monocroma clara para tener contraste.
-LOGO_PATH = "/ui/b89/vendors"
+# Logotipo del proveedor en la nota de cada panel (uso nominativo; fuentes y titulares en
+# wazuh/dashboard/assets/svg/vendors/NOTICE.md). El tema del dashboard es oscuro: Cato y Sophos usan
+# la variante clara de su marca textual neutra (no son logotipos del titular).
+LOGO_PATH = "/ui/qapaq/vendors"
 LOGOS = {
-    "bitdefender": "bitdefender.svg",
-    "snyk": "snyk-on-dark.svg",
-    "cloudflare": "cloudflare.svg",
+    "active-directory": "microsoft-entra-id.svg",
+    "cato": "cato-on-dark.svg",
+    "sophos": "sophos-on-dark.svg",
     "microsoft-365": "microsoft-entra-id.svg",
     "sharepoint": "microsoft-entra-id.svg",
 }
 LOGO_ALT = {
-    "bitdefender": "Bitdefender",
-    "snyk": "Snyk",
-    "cloudflare": "Cloudflare",
+    "active-directory": "Microsoft Entra ID",
+    "cato": "Cato Networks",
+    "sophos": "Sophos Central",
     "microsoft-365": "Microsoft Entra ID",
     "sharepoint": "Microsoft 365",
 }
 
 PROVIDERS = [
     {
-        "id": "bitdefender",
-        "title": "B89 · Bitdefender GravityZone",
-        "query": "rule.groups:bitdefender",
-        "rules": "101400–101411",
-        "about": "Estado de protección de los endpoints (infección, aislamiento, módulos deshabilitados, "
-        "firmas y agente desactualizados) y cuarentena. Collector `b89-collector-bitdefender` cada 10 min. "
-        "Monitor-only: B89 no ejecuta acciones en GravityZone.",
-        "entity": ("data.bitdefender.endpoint.name", "Endpoint"),
-        "unique": ("data.bitdefender.endpoint.id", "Endpoints con hallazgos"),
-        "columns": ["rule.level", "rule.description", "data.bitdefender.endpoint.name",
-                    "data.bitdefender.endpoint.policy_name"],
+        "id": "active-directory",
+        "title": "QAPAQ · Active Directory",
+        "query": "rule.groups:(qapaq_ad or qapaq_identity)",
+        "rules": "101300–101307 (+ identidad 101205–101207)",
+        "about": "Directorio e identidad: cambios en grupos privilegiados, auditoría y Kerberos en los "
+        "controladores de dominio (agentes Wazuh del grupo domain-controllers) y señales de identidad "
+        "de Entra ID/AD (inicios de sesión de riesgo, escalada de privilegios). Monitor-only: QAPAQ no "
+        "modifica el directorio.",
+        "entity": ("agent.name", "Controlador / equipo"),
+        "unique": ("data.win.eventdata.targetUserName", "Cuentas afectadas"),
+        "extra": ("data.win.system.eventID", "Evento de Windows"),
+        "columns": ["rule.level", "rule.description", "agent.name", "data.win.eventdata.targetUserName",
+                    "data.win.eventdata.subjectUserName"],
     },
     {
-        "id": "snyk",
-        "title": "B89 · Snyk",
-        "query": "rule.groups:snyk",
-        "rules": "101450–101458",
-        "about": "Vulnerabilidades de dependencias y código por proyecto. Un evento por cambio de issue "
-        "(collector `b89-collector-snyk` cada 15 min). Crítica nivel 12 (13 con exploit maduro), alta 10, "
-        "media 5, baja 3; resueltos e ignorados en nivel 2.",
-        "entity": ("data.snyk.project.name", "Proyecto"),
-        "unique": ("data.snyk.issue.id", "Issues distintos"),
-        "columns": ["rule.level", "data.snyk.issue.severity", "data.snyk.issue.title",
-                    "data.snyk.issue.package.name", "data.snyk.project.name"],
+        "id": "cato",
+        "title": "QAPAQ · Cato Networks",
+        "query": "rule.groups:(cato or qapaq_cato)",
+        "rules": "101570–101574 (+ 101203–101204)",
+        "about": "Eventos de red y seguridad del SASE (API eventsFeed de Cato, marcador secuencial cada "
+        "1 min): detecciones permitidas (nivel 10) y bloqueadas (nivel 6, para correlación). Monitor-only: "
+        "QAPAQ no cambia políticas en Cato.",
+        "entity": ("data.cato.fields.src_ip", "IP de origen"),
+        "unique": ("data.cato.fields.dest_ip", "Destinos distintos"),
+        "extra": ("data.cato.fields.action", "Acción"),
+        "columns": ["rule.level", "rule.description", "data.cato.fields.action",
+                    "data.cato.fields.event_sub_type", "data.cato.fields.src_ip", "data.cato.fields.dest_ip"],
     },
     {
-        "id": "cloudflare",
-        "title": "B89 · Cloudflare",
-        "query": "rule.groups:cloudflare",
-        "rules": "101500–101513",
-        "about": "Eventos del WAF por zona (bloqueos, desafíos, solo-log) y audit logs de la cuenta "
-        "(DNS, controles de seguridad, credenciales). Collector `b89-collector-cloudflare` cada 5 min.",
-        "entity": ("data.cloudflare.zone_name", "Zona"),
-        "unique": ("data.cloudflare.firewall.client_ip", "IPs de cliente en el WAF"),
-        "extra": ("data.cloudflare.firewall.client_ip", "IP de cliente (WAF)"),
-        "columns": ["rule.level", "rule.description", "data.cloudflare.firewall.action",
-                    "data.cloudflare.firewall.client_ip", "data.cloudflare.audit.actor_email"],
+        "id": "sophos",
+        "title": "QAPAQ · Sophos Central",
+        "query": "rule.groups:(sophos or qapaq_sophos)",
+        "rules": "101550–101558 (+ 101201–101202)",
+        "about": "Eventos y alertas de endpoints (API SIEM de Sophos Central, cursor cada 1 min; la API "
+        "conserva 24 h). Alerta alta nivel 13, media 11; evento crítico 12, alto 10. "
+        "Monitor-only: QAPAQ no ejecuta acciones en Sophos Central.",
+        "entity": ("data.dhost", "Equipo"),
+        "unique": ("data.endpoint_id", "Equipos con hallazgos"),
+        "extra": ("data.type", "Tipo de evento"),
+        "columns": ["rule.level", "rule.description", "data.dhost", "data.suser", "data.severity",
+                    "data.type"],
     },
     {
         "id": "microsoft-365",
-        "title": "B89 · Microsoft 365",
+        "title": "QAPAQ · Microsoft 365",
         "query": "rule.groups:office365",
         "rules": "100502–100530",
         "about": "Auditoría unificada de Entra ID, Exchange, SharePoint y General mediante el módulo "
@@ -102,19 +107,24 @@ PROVIDERS = [
     },
     {
         "id": "sharepoint",
-        "dashboard_id": "b89-dashboard-sharepoint-onedrive",
-        "title": "B89 · SharePoint y OneDrive",
-        "query": "rule.groups:b89_sharepoint",
+        "dashboard_id": "qapaq-dashboard-sharepoint-onedrive",
+        "title": "QAPAQ · SharePoint y OneDrive",
+        "query": "rule.groups:qapaq_sharepoint",
         "rules": "101900–101979",
         "about": "Auditoría de actividad de archivos y postura de uso compartido. La auditoría usa "
         "el módulo office365 o Purview Audit Search; el collector queda apagado hasta validar permisos.",
         "entity": ("data.office365.UserId", "Usuario"),
         "unique": ("data.office365.UserId", "Usuarios distintos"),
-        "extra": ("data.b89.event_type", "Tipo de evento"),
+        "extra": ("data.qapaq.event_type", "Tipo de evento"),
         "columns": ["rule.level", "rule.description", "data.office365.UserId",
-                    "data.office365.Operation", "data.sharepoint.site.url", "data.b89.event_type"],
+                    "data.office365.Operation", "data.sharepoint.site.url", "data.qapaq.event_type"],
     },
 ]
+
+
+def short_title(title: str) -> str:
+    """Nombre del proveedor sin el prefijo de producto («QAPAQ · »)."""
+    return title.removeprefix("QAPAQ · ")
 
 
 def search_source(query: str) -> str:
@@ -340,6 +350,23 @@ def verified_locations_map(mid: str, title: str, query: str):
     }
 
 
+def geo_map(vid: str, title: str, query: str):
+    """Coordinate map over GeoLocation.location (Wazuh GeoIP enrichment)."""
+    aggs = [
+        {**count_metric(), "params": {"customLabel": "Eventos"}},
+        {"id": "2", "enabled": True, "type": "geohash_grid", "schema": "segment",
+         "params": {"field": "GeoLocation.location", "autoPrecision": True, "precision": 2,
+                    "useGeocentroid": True, "isFilteredByCollar": True,
+                    "mapZoom": 2, "mapCenter": [0, 0]}},
+    ]
+    params = {"colorSchema": "Yellow to Red", "mapType": "Scaled Circle Markers",
+              "isDesaturated": True, "addTooltip": True, "heatClusterSize": 1.5,
+              "legendPosition": "bottomright", "mapZoom": 2, "mapCenter": [0, 0],
+              "wms": {"enabled": False, "options": {"format": "image/png", "transparent": True}}}
+    return visualization(vid, title, "tile_map", aggs, params, f"({query}) and GeoLocation.location:*",
+                         "Origen geográfico de los eventos según GeoIP de Wazuh (IP de cliente/origen).")
+
+
 def dashboard(provider: dict, panels: list[tuple[dict, dict]]):
     panels_json, references = [], []
     for index, (obj, grid) in enumerate(panels):
@@ -353,12 +380,12 @@ def dashboard(provider: dict, panels: list[tuple[dict, dict]]):
         })
         references.append({"name": f"panel_{index}", "type": obj["type"], "id": obj["id"]})
     return {
-        "id": provider.get("dashboard_id", f"b89-dashboard-{provider['id']}"),
+        "id": provider.get("dashboard_id", f"qapaq-dashboard-{provider['id']}"),
         "type": "dashboard",
         "attributes": {
             "title": provider["title"],
             "hits": 0,
-            "description": f"Alertas de {provider['title'][6:]} en wazuh-alerts-* ({provider['query']}).",
+            "description": f"Alertas de {short_title(provider['title'])} en wazuh-alerts-* ({provider['query']}).",
             "panelsJSON": json.dumps(panels_json),
             "optionsJSON": json.dumps({"hidePanelTitles": False, "useMargins": True}),
             "version": 1,
@@ -379,15 +406,15 @@ def build() -> list[dict]:
     objects: list[dict] = []
     for provider in PROVIDERS:
         pid, query, name = provider["id"], provider["query"], provider["title"]
-        prefix = f"b89-{pid}"
+        prefix = f"qapaq-{pid}"
         entity_field, entity_label = provider["entity"]
         unique_field, unique_label = provider["unique"]
         note = markdown(
             f"{prefix}-about",
             f"{name} · integración",
-            f"### ![{LOGO_ALT[pid]}]({LOGO_PATH}/{LOGOS[pid]}) {name[6:]}\n\n{provider['about']}\n\n"
+            f"### ![{LOGO_ALT[pid]}]({LOGO_PATH}/{LOGOS[pid]}) {short_title(name)}\n\n{provider['about']}\n\n"
             f"**Reglas Wazuh:** {provider['rules']} · **Filtro:** `{query}` · "
-            f"Estado y permisos en **B89 SOC → Integraciones**.",
+            f"Estado y permisos en **QAPAQ SecOps → Integraciones**.",
             description="Contexto de la fuente, cobertura de eventos y referencia de reglas.",
         )
         events = metric(
@@ -441,33 +468,12 @@ def build() -> list[dict]:
             panels.append((extra_table, {"x": 0, "y": y, "w": 48, "h": 12}))
             built.append(extra_table)
             y += 12
-        # No geolocation is inferred from a raw IP. Keep the map area visible until the
-        # alerts index has a verified GeoIP geo_point and the Maps plugin is confirmed.
-        if pid in {"microsoft-365", "sharepoint"}:
-            geo = verified_locations_map(
-                f"{prefix}-verified-map",
-                f"{name} · mapamundi de ubicaciones verificadas",
-                query,
-            )
-            # El objeto `map` de OSD 2.19 usa layerList/mapState/uiState (no *JSON) y su import
-            # falla: un panel que apunta a un mapa inexistente rompe el dashboard con
-            # «"undefined" is not valid JSON». Hasta tener GeoIP verificado solo va el estado vacío.
-            del geo
-            empty_state = markdown(
-                f"{prefix}-verified-map-empty",
-                f"{name} · estado del mapamundi",
-                "### Estado del mapamundi\n\n"
-                "**Sin ubicaciones verificables por ahora.** `wazuh-alerts-*` no expone actualmente "
-                "`data.office365.geoip.location` como `geo_point` para estos eventos. El mapa solo muestra registros "
-                "con GeoIP confiable; nunca deriva coordenadas a partir de una IP.\n\n"
-                "Para habilitar datos: incorporar enriquecimiento GeoIP confiable y mapear el campo "
-                "`data.office365.geoip.location` como `geo_point`. Confirmar que Maps está disponible en la imagen "
-                "Wazuh Dashboard 4.14.8.",
-                description="Explica cuándo el mapamundi podrá mostrar eventos con ubicaciones GeoIP verificadas.",
-            )
-            panels.append((empty_state, {"x": 0, "y": y + 16, "w": 48, "h": 8}))
-            built.append(empty_state)
-            y += 24
+        # Mapa de geolocalización: GeoLocation.location lo rellena el pipeline GeoIP de Wazuh
+        # (srcip, office365.ClientIP, aws ...). Mapa de coordenadas clásico (tile_map).
+        geo = geo_map(f"{prefix}-geo-map", f"{name} · mapa de geolocalización", query)
+        panels.append((geo, {"x": 0, "y": y, "w": 48, "h": 18}))
+        built.append(geo)
+        y += 18
         panels.append((latest, {"x": 0, "y": y, "w": 48, "h": 18}))
         built.append(latest)
         objects.extend(built)
@@ -476,7 +482,7 @@ def build() -> list[dict]:
 
 
 def main() -> None:
-    target = pathlib.Path(__file__).with_name("b89-provider-dashboards.ndjson")
+    target = pathlib.Path(__file__).with_name("qapaq-provider-dashboards.ndjson")
     lines = [json.dumps(obj, ensure_ascii=False, sort_keys=True) for obj in build()]
     target.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
     print(f"{target.name}: {len(lines)} objetos")

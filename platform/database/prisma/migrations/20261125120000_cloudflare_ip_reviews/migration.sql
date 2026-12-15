@@ -1,7 +1,7 @@
 BEGIN;
 
 -- Estado de revisión por tenant e IP, independiente de la whitelist. Cada edición genera además
--- un evento en la cadena de auditoría append-only de B89.
+-- un evento en la cadena de auditoría append-only de QAPAQ.
 CREATE TABLE "cloudflare_ip_reviews" (
     "tenant_id" TEXT NOT NULL,
     "ip" INET NOT NULL,

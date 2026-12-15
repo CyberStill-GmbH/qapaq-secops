@@ -1,0 +1,24 @@
+<!-- QAPAQ provider source-health rules (e.g. the M365 health probe): monitoring only; response actions require the QAPAQ approval workflow. -->
+<group name="qapaq_provider,qapaq_multisource,">
+  <rule id="101220" level="7">
+    <if_sid>101200</if_sid>
+    <field name="qapaq_event_type">provider_auth_failed</field>
+    <description>QAPAQ: el collector de $(qapaq_vendor) no tiene autorización API (HTTP $(qapaq_http_status)); la fuente está degradada.</description>
+    <options>no_full_log</options>
+    <group>qapaq_source_health,qapaq_authentication_failed,</group>
+  </rule>
+  <rule id="101221" level="5">
+    <if_sid>101200</if_sid>
+    <field name="qapaq_event_type">provider_api_error</field>
+    <description>QAPAQ: error de consulta de $(qapaq_vendor); revisar la salud de la integración.</description>
+    <options>no_full_log</options>
+    <group>qapaq_source_health,</group>
+  </rule>
+  <rule id="101222" level="2">
+    <if_sid>101200</if_sid>
+    <field name="qapaq_event_type">provider_recovered</field>
+    <description>QAPAQ: se restableció la conexión de lectura a $(qapaq_vendor).</description>
+    <options>no_full_log</options>
+    <group>qapaq_source_health,qapaq_provider_recovered,</group>
+  </rule>
+</group>

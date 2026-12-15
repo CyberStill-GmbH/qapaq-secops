@@ -13,9 +13,9 @@ entorno. Los tiempos son estimaciones sin medir.
 
 | Tarea | Acepta cuando |
 | --- | --- |
-| AWS Organizations con `b89-soc-workload`, `b89-log-archive` y `b89-security-tooling` | Las tres cuentas existen y las SCP impiden desactivar CloudTrail y Object Lock |
+| AWS Organizations con `qapaq-soc-workload`, `qapaq-log-archive` y `qapaq-security-tooling` | Las tres cuentas existen y las SCP impiden desactivar CloudTrail y Object Lock |
 | IAM Identity Center federado con Entra; sin usuarios IAM de larga vida | Un administrador entra con Entra y MFA; no hay claves de acceso estáticas |
-| CloudTrail de organización, GuardDuty y Security Hub con administrador delegado | Los hallazgos de prueba aparecen en `b89-security-tooling` |
+| CloudTrail de organización, GuardDuty y Security Hub con administrador delegado | Los hallazgos de prueba aparecen en `qapaq-security-tooling` |
 | Estado de Terraform remoto con bloqueo y cifrado KMS; OIDC de GitHub Actions hacia roles acotados | `terraform plan` corre en CI sin credenciales guardadas |
 | CI verde en el repo (`unit`, `boundaries`, `C-02`) | Los checks pasan en la rama |
 
@@ -28,11 +28,11 @@ entorno. Los tiempos son estimaciones sin medir.
 | Instalación del núcleo con el release de `wazuh/` (Manager, Indexer, Dashboard 4.14.8 / OSD 2.19.6) | Un agente de prueba se registra y sus alertas aparecen en Discover |
 | Backups: snapshots EBS diarios (DLM) y snapshots del Indexer a S3 (ISM) con retención hot 7 d | `_plugins/_ism/explain` muestra la política y un snapshot manual responde OK |
 | **Prueba de restauración**: reemplazo de nodo más restauración de snapshot | Se mide el RTO real y se registra en [06](06-operacion.md) |
-| Marca B89, plugin `b89_ops` y reglas M365 aplicados (`wazuh/dashboard`, `wazuh/office365`) | Login y header con marca B89; las reglas M365 pasan logtest |
+| Marca QAPAQ, plugin `qapaq_ops` y reglas M365 aplicados (`wazuh/dashboard`, `wazuh/office365`) | Login y header con marca QAPAQ; las reglas M365 pasan logtest |
 
-**Resultado:** SIEM Wazuh con marca B89, recuperable, accesible solo por red privada.
+**Resultado:** SIEM Wazuh con marca QAPAQ, recuperable, accesible solo por red privada.
 
-## Fase 2 · Plano B89 serverless
+## Fase 2 · Plano QAPAQ serverless
 
 La API existente (NestJS sobre Fastify, `apps/api`) se empaqueta en **Lambda mediante un
 adaptador** (un punto de entrada nuevo en `apps/api`; el dominio en `modules/*` no cambia, lo valida
@@ -45,16 +45,16 @@ adaptador** (un punto de entrada nuevo en `apps/api`; el dominio en `modules/*` 
 | Aurora Serverless v2 (PostgreSQL) en subredes privadas; migraciones con el migrador existente (`platform/database`) | Migraciones aplicadas sin destruir datos; la cadena de auditoría verifica con `GET /api/audit/verify` |
 | Conexión a Aurora desde Lambda con RDS Proxy o equivalente | Una ráfaga de invocaciones no agota las conexiones |
 | Colas: SQS + DLQ en lugar de BullMQ; Scheduler en lugar de los loops del worker ([11](11-cache-y-colas.md)) | Notificaciones y sondeo de ingesta funcionan sin proceso persistente; un mensaje fallido llega a la DLQ |
-| Ingesta cloud-native: EventBridge → SQS → Lambda normaliza a `SecurityEvent` | Un hallazgo de GuardDuty de prueba crea una alerta en B89 |
-| Push `custom-b89` + endpoint `POST /api/ingest/wazuh` (wake-up local existe; entrega durable para serverless pendiente) | En el perfil serverless propuesto, el evento autenticado queda en SQS antes de aceptar; medir p95 <=5 s desde la aceptacion durable hasta alerta B89 y confirmar una sola alerta entre push y pull. El objetivo distinto del perfil EC2 actual esta en [25](25-programa-confiabilidad-e-investigacion.md) |
+| Ingesta cloud-native: EventBridge → SQS → Lambda normaliza a `SecurityEvent` | Un hallazgo de GuardDuty de prueba crea una alerta en QAPAQ |
+| Push `custom-qapaq` + endpoint `POST /api/ingest/wazuh` (wake-up local existe; entrega durable para serverless pendiente) | En el perfil serverless propuesto, el evento autenticado queda en SQS antes de aceptar; medir p95 <=5 s desde la aceptacion durable hasta alerta QAPAQ y confirmar una sola alerta entre push y pull. El objetivo distinto del perfil EC2 actual esta en [25](25-programa-confiabilidad-e-investigacion.md) |
 | CloudFront + WAF con `/` al Dashboard y `/api` a API Gateway | `curl` sin sesión da 302 al login; con sesión abre el dashboard con su rol |
-| Auditoría: anclaje periódico del hash en S3 Object Lock (modo compliance) con réplica a `b89-log-archive` | Un manifiesto firmado se verifica; nadie en la cuenta de carga puede borrarlo |
+| Auditoría: anclaje periódico del hash en S3 Object Lock (modo compliance) con réplica a `qapaq-log-archive` | Un manifiesto firmado se verifica; nadie en la cuenta de carga puede borrarlo |
 | Lectura API → Indexer por ruta privada VPC sin KrakenD | La fuente «Wazuh Indexer · alertas» se pone en verde |
 | Retirar KrakenD, Valkey y el worker BullMQ del diseño | Ningún componente persistente restante fuera del núcleo Wazuh |
 
-**Resultado:** una URL, un login Entra, Wazuh con marca B89 y casos B89 sobre servicios gestionados.
+**Resultado:** una URL, un login Entra, Wazuh con marca QAPAQ y casos QAPAQ sobre servicios gestionados.
 
-## Fase 3 · B89 Respond en Step Functions
+## Fase 3 · Ankay Qapaq en Step Functions
 
 | Tarea | Acepta cuando |
 | --- | --- |
@@ -65,13 +65,13 @@ adaptador** (un punto de entrada nuevo en `apps/api`; el dominio en `modules/*` 
 | `m365.revoke-sessions` (Lambda → Graph) | Contra un usuario sintético del tenant sandbox |
 | Express para enriquecimiento de alto volumen | `enrich.ip-reputation` corre sin aprobación y sin efectos externos |
 
-Diseño en [13](13-b89-respond.md) y [14](14-b89-respond-conexion-b89.md).
+Diseño en [13](13-ankay-qapaq.md) y [14](14-ankay-conexion-qapaq.md).
 
 ## Fase 4 · Endurecimiento y evidencia regulatoria
 
 | Tarea | Acepta cuando |
 | --- | --- |
-| **P0 · MFA resistente a phishing** y retiro de `B89_DEMO_MFA_EXCEPTION_UNTIL` (Conditional Access / Authentication Strength; verificar `amr`) | Login, rol y revocación validados para admin y analista; la excepción no existe en ningún entorno |
+| **P0 · MFA resistente a phishing** y retiro de `QAPAQ_DEMO_MFA_EXCEPTION_UNTIL` (Conditional Access / Authentication Strength; verificar `amr`) | Login, rol y revocación validados para admin y analista; la excepción no existe en ningún entorno |
 | Detectores de Anomaly Detection más lectura de resultados en `modules/detection` | Una ráfaga sintética de descargas sube la prioridad con la razón visible |
 | Cambios en vivo ([08](08-frontend-unificado.md)) | Una alerta nueva aparece en la consola en el plazo acordado |
 | Prueba de recuperación completa y simulacro de falla del nodo Wazuh | RTO/RPO medidos dentro del objetivo de [06](06-operacion.md) |

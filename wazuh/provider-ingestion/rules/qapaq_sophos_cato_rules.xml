@@ -1,0 +1,123 @@
+<!--
+  QAPAQ · Sophos Central (sophos/upstream/siem.py) y Cato Networks (cato/events_feed.py) directos.
+  IDs reservados: 101550-101599 (101550-101569 Sophos, 101570-101599 Cato). Monitor-only.
+  Sophos: el SIEM Integration API oficial escribe JSON con `datastream` (event|alert), `type`,
+  `severity`, `name` y `dhost`; el instalador agrega la etiqueta qapaq.vendor=sophos en el <localfile>.
+  Cato: el collector escribe integration.vendor=cato e integration.product=eventsFeed con el fieldsMap
+  original en cato.fields.*.
+  Niveles alineados con modules/telemetry (12+ crítica, 8-11 alta, 4-7 media, 1-3 baja). Calibrar con
+  datos reales del tenant antes de subir/bajar severidades; nivel 3 deja visible todo en wazuh-alerts-*.
+-->
+<group name="qapaq_provider,">
+  <rule id="101550" level="0">
+    <decoded_as>json</decoded_as>
+    <field name="qapaq.vendor">^sophos$</field>
+    <description>QAPAQ Sophos: registro del SIEM Integration API.</description>
+    <options>no_full_log</options>
+  </rule>
+
+  <rule id="101551" level="3">
+    <if_sid>101550</if_sid>
+    <field name="datastream">^event$</field>
+    <description>QAPAQ Sophos: evento $(type) en $(dhost).</description>
+    <options>no_full_log</options>
+    <group>sophos,qapaq_sophos_event,</group>
+  </rule>
+
+  <rule id="101552" level="6">
+    <if_sid>101551</if_sid>
+    <field name="severity" type="pcre2">(?i)^medium$</field>
+    <description>QAPAQ Sophos: evento de severidad media $(type) en $(dhost).</description>
+    <options>no_full_log</options>
+    <group>sophos,qapaq_sophos_event,</group>
+  </rule>
+
+  <rule id="101553" level="10">
+    <if_sid>101551</if_sid>
+    <field name="severity" type="pcre2">(?i)^high$</field>
+    <description>QAPAQ Sophos: evento de severidad alta $(type) en $(dhost).</description>
+    <options>no_full_log</options>
+    <group>sophos,qapaq_sophos_event,</group>
+  </rule>
+
+  <rule id="101554" level="12">
+    <if_sid>101551</if_sid>
+    <field name="severity" type="pcre2">(?i)^critical$</field>
+    <description>QAPAQ Sophos: evento crítico $(type) en $(dhost).</description>
+    <options>no_full_log</options>
+    <group>sophos,qapaq_sophos_event,</group>
+  </rule>
+
+  <rule id="101555" level="5">
+    <if_sid>101550</if_sid>
+    <field name="datastream">^alert$</field>
+    <description>QAPAQ Sophos: alerta $(type) en $(dhost).</description>
+    <options>no_full_log</options>
+    <group>sophos,qapaq_sophos_alert,</group>
+  </rule>
+
+  <rule id="101556" level="8">
+    <if_sid>101555</if_sid>
+    <field name="severity" type="pcre2">(?i)^medium$</field>
+    <description>QAPAQ Sophos: alerta de severidad media $(type) en $(dhost).</description>
+    <options>no_full_log</options>
+    <group>sophos,qapaq_sophos_alert,</group>
+  </rule>
+
+  <rule id="101557" level="11">
+    <if_sid>101555</if_sid>
+    <field name="severity" type="pcre2">(?i)^high$</field>
+    <description>QAPAQ Sophos: alerta de severidad alta $(type) en $(dhost).</description>
+    <options>no_full_log</options>
+    <group>sophos,qapaq_sophos_alert,</group>
+  </rule>
+
+  <rule id="101558" level="13">
+    <if_sid>101555</if_sid>
+    <field name="severity" type="pcre2">(?i)^critical$</field>
+    <description>QAPAQ Sophos: alerta crítica $(type) en $(dhost).</description>
+    <options>no_full_log</options>
+    <group>sophos,qapaq_sophos_alert,</group>
+  </rule>
+
+  <rule id="101570" level="0">
+    <decoded_as>json</decoded_as>
+    <field name="integration.vendor">^cato$</field>
+    <description>QAPAQ Cato: registro del collector eventsFeed.</description>
+    <options>no_full_log</options>
+  </rule>
+
+  <rule id="101571" level="3">
+    <if_sid>101570</if_sid>
+    <field name="integration.product">^eventsFeed$</field>
+    <description>QAPAQ Cato: evento $(cato.fields.event_type) / $(cato.fields.event_sub_type).</description>
+    <options>no_full_log</options>
+    <group>cato,qapaq_cato_event,</group>
+  </rule>
+
+  <rule id="101572" level="5">
+    <if_sid>101571</if_sid>
+    <field name="cato.fields.event_type" type="pcre2">(?i)^security$</field>
+    <description>QAPAQ Cato: evento de seguridad $(cato.fields.event_sub_type) con acción $(cato.fields.action) desde $(cato.fields.src_ip).</description>
+    <options>no_full_log</options>
+    <group>cato,qapaq_network,qapaq_cato_security,</group>
+  </rule>
+
+  <rule id="101573" level="10">
+    <if_sid>101572</if_sid>
+    <field name="cato.fields.event_sub_type" type="pcre2">(?i)(ips|anti.?malware|threat|suspicious|malicious)</field>
+    <field name="cato.fields.action" type="pcre2">(?i)^(allow|allowed|monitor|monitored)$</field>
+    <description>QAPAQ Cato: permitió tráfico con detección $(cato.fields.event_sub_type) desde $(cato.fields.src_ip) hacia $(cato.fields.dest_ip).</description>
+    <options>no_full_log</options>
+    <group>cato,qapaq_network,qapaq_cato_security,qapaq_threat_allowed,</group>
+  </rule>
+
+  <rule id="101574" level="6">
+    <if_sid>101572</if_sid>
+    <field name="cato.fields.event_sub_type" type="pcre2">(?i)(ips|anti.?malware|threat|suspicious|malicious)</field>
+    <field name="cato.fields.action" type="pcre2">(?i)^(block|blocked|prompt|rst)$</field>
+    <description>QAPAQ Cato: bloqueó tráfico con detección $(cato.fields.event_sub_type) desde $(cato.fields.src_ip).</description>
+    <options>no_full_log</options>
+    <group>cato,qapaq_network,qapaq_cato_security,qapaq_blocked,</group>
+  </rule>
+</group>

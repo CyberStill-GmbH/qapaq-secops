@@ -1,6 +1,6 @@
-# B89 SOC · metadatos de detección (estándar: docs/detection-engineering/01-ciclo-de-vida.md#metadatos)
+# QAPAQ SOC · metadatos de detección (estándar: docs/detection-engineering/01-ciclo-de-vida.md#metadatos)
 # Visibilidad de red: docs/18. Pruebas: infra/wazuh/network/tests/run-network-tests.sh (decoders propios).
-id: B89-DET-NET-006
+id: QAPAQ-DET-NET-006
 title: Inicios de sesión en la consola del SOC por IP
 source: edge
 use_case: soc-authentication
@@ -8,7 +8,7 @@ status: testing
 version: 1.0.0
 owner: network-visibility
 reviewers:
-- b89.soc.lead
+- qapaq.soc.lead
 created: '2026-11-09'
 updated: '2026-11-09'
 hypothesis: Fuerza bruta o spraying contra el login con contraseña de la consola, y un éxito tras fallos, son compromiso
@@ -23,7 +23,7 @@ rules:
   - 101844
   - 101845
   - 101846
-  installed_as: etc/rules/b89_soc_edge_soc_authentication.xml
+  installed_as: etc/rules/qapaq_soc_edge_soc_authentication.xml
 mitre:
 - technique: T1110
   tactic: credential-access

@@ -1,6 +1,6 @@
-# B89 SOC · metadatos de detección (estándar: docs/detection-engineering/01-ciclo-de-vida.md#metadatos)
+# QAPAQ SOC · metadatos de detección (estándar: docs/detection-engineering/01-ciclo-de-vida.md#metadatos)
 # Visibilidad de red: docs/18. Pruebas: infra/wazuh/network/tests/run-network-tests.sh (decoders propios).
-id: B89-DET-NET-009
+id: QAPAQ-DET-NET-009
 title: Conexiones de red de endpoints Windows (Sysmon 3/22, WFP, firewall)
 source: windows
 use_case: network-connections
@@ -8,7 +8,7 @@ status: testing
 version: 1.0.0
 owner: network-visibility
 reviewers:
-- b89.soc.lead
+- qapaq.soc.lead
 created: '2026-11-09'
 updated: '2026-11-09'
 hypothesis: En endpoints, el proceso que se conecta (Sysmon 3), el nombre resuelto (22) y lo que el firewall bloquea
@@ -28,7 +28,7 @@ rules:
   - 101886
   - 101887
   - 101888
-  installed_as: etc/rules/b89_soc_windows_network_connections.xml
+  installed_as: etc/rules/qapaq_soc_windows_network_connections.xml
 mitre:
 - technique: T1046
   tactic: discovery

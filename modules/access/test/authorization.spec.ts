@@ -19,7 +19,7 @@ function actor(capabilities: readonly Capability[], overrides: Partial<Actor> = 
     tenantId: 'tenant-1',
     sessionId: 'sess-1',
     capabilities: new Set(capabilities),
-    roles: ['b89.soc.analyst'],
+    roles: ['qapaq.soc.analyst'],
     ...overrides,
   };
 }
@@ -32,35 +32,35 @@ const alert: ResourceContext = {
 };
 
 describe('C-18 · capabilities por rol y scope', () => {
-  it('traduce roles de Entra a capabilities de B89', () => {
-    expect([...capabilitiesForRoles(['b89.soc.analyst'])]).toContain('alerts.triage');
-    expect([...capabilitiesForRoles(['b89.soc.analyst'])]).not.toContain('events.read_raw');
-    expect([...capabilitiesForRoles(['b89.soc.lead'])]).toContain('incidents.close');
-    const administrator = capabilitiesForRoles(['b89.platform.admin']);
+  it('traduce roles de Entra a capabilities de QAPAQ', () => {
+    expect([...capabilitiesForRoles(['qapaq.soc.analyst'])]).toContain('alerts.triage');
+    expect([...capabilitiesForRoles(['qapaq.soc.analyst'])]).not.toContain('events.read_raw');
+    expect([...capabilitiesForRoles(['qapaq.soc.lead'])]).toContain('incidents.close');
+    const administrator = capabilitiesForRoles(['qapaq.platform.admin']);
     expect(administrator).toContain('alerts.triage');
     expect(administrator).toContain('audit.read_sensitive');
     expect(administrator).toContain('secrets.write');
   });
 
   it('Analista IA: leer y pedir para el SOC; configurar solo la administración de plataforma', () => {
-    for (const role of ['b89.soc.analyst', 'b89.soc.lead', 'b89.platform.admin']) {
+    for (const role of ['qapaq.soc.analyst', 'qapaq.soc.lead', 'qapaq.platform.admin']) {
       const granted = capabilitiesForRoles([role]);
       expect(granted).toContain('investigations.read');
       expect(granted).toContain('investigations.run');
     }
-    expect(capabilitiesForRoles(['b89.platform.admin'])).toContain('investigations.configure');
-    for (const role of ['b89.soc.analyst', 'b89.soc.lead', 'b89.auditor']) {
+    expect(capabilitiesForRoles(['qapaq.platform.admin'])).toContain('investigations.configure');
+    for (const role of ['qapaq.soc.analyst', 'qapaq.soc.lead', 'qapaq.auditor']) {
       expect(capabilitiesForRoles([role])).not.toContain('investigations.configure');
     }
-    expect(capabilitiesForRoles(['b89.auditor'])).not.toContain('investigations.run');
+    expect(capabilitiesForRoles(['qapaq.auditor'])).not.toContain('investigations.run');
     // El scope de lectura no basta para configurar ni para pedir.
-    expect(effectiveCapabilities(['b89.platform.admin'], ['soc.read'])).toContain(
+    expect(effectiveCapabilities(['qapaq.platform.admin'], ['soc.read'])).toContain(
       'investigations.read',
     );
-    expect(effectiveCapabilities(['b89.platform.admin'], ['soc.read'])).not.toContain(
+    expect(effectiveCapabilities(['qapaq.platform.admin'], ['soc.read'])).not.toContain(
       'investigations.configure',
     );
-    expect(effectiveCapabilities(['b89.platform.admin'], ['soc.read', 'soc.write'])).toContain(
+    expect(effectiveCapabilities(['qapaq.platform.admin'], ['soc.read', 'soc.write'])).toContain(
       'investigations.configure',
     );
   });
@@ -71,14 +71,14 @@ describe('C-18 · capabilities por rol y scope', () => {
   });
 
   it('interseca rol y scope: ninguno amplía al otro', () => {
-    const lead = ['b89.soc.lead'];
+    const lead = ['qapaq.soc.lead'];
 
     expect([...effectiveCapabilities(lead, ['soc.read'])]).not.toContain('incidents.close');
     expect([...effectiveCapabilities(lead, ['soc.read', 'soc.write'])]).toContain(
       'incidents.close',
     );
     // El scope de auditoría no concede auditoría a quien no la tiene por rol.
-    expect([...effectiveCapabilities(['b89.soc.analyst'], ['audit.read'])]).toEqual([]);
+    expect([...effectiveCapabilities(['qapaq.soc.analyst'], ['audit.read'])]).toEqual([]);
   });
 });
 
@@ -156,14 +156,14 @@ describe('C-18 · autorización contextual', () => {
 
 describe('C-18 · autorización por campo', () => {
   it('oculta el crudo a quien no tiene events.read_raw', () => {
-    const capabilities = capabilitiesForRoles(['b89.soc.analyst']);
+    const capabilities = capabilitiesForRoles(['qapaq.soc.analyst']);
 
     expect(visibleFields(['id', 'severity', 'raw'], capabilities)).toEqual(['id', 'severity']);
     expect(projectFields({ id: 'e1', raw: { ref: 'raw:1' } }, capabilities)).toEqual({ id: 'e1' });
   });
 
   it('proyecta el crudo al rol que sí lo tiene', () => {
-    const capabilities = capabilitiesForRoles(['b89.soc.lead']);
+    const capabilities = capabilitiesForRoles(['qapaq.soc.lead']);
 
     expect(projectFields({ id: 'e1', raw: { ref: 'raw:1' } }, capabilities)).toEqual({
       id: 'e1',

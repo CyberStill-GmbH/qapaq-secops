@@ -7,10 +7,10 @@ const { join, resolve, dirname, basename } = require('node:path');
 const { uiBuildNumber, setUiBuild } = require('./set-ui-build.cjs');
 
 function fixture(t) {
-  const directory = mkdtempSync(join(tmpdir(), 'b89-ui-build-'));
+  const directory = mkdtempSync(join(tmpdir(), 'qapaq-ui-build-'));
   t.after(() => {
     const target = resolve(directory);
-    if (dirname(target) !== resolve(tmpdir()) || !basename(target).startsWith('b89-ui-build-')) {
+    if (dirname(target) !== resolve(tmpdir()) || !basename(target).startsWith('qapaq-ui-build-')) {
       throw new Error('Unsafe temporary test cleanup path');
     }
     rmSync(target, { recursive: true, force: true });
@@ -21,7 +21,7 @@ function fixture(t) {
   mkdirSync(plugins);
   writeFileSync(join(assets, 'images', 'rabbit.webp'), 'rabbit bytes');
   writeFileSync(join(assets, 'targets.tsv'), 'asset mapping');
-  writeFileSync(join(plugins, 'b89Ops.zip'), 'plugin bytes');
+  writeFileSync(join(plugins, 'qapaqOps.zip'), 'plugin bytes');
   return { directory, assets, plugins };
 }
 
@@ -43,7 +43,7 @@ test('changed image or installed plugin invalidates immutable asset URLs', (t) =
   writeFileSync(join(f.assets, 'images', 'rabbit.webp'), 'updated rabbit bytes');
   const newImage = uiBuildNumber(f.assets, f.plugins);
   assert.notEqual(newImage, initial);
-  writeFileSync(join(f.plugins, 'b89Ops.zip'), 'updated plugin bytes');
+  writeFileSync(join(f.plugins, 'qapaqOps.zip'), 'updated plugin bytes');
   assert.notEqual(uiBuildNumber(f.assets, f.plugins), newImage);
 });
 

@@ -1,6 +1,6 @@
-# B89 SOC · metadatos de detección (estándar: docs/detection-engineering/01-ciclo-de-vida.md#metadatos)
+# QAPAQ SOC · metadatos de detección (estándar: docs/detection-engineering/01-ciclo-de-vida.md#metadatos)
 # Referencia: las reglas viven en su ruta canónica y no se mueven.
-id: B89-DET-DLP-005
+id: QAPAQ-DET-DLP-005
 title: DLP de endpoints · permiso temporal (bypass) del administrador
 source: dlp
 use_case: dlp-temporary-bypass
@@ -8,18 +8,18 @@ status: experimental
 version: 1.0.0
 owner: soc-detection-engineering
 reviewers:
-- b89.soc.lead
+- qapaq.soc.lead
 created: '2026-12-10'
 updated: '2026-12-10'
 hypothesis: >-
   Un permiso temporal suspende el control USB o la cuarentena en un equipo. El SOC debe ver cuándo
   empieza y termina en el propio equipo, y qué documentos protegidos aparecieron sin cuarentena
-  mientras estaba vigente, para correlacionarlo con la concesión auditada en B89.
+  mientras estaba vigente, para correlacionarlo con la concesión auditada en QAPAQ.
 data_sources:
 - Ferrispector (bypass_started, bypass_ended y match con quarantine_status=bypassed) vía agente Wazuh
-- Auditoría de B89 (dlp.endpoint.bypass_granted y dlp.endpoint.bypass_ended)
+- Auditoría de QAPAQ (dlp.endpoint.bypass_granted y dlp.endpoint.bypass_ended)
 rules:
-  file: infra/wazuh/endpoint/rules/b89_endpoint_rules.xml
+  file: infra/wazuh/endpoint/rules/qapaq_endpoint_rules.xml
   ids:
   - 101126
   - 101127
@@ -34,7 +34,7 @@ severity:
 false_positives:
 - Permisos concedidos para copias de respaldo o traspasos aprobados por TI.
 escalate_when:
-- Un bypass_started sin concesión correspondiente en la auditoría de B89.
+- Un bypass_started sin concesión correspondiente en la auditoría de QAPAQ.
 - Varias copias exactas de documentos protegidos (101128) durante el mismo permiso.
 - Permisos repetidos en el mismo equipo sin motivo documentado.
 tuning: []
@@ -44,4 +44,4 @@ tests:
   fixtures: infra/wazuh/endpoint/tests/dlp-cases.jsonl
   expected: infra/wazuh/endpoint/tests/dlp-expected-rules.txt
 runbook: docs/detection-engineering/runbooks/dlp-endpoint.md
-notes: 'La concesión y la retirada desde la consola quedan en la auditoría append-only de B89; el agente informa inicio y fin locales.'
+notes: 'La concesión y la retirada desde la consola quedan en la auditoría append-only de QAPAQ; el agente informa inicio y fin locales.'

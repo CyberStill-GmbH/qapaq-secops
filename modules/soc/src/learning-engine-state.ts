@@ -7,8 +7,8 @@
  * sin efectos), lo audita y la salud lo marca crítico. Reanudar exige una persona designada.
  */
 
-import { authorize, type Actor } from '@b89/access';
-import { recordAudit } from '@b89/audit';
+import { authorize, type Actor } from '@qapaq/access';
+import { recordAudit } from '@qapaq/audit';
 
 import type { EngineSettings } from './learning-engine.js';
 import { LEARNING_SERVICE_ACTOR } from './learning-use-cases.js';

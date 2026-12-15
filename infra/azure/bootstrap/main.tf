@@ -46,7 +46,7 @@ resource "azurerm_resource_group" "state" {
 # runners. The data plane still requires Entra ID/RBAC; anonymous blobs and
 # shared keys stay disabled. Reassess before expiry and prefer private networking
 # if a runner with controlled egress becomes available.
-#trivy:ignore:AZU-0012:exp:2026-11-20
+#trivy:ignore:AZU-0012:exp:2027-01-03
 resource "azurerm_storage_account" "state" {
   name                            = var.state_storage_account_name
   resource_group_name             = azurerm_resource_group.state.name

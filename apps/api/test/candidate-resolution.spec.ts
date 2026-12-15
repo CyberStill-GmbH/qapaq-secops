@@ -24,7 +24,7 @@ describe('investigation evidence provenance', () => {
 
   it.each([linked, legacy])('rejects membership in a different case', async alert => {
     const get = vi.fn().mockResolvedValue({
-      status: 200, body: { id, alertId: 'other', b89AlertIds: [alert.id] },
+      status: 200, body: { id, alertId: 'other', qapaqAlertIds: [alert.id] },
     });
     await expect(findEmittingCandidate(get, alert)).rejects.toThrow('CANDIDATE_REFERENCE_MISMATCH');
   });

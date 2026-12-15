@@ -15,7 +15,7 @@
 #endif
 
 #define ProductName "RabbitDLP"
-#define PublisherName "B89"
+#define PublisherName "QAPAQ"
 #define PayloadName ExtractFileName(PayloadPath)
 #if Architecture == "x64"
   #define AllowedArchitectures "x64os"
@@ -32,7 +32,7 @@ AppId={{751C9C57-DA3F-4ED9-8EBE-52A8CB170158}
 AppName={#ProductName}
 AppVersion={#AppVersion}
 AppPublisher={#PublisherName}
-DefaultDirName={autopf}\B89\RabbitDLP
+DefaultDirName={autopf}\QAPAQ\RabbitDLP
 DefaultGroupName=RabbitDLP
 DisableProgramGroupPage=yes
 PrivilegesRequired=admin
@@ -84,7 +84,7 @@ Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoLogo -N
 Type: filesandordirs; Name: "{app}\releases"
 
 [Run]
-Filename: "{code:GetDlpControlPlaneUrl}"; Description: "Abrir DLP de endpoints de B89"; Flags: postinstall shellexec skipifsilent nowait
+Filename: "{code:GetDlpControlPlaneUrl}"; Description: "Abrir DLP de endpoints de QAPAQ"; Flags: postinstall shellexec skipifsilent nowait
 
 [Code]
 const
@@ -226,7 +226,7 @@ var
   EndAt: Integer;
 begin
   Result := '';
-  if not LoadStringFromFile(ExpandConstant('{commonappdata}\B89\Ferrispector\config.json'), Contents) then Exit;
+  if not LoadStringFromFile(ExpandConstant('{commonappdata}\QAPAQ\Ferrispector\config.json'), Contents) then Exit;
   Text := String(Contents);
   Marker := '"control_plane_url"';
   StartAt := Pos(Marker, Text);
@@ -335,13 +335,13 @@ begin
   ExistingDlpEnrollment := ExistingDlpUrl <> '';
   if ExistingDlpEnrollment then
     DlpPage := CreateInputQueryPage(WatchPage.ID,
-      'Conectar con B89', 'Este equipo ya está inscrito en DLP de endpoints.',
+      'Conectar con QAPAQ', 'Este equipo ya está inscrito en DLP de endpoints.',
       'Para actualizar o reparar RabbitDLP deja la clave vacía: se conserva la conexión actual con la misma consola. Pega una clave nueva solo si quieres inscribirlo de nuevo.')
   else
     DlpPage := CreateInputQueryPage(WatchPage.ID,
-      'Conectar con B89', 'Usa la clave de un solo uso creada en DLP de endpoints.',
-      'Escribe la URL base HTTPS de B89 (por ejemplo, https://servidor), sin una pantalla ni la ruta /api. La clave se consume al inscribir este equipo y no se guarda en RabbitDLP.');
-  DlpPage.Add('URL HTTPS de la consola B89', False);
+      'Conectar con QAPAQ', 'Usa la clave de un solo uso creada en DLP de endpoints.',
+      'Escribe la URL base HTTPS de QAPAQ (por ejemplo, https://servidor), sin una pantalla ni la ruta /api. La clave se consume al inscribir este equipo y no se guarda en RabbitDLP.');
+  DlpPage.Add('URL HTTPS de la consola QAPAQ', False);
   DlpPage.Add('Clave de inscripción de DLP', True);
   if ExistingDlpEnrollment then DlpPage.Values[0] := ExistingDlpUrl;
 
@@ -358,7 +358,7 @@ begin
   QueueTitles[1] := 'Verificar paquete y arquitectura';
   QueueTitles[2] := 'Conectar el agente Wazuh';
   QueueTitles[3] := 'Instalar motor y reglas';
-  QueueTitles[4] := 'Inscribir el equipo en DLP de B89';
+  QueueTitles[4] := 'Inscribir el equipo en DLP de QAPAQ';
   QueueTitles[5] := 'Vincular la telemetría con Wazuh';
   QueueTitles[6] := 'Iniciar RabbitDLP en Windows';
   QueueTitles[7] := 'RabbitDLP quedó instalado';
@@ -598,11 +598,11 @@ begin
       if not GetExitCodeProcess(ExecuteInfo.hProcess, ExitCode) then
         ErrorText := 'No se pudo confirmar que la instalación terminara correctamente.'
       else if ExitCode <> 0 then begin
-        ErrorText := 'RabbitDLP no pudo completar la instalación. Revisa la conexión con Wazuh, la consola B89 y las carpetas seleccionadas.';
+        ErrorText := 'RabbitDLP no pudo completar la instalación. Revisa la conexión con Wazuh, la consola QAPAQ y las carpetas seleccionadas.';
         if LoadStringFromFile(SetupErrorPath, ErrorContents) then
           ErrorText := Utf8Decode(ErrorContents)
         else
-          ErrorText := ErrorText + #13#10#13#10 + 'El proceso no pudo entregar su diagnóstico temporal. Si existe, revisa C:\ProgramData\B89\RabbitDLP\Logs\install-last-error.txt.';
+          ErrorText := ErrorText + #13#10#13#10 + 'El proceso no pudo entregar su diagnóstico temporal. Si existe, revisa C:\ProgramData\QAPAQ\RabbitDLP\Logs\install-last-error.txt.';
       end;
     end;
     UpdateInstallationQueue;
@@ -642,5 +642,5 @@ end;
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if (CurUninstallStep = usDone) and not UninstallSilent then
-    MsgBox('RabbitDLP se quitó de este equipo. Para desconectarlo también de B89, revoca el equipo en DLP de endpoints.', mbInformation, MB_OK);
+    MsgBox('RabbitDLP se quitó de este equipo. Para desconectarlo también de QAPAQ, revoca el equipo en DLP de endpoints.', mbInformation, MB_OK);
 end;

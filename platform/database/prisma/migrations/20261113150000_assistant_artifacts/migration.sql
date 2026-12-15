@@ -1,4 +1,4 @@
--- Archivos generados por Bunny (informes PDF/XLSX/CSV), solo aditivo.
+-- Archivos generados por Qapaqzito (informes PDF/XLSX/CSV), solo aditivo.
 --
 -- Una fila por archivo, con el contenido en `content` (bytea). Efimeros: `expires_at` (24 h) y el
 -- API purga las filas vencidas. Cada consulta filtra por (tenant_id, owner_id): solo el dueno

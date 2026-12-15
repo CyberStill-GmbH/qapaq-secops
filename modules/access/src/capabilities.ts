@@ -1,7 +1,7 @@
 /**
  * C-18 — capabilities, roles y scopes.
  *
- * El rol de Entra es un dato de entrada, no la autorización. B89 traduce roles a
+ * El rol de Entra es un dato de entrada, no la autorización. QAPAQ traduce roles a
  * capabilities propias para que un cambio en el directorio no redefina en silencio lo
  * que alguien puede hacer, y para que la autorización sea revisable aquí.
  *
@@ -48,7 +48,7 @@ export const CAPABILITIES = [
   'roles.request',
   /** Aprobar o rechazar, en la etapa de Acceso, una solicitud de rol ajena. */
   'roles.approve',
-  /** Segunda etapa, de Seguridad, para los roles privilegiados (`b89.platform.admin`). */
+  /** Segunda etapa, de Seguridad, para los roles privilegiados (`qapaq.platform.admin`). */
   'roles.approve.privileged',
   /** Ver sesiones del tenant (quién está dentro, desde dónde y con qué factor). */
   'sessions.read',
@@ -71,19 +71,15 @@ export const CAPABILITIES = [
   'dlp.read',
   /** Administrar reglas Ferrispector, fingerprints y equipos; solo administración de plataforma. */
   'dlp.configure',
-  /** Ver la lista blanca de la API de pagos (clientes, proveedores e IPs autorizadas). */
-  'allowlist.read',
-  /** Agregar o cambiar clientes e IPs de la lista blanca; solo administración de plataforma. */
-  'allowlist.manage',
-  /** Ver las IPs bloqueadas por las acciones SOAR de Cloudflare. */
-  'cloudflare.block.read',
-  /** Retirar un bloqueo SOAR de Cloudflare; solo administración de plataforma. */
-  'cloudflare.block.manage',
+  /** Ver el registro de correo y aplicaciones en la nube: aplicaciones conocidas y accesos a buzones ajenos (docs/34). */
+  'm365.registry.read',
+  /** Autorizar o revocar esos accesos: decide qué deja de alertar; solo administración de plataforma. */
+  'm365.registry.manage',
   /** Aprendizaje SOC · etapa D: ver patrones de FP, su evidencia y sus bloqueos de preparación. */
   'learning.read',
   /**
    * Firmar, rechazar o revocar patrones de FP. Además de la capability, la persona debe estar en
-   * la lista de aprobadores designados (`B89_SOC_LEARNING_APPROVERS`): se otorga por persona.
+   * la lista de aprobadores designados (`QAPAQ_SOC_LEARNING_APPROVERS`): se otorga por persona.
    */
   'learning.patterns.approve',
   /** Etapa E: resolver revisiones del motor (muestras, propuestas en dry-run) y revertir autocierres. */
@@ -93,25 +89,25 @@ export type Capability = (typeof CAPABILITIES)[number];
 
 /**
  * Roles que se pueden solicitar desde la administración: los cuatro roles runtime, ni uno más.
- * `b89.platform.admin` es privilegiado y necesita además la etapa de Seguridad.
+ * `qapaq.platform.admin` es privilegiado y necesita además la etapa de Seguridad.
  */
 export const REQUESTABLE_ROLES = [
-  'b89.auditor',
-  'b89.platform.admin',
-  'b89.soc.analyst',
-  'b89.soc.lead',
+  'qapaq.auditor',
+  'qapaq.platform.admin',
+  'qapaq.soc.analyst',
+  'qapaq.soc.lead',
 ] as const;
 export type RequestableRole = (typeof REQUESTABLE_ROLES)[number];
-export const PRIVILEGED_ROLES: readonly RequestableRole[] = ['b89.platform.admin'];
+export const PRIVILEGED_ROLES: readonly RequestableRole[] = ['qapaq.platform.admin'];
 
 /** Aprobador de la etapa de Acceso (bundle `ACCESS_ADMIN`). */
-export const ACCESS_APPROVER_ROLE = 'b89.access.approver';
+export const ACCESS_APPROVER_ROLE = 'qapaq.access.approver';
 /** Revisor de Seguridad privilegiado: segunda etapa de los roles privilegiados. */
-export const SECURITY_APPROVER_ROLE = 'b89.security.approver';
+export const SECURITY_APPROVER_ROLE = 'qapaq.security.approver';
 
 /** Roles de aplicación publicados en el app registration de Entra. */
 export const ROLE_CAPABILITIES: Readonly<Record<string, readonly Capability[]>> = Object.freeze({
-  'b89.soc.analyst': [
+  'qapaq.soc.analyst': [
     'events.read',
     'alerts.read',
     'alerts.triage',
@@ -123,13 +119,12 @@ export const ROLE_CAPABILITIES: Readonly<Record<string, readonly Capability[]>> 
     'notifications.read',
     'investigations.read',
     'investigations.run',
+    'm365.registry.read',
     'dlp.read',
-    'allowlist.read',
-    'cloudflare.block.read',
     'learning.read',
     'learning.reviews.resolve',
   ],
-  'b89.soc.lead': [
+  'qapaq.soc.lead': [
     'events.read',
     'events.read_raw',
     'alerts.read',
@@ -147,24 +142,24 @@ export const ROLE_CAPABILITIES: Readonly<Record<string, readonly Capability[]>> 
     'audit.read',
     'investigations.read',
     'investigations.run',
-    'allowlist.read',
-    'cloudflare.block.read',
+    'm365.registry.read',
     'learning.read',
     'learning.patterns.approve',
     'learning.reviews.resolve',
   ],
-  'b89.auditor': [
+  'qapaq.auditor': [
     'audit.read',
     'audit.read_sensitive',
     'audit.verify',
     'incidents.read',
     'sources.health.read',
+    'm365.registry.read',
     'learning.read',
   ],
   // La solicitud del producto define al administrador de plataforma como el rol
   // operativo con acceso a todos los módulos actuales. El enforcement sigue siendo
   // capability-by-capability y queda limitado por los scopes que el BFF solicita.
-  'b89.platform.admin': [
+  'qapaq.platform.admin': [
     'events.read',
     'events.read_raw',
     'alerts.read',
@@ -195,16 +190,14 @@ export const ROLE_CAPABILITIES: Readonly<Record<string, readonly Capability[]>> 
     // Configurar el analista concede autonomía sobre la cola: solo este rol (no aprueba roles,
     // así que no se autoconcede nada por esta vía).
     'investigations.configure',
+    'm365.registry.read',
+    'm365.registry.manage',
     'dlp.read',
-    'allowlist.read',
     'dlp.configure',
-    'allowlist.manage',
-    'cloudflare.block.read',
-    'cloudflare.block.manage',
   ],
-  // Aprobadores de cambios de rol. No son asignables desde la consola ni por `B89_ROLE_BINDINGS`:
-  // solo los reciben los OID declarados en `B89_ACCESS_APPROVER_OIDS` y
-  // `B89_SECURITY_APPROVER_OIDS`, y el BFF vuelve a exigir esa declaración al aprobar.
+  // Aprobadores de cambios de rol. No son asignables desde la consola ni por `QAPAQ_ROLE_BINDINGS`:
+  // solo los reciben los OID declarados en `QAPAQ_ACCESS_APPROVER_OIDS` y
+  // `QAPAQ_SECURITY_APPROVER_OIDS`, y el BFF vuelve a exigir esa declaración al aprobar.
   [ACCESS_APPROVER_ROLE]: ['users.read', 'roles.approve'],
   [SECURITY_APPROVER_ROLE]: ['users.read', 'roles.approve.privileged'],
 });
@@ -226,9 +219,8 @@ const SCOPE_CAPABILITIES: Readonly<Record<Scope, readonly Capability[]>> = Objec
     'users.read',
     'sessions.read',
     'investigations.read',
+    'm365.registry.read',
     'dlp.read',
-    'allowlist.read',
-    'cloudflare.block.read',
     'learning.read',
   ],
   'soc.write': [
@@ -246,9 +238,8 @@ const SCOPE_CAPABILITIES: Readonly<Record<Scope, readonly Capability[]>> = Objec
     'roles.approve.privileged',
     'investigations.run',
     'investigations.configure',
+    'm365.registry.manage',
     'dlp.configure',
-    'allowlist.manage',
-    'cloudflare.block.manage',
     'learning.patterns.approve',
     'learning.reviews.resolve',
   ],

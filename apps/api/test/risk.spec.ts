@@ -23,9 +23,9 @@ const seen: { url: string; auth: string | undefined }[] = [];
 const server = () => application.getHttpAdapter().getInstance();
 
 const entitySummary = {
-  key: 'user:victima@b89.example',
+  key: 'user:victima@qapaq.pe',
   type: 'user',
-  value: 'victima@b89.example',
+  value: 'victima@qapaq.pe',
   score: 142.5,
   breakdown: { base: 90, diversityMultiplier: 1.25, progressionBonus: 30, effective: 142.5 },
   peak: 150,
@@ -37,11 +37,11 @@ const entitySummary = {
 
 const candidate = {
   id: 'rc_1',
-  idempotencyKey: 'b89-correlator|pattern|x',
+  idempotencyKey: 'qapaq-correlator|pattern|x',
   kind: 'pattern',
   patternId: 'credential-to-privilege',
-  title: 'B89 Riesgo: cadena',
-  entity: { type: 'user', value: 'victima@b89.example' },
+  title: 'QAPAQ Riesgo: cadena',
+  entity: { type: 'user', value: 'victima@qapaq.pe' },
   relatedEntityKeys: ['ip:203.0.113.9', 'bogus'],
   score: 90,
   priority: 'P1',
@@ -55,7 +55,7 @@ const candidate = {
       { stage: 'auth.failure', ruleId: '101710', at: 'now', observationId: 'w1', source: 'aws' },
     ],
     entities: [
-      { key: 'user:victima@b89.example', role: 'pivot' },
+      { key: 'user:victima@qapaq.pe', role: 'pivot' },
       { key: 'ip:203.0.113.9', role: 'related' },
       { key: 'bogus', role: 'related' },
     ],
@@ -73,8 +73,8 @@ function fakeCorrelator(request: { url?: string; headers: Record<string, unknown
   if (url.pathname === '/v1/entities')
     return { asOf: 'now', ready: true, threshold: 80, items: [entitySummary] };
   if (url.pathname === '/v1/entities/keys')
-    return { keys: ['user:otro@b89.example', 'user:victima@b89.example'] };
-  if (url.pathname === '/v1/entity' && url.searchParams.get('key') === 'user:victima@b89.example') {
+    return { keys: ['user:otro@qapaq.pe', 'user:victima@qapaq.pe'] };
+  if (url.pathname === '/v1/entity' && url.searchParams.get('key') === 'user:victima@qapaq.pe') {
     return {
       asOf: 'now',
       entity: {
@@ -99,7 +99,7 @@ function fakeCorrelator(request: { url?: string; headers: Record<string, unknown
             contradictions: ['La entidad pivote se normalizó por domain_default.'],
             missingData: ['Cobertura de windows no verificada.'],
             lifecycle: 'candidate: agrupación propuesta para investigar',
-            provenance: [{ key: 'user:victima@b89.example', method: 'exact' }],
+            provenance: [{ key: 'user:victima@qapaq.pe', method: 'exact' }],
           },
         },
       ],
@@ -110,14 +110,14 @@ function fakeCorrelator(request: { url?: string; headers: Record<string, unknown
       evaluatedAt: 'now',
       verdicts: 5,
       activeSuppressions: 0,
-      cdbListName: 'b89-correlator-fp-allowlist',
+      cdbListName: 'qapaq-correlator-fp-allowlist',
       proposals: [
         { id: 'rsup_1', kind: 'allowlist', ruleId: '101501', entityKey: 'ip:203.0.113.9', falsePositives: 3, truePositives: 0, ratio: 1, suppression: 'proposed', protected: false, reason: 'x', highestPriority: 'P3', thresholdAt: 'now' },
         { id: 'rsup_2', kind: 'demote', ruleId: '5712', entityKey: '', falsePositives: 4, truePositives: 0, ratio: 1, entities: 3, suppression: 'none', protected: false, reason: 'y', highestPriority: 'P4', thresholdAt: 'now' },
       ],
     };
   if (url.pathname === '/v1/candidates')
-    return { asOf: 'now', reduction: { b89Alerts: 3.2 }, items: [candidate] };
+    return { asOf: 'now', reduction: { qapaqAlerts: 3.2 }, items: [candidate] };
   return undefined;
 }
 
@@ -150,7 +150,7 @@ async function signIn(username: string) {
   });
   return (
     cookiesOf(response)
-      .find((value) => value.startsWith('b89_session='))
+      .find((value) => value.startsWith('qapaq_session='))
       ?.split(';', 1)[0] ?? ''
   );
 }
@@ -177,10 +177,10 @@ beforeAll(async () => {
   const port = (fake.address() as AddressInfo).port;
   const built = await buildApi(
     {
-      B89_PROFILE: 'test',
-      B89_ENTITY_REF_KEY: randomBytes(32).toString('base64'),
-      B89_CORRELATOR_URL: `http://127.0.0.1:${port}`,
-      B89_CORRELATOR_READ_TOKEN: READ_TOKEN,
+      QAPAQ_PROFILE: 'test',
+      QAPAQ_ENTITY_REF_KEY: randomBytes(32).toString('base64'),
+      QAPAQ_CORRELATOR_URL: `http://127.0.0.1:${port}`,
+      QAPAQ_CORRELATOR_READ_TOKEN: READ_TOKEN,
     },
     () => {},
   );
@@ -207,13 +207,13 @@ describe('riesgo por entidad (/api/risk)', () => {
   });
 
   it('lista entidades con referencias opacas y sin claves internas', async () => {
-    const cookie = await signIn('analista@b89.example');
+    const cookie = await signIn('analista@qapaq.pe');
     const response = await get(cookie, '/api/risk/entities?top=5');
     expect(response.statusCode).toBe(200);
     const body = JSON.parse(response.body);
     expect(body.items[0]).toMatchObject({
       kind: 'user',
-      label: 'victima@b89.example',
+      label: 'victima@qapaq.pe',
       score: 142.5,
     });
     expect(body.items[0].ref).toMatch(/^ent_[A-Za-z0-9_-]{22}$/u);
@@ -222,20 +222,20 @@ describe('riesgo por entidad (/api/risk)', () => {
   });
 
   it('valida top y type', async () => {
-    const cookie = await signIn('analista@b89.example');
+    const cookie = await signIn('analista@qapaq.pe');
     expect((await get(cookie, '/api/risk/entities?top=0')).statusCode).toBe(422);
     expect((await get(cookie, '/api/risk/entities?top=101')).statusCode).toBe(422);
     expect((await get(cookie, '/api/risk/entities?type=email')).statusCode).toBe(422);
   });
 
   it('el detalle solo acepta referencias opacas (D-10b) y resuelve la entidad', async () => {
-    const cookie = await signIn('lider@b89.example');
-    expect((await get(cookie, '/api/risk/entities/user/victima@b89.example')).statusCode).toBe(422);
-    const ref = runtime.entityRefOf(runtime.tenantId, 'user:victima@b89.example');
+    const cookie = await signIn('lider@qapaq.pe');
+    expect((await get(cookie, '/api/risk/entities/user/victima@qapaq.pe')).statusCode).toBe(422);
+    const ref = runtime.entityRefOf(runtime.tenantId, 'user:victima@qapaq.pe');
     const response = await get(cookie, `/api/risk/entities/user/${ref}`);
     expect(response.statusCode).toBe(200);
     const body = JSON.parse(response.body);
-    expect(body.entity).toMatchObject({ ref, kind: 'user', label: 'victima@b89.example' });
+    expect(body.entity).toMatchObject({ ref, kind: 'user', label: 'victima@qapaq.pe' });
     expect(body.entity.contributors[0]).toEqual(
       expect.objectContaining({ ruleId: '101711', points: 20, suppressed: false }),
     );
@@ -259,12 +259,12 @@ describe('riesgo por entidad (/api/risk)', () => {
     });
     // La procedencia lleva claves internas: no se proyecta.
     expect(body.shadowCandidates[0].explanation.provenance).toBeUndefined();
-    const unknown = runtime.entityRefOf(runtime.tenantId, 'user:nadie@b89.example');
+    const unknown = runtime.entityRefOf(runtime.tenantId, 'user:nadie@qapaq.pe');
     expect((await get(cookie, `/api/risk/entities/user/${unknown}`)).statusCode).toBe(404);
   });
 
   it('candidatos: proyecta entidades relacionadas y descarta claves inválidas', async () => {
-    const cookie = await signIn('analista@b89.example');
+    const cookie = await signIn('analista@qapaq.pe');
     const response = await get(cookie, '/api/risk/candidates?status=proposed&limit=10');
     expect(response.statusCode).toBe(200);
     const body = JSON.parse(response.body);
@@ -287,7 +287,7 @@ describe('riesgo por entidad (/api/risk)', () => {
     expect(explanation.entities[0]).toMatchObject({
       kind: 'user',
       role: 'pivot',
-      label: 'victima@b89.example',
+      label: 'victima@qapaq.pe',
     });
     expect(explanation.entities[0].ref).toMatch(/^ent_/u);
     expect(explanation.entities[0].key).toBeUndefined();
@@ -296,14 +296,14 @@ describe('riesgo por entidad (/api/risk)', () => {
   });
 
   it('sin alerts.read responde como recurso inexistente', async () => {
-    const cookie = await signIn('auditor@b89.example');
+    const cookie = await signIn('auditor@qapaq.pe');
     expect((await get(cookie, '/api/risk/entities')).statusCode).toBe(404);
   });
 });
 
 describe('riesgo sin correlador configurado', () => {
   it('responde dependencia degradada', async () => {
-    const built = await buildApi({ B89_PROFILE: 'test' }, () => {});
+    const built = await buildApi({ QAPAQ_PROFILE: 'test' }, () => {});
     try {
       await built.application.init();
       const other = built.application.getHttpAdapter().getInstance();
@@ -317,7 +317,7 @@ describe('riesgo sin correlador configurado', () => {
 
 describe('cola de atención y propuestas de feedback', () => {
   it('attention: devuelve alertas abiertas con `attention` y valida el límite', async () => {
-    const cookie = await signIn('analista@b89.example');
+    const cookie = await signIn('analista@qapaq.pe');
     const response = await get(cookie, '/api/risk/attention?limit=3');
     expect(response.statusCode).toBe(200);
     const body = JSON.parse(response.body);
@@ -333,13 +333,13 @@ describe('cola de atención y propuestas de feedback', () => {
   });
 
   it('sin alerts.read responde como recurso inexistente', async () => {
-    const cookie = await signIn('auditor@b89.example');
+    const cookie = await signIn('auditor@qapaq.pe');
     expect((await get(cookie, '/api/risk/attention')).statusCode).toBe(404);
     expect((await get(cookie, '/api/risk/feedback')).statusCode).toBe(404);
   });
 
   it('feedback: proyecta propuestas con entidad opaca', async () => {
-    const cookie = await signIn('lider@b89.example');
+    const cookie = await signIn('lider@qapaq.pe');
     const response = await get(cookie, '/api/risk/feedback');
     expect(response.statusCode).toBe(200);
     const body = JSON.parse(response.body);

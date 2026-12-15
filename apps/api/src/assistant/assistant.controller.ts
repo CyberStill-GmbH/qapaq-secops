@@ -1,13 +1,13 @@
 /**
- * Bunny, el asistente de IA de B89 SOC: `POST /api/assistant/chat` y el historial de
+ * Qapaqzito, el asistente de IA de QAPAQ SecOps: `POST /api/assistant/chat` y el historial de
  * conversaciones (`/api/assistant/conversations`).
  *
  * Reglas:
  * - Exige sesión; las mutaciones (chat, renombrar, borrar) exigen además el token CSRF.
  * - Solo ofrece herramientas que la persona podría usar y las ejecuta **con su propia sesión**
- *   (`internal-client.ts`): la autorización y las redacciones son las de la API, no las de Bunny.
- * - Sin `B89_BUNNY_ENABLED=true` responde 404 (`RESOURCE_UNAVAILABLE`).
- * - Historial (`B89_BUNNY_HISTORY_ENABLED`, defecto `true`): cada conversación pertenece a
+ *   (`internal-client.ts`): la autorización y las redacciones son las de la API, no las de Qapaqzito.
+ * - Sin `QAPAQ_QAPAQZITO_ENABLED=true` responde 404 (`RESOURCE_UNAVAILABLE`).
+ * - Historial (`QAPAQ_QAPAQZITO_HISTORY_ENABLED`, defecto `true`): cada conversación pertenece a
  *   (tenant, `subjectId`) y solo su dueño la lista, lee, continúa, renombra o borra; ni un
  *   administrador ve las ajenas. Un id ajeno o vencido responde igual que uno inexistente.
  *   Apagado, el chat no guarda y los endpoints del historial responden 404.
@@ -22,7 +22,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 
-import { planAuditQuery, recordAudit } from '@b89/audit';
+import { planAuditQuery, recordAudit } from '@qapaq/audit';
 
 import {
   Body,
@@ -59,7 +59,7 @@ import {
   type ConversationOwner,
   type StoredConversation,
   type StoredMessage,
-} from '@b89/assistant';
+} from '@qapaq/assistant';
 
 import { ApiError } from '../http/api-error.js';
 import type { IncomingRequest, OutgoingReply } from '../http/http-contracts.js';
@@ -77,7 +77,7 @@ import { startInvestigationAction } from './analyst-tools.js';
 import { chatCaseEvidence } from './chat-case.js';
 import { governedTools } from './governed-tools.js';
 
-/** Capacidades de lectura: haber una basta para usar a Bunny (las herramientas filtran el resto). */
+/** Capacidades de lectura: haber una basta para usar a Qapaqzito (las herramientas filtran el resto). */
 const READ_CAPABILITIES = [
   'alerts.read',
   'incidents.read',
@@ -91,7 +91,7 @@ const READ_CAPABILITIES = [
 
 /**
  * Presupuesto de reloj del turno. En Lambda, API Gateway corta a los 30 s; en el nodo EC2 el
- * proxy de borde admite 65 s para `/api/assistant`, así que Bunny puede investigar más a fondo.
+ * proxy de borde admite 65 s para `/api/assistant`, así que Qapaqzito puede investigar más a fondo.
  */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 
@@ -176,7 +176,7 @@ function parseHistory(
   return history;
 }
 
-function canUseBunny(service: AssistantService | undefined, actor: Actor): boolean {
+function canUseQapaqzito(service: AssistantService | undefined, actor: Actor): boolean {
   return (
     service !== undefined &&
     READ_CAPABILITIES.some((capability) => actor.capabilities.has(capability))
@@ -190,7 +190,7 @@ function ownerOf(actor: Actor): ConversationOwner {
 /** Mensaje tal como lo recibe la interfaz. */
 function messageView(message: StoredMessage) {
   return {
-    ...(message.caseDecision ? {caseDecision:message.caseDecision} : {}),
+    ...(message.caseDecision ? { caseDecision: message.caseDecision } : {}),
     id: message.id,
     role: message.role,
     text: message.text,
@@ -214,7 +214,7 @@ function assistantMessage(
   return {
     id: randomUUID(),
     role: 'assistant',
-    ...(result.caseDecision ? {caseDecision:result.caseDecision} : {}),
+    ...(result.caseDecision ? { caseDecision: result.caseDecision } : {}),
     text: clampStoredText(result.reply),
     steps: result.steps.slice(0, max),
     citations: result.citations.slice(0, max),
@@ -230,16 +230,16 @@ function assistantMessage(
 export class AssistantController {
   public constructor(@Inject(SECOPS_RUNTIME) private readonly runtime: SecOpsRuntime) {}
 
-  /** La consola pregunta si Bunny está disponible para mostrar o no el botón. */
+  /** La consola pregunta si Qapaqzito está disponible para mostrar o no el botón. */
   @Get('config')
   public async config(@Req() request: IncomingRequest) {
     const { actor, correlationId } = await readingActor(this.runtime, request);
     const service = this.runtime.assistant;
-    const available = canUseBunny(service, actor);
+    const available = canUseQapaqzito(service, actor);
     return {
       correlationId,
       enabled: available,
-      name: 'Bunny',
+      name: 'Qapaqzito',
       ...(available && service
         ? {
             readOnly: true,
@@ -450,7 +450,7 @@ export class AssistantController {
   ) {
     const { actor, session, correlationId } = context;
     const service = this.runtime.assistant;
-    if (!service || !canUseBunny(service, actor)) {
+    if (!service || !canUseQapaqzito(service, actor)) {
       throw new ApiError('RESOURCE_UNAVAILABLE', correlationId);
     }
     if (signal?.aborted) {
@@ -507,7 +507,7 @@ export class AssistantController {
       this.runtime,
       actor,
       correlationId,
-      'bunny',
+      'qapaqzito',
     );
     const handlers = buildSocTools(
       createInternalGet(server, request, signal),
@@ -515,29 +515,42 @@ export class AssistantController {
       {
         ...(startInvestigation ? { startInvestigation } : {}),
         ...(this.runtime.ipReputation ? { ipReputation: this.runtime.ipReputation } : {}),
-        ...(this.runtime.cloudflareTraffic
-          ? { cloudflareTraffic: this.runtime.cloudflareTraffic }
-          : {}),
       },
     );
     const governed = this.runtime.governedAssistant;
     const pseudonymizer = new Pseudonymizer(governed || service.config.redactPii, governed);
-    const caseEvidence = governed && body?.caseId !== undefined
-      ? await chatCaseEvidence(this.runtime,actor,body.caseId,correlationId,handlers) : undefined;
-    const scope = governed ? createHash('sha256').update(JSON.stringify([actor.tenantId,actor.subjectId,
-      capabilities,caseEvidence?.caseId ?? null,caseEvidence?.evidenceRevision ?? null])).digest('hex') : undefined;
-    const connected = await connectMcpInProcess(governed ? governedTools(handlers, true) : handlers);
+    const caseEvidence =
+      governed && body?.caseId !== undefined
+        ? await chatCaseEvidence(this.runtime, actor, body.caseId, correlationId, handlers)
+        : undefined;
+    const scope = governed
+      ? createHash('sha256')
+          .update(
+            JSON.stringify([
+              actor.tenantId,
+              actor.subjectId,
+              capabilities,
+              caseEvidence?.caseId ?? null,
+              caseEvidence?.evidenceRevision ?? null,
+            ]),
+          )
+          .digest('hex')
+      : undefined;
+    const connected = await connectMcpInProcess(
+      governed ? governedTools(handlers, true) : handlers,
+    );
     // Informes: la herramienta escribe un archivo propio de la persona (no es una lectura MCP), así
     // que se añade aquí y no en `buildSocTools`. Disponible con alguna capacidad de lectura de
     // alertas o incidentes; sin servicio de informes responde `unavailable`.
     const generated: ArtifactRef[] = [];
     const vault = service.artifacts;
     const reportTools =
-      !governed && vault && (actor.capabilities.has('alerts.read') || actor.capabilities.has('incidents.read'))
+      !governed &&
+      vault &&
+      (actor.capabilities.has('alerts.read') || actor.capabilities.has('incidents.read'))
         ? [
             buildReportTool({
               get: createInternalGet(server, request, signal),
-              ...(this.runtime.cloudflareTraffic ? { cloudflareTraffic: this.runtime.cloudflareTraffic } : {}),
               capabilities: actor.capabilities,
               displayName: session.displayName ?? actor.subjectId,
               consoleBaseUrl: this.runtime.consoleBaseUrl,
@@ -562,7 +575,9 @@ export class AssistantController {
     // el del cliente sigue sirviendo por compatibilidad.
     const turnHistory = stored
       ? stored.messages
-          .filter((entry) => entry.tone === undefined && (!governed || entry.governedScope === scope))
+          .filter(
+            (entry) => entry.tone === undefined && (!governed || entry.governedScope === scope),
+          )
           .map((entry) => ({ role: entry.role, content: entry.text }))
       : history
         ? []
@@ -584,8 +599,15 @@ export class AssistantController {
           },
         },
         pseudonymizer,
-        ...(governed ? {governance: {decisionId: randomUUID(),modelId:service.config.model,
-          ...(caseEvidence ? {evidence:caseEvidence} : {})}} : {}),
+        ...(governed
+          ? {
+              governance: {
+                decisionId: randomUUID(),
+                modelId: service.config.model,
+                ...(caseEvidence ? { evidence: caseEvidence } : {}),
+              },
+            }
+          : {}),
         limits: this.runtime.assistant?.limits ?? DEFAULT_ASSISTANT_LIMITS,
         now: () => this.runtime.now(),
         ...(onProgress ? { onProgress } : {}),
@@ -597,8 +619,12 @@ export class AssistantController {
         correlationId,
         'succeeded',
         [...new Set(result.steps.map((step) => step.tool))],
-        { provider: service.config.provider, model: service.config.model, usage: result.usage,
-          ...(result.securityCode ? {securityCode:result.securityCode} : {}) },
+        {
+          provider: service.config.provider,
+          model: service.config.model,
+          usage: result.usage,
+          ...(result.securityCode ? { securityCode: result.securityCode } : {}),
+        },
       );
     } catch (error) {
       if (error instanceof AssistantCancelledError) {
@@ -633,17 +659,17 @@ export class AssistantController {
     return {
       correlationId,
       reply: result.reply,
-      ...(governed ? {responseKind:caseEvidence ? 'case_decision' : 'general_help'} : {}),
-      ...(result.caseDecision ? {caseDecision:result.caseDecision} : {}),
+      ...(governed ? { responseKind: caseEvidence ? 'case_decision' : 'general_help' } : {}),
+      ...(result.caseDecision ? { caseDecision: result.caseDecision } : {}),
       outcome: result.outcome,
       steps: result.steps,
       citations: result.citations,
       ...(generated.length > 0 ? { artifacts: generated } : {}),
       usage: result.usage,
       conversationId: saved?.id ?? null,
-      title: governed && saved?.title ? pseudonymizer.mask(saved.title) : saved?.title ?? null,
+      title: governed && saved?.title ? pseudonymizer.mask(saved.title) : (saved?.title ?? null),
       saved: saved?.saved ?? false,
-      // Id del mensaje guardado de Bunny: la consola lo usa para la valoración 👍/👎.
+      // Id del mensaje guardado de Qapaqzito: la consola lo usa para la valoración 👍/👎.
       messageId: saved?.saved ? saved.messageId : null,
     };
   }
@@ -654,7 +680,9 @@ export class AssistantController {
     const { actor, correlationId } = await readingActor(this.runtime, request);
     const vault = this.artifactsFor(actor, correlationId);
     const items = await this.guarded(correlationId, () => vault.list(ownerOf(actor)));
-    const allowed = await Promise.all(items.map(item => this.canReadReport(request, actor, item.reportId)));
+    const allowed = await Promise.all(
+      items.map((item) => this.canReadReport(request, actor, item.reportId)),
+    );
     return { correlationId, items: items.filter((_, index) => allowed[index]).map(artifactRefOf) };
   }
 
@@ -728,7 +756,9 @@ export class AssistantController {
       correlationId,
       items: page.items.map((item) => ({
         id: item.id,
-        title: this.runtime.governedAssistant ? new Pseudonymizer(true,true).mask(item.title) : item.title,
+        title: this.runtime.governedAssistant
+          ? new Pseudonymizer(true, true).mask(item.title)
+          : item.title,
         updatedAt: item.updatedAt.toISOString(),
         messageCount: item.messageCount,
       })),
@@ -744,16 +774,23 @@ export class AssistantController {
     return {
       correlationId,
       id: conversation.id,
-      title: this.runtime.governedAssistant ? new Pseudonymizer(true,true).mask(conversation.title) : conversation.title,
+      title: this.runtime.governedAssistant
+        ? new Pseudonymizer(true, true).mask(conversation.title)
+        : conversation.title,
       createdAt: conversation.createdAt.toISOString(),
       updatedAt: conversation.updatedAt.toISOString(),
-      messages: conversation.messages.map(message => {
+      messages: conversation.messages.map((message) => {
         const view = messageView(message);
         if (!this.runtime.governedAssistant) return view;
         if (message.caseDecision && !actor.capabilities.has('alerts.read')) {
-          return {id:message.id,role:message.role,text:'Se requieren permisos para leer este caso.',createdAt:view.createdAt};
+          return {
+            id: message.id,
+            role: message.role,
+            text: 'Se requieren permisos para leer este caso.',
+            createdAt: view.createdAt,
+          };
         }
-        return new Pseudonymizer(true,true).maskJson(view);
+        return new Pseudonymizer(true, true).maskJson(view);
       }),
     };
   }
@@ -769,7 +806,7 @@ export class AssistantController {
     let title: string;
     try {
       title = normalizeConversationTitle(body?.title);
-      if (this.runtime.governedAssistant) title = new Pseudonymizer(true,true).mask(title);
+      if (this.runtime.governedAssistant) title = new Pseudonymizer(true, true).mask(title);
     } catch {
       throw new ApiError('VALIDATION_FAILED', correlationId, ['title']);
     }
@@ -785,7 +822,7 @@ export class AssistantController {
   }
 
   /**
-   * Valoración 👍/👎 de una respuesta de Bunny, guardada con la conversación (`rating: null` la
+   * Valoración 👍/👎 de una respuesta de Qapaqzito, guardada con la conversación (`rating: null` la
    * quita). Auditoría `assistant.feedback` con la valoración y los ids, nunca el texto.
    */
   @Put('conversations/:id/messages/:messageId/feedback')
@@ -811,7 +848,14 @@ export class AssistantController {
     const store = history.store;
     const stored = store.setFeedback
       ? await this.guarded(correlationId, () =>
-          store.setFeedback!(owner, id, messageId, rating as MessageFeedback | null, reason, this.runtime.now()),
+          store.setFeedback!(
+            owner,
+            id,
+            messageId,
+            rating as MessageFeedback | null,
+            reason,
+            this.runtime.now(),
+          ),
         )
       : false;
     if (!stored) throw new ApiError('RESOURCE_UNAVAILABLE', correlationId);
@@ -824,7 +868,11 @@ export class AssistantController {
       resource: { type: 'assistant_conversation', id },
       outcome: 'succeeded',
       correlationId,
-      metadata: { messageId, rating: typeof rating === 'string' ? rating : 'none', reason: reason ?? null },
+      metadata: {
+        messageId,
+        rating: typeof rating === 'string' ? rating : 'none',
+        reason: reason ?? null,
+      },
     }).catch(() => undefined);
     return { correlationId, id, messageId, rating: rating ?? null };
   }
@@ -873,22 +921,31 @@ export class AssistantController {
     return { correlationId, deleted };
   }
 
-  /** Almacén de archivos si Bunny está disponible para esta persona; si no, 404. */
+  /** Almacén de archivos si Qapaqzito está disponible para esta persona; si no, 404. */
   private artifactsFor(actor: Actor, correlationId: string) {
     const service = this.runtime.assistant;
-    if (!service?.artifacts || !canUseBunny(service, actor)) {
+    if (!service?.artifacts || !canUseQapaqzito(service, actor)) {
       throw new ApiError('RESOURCE_UNAVAILABLE', correlationId);
     }
     return service.artifacts;
   }
 
-  private async canReadReport(request: IncomingRequest, actor: Actor, reportId: string | undefined) {
+  private async canReadReport(
+    request: IncomingRequest,
+    actor: Actor,
+    reportId: string | undefined,
+  ) {
     if (!reportId) return true;
     const server = this.runtime.internalServer;
     const snapshots = this.runtime.assistant?.snapshots;
     if (!snapshots || !server) return false;
     try {
-      await snapshots.authorized(ownerOf(actor), reportId, actor.capabilities, createInternalGet(server, request));
+      await snapshots.authorized(
+        ownerOf(actor),
+        reportId,
+        actor.capabilities,
+        createInternalGet(server, request),
+      );
       return true;
     } catch {
       return false;
@@ -921,10 +978,10 @@ export class AssistantController {
     }).catch(() => undefined);
   }
 
-  /** Historial disponible para esta persona, o 404 (Bunny o historial apagados, sin permisos). */
+  /** Historial disponible para esta persona, o 404 (Qapaqzito o historial apagados, sin permisos). */
   private historyFor(actor: Actor, correlationId: string): ConversationHistory {
     const service = this.runtime.assistant;
-    if (!service?.history || !canUseBunny(service, actor)) {
+    if (!service?.history || !canUseQapaqzito(service, actor)) {
       throw new ApiError('RESOURCE_UNAVAILABLE', correlationId);
     }
     return service.history;
@@ -973,8 +1030,14 @@ export class AssistantController {
     const answeredAt = this.runtime.now();
     const reply = assistantMessage(result, answeredAt, artifacts);
     const turn: StoredMessage[] = [
-      { id: randomUUID(), role: 'user', text: question.trim(), createdAt: askedAt, ...(scope ? {governedScope:scope} : {}) },
-      { ...reply, ...(scope ? {governedScope:scope} : {}) },
+      {
+        id: randomUUID(),
+        role: 'user',
+        text: question.trim(),
+        createdAt: askedAt,
+        ...(scope ? { governedScope: scope } : {}),
+      },
+      { ...reply, ...(scope ? { governedScope: scope } : {}) },
     ];
 
     let outcome: { id: string | null; title: string | null; saved: boolean };

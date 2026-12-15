@@ -17,15 +17,15 @@ import {
   timingSafeEqual,
   type KeyObject,
 } from 'node:crypto';
-import type { JsonWebKey } from '@b89/access';
+import type { JsonWebKey } from '@qapaq/access';
 
-export const LOCAL_ISSUER_KID = 'b89-local-dev';
+export const LOCAL_ISSUER_KID = 'qapaq-local-dev';
 
 /**
  * Contraseña de las personas sintéticas del entorno local. Es un dato público de desarrollo:
  * el emisor se niega a existir en el perfil de producción, así que nunca protege nada real.
  */
-export const LOCAL_DEV_PASSWORD = 'b89-dev-password';
+export const LOCAL_DEV_PASSWORD = 'qapaq-dev-password';
 
 export interface LocalPrincipal {
   readonly subjectId: string;
@@ -42,42 +42,42 @@ export interface LocalPrincipal {
 
 /** Personas sintéticas del entorno local, una por rol del catálogo. */
 export const LOCAL_PRINCIPALS: Readonly<Record<string, LocalPrincipal>> = Object.freeze({
-  'analista@b89.example': {
+  'analista@qapaq.pe': {
     subjectId: 'local-analyst-1',
     objectId: '00000000-0000-4000-8000-b89000000001',
-    username: 'analista@b89.example',
+    username: 'analista@qapaq.pe',
     displayName: 'Ana Lista',
-    roles: ['b89.soc.analyst'],
+    roles: ['qapaq.soc.analyst'],
     amr: ['pwd', 'mfa'],
   },
-  'lider@b89.example': {
+  'lider@qapaq.pe': {
     subjectId: 'local-lead-1',
     objectId: '00000000-0000-4000-8000-b89000000002',
-    username: 'lider@b89.example',
+    username: 'lider@qapaq.pe',
     displayName: 'Luis Líder',
-    roles: ['b89.soc.lead'],
+    roles: ['qapaq.soc.lead'],
     amr: ['fido'],
   },
-  'auditor@b89.example': {
+  'auditor@qapaq.pe': {
     subjectId: 'local-auditor-1',
     objectId: '00000000-0000-4000-8000-b89000000003',
-    username: 'auditor@b89.example',
+    username: 'auditor@qapaq.pe',
     displayName: 'Aída Auditora',
-    roles: ['b89.auditor'],
+    roles: ['qapaq.auditor'],
     amr: ['pwd', 'mfa'],
   },
-  'admin@b89.example': {
+  'admin@qapaq.pe': {
     subjectId: 'local-platform-admin-1',
     objectId: '00000000-0000-4000-8000-b89000000004',
-    username: 'admin@b89.example',
+    username: 'admin@qapaq.pe',
     displayName: 'Ada Admin',
-    roles: ['b89.platform.admin'],
+    roles: ['qapaq.platform.admin'],
     amr: ['fido'],
   },
-  'sinrol@b89.example': {
+  'sinrol@qapaq.pe': {
     subjectId: 'local-norole-1',
     objectId: '00000000-0000-4000-8000-b89000000005',
-    username: 'sinrol@b89.example',
+    username: 'sinrol@qapaq.pe',
     displayName: 'Sin Rol',
     roles: [],
     amr: ['pwd', 'mfa'],

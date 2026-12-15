@@ -5,7 +5,7 @@
  * con la forma que produce el manager para el `localfile` JSON de Ferrispector (campos del
  * agente en `data.*`, `file_size_bytes` como texto, timestamp `+0000`) pasa por la ingesta real
  * (`createWazuhIngestion`), se normaliza, se prioriza y termina como alerta abierta que la consola
- * encuentra con el filtro de la pantalla DLP (`q=B89 DLP`, `dlpAlertsHref`).
+ * encuentra con el filtro de la pantalla DLP (`q=QAPAQ DLP`, `dlpAlertsHref`).
  *
  * El hallazgo de dato sensible (101110, nivel 5 → severidad media) es el que más se pierde: sin el
  * motivo `DATA_EXPOSURE` (priorización 1.3.0) queda `below_threshold`, la marca de agua avanza y
@@ -14,8 +14,8 @@
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import type { EventQuery, ProviderRecord, SecurityEventProvider } from '@b89/connectors';
-import type { InMemorySoc } from '@b89/soc';
+import type { EventQuery, ProviderRecord, SecurityEventProvider } from '@qapaq/connectors';
+import type { InMemorySoc } from '@qapaq/soc';
 
 import { buildApi } from '../src/bootstrap.js';
 import type { SecOpsRuntime } from '../src/runtime/secops-runtime.js';
@@ -23,11 +23,11 @@ import { createWazuhIngestion } from '../src/runtime/wazuh-ingestion.js';
 
 const DESCRIPTIONS: Readonly<Record<string, string>> = {
   '101110':
-    'B89 DLP: Ferrispector encontró datos sensibles en un archivo del equipo PC-PRUEBA-01 (regla B89_PII_PERU_DNI_CONTEXTUAL).',
+    'QAPAQ DLP: Ferrispector encontró datos sensibles en un archivo del equipo PC-PRUEBA-01 (regla QAPAQ_PII_PERU_DNI_CONTEXTUAL).',
   '101111':
-    'B89 DLP: Ferrispector encontró una credencial guardada en un archivo del equipo PC-PRUEBA-01 (regla B89_CRED_GITHUB_TOKEN).',
-  '101112': 'B89 DLP: apareció una copia exacta de un documento protegido en el equipo PC-PRUEBA-01.',
-  '101113': 'B89 DLP: Ferrispector no pudo consultar la política en el servidor.',
+    'QAPAQ DLP: Ferrispector encontró una credencial guardada en un archivo del equipo PC-PRUEBA-01 (regla QAPAQ_CRED_GITHUB_TOKEN).',
+  '101112': 'QAPAQ DLP: apareció una copia exacta de un documento protegido en el equipo PC-PRUEBA-01.',
+  '101113': 'QAPAQ DLP: Ferrispector no pudo consultar la política en el servidor.',
 };
 
 /** Documento del Indexer tal como lo deja el manager para una línea de `events.jsonl`. */
@@ -50,18 +50,18 @@ function ferrispectorAlert(
         id: '017',
         name: 'PC-PRUEBA-01',
         ip: '192.0.2.17',
-        labels: { b89: { policy: 'windows-workstations' } },
+        labels: { qapaq: { policy: 'windows-workstations' } },
       },
       manager: { name: 'wazuh.manager' },
       id: `1765190000.${id}`,
       decoder: { name: 'json' },
       data: {
-        integration: 'b89_ferrispector',
+        integration: 'qapaq_ferrispector',
         endpoint: 'PC-PRUEBA-01',
         observed_at: at,
         ...data,
       },
-      location: 'C:\\ProgramData\\B89\\Ferrispector\\events.jsonl',
+      location: 'C:\\ProgramData\\QAPAQ\\Ferrispector\\events.jsonl',
     },
   };
 }
@@ -74,7 +74,7 @@ function finding(id: string, at: string, ruleId: string, level: number, yara: st
     {
       id: ruleId,
       level,
-      groups: ['windows', 'sysmon', 'b89_endpoint', 'b89_dlp', 'b89_endpoint'],
+      groups: ['windows', 'sysmon', 'qapaq_endpoint', 'qapaq_dlp', 'qapaq_endpoint'],
       ...(ruleId === '101111'
         ? {
             mitre: {
@@ -101,7 +101,7 @@ describe('hallazgos RabbitDLP en la cola del SOC', () => {
   let stop: () => Promise<void>;
 
   beforeAll(async () => {
-    const built = await buildApi({ B89_PROFILE: 'test' }, () => {});
+    const built = await buildApi({ QAPAQ_PROFILE: 'test' }, () => {});
     runtime = built.runtime;
     stop = built.stop;
   });
@@ -114,13 +114,13 @@ describe('hallazgos RabbitDLP en la cola del SOC', () => {
     const minutesAgo = (minutes: number) =>
       new Date(runtime.now().getTime() - minutes * 60_000).toISOString();
     const docs = [
-      finding('dlp-sensitive', minutesAgo(12), '101110', 5, 'B89_PII_PERU_DNI_CONTEXTUAL'),
-      finding('dlp-credential', minutesAgo(11), '101111', 8, 'B89_CRED_GITHUB_TOKEN'),
-      finding('dlp-fingerprint', minutesAgo(10), '101112', 10, 'B89_DLP_EXACT_FILE_FINGERPRINT'),
+      finding('dlp-sensitive', minutesAgo(12), '101110', 5, 'QAPAQ_PII_PERU_DNI_CONTEXTUAL'),
+      finding('dlp-credential', minutesAgo(11), '101111', 8, 'QAPAQ_CRED_GITHUB_TOKEN'),
+      finding('dlp-fingerprint', minutesAgo(10), '101112', 10, 'QAPAQ_DLP_EXACT_FILE_FINGERPRINT'),
       ferrispectorAlert(
         'dlp-health',
         minutesAgo(9),
-        { id: '101113', level: 3, groups: ['windows', 'sysmon', 'b89_endpoint', 'b89_dlp', 'b89_dlp_health'] },
+        { id: '101113', level: 3, groups: ['windows', 'sysmon', 'qapaq_endpoint', 'qapaq_dlp', 'qapaq_dlp_health'] },
         { event_type: 'policy_sync_error', error_code: 'DLP_POLICY_UNAVAILABLE' },
       ),
     ];
@@ -148,14 +148,14 @@ describe('hallazgos RabbitDLP en la cola del SOC', () => {
     await new Promise((resolve) => setTimeout(resolve, 300));
     await loop.stop();
 
-    const queue = await runtime.soc.listAlerts({ tenantId, status: 'open', search: 'b89 dlp' });
+    const queue = await runtime.soc.listAlerts({ tenantId, status: 'open', search: 'qapaq dlp' });
     const byRule = new Map(queue.items.map((alert) => [alert.ruleId, alert]));
     expect([...byRule.keys()].sort()).toEqual(['101110', '101111', '101112']);
     expect(byRule.get('101110')?.priority).toBe('P3');
     expect(byRule.get('101111')?.priority).toBe('P2');
     expect(byRule.get('101112')?.priority).toBe('P2');
     for (const alert of queue.items) {
-      expect(alert.title).toMatch(/^B89 DLP: /u);
+      expect(alert.title).toMatch(/^QAPAQ DLP: /u);
       expect(alert.reasons.map((reason) => reason.code)).toContain('DATA_EXPOSURE');
     }
   });

@@ -202,39 +202,6 @@ importers:
       '@anthropic-ai/sdk':
         specifier: 1.3.0
         version: 1.3.0
-      '@b89/access':
-        specifier: workspace:*
-        version: link:../../modules/access
-      '@b89/assistant':
-        specifier: workspace:*
-        version: link:../../modules/assistant
-      '@b89/audit':
-        specifier: workspace:*
-        version: link:../../platform/audit
-      '@b89/configuration':
-        specifier: workspace:*
-        version: link:../../platform/configuration
-      '@b89/connectors':
-        specifier: workspace:*
-        version: link:../../modules/connectors
-      '@b89/contracts':
-        specifier: workspace:*
-        version: link:../../packages/contracts
-      '@b89/database':
-        specifier: workspace:*
-        version: link:../../platform/database
-      '@b89/detection':
-        specifier: workspace:*
-        version: link:../../modules/detection
-      '@b89/soar':
-        specifier: workspace:*
-        version: link:../../modules/soar
-      '@b89/soc':
-        specifier: workspace:*
-        version: link:../../modules/soc
-      '@b89/telemetry':
-        specifier: workspace:*
-        version: link:../../modules/telemetry
       '@nestjs/common':
         specifier: 12.0.4
         version: 12.0.4(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0)
@@ -244,6 +211,39 @@ importers:
       '@nestjs/platform-fastify':
         specifier: 12.0.4
         version: 12.0.4(@nestjs/common@12.0.4(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.0.4(@nestjs/common@12.0.4(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(reflect-metadata@0.2.2)(rxjs@7.8.2))
+      '@qapaq/access':
+        specifier: workspace:*
+        version: link:../../modules/access
+      '@qapaq/assistant':
+        specifier: workspace:*
+        version: link:../../modules/assistant
+      '@qapaq/audit':
+        specifier: workspace:*
+        version: link:../../platform/audit
+      '@qapaq/configuration':
+        specifier: workspace:*
+        version: link:../../platform/configuration
+      '@qapaq/connectors':
+        specifier: workspace:*
+        version: link:../../modules/connectors
+      '@qapaq/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@qapaq/database':
+        specifier: workspace:*
+        version: link:../../platform/database
+      '@qapaq/detection':
+        specifier: workspace:*
+        version: link:../../modules/detection
+      '@qapaq/soar':
+        specifier: workspace:*
+        version: link:../../modules/soar
+      '@qapaq/soc':
+        specifier: workspace:*
+        version: link:../../modules/soc
+      '@qapaq/telemetry':
+        specifier: workspace:*
+        version: link:../../modules/telemetry
       fastify:
         specifier: 5.12.5
         version: 5.12.5
@@ -263,7 +263,7 @@ importers:
 
   apps/worker:
     dependencies:
-      '@b89/configuration':
+      '@qapaq/configuration':
         specifier: workspace:*
         version: link:../../platform/configuration
       bullmq:
@@ -282,13 +282,13 @@ importers:
 
   modules/access:
     dependencies:
-      '@b89/audit':
+      '@qapaq/audit':
         specifier: workspace:*
         version: link:../../platform/audit
-      '@b89/contracts':
+      '@qapaq/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@b89/database':
+      '@qapaq/database':
         specifier: workspace:*
         version: link:../../platform/database
     devDependencies:
@@ -310,7 +310,7 @@ importers:
 
   modules/assistant:
     dependencies:
-      '@b89/database':
+      '@qapaq/database':
         specifier: workspace:*
         version: link:../../platform/database
     devDependencies:
@@ -321,8 +321,8 @@ importers:
         specifier: 8.23.1
         version: 8.23.1
       pg:
-        specifier: 8.23.0
-        version: 8.23.0
+        specifier: 8.23.1
+        version: 8.23.1
       typescript:
         specifier: 6.0.3
         version: 6.0.3
@@ -341,7 +341,7 @@ importers:
 
   modules/detection:
     dependencies:
-      '@b89/contracts':
+      '@qapaq/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
     devDependencies:
@@ -357,20 +357,20 @@ importers:
 
   modules/soar:
     dependencies:
-      '@b89/audit':
+      '@qapaq/audit':
         specifier: workspace:*
         version: link:../../platform/audit
-      '@b89/configuration':
+      '@qapaq/configuration':
         specifier: workspace:*
         version: link:../../platform/configuration
-      '@b89/database':
+      '@qapaq/database':
         specifier: workspace:*
         version: link:../../platform/database
-      '@b89/soc':
+      '@qapaq/soc':
         specifier: workspace:*
         version: link:../soc
     devDependencies:
-      '@b89/detection':
+      '@qapaq/detection':
         specifier: workspace:*
         version: link:../detection
       '@types/node':
@@ -391,19 +391,19 @@ importers:
 
   modules/soc:
     dependencies:
-      '@b89/access':
+      '@qapaq/access':
         specifier: workspace:*
         version: link:../access
-      '@b89/audit':
+      '@qapaq/audit':
         specifier: workspace:*
         version: link:../../platform/audit
-      '@b89/contracts':
+      '@qapaq/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@b89/database':
+      '@qapaq/database':
         specifier: workspace:*
         version: link:../../platform/database
-      '@b89/detection':
+      '@qapaq/detection':
         specifier: workspace:*
         version: link:../detection
     devDependencies:
@@ -428,14 +428,14 @@ importers:
       '@aws-sdk/client-s3':
         specifier: 3.1164.0
         version: 3.1164.0
-      '@b89/contracts':
+      '@qapaq/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@b89/database':
+      '@qapaq/database':
         specifier: workspace:*
         version: link:../../platform/database
     devDependencies:
-      '@b89/testing':
+      '@qapaq/testing':
         specifier: workspace:*
         version: link:../../platform/testing
       '@types/node':
@@ -466,7 +466,7 @@ importers:
 
   platform/audit:
     dependencies:
-      '@b89/contracts':
+      '@qapaq/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
     devDependencies:
@@ -491,15 +491,15 @@ importers:
 
   platform/database:
     dependencies:
-      '@b89/configuration':
-        specifier: workspace:*
-        version: link:../configuration
       '@prisma/adapter-pg':
         specifier: 7.10.0
         version: 7.10.0
       '@prisma/client':
         specifier: 7.10.0
         version: 7.10.0(prisma@7.10.0(@types/node@24.13.6)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(typescript@6.0.3))(typescript@6.0.3)
+      '@qapaq/configuration':
+        specifier: workspace:*
+        version: link:../configuration
       pg:
         specifier: 8.23.1
         version: 8.23.1

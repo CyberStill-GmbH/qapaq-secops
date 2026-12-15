@@ -1,5 +1,5 @@
 /**
- * Informes de Bunny por HTTP: evento SSE `artifact`, `artifacts` en la respuesta JSON y en el
+ * Informes de Qapaqzito por HTTP: evento SSE `artifact`, `artifacts` en la respuesta JSON y en el
  * historial, listado y descarga solo del dueño (404 neutro), cabeceras de descarga y auditoría
  * sin contenido.
  */
@@ -12,7 +12,7 @@ import {
   InMemoryConversationStore,
   type AssistantModel,
   type ModelRequest,
-} from '@b89/assistant';
+} from '@qapaq/assistant';
 
 import { buildApi } from '../src/bootstrap.js';
 import { ConversationHistory } from '../src/assistant/conversation-history.js';
@@ -63,7 +63,7 @@ async function signIn(username: string) {
   });
   const cookie =
     cookiesOf(response)
-      .find((value) => value.startsWith('b89_session='))
+      .find((value) => value.startsWith('qapaq_session='))
       ?.split(';', 1)[0] ?? '';
   const session = await server().inject({
     method: 'GET',
@@ -137,7 +137,9 @@ const fakeReports: ReportsClient = {
   },
 };
 
-function enableBunny(options: { reports?: ReportsClient | undefined; withHistory?: boolean } = {}) {
+function enableQapaqzito(
+  options: { reports?: ReportsClient | undefined; withHistory?: boolean } = {},
+) {
   const vault = new ArtifactVault(new InMemoryArtifactStore(), () => clock.now);
   runtime.assistant = {
     config: {
@@ -179,7 +181,7 @@ async function auditEvents(action: string) {
 }
 
 beforeAll(async () => {
-  const built = await buildApi({ B89_PROFILE: 'test' }, () => {});
+  const built = await buildApi({ QAPAQ_PROFILE: 'test' }, () => {});
   application = built.application;
   runtime = built.runtime;
   stop = built.stop;
@@ -198,10 +200,10 @@ beforeEach(() => {
   rendered.length = 0;
 });
 
-describe('Bunny · informes y artefactos', () => {
+describe('Qapaqzito · informes y artefactos', () => {
   it('el SSE emite `artifact` en cuanto se guarda, antes de `complete`, y la respuesta lo incluye', async () => {
-    enableBunny();
-    const analyst = await signIn('analista@b89.example');
+    enableQapaqzito();
+    const analyst = await signIn('analista@qapaq.pe');
 
     const streamed = await call(analyst, 'POST', '/api/assistant/chat/stream', {
       message: 'Hazme un informe PDF de las alertas de la semana',
@@ -216,7 +218,7 @@ describe('Bunny · informes y artefactos', () => {
     const ref = JSON.parse(artifactData);
     expect(ref).toMatchObject({ format: 'pdf', size: PDF.byteLength });
     expect(ref.url).toBe(`/api/assistant/artifacts/${ref.id}`);
-    expect(ref.filename).toMatch(/^B89-informe-alertas-\d{4}-\d{2}-\d{2}-\d{4}\.pdf$/u);
+    expect(ref.filename).toMatch(/^QAPAQ-informe-alertas-\d{4}-\d{2}-\d{2}-\d{4}\.pdf$/u);
     const complete = JSON.parse(/event: complete\ndata: (.+)\n/u.exec(body)?.[1] ?? '{}');
     expect(complete.artifacts).toEqual([ref]);
     expect(complete.reply).toContain('adjunto');
@@ -230,9 +232,9 @@ describe('Bunny · informes y artefactos', () => {
   });
 
   it('JSON: `artifacts` en la respuesta y en el historial guardado; descarga solo del dueño', async () => {
-    const vault = enableBunny();
-    const ana = await signIn('analista@b89.example');
-    const lider = await signIn('lider@b89.example');
+    const vault = enableQapaqzito();
+    const ana = await signIn('analista@qapaq.pe');
+    const lider = await signIn('lider@qapaq.pe');
 
     const asked = await call(ana, 'POST', '/api/assistant/chat', {
       message: 'Informe PDF de alertas',
@@ -301,8 +303,8 @@ describe('Bunny · informes y artefactos', () => {
   });
 
   it('audita creación y descarga con id, formato, tamaño y hash, nunca el contenido', async () => {
-    enableBunny();
-    const ana = await signIn('analista@b89.example');
+    enableQapaqzito();
+    const ana = await signIn('analista@qapaq.pe');
     const reply = JSON.parse(
       (await call(ana, 'POST', '/api/assistant/chat', { message: 'Informe PDF' })).body,
     );
@@ -329,10 +331,10 @@ describe('Bunny · informes y artefactos', () => {
   });
 
   it('sin servicio de informes la herramienta responde unavailable y no hay artefactos', async () => {
-    enableBunny({ reports: undefined });
+    enableQapaqzito({ reports: undefined });
     // `reports` ausente a propósito.
     delete (runtime.assistant as { reports?: unknown }).reports;
-    const ana = await signIn('analista@b89.example');
+    const ana = await signIn('analista@qapaq.pe');
     const reply = JSON.parse(
       (await call(ana, 'POST', '/api/assistant/chat', { message: 'Informe PDF' })).body,
     );
@@ -343,10 +345,10 @@ describe('Bunny · informes y artefactos', () => {
     expect(rendered).toHaveLength(0);
   });
 
-  it('con Bunny sin almacén de archivos, los endpoints responden 404', async () => {
-    enableBunny();
+  it('con Qapaqzito sin almacén de archivos, los endpoints responden 404', async () => {
+    enableQapaqzito();
     delete (runtime.assistant as { artifacts?: unknown }).artifacts;
-    const ana = await signIn('analista@b89.example');
+    const ana = await signIn('analista@qapaq.pe');
     expect((await call(ana, 'GET', '/api/assistant/artifacts')).statusCode).toBe(404);
     expect(
       (await call(ana, 'GET', '/api/assistant/artifacts/00000000-0000-4000-8000-000000000000'))

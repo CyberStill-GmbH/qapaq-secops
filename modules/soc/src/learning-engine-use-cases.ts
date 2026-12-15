@@ -12,13 +12,13 @@
  * - `revertLearningDecision`: reabre un autocierre, lo registra en `learning_reversals` y pausa el
  *   patrón (cuenta como desacuerdo).
  *
- * El cierre del motor usa los comandos ordinarios con `svc:b89-soc-learning`: su origen es
+ * El cierre del motor usa los comandos ordinarios con `svc:qapaq-soc-learning`: su origen es
  * `learning_engine` y nunca suma evidencia a ningún patrón.
  */
 
-import { authorize, type Actor } from '@b89/access';
-import { recordAudit } from '@b89/audit';
-import type { AlertFingerprint, GuardSignals } from '@b89/detection';
+import { authorize, type Actor } from '@qapaq/access';
+import { recordAudit } from '@qapaq/audit';
+import type { AlertFingerprint, GuardSignals } from '@qapaq/detection';
 
 import { applyAlertCommand, type Alert } from './alert.js';
 import { closureOriginFor } from './closure.js';

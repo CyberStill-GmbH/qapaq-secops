@@ -60,7 +60,7 @@ const reservation = (
 });
 
 describe.skipIf(!databaseUrl)('Analista IA · almacén PostgreSQL', () => {
-  const name = `b89_analyst_${process.pid}_${Date.now()}`.toLowerCase();
+  const name = `qapaq_analyst_${process.pid}_${Date.now()}`.toLowerCase();
   let url: string;
   let store: PostgresInvestigationStore;
   let other: PostgresInvestigationStore;
@@ -246,14 +246,14 @@ describe.skipIf(!databaseUrl)('Analista IA · almacén PostgreSQL', () => {
 
     // Rol runtime de producción: post-migrate.sql le quita UPDATE/DELETE en la bitácora.
     await sql(
-      `DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'b89_soc_runtime') THEN CREATE ROLE b89_soc_runtime; END IF; END $$`,
+      `DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'qapaq_soc_runtime') THEN CREATE ROLE qapaq_soc_runtime; END IF; END $$`,
     );
-    await sql('GRANT SELECT, INSERT, UPDATE, DELETE ON ai_investigation_events TO b89_soc_runtime');
+    await sql('GRANT SELECT, INSERT, UPDATE, DELETE ON ai_investigation_events TO qapaq_soc_runtime');
     await sql(postMigrate);
     const privileges = await sql<{ update: boolean; delete: boolean; insert: boolean }>(
-      `SELECT has_table_privilege('b89_soc_runtime', 'ai_investigation_events', 'UPDATE') AS update,
-              has_table_privilege('b89_soc_runtime', 'ai_investigation_events', 'DELETE') AS delete,
-              has_table_privilege('b89_soc_runtime', 'ai_investigation_events', 'INSERT') AS insert`,
+      `SELECT has_table_privilege('qapaq_soc_runtime', 'ai_investigation_events', 'UPDATE') AS update,
+              has_table_privilege('qapaq_soc_runtime', 'ai_investigation_events', 'DELETE') AS delete,
+              has_table_privilege('qapaq_soc_runtime', 'ai_investigation_events', 'INSERT') AS insert`,
     );
     expect(privileges[0]).toEqual({ update: false, delete: false, insert: true });
   });

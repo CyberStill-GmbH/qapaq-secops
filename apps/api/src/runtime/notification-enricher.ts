@@ -1,15 +1,15 @@
 /**
  * Enriquecedor de avisos: convierte un mensaje del outbox en un `NotificationContext`
  * explicativo con la alerta (entidades, correlación, regla), el catálogo de detecciones de
- * Bunny (MITRE, caso de uso, runbook) y la explicación del correlador cuando la alerta viene de
- * `b89-correlator`. Todo lo que sale hacia Teams/correo queda enmascarado (`maskText`).
+ * Qapaqzito (MITRE, caso de uso, runbook) y la explicación del correlador cuando la alerta viene de
+ * `qapaq-correlator`. Todo lo que sale hacia Teams/correo queda enmascarado (`maskText`).
  *
  * Si algo falta (alerta borrada, regla fuera del catálogo, correlador sin explicación), el
  * contexto se degrada a lo disponible: el aviso siempre sale.
  */
 
-import type { Alert } from '@b89/soc';
-import type { OutboxMessageDraft } from '@b89/soc';
+import type { Alert } from '@qapaq/soc';
+import type { OutboxMessageDraft } from '@qapaq/soc';
 import {
   contextFromMessage,
   entityFromKeys,
@@ -18,7 +18,7 @@ import {
   type CorrelationSummary,
   type NotificationContext,
   type NotificationEnricher,
-} from '@b89/soar';
+} from '@qapaq/soar';
 
 import { ruleForTitle, type SocKnowledge } from '../assistant/soc-knowledge.js';
 import { describeAttention } from '../soc/attention-ranking.js';
@@ -44,7 +44,7 @@ const REASON_LABELS: Readonly<Record<string, string>> = Object.freeze({
 
 /**
  * Reglas del monitor de plataforma (salud y canarios, catalog.yaml#id_ranges `platform`
- * 102100–102149, b89_watch_platform_rules.xml). No están en el catálogo de detecciones.
+ * 102100–102149, qapaq_watch_platform_rules.xml). No están en el catálogo de detecciones.
  * 1018xx son detecciones de red (ataques reales): nunca se explican como salud de plataforma.
  */
 const PLATFORM_RULES = { from: 102_100, to: 102_149 } as const;
@@ -53,7 +53,7 @@ function platformExplanation(ruleId: string): { why: string; next: string } | un
   const id = Number(ruleId);
   if (!Number.isInteger(id) || id < PLATFORM_RULES.from || id > PLATFORM_RULES.to) return undefined;
   return {
-    why: 'Salud de la plataforma SOC: si un servicio, el disco o la ingesta fallan, B89 deja de detectar o de avisar sin que nadie lo note.',
+    why: 'Salud de la plataforma SOC: si un servicio, el disco o la ingesta fallan, QAPAQ deja de detectar o de avisar sin que nadie lo note.',
     next: 'Revisa «Salud de fuentes» en la consola y el estado del contenedor o recurso indicado; si ya se recuperó, cierra la alerta como benigna con la causa (docs/20 · monitoreo de plataforma).',
   };
 }
@@ -87,11 +87,11 @@ export function runbookStep(markdown: string, ruleId: string | null): string | n
 }
 
 function correlationOf(alert: Alert): CorrelationSummary | null {
-  if (!alert.ruleId?.startsWith('b89-correlator:')) return null;
+  if (!alert.ruleId?.startsWith('qapaq-correlator:')) return null;
   const details = alert.reasons.map((reason) => reason.detail ?? '').filter(Boolean);
   const narrative = details.find((detail) => detail.startsWith('Explicación: '));
   return {
-    patternId: alert.ruleId.slice('b89-correlator:'.length),
+    patternId: alert.ruleId.slice('qapaq-correlator:'.length),
     candidateId: alert.candidateId,
     narrative: narrative ? maskText(narrative.slice('Explicación: '.length)) : (details[0] ? maskText(details[0]) : null),
     stages: details.filter((detail) => /^Etapa \d+:/u.test(detail)).map(maskText),
@@ -143,7 +143,7 @@ export function notificationEnricher(input: {
         .map((detail) => maskText(detail.slice('Siguiente paso: '.length)));
 
       const why = [
-        correlation ? 'Varias señales de la misma entidad forman una cadena de ataque reconocida por el correlador B89.' : null,
+        correlation ? 'Varias señales de la misma entidad forman una cadena de ataque reconocida por el correlador QAPAQ.' : null,
         useCase
           ? `Caso de uso «${useCase.title}»${useCase.priorityHint ? `; prioridad esperada ${useCase.priorityHint}` : ''}.`
           : null,
@@ -157,8 +157,8 @@ export function notificationEnricher(input: {
         .filter((label): label is string => Boolean(label));
       const uniqueReasons = [...new Set(reasons)];
       const title = maskText(readableDlpTitle(alert.title)).slice(0, 300);
-      // «Qué pasó»: el título B89 sin el sufijo técnico «(wazuh 102107)».
-      const summary = title.replace(/\s*\(wazuh \d+\)\s*$/u, '').replace(/^B89 [^:]{2,40}:\s*/u, '');
+      // «Qué pasó»: el título QAPAQ sin el sufijo técnico «(wazuh 102107)».
+      const summary = title.replace(/\s*\(wazuh \d+\)\s*$/u, '').replace(/^QAPAQ [^:]{2,40}:\s*/u, '');
       const context: NotificationContext = {
         ...base,
         alertId: alert.id,

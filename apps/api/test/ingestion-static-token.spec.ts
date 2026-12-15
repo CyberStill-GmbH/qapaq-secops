@@ -1,5 +1,5 @@
 /**
- * Ingesta de Wazuh sin Entra (`B89_WAZUH_GATEWAY_AUTH=static-token`): el API arranca sin client
+ * Ingesta de Wazuh sin Entra (`QAPAQ_WAZUH_GATEWAY_AUTH=static-token`): el API arranca sin client
  * secret y el proveedor C-28 envía el bearer estático solo por TLS o a loopback.
  */
 
@@ -8,7 +8,7 @@ import type { AddressInfo } from 'node:net';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { SecretValue } from '@b89/configuration';
+import { SecretValue } from '@qapaq/configuration';
 
 import { buildApi } from '../src/bootstrap.js';
 import { createWazuhEventProvider } from '../src/runtime/wazuh-ingestion.js';
@@ -36,11 +36,11 @@ describe('ingesta wazuh con token estático', () => {
   it('el API arranca sin client secret de Entra', async () => {
     const built = await buildApi(
       {
-        B89_PROFILE: 'test',
-        B89_INGESTION_SOURCE: 'wazuh',
-        B89_WAZUH_GATEWAY_BASE_URL: baseUrl,
-        B89_WAZUH_GATEWAY_AUTH: 'static-token',
-        B89_WAZUH_GATEWAY_ACCESS_TOKEN: TOKEN,
+        QAPAQ_PROFILE: 'test',
+        QAPAQ_INGESTION_SOURCE: 'wazuh',
+        QAPAQ_WAZUH_GATEWAY_BASE_URL: baseUrl,
+        QAPAQ_WAZUH_GATEWAY_AUTH: 'static-token',
+        QAPAQ_WAZUH_GATEWAY_ACCESS_TOKEN: TOKEN,
       },
       () => {},
     );
@@ -60,11 +60,11 @@ describe('ingesta wazuh con token estático', () => {
     expect(health?.headers.authorization).toBe(`Bearer ${TOKEN}`);
   });
 
-  it('no admite HTTP hacia *.b89.internal con token estático', () => {
+  it('no admite HTTP hacia *.qapaq.internal con token estático', () => {
     expect(() =>
       createWazuhEventProvider({
         sourceId: 'wazuh-indexer',
-        gatewayBaseUrl: 'http://krakend.demo.b89.internal:8080',
+        gatewayBaseUrl: 'http://krakend.demo.qapaq.internal:8080',
         accessToken: new StaticGatewayTokenSource(new SecretValue(TOKEN)).token,
         tlsOrLoopbackOnly: true,
       }),

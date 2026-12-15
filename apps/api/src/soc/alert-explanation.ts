@@ -5,7 +5,7 @@
  * así la consola y la notificación dicen lo mismo. Solo datos del catálogo: nada del evento.
  */
 
-import type { Alert } from '@b89/soc';
+import type { Alert } from '@qapaq/soc';
 
 import { ruleForTitle, type SocKnowledge } from '../assistant/soc-knowledge.js';
 import { runbookStep } from '../runtime/notification-enricher.js';

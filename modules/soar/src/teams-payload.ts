@@ -2,7 +2,7 @@
  * C-20 — carga mínima para el canal de Teams.
  *
  * El canal de Teams no es un sistema de evidencia y no debe convertirse en uno. El
- * mensaje lleva lo justo para que alguien decida abrir B89: qué pasó, con qué
+ * mensaje lleva lo justo para que alguien decida abrir QAPAQ: qué pasó, con qué
  * severidad y dónde mirarlo. Nada de identidades, direcciones, referencias al crudo ni
  * contenido del evento: todo eso vive detrás de autorización, y un canal de chat no la
  * aplica.
@@ -12,7 +12,7 @@
  * mencionan identidades afectadas por la alerta.
  */
 
-import type { SocEventType } from '@b89/soc';
+import type { SocEventType } from '@qapaq/soc';
 
 import type { NotificationRecipient } from './notification-routing.js';
 
@@ -47,7 +47,7 @@ export interface TeamsMessage {
       readonly content: Readonly<Record<string, unknown>>;
     },
   ];
-  readonly b89: {
+  readonly qapaq: {
     readonly version: string;
     readonly clientRequestId: string;
     readonly aggregateId: string;
@@ -137,10 +137,10 @@ export function buildTeamsMessage(input: CriticalNotificationInput): TeamsMessag
               size: 'Medium',
               weight: 'Bolder',
               wrap: true,
-              text: `B89 SecOps · ${clean(input.severity, 24).toUpperCase()} · Requiere revisión`,
+              text: `QAPAQ SecOps · ${clean(input.severity, 24).toUpperCase()} · Requiere revisión`,
             },
             { type: 'TextBlock', wrap: true, text: clean(input.title, 300) },
-            { type: 'TextBlock', wrap: true, text: 'Revisa el contexto y registra el triaje en B89.' },
+            { type: 'TextBlock', wrap: true, text: 'Revisa el contexto y registra el triaje en QAPAQ.' },
             ...(mentions.length > 0
               ? [
                   {
@@ -155,7 +155,7 @@ export function buildTeamsMessage(input: CriticalNotificationInput): TeamsMessag
               facts,
             },
           ],
-          actions: [{ type: 'Action.OpenUrl', title: 'Abrir en B89', url: link }],
+          actions: [{ type: 'Action.OpenUrl', title: 'Abrir en QAPAQ', url: link }],
           ...(mentions.length > 0
             ? {
                 msteams: {
@@ -170,7 +170,7 @@ export function buildTeamsMessage(input: CriticalNotificationInput): TeamsMessag
         },
       },
     ],
-    b89: {
+    qapaq: {
       version: TEAMS_PAYLOAD_VERSION,
       clientRequestId: input.clientRequestId,
       aggregateId: input.aggregateId,

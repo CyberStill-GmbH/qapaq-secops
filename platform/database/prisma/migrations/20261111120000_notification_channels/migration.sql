@@ -1,7 +1,7 @@
 -- Canales de aviso administrables desde la consola (docs/18 §Notificaciones).
 --
 -- `secret_ciphertext` guarda el webhook de Teams cifrado con AES-256-GCM (clave derivada en el API
--- de B89_ENTITY_REF_KEY); `secret_hint` es solo la máscara visible. Sin DELETE para el runtime:
+-- de QAPAQ_ENTITY_REF_KEY); `secret_hint` es solo la máscara visible. Sin DELETE para el runtime:
 -- quitar un webhook es desactivar el canal o reemplazarlo.
 BEGIN;
 

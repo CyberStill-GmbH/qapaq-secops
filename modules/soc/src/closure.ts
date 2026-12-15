@@ -58,9 +58,9 @@ export type ClosureOrigin = (typeof CLOSURE_ORIGINS)[number];
 
 /** Identidades de servicio conocidas. Cualquier otra `svc:` es `service_other`: nunca humana. */
 const SERVICE_ORIGINS: Readonly<Record<string, ClosureOrigin>> = Object.freeze({
-  'svc:b89-ai-analyst': 'ai_analyst',
-  'svc:b89-detection-engineering': 'bulk_script',
-  'svc:b89-soc-learning': 'learning_engine',
+  'svc:qapaq-ai-analyst': 'ai_analyst',
+  'svc:qapaq-detection-engineering': 'bulk_script',
+  'svc:qapaq-soc-learning': 'learning_engine',
 });
 
 export function closureOriginFor(subjectId: string): ClosureOrigin {

@@ -11,7 +11,7 @@ import {
   type SecurityEvent,
   type SecurityEventCategory,
   type SecurityEventValidationError,
-} from '@b89/contracts';
+} from '@qapaq/contracts';
 
 import { deterministicUuid7 } from './deterministic-id.js';
 import { projectWazuhObservables } from './wazuh-observables.js';
@@ -44,18 +44,17 @@ import {
  *   workload, objeto, resultado y extensión `microsoft.office365`; además `data.srcip`
  *   como recurso IP para cualquier alerta. Un evento 1.0.0 almacenado sigue siendo válido:
  *   el cambio es aditivo dentro del contrato 1.0.0.
- * - 1.2.0: proveedores integrados por los collectors B89 (wazuh/provider-ingestion):
- *   Bitdefender GravityZone, Snyk, Cloudflare y AWS. Sus grupos (`bitdefender`, `snyk`,
- *   `cloudflare`, `b89_*`) tienen categoría, y el proveedor de origen viaja como primer salto
+ * - 1.2.0: proveedores integrados por los collectors QAPAQ (wazuh/provider-ingestion):
+ *   Sophos Central, Cato Networks y AWS. Sus grupos (`sophos`, `cato`, `aws`, `qapaq_*`)
+ *   tienen categoría, y el proveedor de origen viaja como primer salto
  *   `origin` de `provenance.ingestionPath`. Aditivo, como 1.1.0.
  * - 1.3.0: Office 365 proyecta metadatos opcionales de correo bajo allowlist, con tope de
  *   50 destinatarios y sin Parameters, ModifiedProperties, cuerpo o adjuntos.
- * - 1.4.0: extensión `b89.observables` v1 (aprendizaje SOC · etapa B): proceso, proceso padre,
+ * - 1.4.0: extensión `qapaq.observables` v1 (aprendizaje SOC · etapa B): proceso, proceso padre,
  *   línea de comando normalizada y redactada, hashes, destino y MITRE, solo si el decoder los
  *   trae. Aditivo dentro del contrato 1.0.0, como 1.1.0.
- * - 1.5.0: origen Atlassian por grupo de regla y metadatos acotados de auditoría de Jira.
- * - 1.6.0: grupos `remittance` y `b89_remittance_*` se clasifican como API; los rechazos
- *   `b89_remittance_failed_call` normalizan el resultado como fallo. Aditivo al contrato.
+ * - 1.5.0 y 1.6.0: orígenes retirados en 2026-12 (Atlassian, remittance-api). El número de
+ *   versión no retrocede: los eventos ya guardados lo citan.
  */
 
 export const WAZUH_MAPPING_ID = 'wazuh.alerts' as const;
@@ -233,30 +232,20 @@ const CATEGORY_BY_GROUP: Readonly<Record<string, SecurityEventCategory>> = Objec
   mssql: 'database',
   mysql: 'database',
   postgresql: 'database',
-  // Collectors B89 (wazuh/provider-ingestion/rules): grupo del proveedor + grupo `b89_*`.
-  bitdefender: 'host',
-  b89_endpoint_status: 'host',
-  b89_containment: 'host',
-  b89_malware: 'malware',
-  b89_hygiene: 'configuration',
-  b89_defense_evasion: 'configuration',
-  snyk: 'vulnerability',
-  b89_vulnerability: 'vulnerability',
-  cloudflare: 'network',
-  bitbucket: 'configuration',
-  jira: 'configuration',
-  b89_privilege_change: 'iam',
-  b89_waf: 'web',
-  b89_attack: 'intrusion_detection',
-  b89_audit: 'configuration',
-  b89_dns_change: 'configuration',
-  b89_persistence: 'iam',
-  b89_impact: 'configuration',
+  // Collectors QAPAQ (wazuh/provider-ingestion/rules): grupo del proveedor + grupo `qapaq_*`.
+  sophos: 'host',
+  cato: 'network',
+  qapaq_malware: 'malware',
+  qapaq_defense_evasion: 'configuration',
+  qapaq_vulnerability: 'vulnerability',
+  qapaq_privilege_change: 'iam',
+  qapaq_waf: 'web',
+  qapaq_attack: 'intrusion_detection',
+  qapaq_audit: 'configuration',
+  qapaq_persistence: 'iam',
+  qapaq_impact: 'configuration',
   aws: 'api',
   amazon: 'api',
-  remittance: 'api',
-  b89_remittance_api: 'api',
-  b89_remittance_failed_call: 'api',
 });
 
 /**
@@ -269,12 +258,8 @@ export const WAZUH_PROVIDER_ORIGINS: readonly {
   readonly product: string;
 }[] = Object.freeze([
   { group: 'office365', vendor: 'Microsoft', product: 'Microsoft 365' },
-  { group: 'bitdefender', vendor: 'Bitdefender', product: 'GravityZone' },
-  { group: 'snyk', vendor: 'Snyk', product: 'Snyk' },
-  { group: 'cloudflare', vendor: 'Cloudflare', product: 'Cloudflare' },
-  { group: 'bitbucket', vendor: 'Atlassian', product: 'Bitbucket Cloud' },
-  { group: 'jira', vendor: 'Atlassian', product: 'Jira Cloud' },
-  { group: 'remittance', vendor: 'Remittance Platform', product: 'remittance-api' },
+  { group: 'sophos', vendor: 'Sophos', product: 'Sophos Central' },
+  { group: 'cato', vendor: 'Cato Networks', product: 'Cato SASE' },
   { group: 'aws', vendor: 'Amazon Web Services', product: 'AWS' },
   { group: 'amazon', vendor: 'Amazon Web Services', product: 'AWS' },
 ]);
@@ -297,7 +282,6 @@ const FAILURE_GROUPS = new Set([
   'authentication_failed',
   'authentication_failures',
   'invalid_login',
-  'b89_remittance_failed_call',
 ]);
 
 function reason(code: NormalizationErrorCode, message: string, path: string): NormalizationReason {
@@ -352,57 +336,12 @@ function mapOutcome(groups: readonly string[]): SecurityEvent['outcome'] {
 }
 
 /**
- * Instante real declarado por Cloudflare o por la auditoría de Jira. Wazuh sella `timestamp` con la hora de PROCESO: un evento
- * recuperado de días anteriores aparecía como de hoy (2026-11-18). Se acepta solo un instante
- * válido, no futuro (5 min de tolerancia) y de como mucho 400 días; si no, se usa `timestamp`.
- */
-function providerOccurredAt(
-  data: Readonly<Record<string, unknown>> | undefined,
-  wazuhTimestamp: string,
-): string {
-  const fallback = new Date(wazuhTimestamp).toISOString();
-  const cloudflare = readObject(data?.['cloudflare']);
-  const jiraAudit = readObject(readObject(data?.['jira'])?.['audit']);
-  const candidates = [
-    readObject(cloudflare?.['http'])?.['datetime'],
-    readObject(cloudflare?.['firewall'])?.['datetime'],
-    readObject(cloudflare?.['dns'])?.['datetime'],
-    readObject(cloudflare?.['audit'])?.['when'],
-    jiraAudit?.['created'],
-  ];
-  const processed = Date.parse(fallback);
-  for (const value of candidates) {
-    if (typeof value !== 'string' || value.length > 40) continue;
-    const at = Date.parse(value);
-    if (!Number.isFinite(at)) continue;
-    if (at > processed + 5 * 60_000 || at < processed - 400 * 86_400_000) continue;
-    return new Date(at).toISOString();
-  }
-  return fallback;
-}
-
-/**
  * IP de origen genérica de Wazuh (`data.srcip`). Se valida igual que la de Office 365:
  * una correlación por IP solo es útil si la IP es real.
  */
 function mapSourceIp(raw: Readonly<Record<string, unknown>>): Resource[] {
-  const data = readObject(raw['data']);
-  // Proveedores sin `srcip`: la IP del cliente viaja en su propio bloque (Cloudflare HTTP/DNS/WAF y
-  // auditoría). Sin ella la alerta llega sin entidad y el analista no puede acotar la evidencia.
-  const cloudflare = readObject(data?.['cloudflare']);
-  const candidates = [
-    data?.['srcip'],
-    readObject(cloudflare?.['http'])?.['client_ip'],
-    readObject(cloudflare?.['firewall'])?.['client_ip'],
-    readObject(cloudflare?.['dns'])?.['client_ip'],
-    readObject(cloudflare?.['audit'])?.['actor_ip'],
-    readObject(readObject(data?.['jira'])?.['audit'])?.['remote_ip'],
-  ];
-  for (const value of candidates) {
-    const ip = normalizeClientIp(value);
-    if (ip !== undefined) return [{ kind: 'ip', id: ip, type: 'source' }];
-  }
-  return [];
+  const ip = normalizeClientIp(readObject(raw['data'])?.['srcip']);
+  return ip === undefined ? [] : [{ kind: 'ip', id: ip, type: 'source' }];
 }
 
 function mapResources(raw: Readonly<Record<string, unknown>>): Resource[] {
@@ -569,7 +508,7 @@ export function normalizeWazuhAlert(
   }
 
   // El manager concatena los grupos del `<group>` del fichero con los de la regla, así que
-  // uno puede repetirse (p. ej. `b89_endpoint` en las reglas DLP 1011xx). El contrato exige
+  // uno puede repetirse (p. ej. `qapaq_endpoint` en las reglas DLP 1011xx). El contrato exige
   // grupos únicos: sin quitar duplicados, todo el evento acabaría en cuarentena.
   const groups = Array.isArray(rule['groups'])
     ? [
@@ -591,7 +530,7 @@ export function normalizeWazuhAlert(
       ? { [OBSERVABLES_EXTENSION_NAMESPACE]: observables as unknown as JsonValue }
       : {}),
   };
-  const occurredAt = providerOccurredAt(readObject(source['data']), timestamp);
+  const occurredAt = new Date(timestamp).toISOString();
   const observedAt = new Date(record.collectedAt).toISOString();
   const receivedAt = context.receivedAt.toISOString();
 
@@ -655,7 +594,7 @@ export function normalizeWazuhAlert(
           product: 'Wazuh',
           instanceId: context.instanceId,
         },
-        { kind: 'adapter', vendor: 'B89', product: 'B89 SecOps' },
+        { kind: 'adapter', vendor: 'QAPAQ', product: 'QAPAQ SecOps' },
       ]),
     },
     ...(Object.keys(extensions).length > 0 ? { extensions } : {}),

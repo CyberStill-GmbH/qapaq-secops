@@ -1,5 +1,5 @@
 /**
- * Riesgo por entidad (servicio `b89-correlator`), de solo lectura para la consola y Bunny.
+ * Riesgo por entidad (servicio `qapaq-correlator`), de solo lectura para la consola y Qapaqzito.
  *
  * El correlador no publica puertos: esta API lo consulta por la red Docker privada con su token
  * de lectura y entrega una proyección con la misma sesión y capacidades que `/api/alerts`
@@ -139,7 +139,7 @@ export class RiskController {
       signal: c['signal'],
       stages: list(c['stages']),
       memberCount: c['memberCount'],
-      b89AlertIds: list(c['b89AlertIds']),
+      qapaqAlertIds: list(c['qapaqAlertIds']),
       sources: list(c['sources']),
       tactics: list(c['tactics']),
       firstSeen: c['firstSeen'],

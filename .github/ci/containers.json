@@ -14,5 +14,21 @@
   {
     "dockerfile": "platform/database/Dockerfile.migrator",
     "context": "."
+  },
+  {
+    "dockerfile": "ankay/sso/Dockerfile",
+    "context": "ankay/sso"
+  },
+  {
+    "dockerfile": "infra/local/wazuh-dashboard/Dockerfile",
+    "context": "infra/local/wazuh-dashboard"
+  },
+  {
+    "dockerfile": "services/qapaq-correlator/Dockerfile",
+    "context": "."
+  },
+  {
+    "dockerfile": "services/qapaq-reports/Dockerfile",
+    "context": "services/qapaq-reports"
   }
 ]

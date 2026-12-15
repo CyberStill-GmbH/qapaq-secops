@@ -1,8 +1,8 @@
 /**
- * Cliente del servicio de informes (`services/b89-reports`, `POST /render`) y tipos de
+ * Cliente del servicio de informes (`services/qapaq-reports`, `POST /render`) y tipos de
  * ReportSpec v1 (contrato compartido API ↔ servicio).
  *
- * Sin `B89_REPORTS_URL` + `B89_REPORTS_TOKEN` la función está apagada: `createReportsClient`
+ * Sin `QAPAQ_REPORTS_URL` + `QAPAQ_REPORTS_TOKEN` la función está apagada: `createReportsClient`
  * devuelve `undefined` y la herramienta `generate_report` responde `unavailable`. Tiempo máximo
  * de 90 s por render; los 4xx no se reintentan (un 5xx o un corte de red tampoco: el render es
  * costoso y la persona puede pedirlo de nuevo).
@@ -128,8 +128,8 @@ export function createReportsClient(
   fetchImpl: FetchLike = (input, init) => fetch(input, init),
   timeoutMs: number = REPORTS_TIMEOUT_MS,
 ): ReportsClient | undefined {
-  const url = environment['B89_REPORTS_URL'];
-  const token = environment['B89_REPORTS_TOKEN'];
+  const url = environment['QAPAQ_REPORTS_URL'];
+  const token = environment['QAPAQ_REPORTS_TOKEN'];
   if (!url || !token) return undefined;
   const endpoint = `${url.replace(/\/+$/u, '')}/render`;
   return {
@@ -167,7 +167,7 @@ export function createReportsClient(
         throw new ReportsError(timeout.aborted ? 'TIMEOUT' : 'BAD_RESPONSE');
       }
       if (bytes.byteLength === 0) throw new ReportsError('BAD_RESPONSE');
-      const pagesHeader = Number(response.headers.get('x-b89-report-pages') ?? '');
+      const pagesHeader = Number(response.headers.get('x-qapaq-report-pages') ?? '');
       return {
         bytes,
         contentType: response.headers.get('content-type') ?? 'application/octet-stream',

@@ -172,7 +172,7 @@ locals {
   interface_endpoint_services = var.enable_interface_endpoints ? toset(concat(
     # Mínimo para el código en VPC; añadir "events" o "sns" aquí si la app publica directamente.
     ["secretsmanager", "ssm", "states", "sqs", "kms"],
-    local.bunny_bedrock ? var.bunny_bedrock_endpoint_services : [],
+    local.qapaqzito_bedrock ? var.qapaqzito_bedrock_endpoint_services : [],
   )) : toset([])
 
   endpoint_subnet_ids = slice(aws_subnet.private[*].id, 0, min(var.interface_endpoint_subnet_count, var.az_count))

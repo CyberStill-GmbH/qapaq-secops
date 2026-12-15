@@ -13,7 +13,7 @@ root = Path(__file__).resolve().parents[3]
 catalog_path = root / "docs/security/launch-detection-catalog-2026-10-20.json"
 catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
 detections = catalog["detections"]
-playbook_path = Path(__file__).resolve().parent / "b89-respond/playbooks.json"
+playbook_path = Path(__file__).resolve().parent / "ankay/playbooks.json"
 playbook_catalog = json.loads(playbook_path.read_text(encoding="utf-8"))
 package = Path(__file__).resolve().parent
 
@@ -34,13 +34,13 @@ for rule_root in rule_roots:
         try:
             # Wazuh rule files may hold several top-level <group>/<var> elements: wrap before parsing.
             text = re.sub(r"^﻿?\s*<\?xml[^>]*\?>", "", path.read_text(encoding="utf-8"))
-            ET.fromstring("<b89-ruleset>" + text + "</b89-ruleset>")
+            ET.fromstring("<qapaq-ruleset>" + text + "</qapaq-ruleset>")
         except ET.ParseError as exc:
             errors.append(f"XML inválido en {path.relative_to(root)}: {exc}")
             continue
         known_rules.update(re.findall(r'<rule\s+id="(\d+)"', path.read_text(encoding="utf-8")))
 
-local_rules = ET.parse(package / "rules/b89_launch_provider_rules.xml").getroot()
+local_rules = ET.parse(package / "rules/qapaq_launch_provider_rules.xml").getroot()
 local_ids = [rule.attrib.get("id") for rule in local_rules.findall(".//rule")]
 if len(local_ids) != len(set(local_ids)):
     errors.append("IDs duplicados en las reglas de lanzamiento")
@@ -89,7 +89,7 @@ def governed_containment_errors(playbook: dict) -> list[str]:
         problems.append(f"{pid}: efecto externo sin deploymentGates")
     if playbook.get("response", {}).get("reversible") is not True:
         problems.append(f"{pid}: efecto externo no reversible")
-    if playbook.get("policy", {}).get("failClosedOnAllowlistOrCloudflareError") is not True:
+    if playbook.get("policy", {}).get("failClosedOnAllowlistOrProviderError") is not True:
         problems.append(f"{pid}: efecto externo sin política de fallo cerrado")
     trigger = playbook.get("trigger", {})
     use_case = str(trigger.get("catalogDetection", ""))
@@ -109,7 +109,7 @@ for playbook in playbooks:
     if not playbook.get("input", {}).get("prohibited"):
         errors.append(f"{playbook.get('id')}: faltan campos prohibidos en el contrato de entrada")
 if playbook_catalog.get("status") != "spec-only-not-importable":
-    errors.append("playbooks B89 Respond deben permanecer marcados como no importables hasta validar con Shuffle")
+    errors.append("playbooks Ankay deben permanecer marcados como no importables hasta validar con Shuffle")
 
 if errors:
     print("\n".join(f"ERROR: {error}" for error in errors), file=sys.stderr)

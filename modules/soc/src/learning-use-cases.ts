@@ -11,8 +11,8 @@
  * (etapa E). Todo deja evento append-only y auditoría con cadena hash.
  */
 
-import { authorize, type Actor } from '@b89/access';
-import { recordAudit } from '@b89/audit';
+import { authorize, type Actor } from '@qapaq/access';
+import { recordAudit } from '@qapaq/audit';
 
 import {
   checkApproval,
@@ -34,7 +34,7 @@ import {
 import type { SocReadModel, SocTransactionContext } from './ports.js';
 import { socAuditDraft, socFailure, type SocDependencies, type SocResult } from './use-cases.js';
 
-export const LEARNING_SERVICE_ACTOR = 'svc:b89-soc-learning';
+export const LEARNING_SERVICE_ACTOR = 'svc:qapaq-soc-learning';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 function serviceActor(tenantId: string): Actor {

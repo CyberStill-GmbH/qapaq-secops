@@ -1,5 +1,5 @@
 /**
- * Archivos generados por Bunny en PostgreSQL. Filas planas: las reglas (topes, vigencia) viven en
+ * Archivos generados por Qapaqzito en PostgreSQL. Filas planas: las reglas (topes, vigencia) viven en
  * `modules/assistant`; aqui cada consulta filtra por (tenant, dueno). El contenido solo se lee
  * en la descarga: el listado no lo selecciona.
  */

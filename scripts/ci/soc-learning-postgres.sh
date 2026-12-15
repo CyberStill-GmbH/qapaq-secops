@@ -17,7 +17,7 @@ set -euo pipefail
 command -v psql >/dev/null || { echo 'psql no está instalado' >&2; exit 2; }
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"
-name="b89_soc_learning_$$_$(date +%s)"
+name="qapaq_soc_learning_$$_$(date +%s)"
 base="${ADMIN_DATABASE_URL%/*}"
 db_url="${base}/${name}"
 prior_name="${name}_prior"
@@ -39,7 +39,7 @@ migrate() { (cd "$root/platform/database" && DATABASE_URL="$db_url" pnpm exec pr
 
 step "1. Migraciones"
 migrate
-psql "$db_url" -v ON_ERROR_STOP=1 -tAc "SELECT count(*) FROM _prisma_migrations WHERE migration_name LIKE '%soc_learning%' AND finished_at IS NOT NULL" | grep -qx 12
+psql "$db_url" -v ON_ERROR_STOP=1 -tAc "SELECT count(*) FROM _prisma_migrations WHERE migration_name LIKE '%soc_learning%' AND finished_at IS NOT NULL" | grep -qx 13
 
 step "2. Etiquetado retroactivo (simulación, aplicado e idempotente)"
 psql "$db_url" -v ON_ERROR_STOP=1 -v apply=0 -f "$root/scripts/soc-learning/backfill-closure-origin.sql"
@@ -68,7 +68,7 @@ INSERT INTO soc_alerts (id, tenant_id, candidate_id, event_record_id, title, pri
 VALUES ('0199c1b0-0000-7000-8000-000000000001', 't-prior', '0199c1b0-0000-7000-8000-000000000001', '0199c1b0-0000-7000-8000-000000000002', 't', 'P4', 30, '[]', 'closed', now(), now(), 2, 'human');
 SQL
 (cd "$root/platform/database" && DATABASE_URL="$prior_url" pnpm exec prisma migrate deploy --schema prisma/schema.prisma)
-psql "$prior_url" -v ON_ERROR_STOP=1 -tAc "SELECT count(*) FROM _prisma_migrations WHERE migration_name LIKE '%soc_learning%' AND finished_at IS NOT NULL" | grep -qx 12
+psql "$prior_url" -v ON_ERROR_STOP=1 -tAc "SELECT count(*) FROM _prisma_migrations WHERE migration_name LIKE '%soc_learning%' AND finished_at IS NOT NULL" | grep -qx 13
 test "$(psql "$prior_url" -tAc "SELECT count(*) FROM soc_alerts WHERE tenant_id = 't-prior'")" = 1
 
 step "4c. El rollback de D/E se niega si hay datos de D/E"
@@ -77,7 +77,7 @@ INSERT INTO soc_learning_patterns (id, tenant_id, rule_key, fingerprint, normali
   closure_reason, status, proposed_by, origin_alert_ids, origin_closers, confirmations, distinct_alerts, distinct_days,
   distinct_analysts, true_positive_seen, priority_ceiling, readiness_blockers, created_at, updated_at, renewal_count, revision)
 VALUES ('0199c1b0-0000-7000-8000-0000000000aa', 't-prior', 'linux-process:100200', 'fp1_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', '2',
-  'fine', '{}', 'auto_close', 'FP_ACTIVIDAD_LEGITIMA_CONOCIDA', 'candidate', 'svc:b89-soc-learning', '{}', '{}', 5, 5, 3, 2, 0,
+  'fine', '{}', 'auto_close', 'FP_ACTIVIDAD_LEGITIMA_CONOCIDA', 'candidate', 'svc:qapaq-soc-learning', '{}', '{}', 5, 5, 3, 2, 0,
   'P4', '{}', now(), now(), 0, 1);
 SQL
 if psql "$prior_url" -v ON_ERROR_STOP=1 -v confirm=rollback-soc-learning-engine -f "$root/scripts/soc-learning/rollback-learning-engine.sql" 2>"$root/.rollback-refusal.log"; then

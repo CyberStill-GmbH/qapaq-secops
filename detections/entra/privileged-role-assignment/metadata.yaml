@@ -1,6 +1,6 @@
-# B89 SOC · metadatos de detección (estándar: docs/detection-engineering/01-ciclo-de-vida.md#metadatos)
+# QAPAQ SOC · metadatos de detección (estándar: docs/detection-engineering/01-ciclo-de-vida.md#metadatos)
 # Reglas nuevas del programa en rule.xml de esta carpeta.
-id: B89-DET-ENTRA-001
+id: QAPAQ-DET-ENTRA-001
 title: Nuevo administrador en Entra (rol privilegiado y tier 0)
 source: entra
 use_case: privileged-role-assignment
@@ -8,7 +8,7 @@ status: pending-provider-evidence
 version: 1.0.0
 owner: soc-detection-engineering
 reviewers:
-- b89.soc.lead
+- qapaq.soc.lead
 created: '2026-11-04'
 updated: '2026-11-04'
 hypothesis: Un atacante con privilegio intermedio se agrega o agrega a un cómplice a un rol de Entra para controlar
@@ -20,9 +20,9 @@ rules:
   file: detections/entra/privileged-role-assignment/rule.xml
   ids:
   - 101704
-  installed_as: etc/rules/b89_soc_entra_privileged_role_assignment.xml
+  installed_as: etc/rules/qapaq_soc_entra_privileged_role_assignment.xml
   related:
-    file: wazuh/office365/rules/b89_office365_rules.xml
+    file: wazuh/office365/rules/qapaq_office365_rules.xml
     ids:
     - 100520
     - 100521
@@ -46,4 +46,4 @@ tests:
 runbook: docs/detection-engineering/runbooks/escalada-de-privilegios.md#entra
 notes: 'Bloqueada por datos: falta el permiso ActivityFeed.Read con consentimiento de administrador (docs/17 §backlog
   BL-I01).'
-respond_playbook: b89-respond/playbooks/b89-contencion-identidad-aprobada.json
+respond_playbook: ankay/playbooks/qapaq-contencion-identidad-aprobada.json

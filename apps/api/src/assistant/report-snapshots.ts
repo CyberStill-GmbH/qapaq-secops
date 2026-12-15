@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
-import type { ArtifactMeta, ArtifactOwner, ArtifactVault } from '@b89/assistant';
+import type { ArtifactMeta, ArtifactOwner, ArtifactVault } from '@qapaq/assistant';
 import { productAudience, productCapabilities, type ProductKind } from './report-projection.js';
 import type { ReportFormat, ReportSection } from './reports-client.js';
 import type { InternalGet } from './soc-tools.js';
@@ -154,12 +154,12 @@ export class ReportSnapshots {
 }
 
 export function productFilename(kind: ProductKind, id: string, format: ReportFormat) {
-  return `B89-${kind}-${id}${format === 'slides' ? '-slides.html' : '.' + format}`;
+  return `QAPAQ-${kind}-${id}${format === 'slides' ? '-slides.html' : '.' + format}`;
 }
 
 export function configuredSnapshots(env: Readonly<Record<string, string | undefined>>) {
-  const path = env['B89_REPORT_SNAPSHOT_DB'];
+  const path = env['QAPAQ_REPORT_SNAPSHOT_DB'];
   if (!path) return undefined;
   const tenants = (value?: string) => new Set((value ?? '').split(',').map(s => s.trim()).filter(Boolean));
-  return new ReportSnapshots(path, tenants(env['B89_REPORT_PRODUCT_TENANTS']), tenants(env['B89_REPORT_SLIDE_TENANTS']));
+  return new ReportSnapshots(path, tenants(env['QAPAQ_REPORT_PRODUCT_TENANTS']), tenants(env['QAPAQ_REPORT_SLIDE_TENANTS']));
 }

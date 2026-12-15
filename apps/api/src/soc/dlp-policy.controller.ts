@@ -17,8 +17,8 @@ import {
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { recordAudit } from '@b89/audit';
-import { API_ERROR_CATALOG, apiError } from '@b89/contracts';
+import { recordAudit } from '@qapaq/audit';
+import { API_ERROR_CATALOG, apiError } from '@qapaq/contracts';
 import type { IncomingRequest, OutgoingReply } from '../http/http-contracts.js';
 import { ApiError } from '../http/api-error.js';
 import type { SecOpsRuntime } from '../runtime/secops-runtime.js';
@@ -40,7 +40,6 @@ import {
 import {
   AGENT_PACKAGE_MEDIA_TYPE,
   AgentPackageSource,
-  agentUpdateSettings,
 } from './dlp-agent-update.js';
 import {
   DEFAULT_DLP_PACKAGES_DIRECTORY,
@@ -57,25 +56,25 @@ import { needsRecentAuth } from './notification-channels.controller.js';
 import { mutatingActor, readingActor } from './session-actor.js';
 import { SECOPS_RUNTIME } from './tokens.js';
 
-const DLP_EIGHT_DIGITS_RULE_ID = 'B89_PII_EIGHT_DIGITS';
+const DLP_EIGHT_DIGITS_RULE_ID = 'QAPAQ_PII_EIGHT_DIGITS';
 
 export const DLP_RULE_IDS = Object.freeze([
-  'B89_CRED_PRIVATE_KEY_PEM',
-  'B89_CRED_GITHUB_TOKEN',
-  'B89_CRED_SLACK_TOKEN',
-  'B89_CRED_GOOGLE_API_KEY',
-  'B89_CRED_AZURE_STORAGE_KEY',
-  'B89_CRED_OPENAI_API_KEY',
-  'B89_CRED_AWS_ACCESS_KEY_PAIR',
-  'B89_SECRET_DATABASE_CONNECTION',
-  'B89_SECRET_CREDENTIAL_ASSIGNMENT',
-  'B89_PII_PERU_DNI_CONTEXTUAL',
-  'B89_PII_PERU_RUC_CONTEXTUAL',
+  'QAPAQ_CRED_PRIVATE_KEY_PEM',
+  'QAPAQ_CRED_GITHUB_TOKEN',
+  'QAPAQ_CRED_SLACK_TOKEN',
+  'QAPAQ_CRED_GOOGLE_API_KEY',
+  'QAPAQ_CRED_AZURE_STORAGE_KEY',
+  'QAPAQ_CRED_OPENAI_API_KEY',
+  'QAPAQ_CRED_AWS_ACCESS_KEY_PAIR',
+  'QAPAQ_SECRET_DATABASE_CONNECTION',
+  'QAPAQ_SECRET_CREDENTIAL_ASSIGNMENT',
+  'QAPAQ_PII_PERU_DNI_CONTEXTUAL',
+  'QAPAQ_PII_PERU_RUC_CONTEXTUAL',
   DLP_EIGHT_DIGITS_RULE_ID,
 ] as const);
 
 /** This rule is always applied by the endpoint and is deliberately not user-toggleable. */
-export const DLP_ALWAYS_ON_RULE_IDS = Object.freeze(['B89_DLP_EXACT_FILE_FINGERPRINT'] as const);
+export const DLP_ALWAYS_ON_RULE_IDS = Object.freeze(['QAPAQ_DLP_EXACT_FILE_FINGERPRINT'] as const);
 const DEFAULT_ENABLED_RULE_IDS = DLP_RULE_IDS.slice(0, 6);
 const DEFAULT_POLICY_VERSION = '1.0.0';
 const ENROLLMENT_TTL_MS = 30 * 60_000;
@@ -1436,7 +1435,7 @@ export class DlpPolicyController {
         endpointId: endpoint.id,
         agentVersion: reported?.agentVersion,
         platform: reported?.agentPlatform,
-        settings: agentUpdateSettings(),
+        settings: this.runtime.dlpAgentUpdate(),
       })
       .catch(() => null);
     const bypass = activeBypass(endpoint.bypass, now);

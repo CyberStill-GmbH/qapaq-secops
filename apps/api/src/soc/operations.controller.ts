@@ -13,8 +13,8 @@ import { randomUUID } from 'node:crypto';
 import { Body, Controller, Get, Inject, Param, Post, Query, Req } from '@nestjs/common';
 import type { IncomingRequest } from '../http/http-contracts.js';
 
-import { recordAudit } from '@b89/audit';
-import { validateSecurityEvent } from '@b89/contracts';
+import { recordAudit } from '@qapaq/audit';
+import { validateSecurityEvent } from '@qapaq/contracts';
 import {
   AWAITING_ACKNOWLEDGEMENT,
   contextOf,
@@ -23,7 +23,7 @@ import {
   linksFor,
   supersede,
   type NotificationAttempt,
-} from '@b89/soar';
+} from '@qapaq/soar';
 
 import { ApiError } from '../http/api-error.js';
 import {
@@ -55,7 +55,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 /**
  * Estado de entrega para la consola: «sent» = M365 aceptó (2xx); «delivered» solo si el
  * proveedor lo confirmara (hoy ningún canal lo hace: Workflows y Graph responden 202);
- * «acknowledged» = acuse humano en B89.
+ * «acknowledged» = acuse humano en QAPAQ.
  */
 function deliveryState(attempt: NotificationAttempt): string {
   switch (attempt.status) {
@@ -144,7 +144,9 @@ export function notificationView(
     coveredBy: attempt.supersededBy ?? null,
     digestId: attempt.digestId ?? null,
     deepLink: investigation ?? incident,
-    links: links ? { investigation, incident, playbook: links.playbook, bunny: links.bunny } : null,
+    links: links
+      ? { investigation, incident, playbook: links.playbook, qapaqzito: links.qapaqzito }
+      : null,
     delivery: attempt.delivery ?? [],
   };
 }

@@ -47,7 +47,10 @@ export function checkEntrypoints(root = process.cwd()) {
       );
       const location = slash(relative(root, file));
       const report = (rule) => errors.push(`${location}: ${rule}`);
-      const processMain = /apps\/(api|worker)\/src\/main\.ts$/u.test(location);
+      // El importador de M365 es otro ejecutable: se corre a mano dentro del contenedor del API.
+      const processMain =
+        /apps\/(api|worker)\/src\/main\.ts$/u.test(location) ||
+        location === 'apps/api/src/m365-registry/cli.ts';
       const main = basename(file).startsWith('main.');
       const inspectImport = (specifier) => {
         const declared = packages.find(
@@ -101,7 +104,7 @@ export function checkEntrypoints(root = process.cwd()) {
           report('environment-at-process-boundary');
         if (
           main &&
-          !/^(?:node:url|@b89\/configuration|\.\/bootstrap(?:\/bootstrap)?\.js|\.\/app\/styles\.css)$/u.test(
+          !/^(?:node:url|@qapaq\/configuration|\.\/bootstrap(?:\/bootstrap)?\.js|\.\/app\/styles\.css)$/u.test(
             specifier,
           )
         )

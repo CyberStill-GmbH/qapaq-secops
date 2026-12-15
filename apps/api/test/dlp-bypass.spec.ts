@@ -123,7 +123,7 @@ describe('permiso temporal DLP por equipo', () => {
     const reader = await enrolled({ capabilities: ['dlp.read'] });
     expect(await failure(() => reader.controller.grantBypass(console(), reader.endpointId, grant(['usb'])))).toBe(404);
 
-    const stale = await enrolled({ sessionAgeMs: 2 * 60 * 60_000, roles: ['b89.soc.lead'] });
+    const stale = await enrolled({ sessionAgeMs: 2 * 60 * 60_000, roles: ['qapaq.soc.lead'] });
     expect(await failure(() => stale.controller.grantBypass(console(), stale.endpointId, grant(['usb'])))).toBe(403);
 
     const revoked = await enrolled();

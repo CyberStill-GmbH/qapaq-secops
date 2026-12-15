@@ -41,7 +41,7 @@ describe('conexión de equipos DLP', () => {
   });
 
   it('cancelar retira una clave sin usar aunque la sesión ya no sea reciente', async () => {
-    const { controller, auditActions, advance } = harness({ sessionAgeMs: 60_000, roles: ['b89.soc.lead'] });
+    const { controller, auditActions, advance } = harness({ sessionAgeMs: 60_000, roles: ['qapaq.soc.lead'] });
     const issued = await controller.createEnrollmentToken(console());
     advance(45 * 60_000); // la sesión pasa de 30 min: crear exige step-up, cancelar no
     expect(await failure(() => controller.createEnrollmentToken(console()))).toBe(403);
@@ -59,19 +59,19 @@ describe('conexión de equipos DLP', () => {
     await admin.controller.putPolicy(console(), {
       expectedRevision: 0,
       policyVersion: '1.1.0',
-      enabledRuleIds: ['B89_CRED_GITHUB_TOKEN'],
+      enabledRuleIds: ['QAPAQ_CRED_GITHUB_TOKEN'],
       fingerprintsSha256: [],
       quarantineExactFingerprints: false,
       usbControl: { enabled: false, supportedPlanConfirmed: false, allowedGroups: [] },
     });
     await admin.controller.revokeEndpoint(console(), issued.id);
 
-    const lead = harness({ sessionAgeMs: 4 * 60 * 60_000, roles: ['b89.soc.lead'] });
+    const lead = harness({ sessionAgeMs: 4 * 60 * 60_000, roles: ['qapaq.soc.lead'] });
     expect(await failure(() => lead.controller.createEnrollmentToken(console()))).toBe(403);
     expect(await failure(() => lead.controller.putPolicy(console(), {
       expectedRevision: 0,
       policyVersion: '1.1.0',
-      enabledRuleIds: ['B89_CRED_GITHUB_TOKEN'],
+      enabledRuleIds: ['QAPAQ_CRED_GITHUB_TOKEN'],
       fingerprintsSha256: [],
       quarantineExactFingerprints: false,
       usbControl: { enabled: false, supportedPlanConfirmed: false, allowedGroups: [] },
@@ -118,7 +118,7 @@ describe('conexión de equipos DLP', () => {
     const enrolled = await controller.enrollAgent(agent(enrollment.token), { hostname: 'PC-FINANZAS', agentId: '008' });
     const endpoint = agent(enrolled.endpointCredential);
     const base = await controller.getAgentPolicy(endpoint);
-    const ruleId = 'B89_PII_EIGHT_DIGITS';
+    const ruleId = 'QAPAQ_PII_EIGHT_DIGITS';
     expect(base.extendedEnabledRuleIds).toEqual([]);
     expect(base.enabledRuleIds).not.toContain(ruleId);
     await controller.acknowledgePolicy(endpoint, { revision: base.revision, policyVersion: base.policyVersion, usbControl: USB_DISABLED });
@@ -159,7 +159,7 @@ describe('conexión de equipos DLP', () => {
     const saved = await controller.putPolicy(console(), {
       expectedRevision: 0,
       policyVersion: '1.1.0',
-      enabledRuleIds: ['B89_CRED_GITHUB_TOKEN'],
+      enabledRuleIds: ['QAPAQ_CRED_GITHUB_TOKEN'],
       fingerprintsSha256: [],
       quarantineExactFingerprints: false,
       usbControl: { enabled: false, supportedPlanConfirmed: false, allowedGroups: [] },
@@ -211,7 +211,7 @@ describe('conexión de equipos DLP', () => {
     const saved = await controller.putPolicy(console(), {
       expectedRevision: 0,
       policyVersion: '1.1.0',
-      enabledRuleIds: ['B89_CRED_GITHUB_TOKEN'],
+      enabledRuleIds: ['QAPAQ_CRED_GITHUB_TOKEN'],
       fingerprintsSha256: [],
       quarantineExactFingerprints: false,
       usbControl: { enabled: true, engine: 'windows-local', access: 'block', supportedPlanConfirmed: false, allowedGroups: [] },
@@ -240,7 +240,7 @@ describe('conexión de equipos DLP', () => {
       expect(await failure(() => controller.putPolicy(console(), {
         expectedRevision: 1,
         policyVersion: '1.2.0',
-        enabledRuleIds: ['B89_CRED_GITHUB_TOKEN'],
+        enabledRuleIds: ['QAPAQ_CRED_GITHUB_TOKEN'],
         fingerprintsSha256: [],
         quarantineExactFingerprints: false,
         usbControl,

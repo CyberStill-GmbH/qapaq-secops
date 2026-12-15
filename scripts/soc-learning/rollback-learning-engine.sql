@@ -1,7 +1,7 @@
 -- Aprendizaje SOC · etapas D y E — rollback del esquema SOLO para un despliegue abortado.
 --
 -- Rollback normal: las migraciones son aditivas y no se revierten. Se vuelve atrás con banderas:
---   B89_LEARNING_ENABLED=false   (sin refresco de patrones ni evaluación de alertas)
+--   QAPAQ_LEARNING_ENABLED=false   (sin refresco de patrones ni evaluación de alertas)
 -- La API anterior ignora tablas nuevas.
 --
 -- Este script deja la base como tras la etapa C (estado previo) y TODAVÍA SIN DATOS de D/E: si
@@ -18,11 +18,11 @@
 
 BEGIN;
 SET LOCAL lock_timeout = '5s';
-SELECT set_config('b89.rollback_confirm', :'confirm', true);
+SELECT set_config('qapaq.rollback_confirm', :'confirm', true);
 
 DO $$
 DECLARE
-    confirm text := current_setting('b89.rollback_confirm', true);
+    confirm text := current_setting('qapaq.rollback_confirm', true);
     populated text := '';
     name text;
     has_rows boolean;

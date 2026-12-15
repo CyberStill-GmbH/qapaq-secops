@@ -23,15 +23,15 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 DEFAULT_RULES = {
-    "B89_CRED_PRIVATE_KEY_PEM", "B89_CRED_GITHUB_TOKEN", "B89_CRED_SLACK_TOKEN",
-    "B89_CRED_GOOGLE_API_KEY", "B89_CRED_AZURE_STORAGE_KEY", "B89_CRED_OPENAI_API_KEY",
+    "QAPAQ_CRED_PRIVATE_KEY_PEM", "QAPAQ_CRED_GITHUB_TOKEN", "QAPAQ_CRED_SLACK_TOKEN",
+    "QAPAQ_CRED_GOOGLE_API_KEY", "QAPAQ_CRED_AZURE_STORAGE_KEY", "QAPAQ_CRED_OPENAI_API_KEY",
 }
 POLICY_POLL_SECONDS = 5
-EXTENDED_RULE = "B89_PII_EIGHT_DIGITS"
+EXTENDED_RULE = "QAPAQ_PII_EIGHT_DIGITS"
 ALLOWED_RULES = DEFAULT_RULES | {
-    "B89_CRED_AWS_ACCESS_KEY_PAIR", "B89_SECRET_DATABASE_CONNECTION",
-    "B89_SECRET_CREDENTIAL_ASSIGNMENT", "B89_PII_PERU_DNI_CONTEXTUAL",
-    "B89_PII_PERU_RUC_CONTEXTUAL",
+    "QAPAQ_CRED_AWS_ACCESS_KEY_PAIR", "QAPAQ_SECRET_DATABASE_CONNECTION",
+    "QAPAQ_SECRET_CREDENTIAL_ASSIGNMENT", "QAPAQ_PII_PERU_DNI_CONTEXTUAL",
+    "QAPAQ_PII_PERU_RUC_CONTEXTUAL",
 }
 
 # Local storage limits (config.json keys, all optional). Values outside [min, max] are clamped.
@@ -362,7 +362,7 @@ def read_fingerprints(path):
 
 
 def emit(config, event):
-    event.update({"integration": "b89_ferrispector", "observed_at": utc_now()})
+    event.update({"integration": "qapaq_ferrispector", "observed_at": utc_now()})
     path = Path(config["events_path"])
     try:
         path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -647,10 +647,10 @@ def extract_package(archive_path, destination):
 def upgrade_command(script, log_path):
     """Instalador del paquete nuevo fuera del servicio; si falla, vuelve a arrancar el servicio anterior."""
     if sys.platform == "darwin":
-        restart = "launchctl bootstrap system /Library/LaunchDaemons/io.b89.ferrispector.plist"
+        restart = "launchctl bootstrap system /Library/LaunchDaemons/io.qapaq.ferrispector.plist"
         prefix = []
     else:
-        restart = "systemctl start b89-ferrispector.service"
+        restart = "systemctl start qapaq-ferrispector.service"
         # El servicio corre aislado (ProtectSystem=strict): systemd-run lo ejecuta como unidad aparte.
         prefix = ["systemd-run", "--quiet", "--collect", "--unit", "rabbitdlp-upgrade-%d" % int(time.time())]
     return prefix + ["/bin/sh", "-c", '/bin/sh "$1" upgrade >"$2" 2>&1 || ' + restart, "rabbitdlp-upgrade",
@@ -853,7 +853,7 @@ def process_file(config, path, state):
         fingerprint_event = None
         if fingerprint_match:
             fingerprint_event = {"event_type": "match", "endpoint": platform.node(),
-                                 "yara_rule_id": "B89_DLP_EXACT_FILE_FINGERPRINT", "file_sha256": file_hash,
+                                 "yara_rule_id": "QAPAQ_DLP_EXACT_FILE_FINGERPRINT", "file_sha256": file_hash,
                                  "file_extension": extension, "file_size_bytes": info.st_size,
                                  "policy_sha256": state["policy_sha256"]}
         # yr 1.x: --compiled-rules is a flag and RULES_PATH is variadic, so every option must come
@@ -1057,7 +1057,7 @@ def enroll(config_path, url, token_file=None):
     endpoint_credential = ""
     print("Equipo inscrito; credencial exclusiva guardada con permisos solo para administrador.")
 def main():
-    parser = argparse.ArgumentParser(description="RabbitDLP para endpoints de B89")
+    parser = argparse.ArgumentParser(description="RabbitDLP para endpoints de QAPAQ")
     sub = parser.add_subparsers(dest="action", required=True)
     initialize = sub.add_parser("init")
     initialize.add_argument("--config", required=True)

@@ -13,33 +13,20 @@ T = "2026-11-08T06:00:00Z"
 
 
 def health(check, status="problem", severity="warning", **extra):
-    h = {"check": check, "status": status, "severity": severity, "source": extra.pop("source", "snyk"),
+    h = {"check": check, "status": status, "severity": severity, "source": extra.pop("source", "aws"),
          "key": f"{check}:x", "summary": f"caso sintético {check}"}
     h.update(extra)
-    return {"b89": {"vendor": "b89-platform", "source": "monitor", "event_type": "health", "collected_at": T, "health": h}}
+    return {"qapaq": {"vendor": "qapaq-platform", "source": "monitor", "event_type": "health", "collected_at": T, "health": h}}
 
 
-def canary(vendor, source="b89-canary"):
-    return {"b89": {"vendor": vendor, "source": source, "event_type": "canary", "collected_at": T,
-                    "canary": {"id": f"b89-canary-{vendor}-20261108T060000Z-abc123", "pipeline": vendor,
+def canary(vendor, source="qapaq-canary"):
+    return {"qapaq": {"vendor": vendor, "source": source, "event_type": "canary", "collected_at": T,
+                    "canary": {"id": f"qapaq-canary-{vendor}-20261108T060000Z-abc123", "pipeline": vendor,
                                "label": "sintético/canary · no requiere acción", "injected_at": T}}}
 
 
-def snyk(severity, priority=None, mature=False, status="open", project="demo/app.example"):
-    event = {"b89": {"vendor": "snyk", "source": "issues", "event_type": "issue", "collected_at": T},
-             "snyk": {"issue": {"id": "00000000-0000-4000-8000-000000000001", "title": "Synthetic issue",
-                                "status": status, "severity": severity, "ignored": "false",
-                                "exploit_maturity": "Mature" if mature else "No Known Exploit",
-                                "fixable": "false", "problems": ["CVE-2021-44228", "SNYK-JAVA-0000"]},
-                      "org_id": "org", "project": {"id": "p1", "name": project}}}
-    if priority:
-        event["b89"]["vuln"] = {"priority": priority, "reason": "caso", "cve": "CVE-2021-44228", "kev": "true",
-                                "epss": 0.97, "exposed": "false", "fix": "false", "epss_band": "high"}
-    return event
-
-
 def finding(priority, exposed="false"):
-    return {"b89": {"vendor": "b89-vulnprio", "source": "wazuh-vd", "event_type": "finding", "collected_at": T,
+    return {"qapaq": {"vendor": "qapaq-vulnprio", "source": "wazuh-vd", "event_type": "finding", "collected_at": T,
                     "vuln": {"priority": priority, "previous_priority": "none", "reason": "kev", "cve": "CVE-2021-44228",
                              "kev": "true", "epss": 0.97, "exposed": exposed, "asset": "host.example",
                              "asset_type": "agent", "severity": "High"}}}
@@ -59,8 +46,8 @@ CASES = [
     (health("host_disk", component="/"), "102107:12"),
     (health("host_disk", severity="critical", component="/"), "102108:13"),
     (health("indexer_disk", component="node-1"), "102107:12"),
-    (health("container_unhealthy", component="b89-shuffle-orborus-1"), "102109:10"),
-    (health("container_unhealthy", severity="critical", component="b89-wazuh.manager-1"), "102110:12"),
+    (health("container_unhealthy", component="qapaq-shuffle-orborus-1"), "102109:10"),
+    (health("container_unhealthy", severity="critical", component="qapaq-wazuh.manager-1"), "102110:12"),
     (health("indexer_cluster", component="cluster"), "102111:8"),
     (health("indexer_cluster", severity="critical", component="cluster"), "102112:12"),
     (health("ism_error"), "102114:7"),
@@ -77,37 +64,15 @@ CASES = [
     (health("monitor_error"), "102124:5"),
     (health("monitor_error", severity="critical"), "102125:10"),
     (health("algo_nuevo"), "102129:5"),
-    (canary("bitdefender", "gravityzone"), "102130:3"),
-    (canary("snyk", "issues"), "102131:3"),
-    (canary("cloudflare", "security"), "102132:3"),
     (canary("aws", "eventbridge"), "102133:3"),
-    (canary("b89-platform", "monitor"), "102134:3"),
-    (canary("b89-vulnprio", "vulnprio"), "102166:3"),
-    ("Nov  8 06:00:00 b89-soc b89-canary: B89 canary b89-canary-agent-20261108T060000Z-abc123 pipeline=agent sintético/canary", "102135:3"),
-    (snyk("critical", "P1"), "102150:14"),
-    (snyk("critical", "P1", mature=True), "102151:14"),
-    (snyk("high", "P1"), "102152:13"),
-    (snyk("high", "P1", mature=True), "102153:13"),
-    (snyk("medium", "P1"), "102154:12"),
-    (snyk("low", "P1"), "102155:12"),
-    (snyk("high", "P2"), "102156:11"),
-    (snyk("medium", "P2"), "102157:10"),
-    (snyk("critical", "P4"), "102158:6"),
-    (snyk("high", "P4"), "102159:6"),
-    # Con la calibración de detección cargada (101732-101734): sin KEV/EPSS manda la calibración.
-    (snyk("high", "P3"), "101733:7"),
-    (snyk("critical"), "101734:10"),
-    (snyk("low"), "101732:2"),
-    (snyk("critical", "P2"), "102167:12"),
-    # Proyecto expuesto (lista b89-internet-facing-projects): la calibración no aplica.
-    (snyk("critical", "P3", project="web/portal.example"), "101456:12"),
-    (snyk("high", "P1", project="web/portal.example"), "102152:13"),
-    (snyk("critical", "P1", mature=True, project="web/portal.example"), "101730:14"),
+    (canary("qapaq-platform", "monitor"), "102134:3"),
+    (canary("qapaq-vulnprio", "vulnprio"), "102166:3"),
+    ("Nov  8 06:00:00 qapaq-soc qapaq-canary: QAPAQ canary qapaq-canary-agent-20261108T060000Z-abc123 pipeline=agent sintético/canary", "102135:3"),
     (finding("P1", "true"), "102161:14"),
     (finding("P1"), "102162:13"),
     (finding("P2"), "102163:10"),
     (finding("P3"), "102164:3"),
-    ({"b89": {"vendor": "b89-vulnprio", "source": "summary", "event_type": "summary", "collected_at": T,
+    ({"qapaq": {"vendor": "qapaq-vulnprio", "source": "summary", "event_type": "summary", "collected_at": T,
               "vuln_summary": {"before_high_or_critical": 40, "after_high_or_critical": 12}}}, "102165:3"),
     (vd("CVE-2021-44228", "Critical"), "102170:14"),
     (vd("CVE-2021-44228", "High"), "102171:13"),

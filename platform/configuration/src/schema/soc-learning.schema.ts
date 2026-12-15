@@ -1,7 +1,7 @@
 /**
  * Aprendizaje SOC · etapa A — política de cierre de alertas (docs/soc-learning/01-diseno.md §3.2).
  *
- * `B89_SOC_CLOSURE_REASON_REQUIRED` decide si `close` sin motivo estructurado se rechaza
+ * `QAPAQ_SOC_CLOSURE_REASON_REQUIRED` decide si `close` sin motivo estructurado se rechaza
  * (`true`) o se acepta como cierre heredado que nunca alimenta el aprendizaje (`false`, por
  * defecto). Se activa cuando la consola ya envía el motivo; antes rompería a sus usuarios.
  */
@@ -19,7 +19,7 @@ export function parseSocClosurePolicy(
   environment: EnvironmentInput,
   profile: ConfigurationProfile,
 ): SocClosurePolicyConfig {
-  const name = 'B89_SOC_CLOSURE_REASON_REQUIRED';
+  const name = 'QAPAQ_SOC_CLOSURE_REASON_REQUIRED';
   const raw = optionalString(environment, profile, name);
   if (raw === undefined || raw === 'false') return { reasonRequired: false };
   if (raw === 'true') return { reasonRequired: true };
@@ -29,11 +29,11 @@ export function parseSocClosurePolicy(
 /**
  * Aprendizaje SOC · etapa C — agrupación de alertas por huella (docs/soc-learning/01-diseno.md §2.3).
  *
- * - `B89_SOC_GROUPING_ENABLED` (por defecto `true`): agrupar no cambia estado ni prioridad de
+ * - `QAPAQ_SOC_GROUPING_ENABLED` (por defecto `true`): agrupar no cambia estado ni prioridad de
  *   ninguna alerta; solo las anota. Se puede apagar sin efectos sobre las alertas existentes.
- * - `B89_SOC_GROUPING_WINDOW_HOURS` (1–168, por defecto 24) y
- *   `B89_SOC_GROUPING_MAX_SPAN_DAYS` (1–30, por defecto 7, y nunca menor que la ventana).
- * - `B89_SOC_GROUPING_MAX_ALERTS` (2–10000, por defecto 100): un grupo lleno se sella y la
+ * - `QAPAQ_SOC_GROUPING_WINDOW_HOURS` (1–168, por defecto 24) y
+ *   `QAPAQ_SOC_GROUPING_MAX_SPAN_DAYS` (1–30, por defecto 7, y nunca menor que la ventana).
+ * - `QAPAQ_SOC_GROUPING_MAX_ALERTS` (2–10000, por defecto 100): un grupo lleno se sella y la
  *   siguiente alerta abre otro. Acota los grupos de huella gruesa demasiado amplios.
  */
 export interface SocGroupingConfig {
@@ -66,7 +66,7 @@ export function parseSocGrouping(
   environment: EnvironmentInput,
   profile: ConfigurationProfile,
 ): SocGroupingConfig {
-  const enabledName = 'B89_SOC_GROUPING_ENABLED';
+  const enabledName = 'QAPAQ_SOC_GROUPING_ENABLED';
   const enabledRaw = optionalString(environment, profile, enabledName);
   if (enabledRaw !== undefined && enabledRaw !== 'true' && enabledRaw !== 'false') {
     throw configurationError('CONFIG_VALUE_INVALID', enabledName, profile.name);
@@ -74,23 +74,30 @@ export function parseSocGrouping(
   const windowHours = boundedInteger(
     environment,
     profile,
-    'B89_SOC_GROUPING_WINDOW_HOURS',
+    'QAPAQ_SOC_GROUPING_WINDOW_HOURS',
     24,
     1,
     168,
   );
-  const spanDays = boundedInteger(environment, profile, 'B89_SOC_GROUPING_MAX_SPAN_DAYS', 7, 1, 30);
+  const spanDays = boundedInteger(
+    environment,
+    profile,
+    'QAPAQ_SOC_GROUPING_MAX_SPAN_DAYS',
+    7,
+    1,
+    30,
+  );
   if (spanDays * 24 < windowHours) {
     throw configurationError(
       'CONFIG_VALUE_INVALID',
-      'B89_SOC_GROUPING_MAX_SPAN_DAYS',
+      'QAPAQ_SOC_GROUPING_MAX_SPAN_DAYS',
       profile.name,
     );
   }
   const maxAlerts = boundedInteger(
     environment,
     profile,
-    'B89_SOC_GROUPING_MAX_ALERTS',
+    'QAPAQ_SOC_GROUPING_MAX_ALERTS',
     100,
     2,
     10_000,
@@ -106,7 +113,7 @@ export function parseSocGrouping(
 /**
  * Aprendizaje SOC · etapa D — aprobadores designados de patrones de FP (diseño §5.3, regla A / A+B).
  *
- * `B89_SOC_LEARNING_APPROVERS`: `subjectId` de personas separados por coma. Vacío o ausente es el
+ * `QAPAQ_SOC_LEARNING_APPROVERS`: `subjectId` de personas separados por coma. Vacío o ausente es el
  * valor por defecto y deja la activación bloqueada (`APPROVERS_NOT_CONFIGURED`, fail-closed): con
  * menos de dos personas no hay A+B posible. Una identidad de servicio (`svc:`) no puede firmar.
  */
@@ -120,7 +127,7 @@ export function parseSocLearningApprovers(
   environment: EnvironmentInput,
   profile: ConfigurationProfile,
 ): SocLearningApproversConfig {
-  const name = 'B89_SOC_LEARNING_APPROVERS';
+  const name = 'QAPAQ_SOC_LEARNING_APPROVERS';
   const raw = optionalString(environment, profile, name);
   if (raw === undefined || raw.trim() === '') return { approvers: [] };
   const approvers = raw.split(',').map((entry) => entry.trim());
@@ -144,11 +151,11 @@ export function parseSocLearningApprovers(
 /**
  * Aprendizaje SOC · etapa E — motor de decisión (docs/soc-learning/01-diseno.md §6.1, §8).
  *
- * Todo apagado por defecto. `B89_LEARNING_ENABLED=true` enciende el refresco de patrones y la
- * evaluación de alertas nuevas; el modo efectivo nunca supera `B89_LEARNING_MAX_MODE`, y por encima
- * de `shadow` solo aplica a las reglas de `B89_LEARNING_ACTIVE_RULES` (la activación es por regla).
- * En producción, `dry_run`/`active` exigen `B89_LEARNING_PROMOTION_REF` (registro del cambio
- * aprobado, docs/22) y `B89_LEARNING_SAMPLING_KEY`.
+ * Todo apagado por defecto. `QAPAQ_LEARNING_ENABLED=true` enciende el refresco de patrones y la
+ * evaluación de alertas nuevas; el modo efectivo nunca supera `QAPAQ_LEARNING_MAX_MODE`, y por encima
+ * de `shadow` solo aplica a las reglas de `QAPAQ_LEARNING_ACTIVE_RULES` (la activación es por regla).
+ * En producción, `dry_run`/`active` exigen `QAPAQ_LEARNING_PROMOTION_REF` (registro del cambio
+ * aprobado, docs/22) y `QAPAQ_LEARNING_SAMPLING_KEY`.
  */
 export const LEARNING_ENGINE_MODES = ['off', 'shadow', 'dry_run', 'active'] as const;
 export type LearningEngineMode = (typeof LEARNING_ENGINE_MODES)[number];
@@ -203,18 +210,18 @@ export function parseLearningEngine(
   environment: EnvironmentInput,
   profile: ConfigurationProfile,
 ): LearningEngineConfig {
-  const modeName = 'B89_LEARNING_MAX_MODE';
+  const modeName = 'QAPAQ_LEARNING_MAX_MODE';
   const modeRaw = optionalString(environment, profile, modeName) ?? 'shadow';
   if (!(LEARNING_ENGINE_MODES as readonly string[]).includes(modeRaw)) {
     throw configurationError('CONFIG_VALUE_INVALID', modeName, profile.name);
   }
   const maxMode = modeRaw as LearningEngineMode;
-  const keyName = 'B89_LEARNING_SAMPLING_KEY';
+  const keyName = 'QAPAQ_LEARNING_SAMPLING_KEY';
   const keyRaw = optionalString(environment, profile, keyName);
   if (keyRaw !== undefined && keyRaw.length < SAMPLING_KEY_MINIMUM) {
     throw configurationError('CONFIG_VALUE_INVALID', keyName, profile.name);
   }
-  const promotionName = 'B89_LEARNING_PROMOTION_REF';
+  const promotionName = 'QAPAQ_LEARNING_PROMOTION_REF';
   const promotionRef = optionalString(environment, profile, promotionName)?.trim() || undefined;
   if (promotionRef !== undefined && !/^[A-Za-z0-9._:/#-]{3,128}$/u.test(promotionRef)) {
     throw configurationError('CONFIG_VALUE_INVALID', promotionName, profile.name);
@@ -226,7 +233,7 @@ export function parseLearningEngine(
   if (acting && profile.name === 'production' && keyRaw === undefined) {
     throw configurationError('CONFIG_REQUIRED_VALUE_MISSING', keyName, profile.name);
   }
-  const ackName = 'B89_LEARNING_CHANGE_CALENDAR_ACK_UNTIL';
+  const ackName = 'QAPAQ_LEARNING_CHANGE_CALENDAR_ACK_UNTIL';
   const ackRaw = optionalString(environment, profile, ackName);
   let changeCalendarAckUntil: Date | null = null;
   if (ackRaw !== undefined && ackRaw.trim() !== '') {
@@ -238,12 +245,12 @@ export function parseLearningEngine(
     }
     changeCalendarAckUntil = parsed;
   }
-  const kidName = 'B89_LEARNING_SAMPLING_KEY_ID';
+  const kidName = 'QAPAQ_LEARNING_SAMPLING_KEY_ID';
   const kid = optionalString(environment, profile, kidName)?.trim() || undefined;
   if (kid !== undefined && !/^[A-Za-z0-9._-]{1,64}$/u.test(kid)) {
     throw configurationError('CONFIG_VALUE_INVALID', kidName, profile.name);
   }
-  const issuedName = 'B89_LEARNING_SAMPLING_KEY_ISSUED_AT';
+  const issuedName = 'QAPAQ_LEARNING_SAMPLING_KEY_ISSUED_AT';
   const issuedRaw = optionalString(environment, profile, issuedName)?.trim();
   let samplingKeyIssuedAt: Date | null = null;
   if (issuedRaw) {
@@ -255,29 +262,29 @@ export function parseLearningEngine(
     }
   }
   return {
-    enabled: flag(environment, profile, 'B89_LEARNING_ENABLED'),
+    enabled: flag(environment, profile, 'QAPAQ_LEARNING_ENABLED'),
     maxMode,
-    activeRules: ruleKeys(environment, profile, 'B89_LEARNING_ACTIVE_RULES'),
-    killSwitch: flag(environment, profile, 'B89_LEARNING_KILL_SWITCH'),
-    killedRules: ruleKeys(environment, profile, 'B89_LEARNING_KILLED_RULES'),
-    neverSuppressRules: ruleKeys(environment, profile, 'B89_LEARNING_NEVER_SUPPRESS_RULES'),
+    activeRules: ruleKeys(environment, profile, 'QAPAQ_LEARNING_ACTIVE_RULES'),
+    killSwitch: flag(environment, profile, 'QAPAQ_LEARNING_KILL_SWITCH'),
+    killedRules: ruleKeys(environment, profile, 'QAPAQ_LEARNING_KILLED_RULES'),
+    neverSuppressRules: ruleKeys(environment, profile, 'QAPAQ_LEARNING_NEVER_SUPPRESS_RULES'),
     samplingKey: keyRaw === undefined ? undefined : new SecretValue(keyRaw),
     samplingKeyId: kid,
     samplingKeyIssuedAt,
     samplingPercent: boundedInteger(
       environment,
       profile,
-      'B89_LEARNING_SAMPLING_PERCENT',
+      'QAPAQ_LEARNING_SAMPLING_PERCENT',
       10,
       1,
       100,
     ),
-    hourlyCap: boundedInteger(environment, profile, 'B89_LEARNING_HOURLY_CAP', 10, 1, 1_000),
-    dailyCap: boundedInteger(environment, profile, 'B89_LEARNING_DAILY_CAP', 30, 1, 10_000),
+    hourlyCap: boundedInteger(environment, profile, 'QAPAQ_LEARNING_HOURLY_CAP', 10, 1, 1_000),
+    dailyCap: boundedInteger(environment, profile, 'QAPAQ_LEARNING_DAILY_CAP', 30, 1, 10_000),
     forcedReviewAfter: boundedInteger(
       environment,
       profile,
-      'B89_LEARNING_FORCED_REVIEW_AFTER',
+      'QAPAQ_LEARNING_FORCED_REVIEW_AFTER',
       20,
       1,
       1_000,
@@ -286,7 +293,7 @@ export function parseLearningEngine(
     refreshMinutes: boundedInteger(
       environment,
       profile,
-      'B89_LEARNING_REFRESH_MINUTES',
+      'QAPAQ_LEARNING_REFRESH_MINUTES',
       15,
       5,
       1_440,

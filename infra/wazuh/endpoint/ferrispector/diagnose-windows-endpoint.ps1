@@ -49,10 +49,10 @@ if (-not $isAdmin) {
   throw 'Ejecuta este diagnóstico desde Windows PowerShell como administrador: la configuración y la tarea de RabbitDLP solo son legibles para SYSTEM y Administradores.'
 }
 
-$script:DataRoot = Join-Path $env:ProgramData 'B89\Ferrispector'
+$script:DataRoot = Join-Path $env:ProgramData 'QAPAQ\Ferrispector'
 $script:ConfigPath = Join-Path $script:DataRoot 'config.json'
 $script:EventsPath = Join-Path $script:DataRoot 'events.jsonl'
-$script:InstallErrorPath = Join-Path $env:ProgramData 'B89\RabbitDLP\Logs\install-last-error.txt'
+$script:InstallErrorPath = Join-Path $env:ProgramData 'QAPAQ\RabbitDLP\Logs\install-last-error.txt'
 $script:ReportPath = Join-Path ([Environment]::GetFolderPath('CommonDocuments')) 'RabbitDLP-diagnostico.txt'
 $script:NativePowerShell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 if (-not [Environment]::Is64BitProcess) { $script:NativePowerShell = Join-Path $env:SystemRoot 'Sysnative\WindowsPowerShell\v1.0\powershell.exe' }
@@ -65,7 +65,7 @@ function New-Check([string] $Area, [string] $Status, [string] $Summary, [string]
 
 function Get-RabbitDlpTask {
   $task = Get-ScheduledTask -TaskName 'RabbitDLP' -ErrorAction SilentlyContinue
-  if (-not $task) { $task = Get-ScheduledTask -TaskName 'B89 Ferrispector' -ErrorAction SilentlyContinue }
+  if (-not $task) { $task = Get-ScheduledTask -TaskName 'QAPAQ Ferrispector' -ErrorAction SilentlyContinue }
   $task
 }
 
@@ -75,13 +75,13 @@ function Invoke-RabbitDlpDiagnosis {
   # Tarea programada
   $task = Get-RabbitDlpTask
   if (-not $task) {
-    $checks.Add((New-Check 'Tarea programada' 'fail' 'No existe la tarea RabbitDLP: el agente no se inicia con Windows.' 'Reinstala RabbitDLP con el instalador actual de la consola B89.'))
+    $checks.Add((New-Check 'Tarea programada' 'fail' 'No existe la tarea RabbitDLP: el agente no se inicia con Windows.' 'Reinstala RabbitDLP con el instalador actual de la consola QAPAQ.'))
   }
   else {
     $info = Get-ScheduledTaskInfo -TaskName $task.TaskName -ErrorAction SilentlyContinue
     $action = @($task.Actions)[0]
     $problems = [Collections.Generic.List[string]]::new()
-    if ($task.TaskName -ne 'RabbitDLP') { $problems.Add('es la tarea heredada «B89 Ferrispector»') }
+    if ($task.TaskName -ne 'RabbitDLP') { $problems.Add('es la tarea heredada «QAPAQ Ferrispector»') }
     if ($task.State -eq 'Disabled') { $problems.Add('está deshabilitada') }
     if ($task.Settings.DisallowStartIfOnBatteries -or $task.Settings.StopIfGoingOnBatteries) { $problems.Add('no corre con batería') }
     if ([string]$action.Execute -match '(?i)\\SysWOW64\\') { $problems.Add('usa PowerShell de 32 bits') }
@@ -195,8 +195,8 @@ function Invoke-RabbitDlpDiagnosis {
   $ossec = 'C:\Program Files (x86)\ossec-agent\ossec.conf'
   if (-not $wazuh) { $checks.Add((New-Check 'Agente Wazuh' 'fail' 'Wazuh no está instalado: los hallazgos no llegan al SIEM.' 'Instala y conecta el agente Wazuh y vuelve a ejecutar el instalador de RabbitDLP.')) }
   elseif ($wazuh.Status -ne 'Running') { $checks.Add((New-Check 'Agente Wazuh' 'fail' "El servicio Wazuh está $($wazuh.Status)." 'Inicia el servicio «Wazuh» (WazuhSvc) en Servicios.')) }
-  elseif ((Test-Path -LiteralPath $ossec) -and -not (Select-String -LiteralPath $ossec -SimpleMatch 'B89:FERRISPECTOR:BEGIN' -Quiet)) {
-    $checks.Add((New-Check 'Agente Wazuh' 'fail' 'Wazuh no lee los eventos de RabbitDLP (falta el bloque B89 en ossec.conf).' 'Ejecuta de nuevo el instalador de RabbitDLP.'))
+  elseif ((Test-Path -LiteralPath $ossec) -and -not (Select-String -LiteralPath $ossec -SimpleMatch 'QAPAQ:FERRISPECTOR:BEGIN' -Quiet)) {
+    $checks.Add((New-Check 'Agente Wazuh' 'fail' 'Wazuh no lee los eventos de RabbitDLP (falta el bloque QAPAQ en ossec.conf).' 'Ejecuta de nuevo el instalador de RabbitDLP.'))
   }
   else { $checks.Add((New-Check 'Agente Wazuh' 'ok' 'En ejecución y leyendo los eventos de RabbitDLP.')) }
 

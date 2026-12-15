@@ -12,7 +12,7 @@ import { agent, console, failure, harness } from './dlp-harness.js';
 
 const POLICY = {
   policyVersion: '1.1.0',
-  enabledRuleIds: ['B89_CRED_GITHUB_TOKEN'],
+  enabledRuleIds: ['QAPAQ_CRED_GITHUB_TOKEN'],
   fingerprintsSha256: [] as string[],
   quarantineExactFingerprints: false,
   usbControl: { enabled: false, supportedPlanConfirmed: false, allowedGroups: [] as unknown[] },
@@ -134,18 +134,18 @@ describe('políticas DLP por grupo', () => {
     const base = await h.controller.getPolicy(console());
     await h.controller.putPolicy(console(), {
       ...POLICY,
-      enabledRuleIds: ['B89_CRED_GITHUB_TOKEN', 'B89_CRED_SLACK_TOKEN'],
+      enabledRuleIds: ['QAPAQ_CRED_GITHUB_TOKEN', 'QAPAQ_CRED_SLACK_TOKEN'],
       expectedRevision: base.revision,
     });
 
     for (const endpoint of [h.ven1, h.libre]) {
       expect(
         (await h.controller.getAgentPolicy(agent(endpoint.credential))).enabledRuleIds,
-      ).toContain('B89_CRED_SLACK_TOKEN');
+      ).toContain('QAPAQ_CRED_SLACK_TOKEN');
     }
     expect(await h.controller.getAgentPolicy(agent(h.fin1.credential))).toMatchObject({
       revision: finanzasBefore.revision,
-      enabledRuleIds: ['B89_CRED_GITHUB_TOKEN'],
+      enabledRuleIds: ['QAPAQ_CRED_GITHUB_TOKEN'],
     });
     // La base cuenta solo a quienes la reciben: Ventas (hereda) y Sin asignar.
     expect((await h.controller.getPolicy(console())).endpointCount).toBe(2);
@@ -340,7 +340,7 @@ describe('políticas DLP por grupo', () => {
       name: 'Legal',
       policy: {
         ...POLICY,
-        enabledRuleIds: ['B89_CRED_SLACK_TOKEN', 'B89_PII_PERU_DNI_CONTEXTUAL'],
+        enabledRuleIds: ['QAPAQ_CRED_SLACK_TOKEN', 'QAPAQ_PII_PERU_DNI_CONTEXTUAL'],
         fingerprintsSha256: ['a'.repeat(64)],
         quarantineExactFingerprints: true,
         usbControl: READ_ONLY_USB,
@@ -352,19 +352,19 @@ describe('políticas DLP por grupo', () => {
     const legal = await enroll(h, 'PC-LEGAL-1', created.id);
     const received = await h.controller.getAgentPolicy(agent(legal.credential));
     expect(received.enabledRuleIds).toEqual(
-      expect.arrayContaining(['B89_CRED_SLACK_TOKEN', 'B89_PII_PERU_DNI_CONTEXTUAL']),
+      expect.arrayContaining(['QAPAQ_CRED_SLACK_TOKEN', 'QAPAQ_PII_PERU_DNI_CONTEXTUAL']),
     );
     expect(received.usbControl).toMatchObject({ enabled: true, access: 'read-only' });
 
     const list = await h.controller.groups(console());
     expect(list.base).toMatchObject({
-      enabledRuleIds: ['B89_CRED_GITHUB_TOKEN'],
+      enabledRuleIds: ['QAPAQ_CRED_GITHUB_TOKEN'],
       fingerprintCount: 0,
     });
     const byName = (name: string) => list.items.find((item) => item.name === name);
     expect(byName('Legal')?.policy).toEqual({
       policyVersion: '1.1.0',
-      enabledRuleIds: ['B89_CRED_SLACK_TOKEN', 'B89_PII_PERU_DNI_CONTEXTUAL'],
+      enabledRuleIds: ['QAPAQ_CRED_SLACK_TOKEN', 'QAPAQ_PII_PERU_DNI_CONTEXTUAL'],
       fingerprintCount: 1,
       quarantineExactFingerprints: true,
       usbControl: { enabled: true, engine: 'windows-local', access: 'read-only' },

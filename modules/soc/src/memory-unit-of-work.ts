@@ -11,13 +11,13 @@
 
 import { randomUUID } from 'node:crypto';
 
-import { InMemoryAuditStore } from '@b89/audit';
-import type { AuditStore, SealedAuditEvent } from '@b89/audit';
+import { InMemoryAuditStore } from '@qapaq/audit';
+import type { AuditStore, SealedAuditEvent } from '@qapaq/audit';
 import type {
   CorrelatableAlert,
   DetectionCandidate,
   DetectionCandidateStore,
-} from '@b89/detection';
+} from '@qapaq/detection';
 
 import type { Alert } from './alert.js';
 import type { AlertGroup } from './alert-group.js';

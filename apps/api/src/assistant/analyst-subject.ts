@@ -2,14 +2,14 @@
  * Analista IA — detalles estructurados del evento de la alerta, por lista blanca y por dominio.
  *
  * Las alertas sin usuario ni IP (vulnerabilidades, salud de plataforma, FIM, rootcheck) traen
- * lo importante en campos del registro Wazuh (`data.b89.vuln.*`, `data.b89.health.*`,
+ * lo importante en campos del registro Wazuh (`data.qapaq.vuln.*`, `data.qapaq.health.*`,
  * `syscheck.*`…). Aquí se toma SOLO esa lista blanca del evento de la propia alerta, con
  * cadenas enmascaradas y recortadas; el registro crudo nunca sale del API.
  */
 
-import type { EvidenceDomain, EvidenceSubject } from '@b89/assistant';
-import type { JsonObject, JsonValue } from '@b89/connectors';
-import { maskText } from '@b89/soar';
+import type { EvidenceDomain, EvidenceSubject } from '@qapaq/assistant';
+import type { JsonObject, JsonValue } from '@qapaq/connectors';
+import { maskText } from '@qapaq/soar';
 
 const MAX_DETAILS = 20;
 const MAX_TEXT = 200;
@@ -51,7 +51,15 @@ function pick(
 }
 
 const HEALTH_KEYS = ['check', 'status', 'severity', 'component', 'summary', 'source', 'last_seen'];
-const SYSCHECK_KEYS = ['path', 'event', 'changed_attributes', 'size_after', 'uname_after', 'gname_after', 'mtime_after'];
+const SYSCHECK_KEYS = [
+  'path',
+  'event',
+  'changed_attributes',
+  'size_after',
+  'uname_after',
+  'gname_after',
+  'mtime_after',
+];
 
 /** Dominio y detalles del evento de la alerta. `groups`: grupos de la regla (conocimiento SOC). */
 export function subjectFromRaw(
@@ -61,23 +69,19 @@ export function subjectFromRaw(
 ): EvidenceSubject {
   const details: Record<string, string | number | boolean> = {};
   const data = object(raw?.['data']);
-  const b89 = object(data?.['b89']);
-  const vuln = object(b89?.['vuln']);
-  const health = object(b89?.['health']);
+  const qapaq = object(data?.['qapaq']);
+  const vuln = object(qapaq?.['vuln']);
+  const health = object(qapaq?.['health']);
   const syscheck = object(raw?.['syscheck']);
-  const snyk = object(data?.['snyk']);
   let domain: EvidenceDomain = 'generic';
 
   if (vuln) {
     domain = 'vulnerability';
     pick(details, vuln, '');
-  } else if (snyk || groups.includes('b89_vulnerability') || groups.includes('vulnerability-detector')) {
+  } else if (groups.includes('qapaq_vulnerability') || groups.includes('vulnerability-detector')) {
     domain = 'vulnerability';
-    const issue = object(snyk?.['issue']);
-    pick(details, issue, '', ['severity', 'title', 'type', 'status', 'isFixable', 'isUpgradable', 'isPatchable', 'exploitMaturity', 'priorityScore', 'cve', 'cvssScore']);
-    pick(details, object(snyk?.['project']), 'project_', ['name', 'type']);
     pick(details, object(data?.['vulnerability']), '', ['cve', 'severity', 'title']);
-  } else if (health || groups.includes('b89_platform')) {
+  } else if (health || groups.includes('qapaq_platform')) {
     domain = 'platform';
     pick(details, health, '', HEALTH_KEYS);
   } else if (syscheck || groups.includes('syscheck')) {
@@ -92,7 +96,12 @@ export function subjectFromRaw(
     if (fullLog !== null) details['full_log'] = fullLog;
   } else if (hasIdentity) {
     domain = 'identity';
-    pick(details, object(data?.['office365']), '', ['Operation', 'Workload', 'ResultStatus', 'LogonType']);
+    pick(details, object(data?.['office365']), '', [
+      'Operation',
+      'Workload',
+      'ResultStatus',
+      'LogonType',
+    ]);
   }
   const rule = object(raw?.['rule']);
   if (rule && Object.keys(details).length < MAX_DETAILS) {

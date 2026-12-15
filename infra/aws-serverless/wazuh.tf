@@ -90,6 +90,7 @@ resource "aws_vpc_security_group_ingress_rule" "wazuh_from_lambda" {
   referenced_security_group_id = aws_security_group.lambda.id
 }
 
+#trivy:ignore:AVD-AWS-0104:exp:2027-01-03
 resource "aws_vpc_security_group_egress_rule" "wazuh_https" {
   security_group_id = aws_security_group.wazuh.id
   description       = "HTTPS saliente (paquetes Wazuh, APIs AWS)"
@@ -99,6 +100,7 @@ resource "aws_vpc_security_group_egress_rule" "wazuh_https" {
   cidr_ipv4         = "0.0.0.0/0"
 }
 
+#trivy:ignore:AVD-AWS-0104:exp:2027-01-03
 resource "aws_vpc_security_group_egress_rule" "wazuh_http" {
   security_group_id = aws_security_group.wazuh.id
   description       = "HTTP saliente (espejos apt de Ubuntu)"

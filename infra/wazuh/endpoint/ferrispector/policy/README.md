@@ -10,21 +10,21 @@ Los seis detectores de credenciales de alta confianza quedan activos por defecto
 
 | ID | Regla YARA-X | Severidad | Detección | Inicio |
 | --- | --- | --- | --- | --- |
-| B89-DLP-CRED-001 | `B89_CRED_PRIVATE_KEY_PEM` | Alta | Clave privada PEM | Activa |
-| B89-DLP-CRED-002 | `B89_CRED_GITHUB_TOKEN` | Alta | Token GitHub reconocible | Activa |
-| B89-DLP-CRED-003 | `B89_CRED_SLACK_TOKEN` | Alta | Token Slack reconocible | Activa |
-| B89-DLP-CRED-004 | `B89_CRED_GOOGLE_API_KEY` | Alta | Clave Google API | Activa |
-| B89-DLP-CRED-005 | `B89_CRED_AZURE_STORAGE_KEY` | Alta | `AccountKey` de Azure Storage | Activa |
-| B89-DLP-CRED-006 | `B89_CRED_OPENAI_API_KEY` | Alta | Clave API de OpenAI | Activa |
-| B89-DLP-CRED-007 | `B89_CRED_AWS_ACCESS_KEY_PAIR` | Alta | ID y secreto de AWS en el mismo archivo | Apagada |
-| B89-DLP-CRED-008 | `B89_SECRET_DATABASE_CONNECTION` | Alta | URI PostgreSQL, MySQL o MongoDB con usuario y clave | Apagada |
-| B89-DLP-CRED-009 | `B89_SECRET_CREDENTIAL_ASSIGNMENT` | Media | Valor largo junto a un nombre de campo de secreto | Apagada |
-| B89-DLP-PII-001 | `B89_PII_PERU_DNI_CONTEXTUAL` | Media | Ocho dígitos cerca de una etiqueta DNI | Apagada |
-| B89-DLP-PII-003 | `B89_PII_EIGHT_DIGITS` | Media | Exactamente ocho dígitos ASCII seguidos, con o sin etiqueta | Apagada |
-| B89-DLP-PII-002 | `B89_PII_PERU_RUC_CONTEXTUAL` | Media | Once dígitos cerca de una etiqueta RUC | Apagada |
-| B89-DLP-FP-001 | `B89_DLP_EXACT_FILE_FINGERPRINT` | Alta | SHA-256 exacto presente en el catálogo corporativo | Siempre disponible |
+| QAPAQ-DLP-CRED-001 | `QAPAQ_CRED_PRIVATE_KEY_PEM` | Alta | Clave privada PEM | Activa |
+| QAPAQ-DLP-CRED-002 | `QAPAQ_CRED_GITHUB_TOKEN` | Alta | Token GitHub reconocible | Activa |
+| QAPAQ-DLP-CRED-003 | `QAPAQ_CRED_SLACK_TOKEN` | Alta | Token Slack reconocible | Activa |
+| QAPAQ-DLP-CRED-004 | `QAPAQ_CRED_GOOGLE_API_KEY` | Alta | Clave Google API | Activa |
+| QAPAQ-DLP-CRED-005 | `QAPAQ_CRED_AZURE_STORAGE_KEY` | Alta | `AccountKey` de Azure Storage | Activa |
+| QAPAQ-DLP-CRED-006 | `QAPAQ_CRED_OPENAI_API_KEY` | Alta | Clave API de OpenAI | Activa |
+| QAPAQ-DLP-CRED-007 | `QAPAQ_CRED_AWS_ACCESS_KEY_PAIR` | Alta | ID y secreto de AWS en el mismo archivo | Apagada |
+| QAPAQ-DLP-CRED-008 | `QAPAQ_SECRET_DATABASE_CONNECTION` | Alta | URI PostgreSQL, MySQL o MongoDB con usuario y clave | Apagada |
+| QAPAQ-DLP-CRED-009 | `QAPAQ_SECRET_CREDENTIAL_ASSIGNMENT` | Media | Valor largo junto a un nombre de campo de secreto | Apagada |
+| QAPAQ-DLP-PII-001 | `QAPAQ_PII_PERU_DNI_CONTEXTUAL` | Media | Ocho dígitos cerca de una etiqueta DNI | Apagada |
+| QAPAQ-DLP-PII-003 | `QAPAQ_PII_EIGHT_DIGITS` | Media | Exactamente ocho dígitos ASCII seguidos, con o sin etiqueta | Apagada |
+| QAPAQ-DLP-PII-002 | `QAPAQ_PII_PERU_RUC_CONTEXTUAL` | Media | Once dígitos cerca de una etiqueta RUC | Apagada |
+| QAPAQ-DLP-FP-001 | `QAPAQ_DLP_EXACT_FILE_FINGERPRINT` | Alta | SHA-256 exacto presente en el catálogo corporativo | Siempre disponible |
 
-Una severidad alta significa que se encontró un formato parecido a una credencial; no confirma que siga activa, pertenezca a B89 o se haya filtrado. El analista valida contexto y rota/revoca por el procedimiento del proveedor. Reglas de DNI/RUC solo coinciden cuando también aparece una etiqueta cercana; aun así pueden existir falsos positivos.
+Una severidad alta significa que se encontró un formato parecido a una credencial; no confirma que siga activa, pertenezca a QAPAQ o se haya filtrado. El analista valida contexto y rota/revoca por el procedimiento del proveedor. Reglas de DNI/RUC solo coinciden cuando también aparece una etiqueta cercana; aun así pueden existir falsos positivos.
 
 La regla de ocho dígitos puede coincidir con fechas, códigos o partes de identificadores alfanuméricos. Úsala como detector de posibles DNI previa aprobación de Privacidad. Analiza bytes visibles a YARA-X. Los datos comprimidos en celdas XLSX requieren extracción adicional. Distribuye el paquete de agente actualizado antes de habilitar la regla. Un agente anterior conserva las reglas compatibles, pero la consola muestra la revisión pendiente hasta que el agente confirme el detector nuevo.
 
@@ -32,15 +32,15 @@ La regla de ocho dígitos puede coincidir con fechas, códigos o partes de ident
 
 `fingerprints.sha256` contiene un hash SHA-256 aprobado por línea. El endpoint calcula el SHA-256 de cada archivo observado y compara el resultado con el catálogo. Una coincidencia genera una alerta sin transmitir nombre, ruta, contenido ni cadenas coincidentes.
 
-El administrador puede pegar o cargar el catálogo desde el panel de B89. Solo se aceptan valores hexadecimales de 64 caracteres, uno por línea; no nombres, rutas ni notas que puedan revelar datos personales. El catálogo aprobado se propaga a endpoints inscritos en hasta 30 segundos. Si no hay huellas del CISO, el catálogo permanece vacío y no hay coincidencias por fingerprint.
+El administrador puede pegar o cargar el catálogo desde el panel de QAPAQ. Solo se aceptan valores hexadecimales de 64 caracteres, uno por línea; no nombres, rutas ni notas que puedan revelar datos personales. El catálogo aprobado se propaga a endpoints inscritos en hasta 30 segundos. Si no hay huellas del CISO, el catálogo permanece vacío y no hay coincidencias por fingerprint.
 
-El hash exacto detecta copias byte a byte. Cambios dentro del documento producen otro hash; para documentos modificados se necesitan clasificadores como EDM de Microsoft Purview, no una lista de SHA-256. La acción opcional de cuarentena solo se aplica a estos matches exactos. Cuando se activa, RabbitDLP copia el archivo al almacén local protegido, verifica el hash y elimina la copia observada; conserva localmente la ruta original y el ACL para permitir una restauración administrativa. La ruta y el contenido nunca se envían a B89 ni a Wazuh. Las reglas YARA de contenido solo alertan.
+El hash exacto detecta copias byte a byte. Cambios dentro del documento producen otro hash; para documentos modificados se necesitan clasificadores como EDM de Microsoft Purview, no una lista de SHA-256. La acción opcional de cuarentena solo se aplica a estos matches exactos. Cuando se activa, RabbitDLP copia el archivo al almacén local protegido, verifica el hash y elimina la copia observada; conserva localmente la ruta original y el ACL para permitir una restauración administrativa. La ruta y el contenido nunca se envían a QAPAQ ni a Wazuh. Las reglas YARA de contenido solo alertan.
 
 ## Configuración del endpoint
 
 El instalador exige `-WatchRoot` con directorios locales explícitos aprobados por privacidad. El agente inspecciona archivos al crearse o cambiar, ejecuta un barrido al arrancar y vuelve a conciliar las rutas cada hora. Tras una pausa de 800 ms, el archivo se inspecciona localmente con YARA-X.
 
-En el instalador, configura `-DlpControlPlaneUrl 'https://dev.security.b89.io'`. Te pedirá un token de inscripción generado en **Políticas → Protección de datos**. El token de inscripción se usa una vez y no se guarda. El servidor devuelve una credencial exclusiva del endpoint; solo esa credencial se guarda en config.json con ACL para SYSTEM y Administrators. Cada consulta usa HTTPS; el servidor aplica permisos y revisión CAS. El endpoint no marca una política como aplicada hasta confirmar la revisión al servidor.
+En el instalador, configura `-DlpControlPlaneUrl 'https://app.jappi.net.pe'`. Te pedirá un token de inscripción generado en **Políticas → Protección de datos**. El token de inscripción se usa una vez y no se guarda. El servidor devuelve una credencial exclusiva del endpoint; solo esa credencial se guarda en config.json con ACL para SYSTEM y Administrators. Cada consulta usa HTTPS; el servidor aplica permisos y revisión CAS. El endpoint no marca una política como aplicada hasta confirmar la revisión al servidor.
 
 Sin control plane, el instalador puede operar con el paquete local verificado por SHA-256 externo. Ese modo no recibe cambios del panel.
 
@@ -61,7 +61,7 @@ Las políticas de grupos no sincronizan membresías de usuarios desde AD ni Entr
 
 ## Recepción de alertas
 
-El endpoint escribe JSONL en `C:\ProgramData\B89\Ferrispector\events.jsonl`. La configuración local del agente Wazuh lee esa ruta; el manager aplica la regla `101110` de `infra/wazuh/endpoint/rules/b89_endpoint_rules.xml` y genera prioridad alta. El instalador de endpoint no toca el Manager: su regla debe desplegarse con la política administrada del Manager.
+El endpoint escribe JSONL en `C:\ProgramData\QAPAQ\Ferrispector\events.jsonl`. La configuración local del agente Wazuh lee esa ruta; el manager aplica la regla `101110` de `infra/wazuh/endpoint/rules/qapaq_endpoint_rules.xml` y genera prioridad alta. El instalador de endpoint no toca el Manager: su regla debe desplegarse con la política administrada del Manager.
 
 El evento incluye regla, hostname, hash SHA-256 del archivo, extensión, tamaño, hora y hash de política; no incluye ruta, contenido ni texto coincidente. Un match exacto incluye el estado y el ID de cuarentena, nunca la ruta ni el contenido.
 

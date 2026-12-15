@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Helper común: `indexer <método> <ruta> [archivo-json]` con la credencial admin del Indexer.
 # Mismo criterio que access/apply-access.sh: la contraseña sale del paquete de instalación del
-# all-in-one (o de B89_INDEXER_ADMIN_PASSWORD en pruebas locales) y viaja a curl por archivo,
+# all-in-one (o de QAPAQ_INDEXER_ADMIN_PASSWORD en pruebas locales) y viaja a curl por archivo,
 # nunca por argumentos visibles en `ps`. Se carga con `source`.
 
-INDEXER_TLS_NAME="${B89_INDEXER_TLS_NAME:-}"
-INDEXER_URL="${B89_INDEXER_URL:-}"
+INDEXER_TLS_NAME="${QAPAQ_INDEXER_TLS_NAME:-}"
+INDEXER_URL="${QAPAQ_INDEXER_URL:-}"
 if [[ -z "$INDEXER_URL" ]]; then
   if [[ -n "$INDEXER_TLS_NAME" ]]; then
     INDEXER_URL="https://${INDEXER_TLS_NAME}:9200"
@@ -13,13 +13,13 @@ if [[ -z "$INDEXER_URL" ]]; then
     INDEXER_URL='https://127.0.0.1:9200'
   fi
 fi
-INDEXER_CA="${B89_INDEXER_CA:-/etc/wazuh-indexer/certs/root-ca.pem}"
-_b89_work="$(mktemp -d)"
-trap 'rm -rf "$_b89_work"' EXIT
+INDEXER_CA="${QAPAQ_INDEXER_CA:-/etc/wazuh-indexer/certs/root-ca.pem}"
+_qapaq_work="$(mktemp -d)"
+trap 'rm -rf "$_qapaq_work"' EXIT
 
-if [[ -z "${B89_INDEXER_ADMIN_PASSWORD:-}" ]]; then
+if [[ -z "${QAPAQ_INDEXER_ADMIN_PASSWORD:-}" ]]; then
   [[ -r /root/wazuh-install-files.tar ]] || { echo 'no se encuentra wazuh-install-files.tar' >&2; exit 1; }
-  B89_INDEXER_ADMIN_PASSWORD="$(
+  QAPAQ_INDEXER_ADMIN_PASSWORD="$(
     tar -O -xf /root/wazuh-install-files.tar wazuh-install-files/wazuh-passwords.txt |
       python3 -c '
 import sys
@@ -34,17 +34,17 @@ for i, l in enumerate(lines):
 sys.exit(1)'
   )" || { echo 'no se pudo leer la credencial admin del Indexer' >&2; exit 1; }
 fi
-printf 'user = "admin:%s"\n' "$B89_INDEXER_ADMIN_PASSWORD" >"$_b89_work/curl.cfg"
-unset B89_INDEXER_ADMIN_PASSWORD
+printf 'user = "admin:%s"\n' "$QAPAQ_INDEXER_ADMIN_PASSWORD" >"$_qapaq_work/curl.cfg"
+unset QAPAQ_INDEXER_ADMIN_PASSWORD
 
-_b89_tls=(--cacert "$INDEXER_CA")
-[[ "$INDEXER_CA" == insecure ]] && _b89_tls=(-k)
+_qapaq_tls=(--cacert "$INDEXER_CA")
+[[ "$INDEXER_CA" == insecure ]] && _qapaq_tls=(-k)
 
 # indexer GET /_cluster/health
 # indexer PUT /_plugins/_ism/policies/x policy.json
 indexer() {
   local method="$1" path="$2" body="${3:-}"
-  local args=(-sS -o "$_b89_work/out.json" -w '%{http_code}' -K "$_b89_work/curl.cfg" "${_b89_tls[@]}"
+  local args=(-sS -o "$_qapaq_work/out.json" -w '%{http_code}' -K "$_qapaq_work/curl.cfg" "${_qapaq_tls[@]}"
     -X "$method" -H 'content-type: application/json' "$INDEXER_URL$path")
   if [[ -n "$INDEXER_TLS_NAME" ]]; then
     args+=(--resolve "$INDEXER_TLS_NAME:9200:127.0.0.1")
@@ -53,5 +53,5 @@ indexer() {
   local code
   code="$(curl "${args[@]}")"
   INDEXER_STATUS="$code"
-  INDEXER_BODY="$_b89_work/out.json"
+  INDEXER_BODY="$_qapaq_work/out.json"
 }

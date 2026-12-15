@@ -4,7 +4,7 @@
  * correlador (`risk.available === false`) el orden es el histórico (prioridad, luego más reciente).
  */
 
-import type { Alert } from '@b89/soc';
+import type { Alert } from '@qapaq/soc';
 
 import { normalizeEntityKey, type EntityRiskSnapshot } from '../runtime/entity-risk.js';
 
@@ -31,7 +31,7 @@ export interface RankedAlert {
 const STAGE_DETAIL = /^Etapa \d+:/u;
 
 export function isCorrelatorAlert(alert: Alert): boolean {
-  return alert.ruleId?.startsWith('b89-correlator:') === true;
+  return alert.ruleId?.startsWith('qapaq-correlator:') === true;
 }
 
 export function describeAttention(alert: Alert, risk: EntityRiskSnapshot): AttentionInfo {

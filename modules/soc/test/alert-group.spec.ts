@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { AlertFingerprint, DetectionCandidate } from '@b89/detection';
+import type { AlertFingerprint, DetectionCandidate } from '@qapaq/detection';
 
 import {
   assignToGroup,
@@ -149,7 +149,7 @@ describe('Aprendizaje SOC · etapa C · agrupación al ingerir', () => {
     components: {
       ruleKey: 'windows:101150',
       ruleName: 'regla',
-      user: 'ana@b89.example',
+      user: 'ana@qapaq.pe',
       host: '017',
       srcIp: null,
       processImage: 'x.exe',
@@ -173,7 +173,7 @@ describe('Aprendizaje SOC · etapa C · agrupación al ingerir', () => {
       priority: 'P4',
       score: 35,
       reasons: [],
-      rulesetId: 'b89.detection.prioritization',
+      rulesetId: 'qapaq.detection.prioritization',
       rulesetVersion: '1.1.0',
       occurredAt: at(hours),
       createdAt: at(hours),

@@ -23,7 +23,7 @@ import {
   type DirectoryReader,
   type DirectoryStore,
   type MemberChange,
-} from '@b89/access';
+} from '@qapaq/access';
 
 import type { GroupOwnerSource } from './role-grants.js';
 
@@ -135,7 +135,7 @@ export function directoryOwnerSource(
  * Dueños del grupo cuando el grupo puede resolverse después del arranque: sin grupo resuelto no
  * hay dueños leídos de Graph (solo los declarados en el deploy, que suma el resolvedor de roles);
  * en cuanto se resuelve, delega en la fuente con caché del grupo. Los dueños leídos reciben
- * `b89.platform.admin` por `createRoleGrantResolver`, igual que con el ID configurado.
+ * `qapaq.platform.admin` por `createRoleGrantResolver`, igual que con el ID configurado.
  */
 export function lazyOwnerSource(
   groupId: () => string | undefined,

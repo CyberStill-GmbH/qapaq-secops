@@ -1,6 +1,6 @@
-# B89 SOC · metadatos de detección (estándar: docs/detection-engineering/01-ciclo-de-vida.md#metadatos)
+# QAPAQ SOC · metadatos de detección (estándar: docs/detection-engineering/01-ciclo-de-vida.md#metadatos)
 # Visibilidad de red: docs/18. Pruebas: infra/wazuh/network/tests/run-network-tests.sh (decoders propios).
-id: B89-DET-NET-003
+id: QAPAQ-DET-NET-003
 title: Seguimiento de sesiones SSH por cuenta
 source: linux
 use_case: ssh-session-tracking
@@ -8,7 +8,7 @@ status: testing
 version: 1.0.0
 owner: network-visibility
 reviewers:
-- b89.soc.lead
+- qapaq.soc.lead
 created: '2026-11-09'
 updated: '2026-11-09'
 hypothesis: Una cuenta que entra desde varias IPs en poco tiempo, o root directo, indica credencial compartida o
@@ -20,7 +20,7 @@ rules:
   ids:
   - 101820
   - 101821
-  installed_as: etc/rules/b89_soc_linux_ssh_session_tracking.xml
+  installed_as: etc/rules/qapaq_soc_linux_ssh_session_tracking.xml
 mitre:
 - technique: T1078.003
   tactic: defense-evasion

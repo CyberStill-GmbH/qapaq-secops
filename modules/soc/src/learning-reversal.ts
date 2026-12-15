@@ -9,8 +9,8 @@
  * auditoría llega como parámetro.
  */
 
-import type { Actor } from '@b89/access';
-import { recordAudit } from '@b89/audit';
+import type { Actor } from '@qapaq/access';
+import { recordAudit } from '@qapaq/audit';
 
 import { enqueueLearningNotice } from './learning-notices.js';
 import type { LearningPattern } from './learning-pattern.js';

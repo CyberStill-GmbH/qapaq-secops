@@ -359,7 +359,7 @@ export interface EvidenceRule {
   readonly knownFalsePositives: readonly string[];
   /** Criterios documentados para escalar (qué separa lo habitual de lo que no encaja). */
   readonly escalateWhen?: readonly string[];
-  /** Prioridad típica del caso de uso (orientativa; la política B89 manda). */
+  /** Prioridad típica del caso de uso (orientativa; la política QAPAQ manda). */
   readonly priorityHint?: string | null;
 }
 
@@ -445,7 +445,7 @@ export interface EvidenceAuditAction {
 }
 
 /**
- * Contexto ampliado del SOC (el mismo alcance de lectura que Bunny, reunido sin modelo). Cada
+ * Contexto ampliado del SOC (el mismo alcance de lectura que Qapaqzito, reunido sin modelo). Cada
  * parte ausente debe figurar como vacío en `completeness.gaps`.
  */
 export interface EvidenceContext {

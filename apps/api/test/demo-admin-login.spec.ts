@@ -13,8 +13,8 @@ import { fileURLToPath } from 'node:url';
 
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { ConfigurationError, loadDemoAdminLoginConfig } from '@b89/configuration';
-import type { InMemorySoc } from '@b89/soc';
+import { ConfigurationError, loadDemoAdminLoginConfig } from '@qapaq/configuration';
+import type { InMemorySoc } from '@qapaq/soc';
 
 import {
   DEMO_ADMIN_ATTEMPT_POLICY,
@@ -29,9 +29,9 @@ import {
 import { buildApi } from '../src/bootstrap.js';
 import type { SecOpsRuntime, SignInDiagnostic } from '../src/runtime/secops-runtime.js';
 
-const USERNAME = 'admin.demo@b89.example';
+const USERNAME = 'admin.demo@qapaq.pe';
 const PASSWORD = 'contraseña-demo-de-prueba-larga';
-const LOCAL_DEV_PASSWORD = 'b89-dev-password';
+const LOCAL_DEV_PASSWORD = 'qapaq-dev-password';
 const HASH_SCRIPT = fileURLToPath(
   new URL('../../../scripts/dev/hash-demo-admin-password.mjs', import.meta.url),
 );
@@ -45,36 +45,36 @@ beforeAll(async () => {
 
 function demoEnvironment(overrides: Record<string, string | undefined> = {}) {
   return {
-    B89_PROFILE: 'test',
-    B89_DEMO_ADMIN_LOGIN_ENABLED: 'true',
-    B89_DEMO_ADMIN_LOGIN_UNTIL: new Date(Date.now() + 7 * 86_400_000).toISOString(),
-    B89_DEMO_ADMIN_USERNAME: USERNAME,
-    B89_DEMO_ADMIN_PASSWORD_HASH: passwordHash,
+    QAPAQ_PROFILE: 'test',
+    QAPAQ_DEMO_ADMIN_LOGIN_ENABLED: 'true',
+    QAPAQ_DEMO_ADMIN_LOGIN_UNTIL: new Date(Date.now() + 7 * 86_400_000).toISOString(),
+    QAPAQ_DEMO_ADMIN_USERNAME: USERNAME,
+    QAPAQ_DEMO_ADMIN_PASSWORD_HASH: passwordHash,
     ...overrides,
   };
 }
 
 /** Identidad de un despliegue de producción real (no la de la demo). */
 const PRODUCTION_ACCESS = {
-  B89_PROFILE: 'production',
-  B89_ENTRA_TENANT_ID: '33333333-3333-4333-8333-333333333333',
-  B89_ENTRA_CLIENT_ID: '44444444-4444-4444-8444-444444444444',
-  B89_ENTRA_REDIRECT_URI: 'https://soc.cliente.example/api/auth/callback',
-  B89_ENTRA_ALLOWED_REDIRECT_URIS: 'https://soc.cliente.example/api/auth/callback',
-  B89_ENTRA_CLIENT_SECRET_REF: 'secret://aws-secretsmanager/b89/entra/client-secret',
-  B89_ACCESS_ALLOWED_CIDRS: '10.0.0.0/8',
-  B89_ACCESS_TRUSTED_PROXY_CIDRS: '10.0.0.0/16',
-  B89_CONSOLE_BASE_URL: 'https://soc.cliente.example',
+  QAPAQ_PROFILE: 'production',
+  QAPAQ_ENTRA_TENANT_ID: '33333333-3333-4333-8333-333333333333',
+  QAPAQ_ENTRA_CLIENT_ID: '44444444-4444-4444-8444-444444444444',
+  QAPAQ_ENTRA_REDIRECT_URI: 'https://soc.cliente.example/api/auth/callback',
+  QAPAQ_ENTRA_ALLOWED_REDIRECT_URIS: 'https://soc.cliente.example/api/auth/callback',
+  QAPAQ_ENTRA_CLIENT_SECRET_REF: 'secret://aws-secretsmanager/qapaq/entra/client-secret',
+  QAPAQ_ACCESS_ALLOWED_CIDRS: '10.0.0.0/8',
+  QAPAQ_ACCESS_TRUSTED_PROXY_CIDRS: '10.0.0.0/16',
+  QAPAQ_CONSOLE_BASE_URL: 'https://soc.cliente.example',
 } as const;
 
 /** La misma identidad que infra/aws/environments/demo.tfvars. */
 const DEMO_DEPLOYMENT_ACCESS = {
   ...PRODUCTION_ACCESS,
-  B89_ENTRA_TENANT_ID: '11111111-1111-4111-8111-111111111111',
-  B89_ENTRA_CLIENT_ID: '22222222-2222-4222-8222-222222222222',
-  B89_ENTRA_REDIRECT_URI: 'https://app.b89.example/api/auth/callback',
-  B89_ENTRA_ALLOWED_REDIRECT_URIS: 'https://app.b89.example/api/auth/callback',
-  B89_CONSOLE_BASE_URL: 'https://app.b89.example',
+  QAPAQ_ENTRA_TENANT_ID: '11111111-1111-4111-8111-111111111111',
+  QAPAQ_ENTRA_CLIENT_ID: '22222222-2222-4222-8222-222222222222',
+  QAPAQ_ENTRA_REDIRECT_URI: 'https://app.qapaq.pe/api/auth/callback',
+  QAPAQ_ENTRA_ALLOWED_REDIRECT_URIS: 'https://app.qapaq.pe/api/auth/callback',
+  QAPAQ_CONSOLE_BASE_URL: 'https://app.qapaq.pe',
 } as const;
 
 type Built = Awaited<ReturnType<typeof buildApi>>;
@@ -136,7 +136,7 @@ function setCookies(response: { headers: Record<string, unknown> }): string[] {
 }
 
 function sessionCookieOf(response: { headers: Record<string, unknown> }): string | undefined {
-  return setCookies(response).find((cookie) => cookie.startsWith('b89_session='));
+  return setCookies(response).find((cookie) => cookie.startsWith('qapaq_session='));
 }
 
 function cookiePairOf(response: { headers: Record<string, unknown> }): string {
@@ -247,12 +247,12 @@ function passwordHashWith(change: {
 
 describe('configuración y arranque de la excepción demo', () => {
   it('apagada por defecto: sin la bandera no existe', () => {
-    expect(loadDemoAdminLoginConfig({ B89_PROFILE: 'test' }, new Date())).toEqual({
+    expect(loadDemoAdminLoginConfig({ QAPAQ_PROFILE: 'test' }, new Date())).toEqual({
       enabled: false,
     });
     expect(
       loadDemoAdminLoginConfig(
-        { ...demoEnvironment(), B89_DEMO_ADMIN_LOGIN_ENABLED: 'false' },
+        { ...demoEnvironment(), QAPAQ_DEMO_ADMIN_LOGIN_ENABLED: 'false' },
         new Date(),
       ),
     ).toEqual({ enabled: false });
@@ -261,18 +261,18 @@ describe('configuración y arranque de la excepción demo', () => {
   it('con la bandera exige vencimiento, usuario y hash bien formados', () => {
     const now = new Date();
     for (const [name, value, code] of [
-      ['B89_DEMO_ADMIN_LOGIN_ENABLED', 'yes', 'CONFIG_VALUE_INVALID'],
-      ['B89_DEMO_ADMIN_LOGIN_UNTIL', undefined, 'CONFIG_REQUIRED_VALUE_MISSING'],
-      ['B89_DEMO_ADMIN_LOGIN_UNTIL', '2026-12-01', 'CONFIG_VALUE_INVALID'],
-      ['B89_DEMO_ADMIN_LOGIN_UNTIL', '2026-12-01T00:00:00+05:00', 'CONFIG_VALUE_INVALID'],
+      ['QAPAQ_DEMO_ADMIN_LOGIN_ENABLED', 'yes', 'CONFIG_VALUE_INVALID'],
+      ['QAPAQ_DEMO_ADMIN_LOGIN_UNTIL', undefined, 'CONFIG_REQUIRED_VALUE_MISSING'],
+      ['QAPAQ_DEMO_ADMIN_LOGIN_UNTIL', '2026-12-01', 'CONFIG_VALUE_INVALID'],
+      ['QAPAQ_DEMO_ADMIN_LOGIN_UNTIL', '2026-12-01T00:00:00+05:00', 'CONFIG_VALUE_INVALID'],
       [
-        'B89_DEMO_ADMIN_LOGIN_UNTIL',
+        'QAPAQ_DEMO_ADMIN_LOGIN_UNTIL',
         new Date(now.getTime() + 31 * 86_400_000).toISOString(),
         'CONFIG_LIMIT_INVALID',
       ],
-      ['B89_DEMO_ADMIN_USERNAME', undefined, 'CONFIG_REQUIRED_VALUE_MISSING'],
-      ['B89_DEMO_ADMIN_USERNAME', 'Admin Demo', 'CONFIG_VALUE_INVALID'],
-      ['B89_DEMO_ADMIN_PASSWORD_HASH', undefined, 'CONFIG_REQUIRED_VALUE_MISSING'],
+      ['QAPAQ_DEMO_ADMIN_USERNAME', undefined, 'CONFIG_REQUIRED_VALUE_MISSING'],
+      ['QAPAQ_DEMO_ADMIN_USERNAME', 'Admin Demo', 'CONFIG_VALUE_INVALID'],
+      ['QAPAQ_DEMO_ADMIN_PASSWORD_HASH', undefined, 'CONFIG_REQUIRED_VALUE_MISSING'],
     ] as const) {
       const environment = { ...demoEnvironment(), [name]: value };
       expect(() => loadDemoAdminLoginConfig(environment, now), name).toThrow(
@@ -282,12 +282,12 @@ describe('configuración y arranque de la excepción demo', () => {
   });
 
   it('en producción el arranque falla con un error de configuración claro', async () => {
-    const environment = { ...PRODUCTION_ACCESS, ...demoEnvironment(), B89_PROFILE: 'production' };
+    const environment = { ...PRODUCTION_ACCESS, ...demoEnvironment(), QAPAQ_PROFILE: 'production' };
     const failure = await buildApi(environment, () => {}).catch((error: unknown) => error);
     expect(failure).toBeInstanceOf(ConfigurationError);
     expect(failure).toMatchObject({
       code: 'CONFIG_VALUE_INVALID',
-      path: 'B89_DEMO_ADMIN_LOGIN_ENABLED',
+      path: 'QAPAQ_DEMO_ADMIN_LOGIN_ENABLED',
       profile: 'production',
       details: { reason: 'DEMO_ADMIN_LOGIN_NOT_ALLOWED_IN_PROFILE' },
     });
@@ -295,7 +295,7 @@ describe('configuración y arranque de la excepción demo', () => {
 
   it('la demo de AWS (perfil production con la identidad fija de demo.tfvars) sí la admite', () => {
     const config = loadDemoAdminLoginConfig(
-      { ...DEMO_DEPLOYMENT_ACCESS, ...demoEnvironment(), B89_PROFILE: 'production' },
+      { ...DEMO_DEPLOYMENT_ACCESS, ...demoEnvironment(), QAPAQ_PROFILE: 'production' },
       new Date(),
     );
     expect(config).toMatchObject({ enabled: true, deployment: 'demo', username: USERNAME });
@@ -303,11 +303,11 @@ describe('configuración y arranque de la excepción demo', () => {
     expect(JSON.stringify(config)).not.toContain(passwordHash);
   });
 
-  it('producción con Entra real la admite solo con el opt-in B89_DEMO_LOGIN_WITH_ENTRA=true', () => {
-    const environment = { ...PRODUCTION_ACCESS, ...demoEnvironment(), B89_PROFILE: 'production' };
+  it('producción con Entra real la admite solo con el opt-in QAPAQ_DEMO_LOGIN_WITH_ENTRA=true', () => {
+    const environment = { ...PRODUCTION_ACCESS, ...demoEnvironment(), QAPAQ_PROFILE: 'production' };
     expect(() => loadDemoAdminLoginConfig(environment, new Date())).toThrow(ConfigurationError);
     const config = loadDemoAdminLoginConfig(
-      { ...environment, B89_DEMO_LOGIN_WITH_ENTRA: 'true' },
+      { ...environment, QAPAQ_DEMO_LOGIN_WITH_ENTRA: 'true' },
       new Date(),
     );
     expect(config).toMatchObject({ enabled: true, deployment: 'entra', username: USERNAME });
@@ -328,20 +328,20 @@ describe('configuración y arranque de la excepción demo', () => {
     ['con parámetros débiles', passwordHashWith({ ln: '14' })],
   ])('un hash %s impide arrancar sin citar el hash', async (_label, value) => {
     const failure = await buildApi(
-      demoEnvironment({ B89_DEMO_ADMIN_PASSWORD_HASH: value }),
+      demoEnvironment({ QAPAQ_DEMO_ADMIN_PASSWORD_HASH: value }),
       () => {},
     ).catch((error: unknown) => error);
     expect(failure).toBeInstanceOf(ConfigurationError);
     expect(failure).toMatchObject({
       code: 'CONFIG_VALUE_INVALID',
-      path: 'B89_DEMO_ADMIN_PASSWORD_HASH',
+      path: 'QAPAQ_DEMO_ADMIN_PASSWORD_HASH',
     });
     expect(JSON.stringify(failure)).not.toContain(value);
   });
 
   it('el arranque expone el vencimiento para la advertencia del log', async () => {
     const until = new Date(Date.now() + 86_400_000);
-    const h = await harness(demoEnvironment({ B89_DEMO_ADMIN_LOGIN_UNTIL: until.toISOString() }));
+    const h = await harness(demoEnvironment({ QAPAQ_DEMO_ADMIN_LOGIN_UNTIL: until.toISOString() }));
     try {
       expect(h.built.demoAdminLoginUntil?.toISOString()).toBe(until.toISOString());
     } finally {
@@ -365,13 +365,13 @@ describe('acceso con la contraseña demo del administrador', () => {
     const ip = officeIp();
     const response = await submit(
       h,
-      { username: USERNAME, password: PASSWORD, returnTo: '/app/b89-alerts' },
+      { username: USERNAME, password: PASSWORD, returnTo: '/app/qapaq-alerts' },
       ip,
     );
     expect(response.statusCode).toBe(303);
     expect(response.headers['cache-control']).toBe('no-store');
     expect(new URL(response.headers.location as string, 'http://local').pathname).toBe(
-      '/app/b89-alerts',
+      '/app/qapaq-alerts',
     );
     expect(response.body).toBe('');
     const cookie = sessionCookieOf(response)!;
@@ -392,7 +392,7 @@ describe('acceso con la contraseña demo del administrador', () => {
     const body = JSON.parse(current.body);
     expect(body).toMatchObject({
       subjectId: demoAdminSubjectOf(USERNAME),
-      roles: ['b89.platform.admin'],
+      roles: ['qapaq.platform.admin'],
       amr: ['pwd'],
       email: USERNAME,
     });
@@ -405,7 +405,7 @@ describe('acceso con la contraseña demo del administrador', () => {
       remoteAddress: ip,
     });
     expect(introspect.statusCode).toBe(204);
-    expect(introspect.headers['x-b89-roles']).toBe('b89.platform.admin');
+    expect(introspect.headers['x-qapaq-roles']).toBe('qapaq.platform.admin');
 
     const stored = await h.runtime.sessions.byId(decodeURIComponent(pair.split('=')[1]!));
     expect(stored!.absoluteExpiresAt.getTime() - stored!.createdAt.getTime()).toBeLessThanOrEqual(
@@ -443,7 +443,7 @@ describe('acceso con la contraseña demo del administrador', () => {
     const ip = officeIp();
     const before = (await auditOf(h)).length;
     const wrong = await submit(h, { username: USERNAME, password: `${PASSWORD}-no` }, ip);
-    const unknown = await submit(h, { username: 'nadie@b89.example', password: PASSWORD }, ip);
+    const unknown = await submit(h, { username: 'nadie@qapaq.pe', password: PASSWORD }, ip);
     for (const response of [wrong, unknown]) {
       expect(response.statusCode).toBe(303);
       expect(response.headers['cache-control']).toBe('no-store');
@@ -477,7 +477,7 @@ describe('acceso con la contraseña demo del administrador', () => {
     for (let attempt = 0; attempt < DEMO_ADMIN_ATTEMPT_POLICY.maxAttempts; attempt += 1) {
       const response = await submit(
         h,
-        { username: `rotada-${attempt}@b89.example`, password: 'incorrecta-pero-larga' },
+        { username: `rotada-${attempt}@qapaq.pe`, password: 'incorrecta-pero-larga' },
         ip,
       );
       expect(authErrorOf(response)).toBe('AUTH_FAILED');
@@ -494,7 +494,7 @@ describe('acceso con la contraseña demo del administrador', () => {
     });
     const foreignOrigin = await submit(h, { username: USERNAME, password: PASSWORD }, ip, {
       origin: 'https://evil.example',
-      host: 'app.b89.example',
+      host: 'app.qapaq.pe',
     });
     for (const response of [crossSite, foreignOrigin]) {
       expect(sessionCookieOf(response)).toBeUndefined();
@@ -510,10 +510,10 @@ describe('acceso con la contraseña demo del administrador', () => {
 
   it('no da acceso a otras cuentas ni toca sus sesiones', async () => {
     const ip = officeIp();
-    const localAdmin = await signInLocal(h, 'admin@b89.example', ip);
+    const localAdmin = await signInLocal(h, 'admin@qapaq.pe', ip);
     expect(localAdmin).not.toBe('');
     // La contraseña demo con el usuario de otra persona no entra.
-    for (const username of ['admin@b89.example', 'analista@b89.example']) {
+    for (const username of ['admin@qapaq.pe', 'analista@qapaq.pe']) {
       const response = await submit(h, { username, password: PASSWORD }, officeIp());
       expect(sessionCookieOf(response)).toBeUndefined();
       expect(authErrorOf(response)).toBe('AUTH_FAILED');
@@ -530,7 +530,10 @@ describe('acceso con la contraseña demo del administrador', () => {
     const ip = officeIp();
     const login = demoLoginOf(h);
     const jwt = login.sign('nonce-filtrado', new Date());
-    for (const headers of [{ authorization: `Bearer ${jwt}` }, { cookie: `b89_session=${jwt}` }]) {
+    for (const headers of [
+      { authorization: `Bearer ${jwt}` },
+      { cookie: `qapaq_session=${jwt}` },
+    ]) {
       expect((await session(h, '', ip, headers)).statusCode).toBe(401);
       const alerts = await server(h).inject({
         method: 'GET',
@@ -586,9 +589,9 @@ describe('vencimiento y apagado de la excepción demo', () => {
 
   it('con la bandera apagada la ruta rechaza la credencial demo', async () => {
     const h = await harness({
-      B89_PROFILE: 'test',
-      B89_DEMO_ADMIN_USERNAME: USERNAME,
-      B89_DEMO_ADMIN_PASSWORD_HASH: passwordHash,
+      QAPAQ_PROFILE: 'test',
+      QAPAQ_DEMO_ADMIN_USERNAME: USERNAME,
+      QAPAQ_DEMO_ADMIN_PASSWORD_HASH: passwordHash,
     });
     try {
       const response = await submit(h, { username: USERNAME, password: PASSWORD }, officeIp());
@@ -603,7 +606,7 @@ describe('vencimiento y apagado de la excepción demo', () => {
   it('al vencer, sin reinicio, la ruta rechaza y la sesión abierta deja de valer', async () => {
     // Menos que la inactividad tolerada (30 min): lo que corta la sesión es el vencimiento.
     const until = new Date(Date.now() + 10 * 60 * 1000);
-    const h = await harness(demoEnvironment({ B89_DEMO_ADMIN_LOGIN_UNTIL: until.toISOString() }));
+    const h = await harness(demoEnvironment({ QAPAQ_DEMO_ADMIN_LOGIN_UNTIL: until.toISOString() }));
     try {
       const ip = officeIp();
       const opened = await submit(h, { username: USERNAME, password: PASSWORD }, ip);
@@ -630,7 +633,7 @@ describe('vencimiento y apagado de la excepción demo', () => {
   });
 
   it('una sesión demo-admin de otro sujeto o sin excepción configurada no vale', async () => {
-    const h = await harness({ B89_PROFILE: 'test' });
+    const h = await harness({ QAPAQ_PROFILE: 'test' });
     try {
       const at = new Date();
       await h.runtime.sessions.create({
@@ -638,7 +641,7 @@ describe('vencimiento y apagado de la excepción demo', () => {
         subjectId: demoAdminSubjectOf(USERNAME),
         tenantId: h.runtime.tenantId,
         state: 'active',
-        roles: ['b89.platform.admin'],
+        roles: ['qapaq.platform.admin'],
         scopes: [],
         capabilities: new Set(),
         amr: ['pwd'],
@@ -650,7 +653,7 @@ describe('vencimiento y apagado de la excepción demo', () => {
       });
       const response = await session(
         h,
-        'b89_session=sesion-demo-huerfana-de-prueba-0000000000000',
+        'qapaq_session=sesion-demo-huerfana-de-prueba-0000000000000',
         '10.20.0.1',
       );
       expect(response.statusCode).toBe(401);

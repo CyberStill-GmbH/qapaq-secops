@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { InMemoryAuditStore, verifyChain } from '@b89/audit';
-import type { OutboxMessageDraft } from '@b89/soc';
+import { InMemoryAuditStore, verifyChain } from '@qapaq/audit';
+import type { OutboxMessageDraft } from '@qapaq/soc';
 
 import { dispatchMessage, drainOutbox, type DispatchDependencies } from '../src/dispatcher.js';
 import {
@@ -65,7 +65,7 @@ function dependencies(transport: NotificationTransport, now = AT): DispatchDepen
         return `0199bf33-0000-7000-8000-${sequence.toString().padStart(12, '0')}`;
       },
     },
-    consoleBaseUrl: 'https://soc.b89.example',
+    consoleBaseUrl: 'https://soc.qapaq.pe',
   };
 }
 
@@ -97,7 +97,7 @@ describe('notification batch failure isolation', () => {
 
       await expect(drainOutbox(deps, 3, concurrency)).rejects.toBe(firstFailure);
 
-      expect(transport.calls.map((call) => call.message.b89.aggregateId)).toEqual(['healthy']);
+      expect(transport.calls.map((call) => call.message.qapaq.aggregateId)).toEqual(['healthy']);
       expect(outbox.rows.get('healthy')?.status).toBe('published');
       expect((await attempts.byIdempotencyKey('tenant-1', 'healthy'))?.status).toBe('sent');
       expect(outbox.rows.get('failed-first')?.status).toBe('processing');

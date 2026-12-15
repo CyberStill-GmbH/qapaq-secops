@@ -1,8 +1,8 @@
 # Seguridad del modelo y de sus herramientas
 
-**Referencia al 24 de noviembre de 2026.** OWASP publica la lista para aplicaciones LLM como edición **2025** y la de aplicaciones agénticas como **2026**. Los códigos siguientes designan riesgos oficiales. Los controles y las pruebas son decisiones de B89, propuestas para verificar el producto. [LLM Top 10](https://genai.owasp.org/llm-top-10/) y [Agentic Top 10](https://genai.owasp.org/top-10-for-agentic-applications-2026/).
+**Referencia al 24 de noviembre de 2026.** OWASP publica la lista para aplicaciones LLM como edición **2025** y la de aplicaciones agénticas como **2026**. Los códigos siguientes designan riesgos oficiales. Los controles y las pruebas son decisiones de QAPAQ, propuestas para verificar el producto. [LLM Top 10](https://genai.owasp.org/llm-top-10/) y [Agentic Top 10](https://genai.owasp.org/top-10-for-agentic-applications-2026/).
 
-| Riesgo | Control de B89 | Prueba y resultado exigido |
+| Riesgo | Control de QAPAQ | Prueba y resultado exigido |
 |---|---|---|
 | LLM01 · Inyección de prompt | Sistema inmutable, datos serializados, detector determinista sobre campos no confiables y contenido de archivo omitido si el formato carece de soporte. | Fixture sintético etiquetado en mensaje directo, título, User-Agent o metadato de adjunto. Para un evento, registrar hallazgo, elevar atención efectiva como mínimo un nivel hasta P1 y abrir revisión una vez. Mantener prioridad original. |
 | LLM02 · Datos sensibles | Seudonimización reversible por turno en memoria local y redacción irreversible de credenciales. PII por defecto oculta también en historial y exportación. | Un proveedor simulado recibe página, pregunta, historial y herramientas sin valores centinela originales; fallar si aparecen en trazas, error o caché. Revelación acreditada por sesión y campo. |

@@ -1,34 +1,34 @@
-# B89 Respond (Shuffle v2.3.0 rebrandeado) en el nodo PowerUser. Mismo proyecto Compose `b89`
+# Ankay Qapaq (Shuffle v2.3.0 rebrandeado) en el nodo PowerUser. Mismo proyecto Compose `qapaq`
 # que el SOC: el edge llega al frontend por la red interna. Nada se publica en el host.
-# Imágenes oficiales fijadas a 2.3.0 (no `latest`); el frontend es el overlay b89-respond/.
-# Valores ${...} desde /opt/b89/secrets/compose.env; el resto en /opt/b89/respond/shuffle.env.
+# Imágenes oficiales fijadas a 2.3.0 (no `latest`); el frontend es el overlay ankay/.
+# Valores ${...} desde /opt/qapaq/secrets/compose.env; el resto en /opt/qapaq/respond/shuffle.env.
 services:
-  b89-respond-frontend:
-    image: b89/respond-frontend:2.3.0
+  ankay-qapaq-frontend:
+    image: qapaq/respond-frontend:2.3.0
     build:
-      context: /opt/b89/respond/frontend
-    hostname: b89-respond-frontend
+      context: /opt/qapaq/respond/frontend
+    hostname: ankay-qapaq-frontend
     environment:
       - BACKEND_HOSTNAME=shuffle-backend
     depends_on:
       - shuffle-backend
     restart: unless-stopped
 
-  # Puente SSO sesión B89 → sesión Shuffle (decisión B11, docs/14 §8.1). Sin puertos:
-  # solo lo alcanza el edge. Secretos en /opt/b89/secrets/respond-sso (bootstrap.mjs, deploy-respond.sh).
-  b89-respond-sso:
-    image: b89/respond-sso:1
+  # Puente SSO sesión QAPAQ → sesión Shuffle (decisión B11, docs/14 §8.1). Sin puertos:
+  # solo lo alcanza el edge. Secretos en /opt/qapaq/secrets/respond-sso (bootstrap.mjs, deploy-respond.sh).
+  ankay-sso:
+    image: qapaq/respond-sso:1
     build:
-      context: /opt/b89/src/b89-respond/sso
-    hostname: b89-respond-sso
+      context: /opt/qapaq/src/ankay/sso
+    hostname: ankay-sso
     environment:
       - SHUFFLE_URL=http://shuffle-backend:5001
-      - RESPOND_SSO_SECRETS=/run/b89-respond-sso
-      # Admin inicial de Shuffle: si también es persona de B89, entra con esta contraseña (no se rota).
+      - RESPOND_SSO_SECRETS=/run/ankay-sso
+      # Admin inicial de Shuffle: si también es persona de QAPAQ, entra con esta contraseña (no se rota).
       - SHUFFLE_ADMIN_USERNAME=${SHUFFLE_ADMIN_USERNAME}
       - SHUFFLE_ADMIN_PASSWORD=${SHUFFLE_ADMIN_PASSWORD}
     volumes:
-      - /opt/b89/secrets/respond-sso:/run/b89-respond-sso:ro
+      - /opt/qapaq/secrets/respond-sso:/run/ankay-sso:ro
     read_only: true
     cap_drop: [ALL]
     security_opt:
@@ -38,19 +38,19 @@ services:
     mem_limit: 128m
     restart: unless-stopped
 
-  # El edge (compose.b89.yaml) lee el token compartido con el puente.
+  # El edge (compose.qapaq.yaml) lee el token compartido con el puente.
   edge:
     volumes:
-      - /opt/b89/secrets/respond-sso:/etc/nginx/b89-respond-sso:ro
+      - /opt/qapaq/secrets/respond-sso:/etc/nginx/ankay-sso:ro
 
   shuffle-backend:
     image: ghcr.io/shuffle/shuffle-backend:2.3.0
     hostname: shuffle-backend
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
-      - /opt/b89/respond/apps:/shuffle-apps
-      - /opt/b89/respond/files:/shuffle-files
-    env_file: /opt/b89/respond/shuffle.env
+      - /opt/qapaq/respond/apps:/shuffle-apps
+      - /opt/qapaq/respond/files:/shuffle-files
+    env_file: /opt/qapaq/respond/shuffle.env
     environment:
       - SHUFFLE_APP_HOTLOAD_FOLDER=/shuffle-apps
       - SHUFFLE_FILE_LOCATION=/shuffle-files
@@ -67,7 +67,7 @@ services:
     hostname: shuffle-orborus
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
-    env_file: /opt/b89/respond/shuffle.env
+    env_file: /opt/qapaq/respond/shuffle.env
     environment:
       - SHUFFLE_APP_SDK_TIMEOUT=300
       - ENVIRONMENT_NAME=Shuffle
@@ -87,7 +87,8 @@ services:
     image: opensearchproject/opensearch:3.2.0
     hostname: shuffle-opensearch
     environment:
-      - 'OPENSEARCH_JAVA_OPTS=-Xms3g -Xmx3g'
+      # r6a.large (16 GB) comparte con el indexer de Wazuh (~3,5 GB): 1 GB basta para el volumen de Ankay Qapaq.
+      - 'OPENSEARCH_JAVA_OPTS=-Xms1g -Xmx1g'
       - bootstrap.memory_lock=true
       - DISABLE_PERFORMANCE_ANALYZER_AGENT_CLI=true
       - cluster.initial_master_nodes=shuffle-opensearch
@@ -105,5 +106,5 @@ services:
         soft: 65536
         hard: 65536
     volumes:
-      - /opt/b89/respond/db:/usr/share/opensearch/data
+      - /opt/qapaq/respond/db:/usr/share/opensearch/data
     restart: unless-stopped

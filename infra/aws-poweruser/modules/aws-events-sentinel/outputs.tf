@@ -1,5 +1,5 @@
-output "topic_arn" {
-  value = aws_sns_topic.this.arn
+output "rule_arn" {
+  value = aws_cloudwatch_event_rule.activity.arn
 }
 
 output "region" {

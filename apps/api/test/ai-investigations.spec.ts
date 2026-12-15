@@ -12,9 +12,9 @@ import {
   InMemoryAnalystSettingsStore,
   InMemoryInvestigationStore,
   POLICY_VERSION,
-} from '@b89/assistant';
-import { InMemoryAuditStore } from '@b89/audit';
-import { createAlert, InMemorySoc } from '@b89/soc';
+} from '@qapaq/assistant';
+import { InMemoryAuditStore } from '@qapaq/audit';
+import { createAlert, InMemorySoc } from '@qapaq/soc';
 
 import { RuntimeSocActions } from '../src/assistant/analyst-actions.js';
 import { BUILT_IN_ANALYST_RATE_CARD } from '../src/assistant/analyst-config.js';
@@ -94,7 +94,7 @@ function harness(options: {
   const request = {
     ip: '10.0.0.1',
     headers: {
-      cookie: 'b89_session=s1',
+      cookie: 'qapaq_session=s1',
       ...(options.csrf === false ? {} : { 'x-csrf-token': 'csrf-ok' }),
     },
   } as never;
@@ -161,7 +161,7 @@ function putAlert(soc: InMemorySoc, tenantId = T) {
     tenantId,
     candidateId: id,
     eventRecordId: randomUUID(),
-    title: 'B89 Wazuh: acceso de jperez@b89.example',
+    title: 'QAPAQ Wazuh: acceso de jperez@qapaq.pe',
     priority: 'P3',
     score: 40,
     reasons: [],
@@ -330,8 +330,8 @@ describe('investigaciones', () => {
   it('cursor y máscara', () => {
     const cursor = { createdAt: NOW, id: randomUUID() };
     expect(decodeCursor(encodeCursor(cursor)!)).toEqual(cursor);
-    expect(maskActorRef('jperez@b89.example')).toBe('jp***@b89.example');
-    expect(maskActorRef('svc:b89-ai-analyst')).toBe('svc:b89-ai-analyst');
+    expect(maskActorRef('jperez@qapaq.pe')).toBe('jp***@qapaq.pe');
+    expect(maskActorRef('svc:qapaq-ai-analyst')).toBe('svc:qapaq-ai-analyst');
     expect(maskActorRef(null)).toBeNull();
   });
 });

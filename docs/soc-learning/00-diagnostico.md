@@ -1,10 +1,10 @@
 # SOC que aprende de su histórico · Fase 1: diagnóstico
 
 Estado: borrador de solo lectura (2026-11-24, `main` @ 548f395). No se cambió código.
-Alcance: qué existe hoy en B89 para que las alertas cerradas como falso positivo (FP) eviten
+Alcance: qué existe hoy en QAPAQ para que las alertas cerradas como falso positivo (FP) eviten
 trabajo repetido, qué falta y qué riesgos hay. Las rutas son relativas a la raíz del repo.
 
-**Conclusión corta:** B89 ya tiene **tres** mecanismos parciales e independientes que aprenden
+**Conclusión corta:** QAPAQ ya tiene **tres** mecanismos parciales e independientes que aprenden
 del veredicto FP: (1) el Analista IA con `close_benign`, (2) el bucle de *feedback* del
 correlador Go y (3) las reglas benignas estáticas en la priorización. Ninguno tiene un
 fingerprint más fino que «regla + entidades», un motivo de cierre estructurado ni un ciclo
@@ -25,7 +25,7 @@ flowchart LR
   PRI -->|promovido| CAND[(detection_candidates)]
   CAND --> AL[(soc_alerts)]
   AL --> AI[Analista IA<br/>shadow/assisted/autonomous]
-  AL --> UI[Consola b89_ops<br/>Tomar → Clasificar → Cerrar/Escalar]
+  AL --> UI[Consola qapaq_ops<br/>Tomar → Clasificar → Cerrar/Escalar]
   AI -->|close_benign opcional| AL
   UI --> INC[(soc_incidents)]
   IDX --> COR[Correlador Go<br/>riesgo + feedback FP]
@@ -42,7 +42,7 @@ flowchart LR
 | Normalización | `modules/telemetry/src/wazuh-normalization.ts` | Regla (id, nombre, grupos), severidad, categoría, host del agente, usuario, IP origen, extensión M365. |
 | Enriquecimiento/priorización | `modules/detection/src/prioritization.ts` (ruleset 1.1.0), `correlation.ts` | Identidad privilegiada/break-glass, activo crítico/expuesto, repetición, correlación por entidad, cadena de compromiso, regla benigna, mantenimiento. |
 | Promoción | `modules/detection/src/promotion.ts` | Idempotente por `sha256(tenant, recordId, rulesetVersion)`: dedup **por evento**, no por patrón. |
-| Triaje | `modules/soc/src/alert.ts`, `use-cases.ts`, consola `wazuh/dashboard/plugins/b89_ops` | Máquina de estados `new → acknowledged → triaged → escalated/closed`, CAS por `revision`. |
+| Triaje | `modules/soc/src/alert.ts`, `use-cases.ts`, consola `wazuh/dashboard/plugins/qapaq_ops` | Máquina de estados `new → acknowledged → triaged → escalated/closed`, CAS por `revision`. |
 | Triaje automático | `modules/assistant/src/investigations/*`, `apps/api/src/assistant/analyst-actions.ts` | Analista IA; puede cerrar P4 benignas si se habilita (ver §3.1). |
 | Cierre | Alerta: `close` (con o sin triaje). Incidente: `resolved → closed` con `closureReason`. | Ver §2. |
 
@@ -108,28 +108,28 @@ M365, la extensión `microsoft.office365`.
   práctica **solo P4**), evidencia completa y sin truncar, fuentes sanas, sin incidente.
 - Modos `shadow` (por defecto) / `assisted` / `autonomous`; `enabled:false` y
   `actions.closeBenign:false` por defecto, por tenant (`AiAnalystSettings` en DB).
-- Ejecución: `acknowledge → triage(false_positive) → close` como `svc:b89-ai-analyst` con nota
+- Ejecución: `acknowledge → triage(false_positive) → close` como `svc:qapaq-ai-analyst` con nota
   fija «Cierre automático del Analista IA … Expediente <jobId>».
 - `stateChangeRequiresReviewNotice: false` (decisión del dueño 2026-11-15): un autocierre no
   avisa a nadie.
 
 ### 3.2 Correlador Go: bucle de feedback FP
 
-`services/b89-correlator/internal/feedback/feedback.go`.
+`services/qapaq-correlator/internal/feedback/feedback.go`.
 
 - Clave `rule_id + \0 + entidad` (≈ fingerprint actual). FP = `false_positive` o `benign`.
 - Política: ≥ 3 FP, ratio ≥ 0,8, ventana 30 d, TTL de supresión 72 h, `AutoSuppress=false`.
 - Estados de supresión `none → proposed → active → expired`; propuestas `allowlist` (par),
   `demote` (≥ 3 entidades) y `review` (regla protegida). Regla protegida = alguna vez fue P1 o
-  está en `B89_CORRELATOR_PROTECTED_RULES`.
-- Genera la lista CDB **propuesta** `b89-correlator-fp-allowlist` (`GET /v1/feedback/allowlist.cdb`)
+  está en `QAPAQ_CORRELATOR_PROTECTED_RULES`.
+- Genera la lista CDB **propuesta** `qapaq-correlator-fp-allowlist` (`GET /v1/feedback/allowlist.cdb`)
   que nunca se aplica sola. Audita `risk.feedback.proposed`, `risk.suppression.applied/expired`.
-- Efecto: solo anula la contribución de riesgo en el correlador; **no cierra alertas B89**.
+- Efecto: solo anula la contribución de riesgo en el correlador; **no cierra alertas QAPAQ**.
 - Si el feed de alertas viene truncado, fuerza `AutoSuppress=false`.
 
 ### 3.3 Priorización: reglas benignas estáticas
 
-`B89_DETECTION_KNOWN_BENIGN_RULES=ruleId:referencia` (`platform/configuration/src/schema/detection.schema.ts`).
+`QAPAQ_DETECTION_KNOWN_BENIGN_RULES=ruleId:referencia` (`platform/configuration/src/schema/detection.schema.ts`).
 Suprime la **regla entera** (score a 0, `KNOWN_BENIGN`), salvo break-glass y cadena de
 compromiso. `maintenanceWindow` existe en el dominio pero **no se cablea** en `bootstrap.ts`
 (no hay fuente de ventanas de cambio).
@@ -139,8 +139,8 @@ compromiso. `maintenanceWindow` existe en el dominio pero **no se cablea** en `b
 - Política escrita: `docs/detection-engineering/07-ajuste-falsos-positivos.md` («degradar, no
   silenciar», allowlists CDB por PR con aprobación del SOC Lead, fixture TP + fixture FP por
   cambio, revisión mensual, bitácora de cambios).
-- CDB en `detections/lists/` (`b89-admin-accounts`, `b89-service-accounts`,
-  `b89-authorized-scanners`, `b89-critical-zones`, …) con formato `clave:motivo`.
+- CDB en `detections/lists/` (`qapaq-admin-accounts`, `qapaq-service-accounts`,
+  `qapaq-authorized-scanners`, `qapaq-critical-zones`, …) con formato `clave:motivo`.
 - Silenciado nivel 0 por `if_sid` + lista (p. ej. `detections/linux/noise-tuning/rule.xml`
   101765–101767), dedup por `frequency/timeframe/ignore`.
 - Metadatos por caso de uso (`detections/<src>/<caso>/metadata.yaml`): `mitre`, `severity`,
@@ -158,7 +158,7 @@ compromiso. `maintenanceWindow` existe en el dominio pero **no se cablea** en `b
 | Conocimiento por regla | `apps/api/src/assistant/soc-knowledge.generated.ts` | FP conocidos y «cuándo escalar» en texto estático (55 casos), MITRE por caso. |
 | Auditoría | `platform/audit/src`, `audit_events` | Append-only real: cadena sha256 por tenant + triggers que bloquean UPDATE/DELETE/TRUNCATE. |
 | Métricas | `docs/detection-engineering/03-modelo-operativo.md`, correlador `/metrics`, `internal/evaluation` | Definidas (MTTD/MTTA/MTTR, fidelidad, ruido). Dashboard «Calidad de detección» solo muestra volumen, no veredictos. |
-| Reputación IOC | `infra/wazuh/network/threat-intel/b89_threat_intel.py` | Listas CDB diarias (Spamhaus, Feodo, Tor, atacantes WAF). Sin consulta por API (VT/AbuseIPDB). |
+| Reputación IOC | `infra/wazuh/network/threat-intel/qapaq_threat_intel.py` | Listas CDB diarias (Spamhaus, Feodo, Tor, atacantes WAF). Sin consulta por API (VT/AbuseIPDB). |
 
 ---
 
@@ -173,7 +173,7 @@ compromiso. `maintenanceWindow` existe en el dominio pero **no se cablea** en `b
 | B5 | Motor de decisión con registro explicable | IA: `deterministic.reasons` + `AiInvestigationAction` | Solo cerrar/no cerrar; no «bajar severidad» ni «agrupar»; dos motores (IA y correlador) con umbrales distintos (5 vs 3, FP vs FP+benigno). |
 | B6 | Salvaguardas configurables | Duras en código (P3/P4, break-glass, cadenas, regla P1 protegida) | Sin exclusión por táctica MITRE (la alerta no trae táctica; `signal` no cubre movimiento lateral ni impacto); sin lista «nunca suprimir» por regla en el catálogo; sin rate-limit por patrón; sin muestreo de calidad; activos críticos y ventanas de cambio prácticamente vacíos. |
 | B7 | Detección de deriva | Igualdad exacta de `entity_refs` | No compara hash, proceso, destino ni IOC nuevo (no existen en la alerta). |
-| B8 | Kill switch global y por regla | `B89_ANALYST_ENABLED`, `settings.mode`, `actions.closeBenign`, `AUTO_SUPPRESS` | No hay kill switch por regla ni uno único para «autogestión por patrones». |
+| B8 | Kill switch global y por regla | `QAPAQ_ANALYST_ENABLED`, `settings.mode`, `actions.closeBenign`, `AUTO_SUPPRESS` | No hay kill switch por regla ni uno único para «autogestión por patrones». |
 | B9 | Sombra con reporte comparativo | Modo `shadow` de la IA registra lo que haría | No hay reporte «decisión del sistema vs analista» (no se registra el desacuerdo humano). |
 | B10 | Reversión | `reopen` por alerta | No hay revocar patrón + reabrir afectadas; los autocierres no se distinguen en `soc_alerts` sin cruzar auditoría. |
 | B11 | Asistente de tuning | Propuestas CDB del correlador | No genera solicitud de aprobación ni evidencia estadística por regla+activo+usuario. |
@@ -207,11 +207,11 @@ compromiso. `maintenanceWindow` existe en el dominio pero **no se cablea** en `b
 
 | Riesgo | Detalle | Severidad |
 |---|---|---|
-| R1 Autorrefuerzo | `alertStats` no filtra por actor: los autocierres de `svc:b89-ai-analyst` (y del script masivo) cuentan como FP para el siguiente `KNOWN_BENIGN_PATTERN`. Un patrón puede sostenerse solo. | Alta |
+| R1 Autorrefuerzo | `alertStats` no filtra por actor: los autocierres de `svc:qapaq-ai-analyst` (y del script masivo) cuentan como FP para el siguiente `KNOWN_BENIGN_PATTERN`. Un patrón puede sostenerse solo. | Alta |
 | R2 Fingerprint grueso | «Misma regla + mismo usuario/IP/host» no distingue otro hash, otro comando u otro destino: un atacante que reutiliza una cuenta o host con historial FP hereda el patrón. | Alta |
 | R3 Autocierre silencioso | `stateChangeRequiresReviewNotice:false` y sin muestreo: un error de patrón no se descubre. | Media |
 | R4 Dos motores divergentes | IA (≥ 5 FP, solo `false_positive`) y correlador (≥ 3 FP, FP+`benign`, ratio 0,8) pueden discrepar; ninguno es la fuente de verdad. | Media |
-| R5 Supresión de regla completa | `B89_DETECTION_KNOWN_BENIGN_RULES` apaga la regla para todas las entidades (contra el principio «nunca toda la regla»). | Media |
+| R5 Supresión de regla completa | `QAPAQ_DETECTION_KNOWN_BENIGN_RULES` apaga la regla para todas las entidades (contra el principio «nunca toda la regla»). | Media |
 | R6 Contexto vacío | Activos críticos y privilegiados vienen de env (máx. 500); la lista de criticidad del correlador solo tiene `trusted`; sin CMDB ni calendario de cambios. Las salvaguardas por activo crítico no protegen nada si la lista está vacía. | Media |
 | R7 Táctica MITRE ausente en la alerta | La exclusión por táctica de alto impacto no se puede evaluar en tiempo de decisión sin enriquecer desde `metadata.yaml`/conocimiento. | Media |
 | R8 IDs de regla repetidos | `COORDINACION` reporta IDs 1018xx repetidos entre fuentes: un fingerprint por `rule_id` sin fuente colisiona. | Media |
@@ -225,7 +225,7 @@ compromiso. `maintenanceWindow` existe en el dominio pero **no se cablea** en `b
 1. **Unificación:** ¿el nuevo motor debe **reemplazar** el `close_benign` del Analista IA y el
    feedback del correlador como única fuente de verdad (mi recomendación), o convivir con ellos?
 2. **Estado real en producción:** ¿qué tenant tiene hoy el Analista IA en `autonomous` con
-   `closeBenign` activo, y `B89_CORRELATOR_AUTO_SUPPRESS`/`EMIT` en qué valor? ¿Hay autocierres
+   `closeBenign` activo, y `QAPAQ_CORRELATOR_AUTO_SUPPRESS`/`EMIT` en qué valor? ¿Hay autocierres
    ya hechos?
 3. **Histórico para backtesting:** ¿puedo obtener (o me pasas) un volcado anonimizado de
    `soc_alerts` + `audit_events` `soc.alert.*` del ambiente AWS demo/productivo? ¿Cuántos meses

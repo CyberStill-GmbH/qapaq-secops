@@ -25,7 +25,7 @@ import {
   StreamableFile,
 } from '@nestjs/common';
 
-import { recordAudit } from '@b89/audit';
+import { recordAudit } from '@qapaq/audit';
 import { ApiError } from '../http/api-error.js';
 import type { IncomingRequest, OutgoingReply } from '../http/http-contracts.js';
 import type { SecOpsRuntime } from '../runtime/secops-runtime.js';
@@ -35,8 +35,8 @@ import { SECOPS_RUNTIME } from './tokens.js';
 /** Directorio de paquetes; solo se sustituye en pruebas. */
 export const DLP_PACKAGES_DIRECTORY = Symbol('DLP_PACKAGES_DIRECTORY');
 export const DEFAULT_DLP_PACKAGES_DIRECTORY = '/app/ferrispector-packages';
-export const DLP_PACKAGE_CATALOG_SCHEMA = 'b89.dlp.package-catalog/1';
-const RELEASE_MANIFEST_SCHEMA = 'b89.rabbitdlp.release-manifest/1';
+export const DLP_PACKAGE_CATALOG_SCHEMA = 'qapaq.dlp.package-catalog/1';
+const RELEASE_MANIFEST_SCHEMA = 'qapaq.rabbitdlp.release-manifest/1';
 const RELEASE_MANIFEST = 'release-manifest.json';
 
 export const DLP_PACKAGE_PLATFORMS = Object.freeze([

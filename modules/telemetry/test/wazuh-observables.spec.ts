@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { OBSERVABLES_EXTENSION_NAMESPACE } from '@b89/contracts';
+import { OBSERVABLES_EXTENSION_NAMESPACE } from '@qapaq/contracts';
 
 import {
   normalizeWazuhAlert,
@@ -10,8 +10,8 @@ import {
 } from '../src/wazuh-normalization.js';
 
 const context: WazuhNormalizationContext = {
-  tenantId: 'tenant-b89-001',
-  instanceId: 'siem-b89-lab',
+  tenantId: 'tenant-qapaq-001',
+  instanceId: 'siem-qapaq-lab',
   connector: 'wazuh-indexer',
   connectorVersion: '1.0.0',
   receivedAt: new Date('2026-11-24T12:00:00.000Z'),
@@ -28,16 +28,16 @@ function alert(raw: Record<string, unknown>, suffix = '01'): WazuhAlertInput {
         rule: {
           id: 101150,
           level: 7,
-          description: 'B89 Windows: proceso sospechoso',
+          description: 'QAPAQ Windows: proceso sospechoso',
           groups: ['windows', 'sysmon'],
           mitre: { id: ['T1059.001'], tactic: ['Execution'] },
         },
-        agent: { id: '017', name: 'ws-017.b89.local' },
+        agent: { id: '017', name: 'ws-017.qapaq.local' },
         ...raw,
       },
     },
     raw: {
-      ref: `raw:tenant-b89-001/2026/11/24/evt-obs-${suffix}`,
+      ref: `raw:tenant-qapaq-001/2026/11/24/evt-obs-${suffix}`,
       sha256: `${suffix.padStart(2, '0').repeat(32)}`.slice(0, 64),
       mediaType: 'application/json',
       sizeBytes: 2048,
@@ -54,7 +54,7 @@ function observablesOf(input: WazuhAlertInput) {
   };
 }
 
-describe('extensión b89.observables v1', () => {
+describe('extensión qapaq.observables v1', () => {
   it('Sysmon: proceso, padre, hash, destino y MITRE, con la línea redactada', () => {
     const { event, observables } = observablesOf(
       alert({

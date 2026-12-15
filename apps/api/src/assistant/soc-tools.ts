@@ -1,19 +1,17 @@
 /**
- * Herramientas de Bunny: lecturas del SOC que se hacen **por la propia API de la persona**.
+ * Herramientas de Qapaqzito: lecturas del SOC que se hacen **por la propia API de la persona**.
  *
  * Cada herramienta compone una URL `GET` de una lista cerrada y la ejecuta con la cookie de sesión
  * de quien pregunta (ver `internal-client.ts`). Las búsquedas compuestas están en
- * `investigation-tools.ts` y el conocimiento de runbooks/MITRE en `knowledge-tools.ts`. Así Bunny hereda sin excepciones la autorización,
+ * `investigation-tools.ts` y el conocimiento de runbooks/MITRE en `knowledge-tools.ts`. Así Qapaqzito hereda sin excepciones la autorización,
  * la proyección de campos y las redacciones de la API: si la persona no puede ver algo en la
- * consola, Bunny tampoco. No hay herramientas con métodos distintos de `GET`.
+ * consola, Qapaqzito tampoco. No hay herramientas con métodos distintos de `GET`.
  */
 
-import type { AssistantTool, Citation, ToolInput, ToolOutcome } from '@b89/assistant';
-import { INCIDENT_STATUSES } from '@b89/soc';
+import type { AssistantTool, Citation, ToolInput, ToolOutcome } from '@qapaq/assistant';
+import { INCIDENT_STATUSES } from '@qapaq/soc';
 
 import { AbuseIpdbError, publicIp, type IpReputationLookup } from '../runtime/abuseipdb.js';
-import type { CloudflareTrafficSearch } from '../runtime/cloudflare-traffic.js';
-import { cloudflareTrafficTool } from './cloudflare-traffic-tool.js';
 import { buildInvestigationTools, limaLabel } from './investigation-tools.js';
 import { buildKnowledgeTools } from './knowledge-tools.js';
 
@@ -207,8 +205,6 @@ export interface SocToolActions {
   readonly startInvestigation?: (alertId: string) => Promise<ToolOutcome>;
   /** Reputación de IP pública (AbuseIPDB); ausente si el despliegue no tiene clave. */
   readonly ipReputation?: IpReputationLookup;
-  /** Tráfico de Cloudflare (índice b89-cloudflare-traffic-*); ausente sin gateway. */
-  readonly cloudflareTraffic?: CloudflareTrafficSearch;
 }
 
 const IP_REPUTATION_ERROR: Readonly<Record<string, string>> = {
@@ -443,7 +439,7 @@ export function buildSocTools(
         category: {
           type: 'string',
           description:
-            'Lista separada por comas, p. ej. authentication,network. Proveedores: vulnerability (Snyk), malware/host (Bitdefender GravityZone), web/network (Cloudflare), api (AWS), iam/email (Microsoft 365).',
+            'Lista separada por comas, p. ej. authentication,network. Proveedores: host/malware (Sophos Central), network (Cato Networks), api (AWS), iam/email (Microsoft 365 / Active Directory).',
         },
         outcome: { type: 'string', enum: ['success', 'failure'] },
         ...PAGING,
@@ -463,7 +459,7 @@ export function buildSocTools(
       name: 'sources_health',
       label: 'Revisando la salud de las fuentes',
       description:
-        'Salud de las fuentes de datos: si llegan eventos, última recepción (con hora de Lima), fallas consecutivas y estado. `subscriptions.items` trae la actividad de 24 h por stream: proveedores integrados (`provider.bitdefender`, `provider.snyk`, `provider.cloudflare`, `provider.aws`) y suscripciones de Office 365 (`Audit.*`); comprueba la salud y frescura antes de concluir que no hay actividad. Úsala para «¿qué fuentes están degradadas?», resúmenes y para explicar la ausencia de datos.',
+        'Salud de las fuentes de datos: si llegan eventos, última recepción (con hora de Lima), fallas consecutivas y estado. `subscriptions.items` trae la actividad de 24 h por stream: proveedores integrados (`provider.aws`) y suscripciones de Office 365 (`Audit.*`); comprueba la salud y frescura antes de concluir que no hay actividad. Úsala para «¿qué fuentes están degradadas?», resúmenes y para explicar la ausencia de datos.',
       anyOf: ['sources.health.read'],
       properties: {},
       build: () => '/api/sources/health',
@@ -489,7 +485,7 @@ export function buildSocTools(
       name: 'dlp_policy',
       label: 'Revisando la política DLP',
       description:
-        'Política DLP vigente: revisión, reglas activas (IDs B89_CRED_*, B89_SECRET_*, B89_PII_*) y cantidad de huellas SHA-256 de documentos protegidos. La huella exacta de documento (B89_DLP_EXACT_FILE_FINGERPRINT) siempre está activa. No incluye el contenido de ningún archivo.',
+        'Política DLP vigente: revisión, reglas activas (IDs QAPAQ_CRED_*, QAPAQ_SECRET_*, QAPAQ_PII_*) y cantidad de huellas SHA-256 de documentos protegidos. La huella exacta de documento (QAPAQ_DLP_EXACT_FILE_FINGERPRINT) siempre está activa. No incluye el contenido de ningún archivo.',
       anyOf: ['dlp.read'],
       properties: {},
       build: () => '/api/dlp/policy',
@@ -571,22 +567,6 @@ export function buildSocTools(
   const tools = [
     ...buildInvestigationTools(get, allowed),
     ...(canReputation && actions.ipReputation ? [ipReputationTool(actions.ipReputation)] : []),
-    ...(actions.cloudflareTraffic && (allowed.has('alerts.read') || allowed.has('events.read'))
-      ? [cloudflareTrafficTool(actions.cloudflareTraffic, Date.now, {
-          ...(allowed.has('allowlist.read')
-            ? {
-                loadAllowlist: async () => {
-                  const response = await get('/api/cloudflare/allowlist');
-                  if (response.status !== 200) throw new Error('allowlist unavailable');
-                  return response.body;
-                },
-              }
-            : {}),
-          // La IP es necesaria para investigar actividad Cloudflare por origen. Esto no concede
-          // acceso al documento raw ni a otros campos protegidos por events.read_raw.
-          exposeFullIp: allowed.has('events.read'),
-        })]
-      : []),
     ...buildKnowledgeTools(),
     ...specs
       .filter((spec) => spec.anyOf.some((capability) => allowed.has(capability)))

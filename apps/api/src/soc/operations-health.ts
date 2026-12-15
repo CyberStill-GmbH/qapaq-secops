@@ -15,8 +15,8 @@
  * títulos de alerta ni texto de error crudo.
  */
 
-import type { WazuhPushInboxMetrics } from '@b89/soc';
-import type { ProviderAcceptanceLatency } from '@b89/soar';
+import type { WazuhPushInboxMetrics } from '@qapaq/soc';
+import type { ProviderAcceptanceLatency } from '@qapaq/soar';
 
 export const HEALTH_STATUSES = ['OK', 'NO_DATA', 'STALE', 'DEGRADED'] as const;
 export type HealthStatus = (typeof HEALTH_STATUSES)[number];

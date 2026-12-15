@@ -1,9 +1,9 @@
 import { createHmac } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { performance } from 'node:perf_hooks';
-import type { ProviderRecord, WazuhAlertHintLookupProvider } from '@b89/connectors';
-import type { SecurityEvent } from '@b89/contracts';
-import type { WazuhPushHint } from '@b89/soc';
+import type { ProviderRecord, WazuhAlertHintLookupProvider } from '@qapaq/connectors';
+import type { SecurityEvent } from '@qapaq/contracts';
+import type { WazuhPushHint } from '@qapaq/soc';
 import { PrismaWazuhPushInboxStore } from '../../../platform/database/src/wazuh-push-inbox-store.ts';
 import { createDatabaseClient } from '../../../platform/database/src/client.ts';
 import { WazuhPushController } from '../src/soc/wazuh-push.controller.ts';
@@ -43,8 +43,8 @@ function makeSignature(body: WazuhPushHint, timestamp: string) {
     .digest('hex');
   const request: IncomingRequest = {
     headers: {
-      'x-b89-timestamp': timestamp,
-      'x-b89-signature': `sha256=${signature}`,
+      'x-qapaq-timestamp': timestamp,
+      'x-qapaq-signature': `sha256=${signature}`,
       'content-length': String(Buffer.byteLength(canonicalBody, 'utf8')),
     },
     ip: '127.0.0.1',
@@ -88,7 +88,7 @@ function readProfile(): Profile {
   const argument = process.argv[2] ?? 'smoke';
   if (argument !== 'smoke' && argument !== 'acceptance') {
     throw new Error(
-      'Usage: pnpm --filter @b89/api exec tsx --conditions=development scripts/measure-wazuh-push-load.ts [smoke|acceptance]',
+      'Usage: pnpm --filter @qapaq/api exec tsx --conditions=development scripts/measure-wazuh-push-load.ts [smoke|acceptance]',
     );
   }
   return argument;
@@ -99,9 +99,9 @@ async function main() {
   const connectionString = process.env['DATABASE_URL'];
   if (!connectionString)
     throw new Error('DATABASE_URL must point to a dedicated, migrated benchmark database.');
-  if (process.env['B89_WAZUH_BENCHMARK_ALLOW_DATABASE_MUTATION'] !== '1') {
+  if (process.env['QAPAQ_WAZUH_BENCHMARK_ALLOW_DATABASE_MUTATION'] !== '1') {
     throw new Error(
-      'Set B89_WAZUH_BENCHMARK_ALLOW_DATABASE_MUTATION=1 only after selecting a disposable database.',
+      'Set QAPAQ_WAZUH_BENCHMARK_ALLOW_DATABASE_MUTATION=1 only after selecting a disposable database.',
     );
   }
   const name = databaseName(connectionString);

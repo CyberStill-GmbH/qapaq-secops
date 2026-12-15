@@ -1,8 +1,8 @@
 /**
  * Adaptador PostgreSQL del Analista IA. Se publica como subpath
- * (`@b89/assistant/postgres-investigations`) para que el runtime en memoria no cargue Prisma.
+ * (`@qapaq/assistant/postgres-investigations`) para que el runtime en memoria no cargue Prisma.
  *
- * Traduce entre el dominio y las filas planas de `@b89/database/ai-investigation-store`. Al leer,
+ * Traduce entre el dominio y las filas planas de `@qapaq/database/ai-investigation-store`. Al leer,
  * los catálogos cerrados (estado, etapa, nivel, tipo de acción…) se validan: un valor fuera de
  * catálogo es un error de integridad, no se adivina.
  */
@@ -11,14 +11,14 @@ import {
   closeDatabaseClient,
   createDatabaseClient,
   type DatabaseConnectionOptions,
-} from '@b89/database';
+} from '@qapaq/database';
 import {
   PrismaAiInvestigationStore,
   type AiInvestigationActionRow,
   type AiInvestigationEventRow,
   type AiInvestigationInvocationRow,
   type AiInvestigationJobRow,
-} from '@b89/database/ai-investigation-store';
+} from '@qapaq/database/ai-investigation-store';
 
 import {
   ACTION_KINDS,

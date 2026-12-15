@@ -1,6 +1,6 @@
 /**
  * Adapter PostgreSQL de C-17: implementa `SocPersistence` sobre los stores Prisma de
- * `@b89/database`.
+ * `@qapaq/database`.
  *
  * Responsabilidades de este archivo, y solo estas:
  *
@@ -12,11 +12,11 @@
  *    comparten la misma transacción (`PrismaSocUnitOfWork`).
  * 3. Exponer lecturas, ventana de correlación y relay del outbox fuera de transacción.
  *
- * Se publica como subpath (`@b89/soc/postgres`) para que un runtime en memoria no cargue
+ * Se publica como subpath (`@qapaq/soc/postgres`) para que un runtime en memoria no cargue
  * Prisma ni el driver de PostgreSQL.
  */
 
-import type { AuditStore, SealedAuditEvent } from '@b89/audit';
+import type { AuditStore, SealedAuditEvent } from '@qapaq/audit';
 import {
   closeDatabaseClient,
   createDatabaseClient,
@@ -46,7 +46,7 @@ import {
   type LearningReviewRow,
   type PatternApprovalRow,
   type SealedAuditRow,
-} from '@b89/database';
+} from '@qapaq/database';
 import {
   FINGERPRINT_COMPONENTS,
   PRIORITIES,
@@ -60,7 +60,7 @@ import {
   type Priority,
   type Reason,
   type SignalClass,
-} from '@b89/detection';
+} from '@qapaq/detection';
 
 import { ALERT_STATUSES, TRIAGE_VERDICTS, type Alert } from '../alert.js';
 import { ALERT_GROUP_STATUSES, type AlertGroup } from '../alert-group.js';

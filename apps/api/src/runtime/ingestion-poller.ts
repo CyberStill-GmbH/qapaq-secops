@@ -20,8 +20,8 @@
 
 import { randomUUID } from 'node:crypto';
 
-import type { EventQuery, ProviderRecord } from '@b89/connectors';
-import type { SecurityEvent } from '@b89/contracts';
+import type { EventQuery, ProviderRecord } from '@qapaq/connectors';
+import type { SecurityEvent } from '@qapaq/contracts';
 import {
   planIngestionWindow,
   type IngestionCursorKey,
@@ -29,7 +29,7 @@ import {
   type IngestionStateStore,
   type IngestionWindowPolicy,
   type PollOutcome,
-} from '@b89/soc';
+} from '@qapaq/soc';
 
 export type RecordConversion =
   | { readonly status: 'normalized'; readonly event: SecurityEvent }

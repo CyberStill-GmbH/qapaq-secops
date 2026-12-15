@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { recordAudit } from '@b89/audit';
-import { isHighImpactRuleKey } from '@b89/detection';
-import { DEFAULT_ENGINE_SETTINGS } from '@b89/soc';
+import { recordAudit } from '@qapaq/audit';
+import { isHighImpactRuleKey } from '@qapaq/detection';
+import { DEFAULT_ENGINE_SETTINGS } from '@qapaq/soc';
 import {
   loadAccessConfig,
   loadApiConfig,
@@ -23,21 +23,21 @@ import {
   type DetectionContextConfig,
   type EnvironmentInput,
   type SocPersistenceConfig,
-} from '@b89/configuration';
-import type { PrioritizationContext } from '@b89/detection';
-import type { SessionStore } from '@b89/access';
+} from '@qapaq/configuration';
+import type { PrioritizationContext } from '@qapaq/detection';
+import type { SessionStore } from '@qapaq/access';
 import {
   ConsoleFallbackChannel,
   InMemoryChannelStore,
   notificationPolicyFrom,
   type AttemptStore,
   type ChannelStore,
-} from '@b89/soar';
+} from '@qapaq/soar';
 import { SOC_KNOWLEDGE } from './assistant/soc-knowledge.generated.js';
 import { deriveChannelKey, NotificationChannelRegistry } from './runtime/notification-channels.js';
 import { notificationEnricher } from './runtime/notification-enricher.js';
 import { entityRiskLookup } from './runtime/entity-risk.js';
-import type { SocPersistence, WazuhPushInboxStore } from '@b89/soc';
+import type { SocPersistence, WazuhPushInboxStore } from '@qapaq/soc';
 import { composeApi } from './composition-root.js';
 import { createAssistantService } from './assistant/assistant-service.js';
 import { assistantArtifactStoreFor, startArtifactPurge } from './assistant/artifact-store.js';
@@ -47,28 +47,14 @@ import type { AnalystLog } from './runtime/analyst-host.js';
 import type { InjectingServer } from './assistant/internal-client.js';
 import { ApiLifecycle, type ApiEvent } from './lifecycle.js';
 import { resolveApiSecretEnvironment } from './runtime/secret-environment.js';
+import { agentUpdateSettings } from './soc/dlp-agent-update.js';
 import { abuseIpdbFromEnvironment } from './runtime/abuseipdb.js';
-import { createCloudflareTrafficSearch } from './runtime/cloudflare-traffic.js';
-import {
-  CloudflareBlocksProvider,
-  type CloudflareBlockStore,
-} from './runtime/cloudflare-blocks.js';
-import {
-  CloudflareNightContainmentService,
-  CloudflareNightProvider,
-  cloudflareBlockConfigError,
-  overlappingCloudflareLists,
-  type NightContainmentStore,
-} from './runtime/cloudflare-night-containment.js';
-import { parseAllowlist } from './soc/allowlist.controller.js';
 import { createOpenSearchAnomalyIngestion } from './runtime/opensearch-anomaly-ingestion.js';
 import { DemoAdminLogin } from './access/demo-admin-credentials.js';
 import { entityRefFactory } from './runtime/entity-refs.js';
 import { deriveCsrfKey } from './http/csrf.js';
 import type { ProcessInfo } from './soc/operations-health.js';
 import type { DlpPolicyStore } from './runtime/dlp-policy-store.js';
-import type { AllowlistStore } from './runtime/allowlist-store.js';
-import type { CloudflareIpReviewStore } from './runtime/cloudflare-ip-review-store.js';
 import {
   SecOpsRuntime,
   type RuntimeDirectory,
@@ -102,15 +88,14 @@ import { GraphDirectoryReader } from './runtime/graph-directory.js';
 import { directoryRecipients } from './runtime/notification-recipients.js';
 import { GraphMailFallbackChannel } from './runtime/email-fallback.js';
 import { ephemeralVapidKey, VapidPushSender, vapidKeyFrom } from './runtime/web-push.js';
-import { InMemoryPushSubscriptionStore, type PushSubscriptionStore } from '@b89/soar';
+import { InMemoryPushSubscriptionStore, type PushSubscriptionStore } from '@qapaq/soar';
 import { NotificationDispatcher } from './runtime/notification-dispatcher.js';
 import {
   InMemoryDirectoryStore,
   InMemoryRoleAdministration,
-  matchesCidr,
   type DirectoryStore,
   type RoleAdministration,
-} from '@b89/access';
+} from '@qapaq/access';
 import { clearRemovedMembers } from './runtime/role-administration.js';
 import { correlatorUrl } from './runtime/correlator-link.js';
 import {
@@ -119,6 +104,7 @@ import {
   sourceHealthMonitor,
 } from './runtime/source-health.js';
 import { SourceSignalsService } from './runtime/source-signals.js';
+import { composeM365Registry } from './m365-registry/compose.js';
 
 /** Límite de cierre de C-02: 5 segundos, incluidos el despacho en curso y los pools. */
 export const API_SHUTDOWN_TIMEOUT_MS = 5_000;
@@ -137,27 +123,27 @@ export function detectionContextFrom(config: DetectionContextConfig): Prioritiza
 type PostgresPersistenceConfig = Extract<SocPersistenceConfig, { mode: 'postgres' }>;
 
 /**
- * `B89_ENTRA_MFA_RELAXED_UNTIL` (ISO 8601): MFA relajado temporal para Entra real. Una fecha
+ * `QAPAQ_ENTRA_MFA_RELAXED_UNTIL` (ISO 8601): MFA relajado temporal para Entra real. Una fecha
  * inválida es un error de arranque (no se adivina); una ya vencida o a más de 90 días no
  * relaja nada (la ventana la vuelve a comprobar el runtime en cada inicio de sesión).
  */
 export function mfaRelaxedFrom(environment: Readonly<Record<string, string | undefined>>): {
   mfaRelaxedUntil?: Date;
 } {
-  const raw = environment['B89_ENTRA_MFA_RELAXED_UNTIL']?.trim();
+  const raw = environment['QAPAQ_ENTRA_MFA_RELAXED_UNTIL']?.trim();
   if (!raw) return {};
   const until = new Date(raw);
   if (
     !/^\d{4}-\d{2}-\d{2}(T[\d:.]+(Z|[+-]\d{2}:\d{2}))?$/u.test(raw) ||
     Number.isNaN(until.getTime())
   ) {
-    throw new Error('CONFIG_VALUE_INVALID: B89_ENTRA_MFA_RELAXED_UNTIL');
+    throw new Error('CONFIG_VALUE_INVALID: QAPAQ_ENTRA_MFA_RELAXED_UNTIL');
   }
   return { mfaRelaxedUntil: until };
 }
 
 /** URL de conexión armada solo en memoria del proceso; nunca se registra. */
-function connectionStringFor({ postgres }: PostgresPersistenceConfig): string {
+export function connectionStringFor({ postgres }: PostgresPersistenceConfig): string {
   const url = new URL('postgresql://placeholder');
   url.hostname = postgres.host;
   url.port = String(postgres.port);
@@ -182,10 +168,6 @@ interface DurableStores {
   readonly roleAdministration: RoleAdministration & { close(): Promise<void> };
   readonly wazuhPushInbox?: WazuhPushInboxStore & { close(): Promise<void> };
   readonly dlpPolicy: DlpPolicyStore & { close(): Promise<void> };
-  readonly allowlist: AllowlistStore & { close(): Promise<void> };
-  readonly cloudflareIpReviews: CloudflareIpReviewStore & { close(): Promise<void> };
-  readonly cloudflareBlocks?: CloudflareBlockStore & { close(): Promise<void> };
-  readonly cloudflareNightContainment?: NightContainmentStore & { close(): Promise<void> };
 }
 
 /**
@@ -199,8 +181,6 @@ interface DurableStores {
 async function durableStoresFor(
   config: SocPersistenceConfig,
   enableWazuhPushInbox: boolean,
-  enableCloudflareBlocks: boolean,
-  enableCloudflareNightContainment: boolean,
 ): Promise<DurableStores | undefined> {
   if (config.mode === 'memory') return undefined;
   const [
@@ -211,15 +191,11 @@ async function durableStoresFor(
       PostgresDirectoryStore,
       PostgresRoleAdministration,
       PrismaDlpPolicyStore,
-      PrismaAllowlistStore,
-      PrismaCloudflareIpReviewStore,
     },
-    { PrismaCloudflareBlockStore, PrismaCloudflareNightContainmentStore },
   ] = await Promise.all([
-    import('@b89/soc/postgres'),
-    import('@b89/soar/postgres'),
-    import('@b89/access/postgres'),
-    import('@b89/database'),
+    import('@qapaq/soc/postgres'),
+    import('@qapaq/soar/postgres'),
+    import('@qapaq/access/postgres'),
   ]);
   const { postgres } = config;
   const connectionString = connectionStringFor(config);
@@ -279,43 +255,11 @@ async function durableStoresFor(
     statementTimeoutMs: postgres.statementTimeoutMs,
     maxConnections: 2,
   });
-  const allowlist = PrismaAllowlistStore.connect({
-    connectionString,
-    connectionTimeoutMs: postgres.connectionTimeoutMs,
-    statementTimeoutMs: postgres.statementTimeoutMs,
-    maxConnections: 2,
-  });
-  const cloudflareIpReviews = PrismaCloudflareIpReviewStore.connect({
-    connectionString,
-    connectionTimeoutMs: postgres.connectionTimeoutMs,
-    statementTimeoutMs: postgres.statementTimeoutMs,
-    maxConnections: 2,
-  });
-  const cloudflareBlocks = enableCloudflareBlocks
-    ? PrismaCloudflareBlockStore.connect({
-        connectionString,
-        connectionTimeoutMs: postgres.connectionTimeoutMs,
-        statementTimeoutMs: postgres.statementTimeoutMs,
-        maxConnections: 2,
-      })
-    : undefined;
-  const cloudflareNightContainment = enableCloudflareNightContainment
-    ? PrismaCloudflareNightContainmentStore.connect({
-        connectionString,
-        connectionTimeoutMs: postgres.connectionTimeoutMs,
-        statementTimeoutMs: postgres.statementTimeoutMs,
-        maxConnections: 2,
-      })
-    : undefined;
   try {
     // Falla al arrancar, no en la primera alerta: sin base o con esquema viejo no se sirve.
     await soc.ready();
     await wazuhPushInbox?.ready();
     await dlpPolicy.ready();
-    await allowlist.ready();
-    await cloudflareIpReviews.ready();
-    await cloudflareBlocks?.ready();
-    await cloudflareNightContainment?.ready();
   } catch (error) {
     await Promise.allSettled([
       soc.close(),
@@ -325,10 +269,6 @@ async function durableStoresFor(
       push.close(),
       roleAdministration.close(),
       dlpPolicy.close(),
-      allowlist.close(),
-      cloudflareIpReviews.close(),
-      ...(cloudflareBlocks ? [cloudflareBlocks.close()] : []),
-      ...(cloudflareNightContainment ? [cloudflareNightContainment.close()] : []),
       ...(wazuhPushInbox ? [wazuhPushInbox.close()] : []),
     ]);
     throw error;
@@ -341,16 +281,12 @@ async function durableStoresFor(
     push,
     roleAdministration,
     dlpPolicy,
-    allowlist,
-    cloudflareIpReviews,
-    ...(cloudflareBlocks ? { cloudflareBlocks } : {}),
-    ...(cloudflareNightContainment ? { cloudflareNightContainment } : {}),
     ...(wazuhPushInbox ? { wazuhPushInbox } : {}),
   };
 }
 
 /**
- * Etapas D y E: sin `B89_LEARNING_ENABLED=true` no se pasa `learning` y no se refresca ni se evalúa
+ * Etapas D y E: sin `QAPAQ_LEARNING_ENABLED=true` no se pasa `learning` y no se refresca ni se evalúa
  * nada. Las listas de reglas y los topes vienen de la configuración; las guardas duras del motor
  * (`LEARNING_HARD_GUARDS`) no se pueden aflojar desde aquí.
  */
@@ -360,7 +296,7 @@ function learningFrom(environment: Readonly<Record<string, string | undefined>>)
   const forbidden = engine.activeRules.filter((ruleKey) => isHighImpactRuleKey(ruleKey));
   if (forbidden.length > 0) {
     throw new Error(
-      `B89_LEARNING_ACTIVE_RULES incluye reglas de alto impacto (${forbidden.join(', ')}): el motor no puede habilitarlas.`,
+      `QAPAQ_LEARNING_ACTIVE_RULES incluye reglas de alto impacto (${forbidden.join(', ')}): el motor no puede habilitarlas.`,
     );
   }
   // Identificador de la clave de muestreo (nunca la clave): permite ver rotaciones en la bitácora.
@@ -471,11 +407,11 @@ export async function buildApi(
         username: demoAdminConfig.username,
         passwordHash: demoAdminConfig.passwordHash.reveal(),
         until: demoAdminConfig.until,
-        issuer: 'urn:b89:demo-admin-password',
+        issuer: 'urn:qapaq:demo-admin-password',
         audience: access.clientId,
         tenantId: access.tenantId,
         profile: config.profile,
-        // Cuentas demo adicionales (B89_DEMO_ACCOUNTS): mismas reglas, un rol cada una.
+        // Cuentas demo adicionales (QAPAQ_DEMO_ACCOUNTS): mismas reglas, un rol cada una.
         accounts: demoAdminConfig.accounts.map((account) => ({
           username: account.username,
           role: account.role,
@@ -509,7 +445,7 @@ export async function buildApi(
     : config.profile === 'production'
       ? undefined
       : ephemeralVapidKey();
-  const clientSecret = environment['B89_ENTRA_CLIENT_SECRET'];
+  const clientSecret = environment['QAPAQ_ENTRA_CLIENT_SECRET'];
   // Sprint 5 · fase 3: el padrón usa un token de aplicación de Graph con el mismo secreto.
   if (directoryConfig.mode === 'graph' && !clientSecret) {
     throw new Error('DIRECTORY_CLIENT_SECRET_MISSING');
@@ -593,114 +529,10 @@ export async function buildApi(
         })
       : undefined;
   await activation?.attempt();
-  const cloudflareBlockConfig = [
-    environment['B89_CLOUDFLARE_RESPONSE_TOKEN'],
-    environment['B89_CLOUDFLARE_ACCOUNT_ID'],
-    environment['B89_CLOUDFLARE_AUTO_BLOCK_LIST_ID'],
-  ];
-  const cloudflareConfigError = cloudflareBlockConfigError(environment);
-  if (cloudflareConfigError) throw new Error(cloudflareConfigError);
-  // The console block list, the night executor's lease-owned list and the exclusion list must differ.
-  const overlappingLists = overlappingCloudflareLists(environment);
-  if (overlappingLists)
-    throw new Error(`CONFIG_VALUE_INVALID: ${overlappingLists} must be different Cloudflare lists`);
-  const cloudflareNightRequested =
-    environment['B89_CLOUDFLARE_NIGHT_CONTAINMENT_ENABLED'] === 'true';
-  if (
-    environment['B89_CLOUDFLARE_NIGHT_CONTAINMENT_ENABLED'] !== undefined &&
-    !['true', 'false'].includes(environment['B89_CLOUDFLARE_NIGHT_CONTAINMENT_ENABLED'])
-  ) {
-    throw new Error('CONFIG_VALUE_INVALID: B89_CLOUDFLARE_NIGHT_CONTAINMENT_ENABLED');
-  }
-  const nightConfiguration = [
-    environment['B89_CLOUDFLARE_RESPONSE_TOKEN'],
-    environment['B89_CLOUDFLARE_ACCOUNT_ID'],
-    environment['B89_CLOUDFLARE_NIGHT_BLOCK_LIST_ID'],
-    environment['B89_CLOUDFLARE_EXCLUSION_LIST_ID'],
-    environment['B89_CLOUDFLARE_WAF_ZONE_ID'],
-    environment['B89_CLOUDFLARE_WAF_RULE_ID'],
-  ];
-  const enableCloudflareNightContainment =
-    cloudflareNightRequested &&
-    nightConfiguration.every((value) => Boolean(value)) &&
-    ingestionConfig.source === 'wazuh' &&
-    ingestionConfig.pushSecret !== undefined &&
-    persistenceConfig.mode === 'postgres';
   const durable = await durableStoresFor(
     persistenceConfig,
     ingestionConfig.source === 'wazuh' && ingestionConfig.pushSecret !== undefined,
-    cloudflareBlockConfig.every(Boolean),
-    enableCloudflareNightContainment,
   );
-  const cloudflareBlocks = cloudflareBlockConfig.every(Boolean)
-    ? new CloudflareBlocksProvider({
-        token: environment['B89_CLOUDFLARE_RESPONSE_TOKEN']!,
-        accountId: environment['B89_CLOUDFLARE_ACCOUNT_ID']!,
-        listId: environment['B89_CLOUDFLARE_AUTO_BLOCK_LIST_ID']!,
-      })
-    : undefined;
-  if (cloudflareBlocks && !durable?.cloudflareBlocks) {
-    throw new Error('CLOUDFLARE_BLOCKS_REQUIRE_POSTGRES');
-  }
-  const cloudflareNightProvider =
-    enableCloudflareNightContainment && durable?.cloudflareNightContainment
-      ? new CloudflareNightProvider({
-          token: environment['B89_CLOUDFLARE_RESPONSE_TOKEN']!,
-          accountId: environment['B89_CLOUDFLARE_ACCOUNT_ID']!,
-          zoneId: environment['B89_CLOUDFLARE_WAF_ZONE_ID']!,
-          temporaryListId: environment['B89_CLOUDFLARE_NIGHT_BLOCK_LIST_ID']!,
-          exclusionListId: environment['B89_CLOUDFLARE_EXCLUSION_LIST_ID']!,
-          wafRuleId: environment['B89_CLOUDFLARE_WAF_RULE_ID']!,
-        })
-      : undefined;
-  const cloudflareNightService =
-    cloudflareNightProvider && durable?.cloudflareNightContainment
-      ? new CloudflareNightContainmentService({
-          tenantId: access.tenantId,
-          zoneId: environment['B89_CLOUDFLARE_WAF_ZONE_ID']!,
-          provider: cloudflareNightProvider,
-          store: durable.cloudflareNightContainment,
-          isBusinessIpExcluded: async (ip) => {
-            const row = await durable.allowlist.get(access.tenantId);
-            if (
-              !row ||
-              !row.document ||
-              typeof row.document !== 'object' ||
-              Array.isArray(row.document)
-            ) {
-              throw new Error('B89_ALLOWLIST_UNAVAILABLE');
-            }
-            const document = row.document as Record<string, unknown>;
-            const entries = parseAllowlist(document['entries'], (field) => {
-              throw new Error(`B89_ALLOWLIST_INVALID:${field}`);
-            });
-            return entries.some((entry) =>
-              [...entry.prodIps, ...entry.sandboxIps].some((network) => matchesCidr(ip, network)),
-            );
-          },
-          audit: async ({ action, ip, alertRef, executionKey, status, at }) => {
-            await recordAudit(runtime.audit, {
-              id: randomUUID(),
-              tenantId: access.tenantId,
-              occurredAt: at,
-              actor: { id: 'system:b89-cloudflare-soar', type: 'service' },
-              action,
-              resource: { type: 'cloudflare_ip', id: ip },
-              outcome: 'succeeded',
-              correlationId: executionKey,
-              reason: status,
-              metadata: { alertRef, executionKey, status },
-            });
-          },
-        })
-      : undefined;
-  const cloudflareNightDispatcher = cloudflareNightService
-    ? new NotificationDispatcher({
-        drain: () => cloudflareNightService.reconcile(100),
-        intervalMs: 30_000,
-        onError: () => onIngestionError?.(new Error('CLOUDFLARE_NIGHT_RECONCILIATION_FAILED')),
-      })
-    : undefined;
   // Avisos: política de ruido, canales administrables y correo (si hay buzón y secreto).
   const notificationPolicy = notificationPolicyFrom(loadNotificationPolicy(environment));
   const graphMail =
@@ -753,31 +585,11 @@ export async function buildApi(
   // entorno. Mientras ese provider no esté disponible, el transporte queda sin destino
   // alcanzable y el crítico sale por el fallback de C-20, que es el comportamiento
   // declarado para esta condición.
-  // Reputación de IP (AbuseIPDB) para el Analista IA y Bunny; sin clave queda apagada.
+  // Reputación de IP (AbuseIPDB) para el Analista IA y Qapaqzito; sin clave queda apagada.
   const ipReputation = abuseIpdbFromEnvironment(environment);
-  // Tráfico de Cloudflare para Bunny/MCP: mismo gateway y token que la ingesta de Wazuh.
-  const cloudflareTraffic =
-    ingestionConfig.source !== 'wazuh'
-      ? undefined
-      : ingestionConfig.gatewayAuth === 'static-token'
-        ? createCloudflareTrafficSearch({
-            gatewayBaseUrl: ingestionConfig.gatewayBaseUrl,
-            accessToken: new StaticGatewayTokenSource(ingestionConfig.gatewayAccessToken).token,
-          })
-        : clientSecret
-          ? createCloudflareTrafficSearch({
-              gatewayBaseUrl: ingestionConfig.gatewayBaseUrl,
-              accessToken: new EntraClientCredentialsTokenSource({
-                tenantId: access.tenantId,
-                clientId: access.clientId,
-                clientSecret,
-                scope: ingestionConfig.gatewayScope,
-              }).token,
-            })
-          : undefined;
   let runtime!: SecOpsRuntime;
   runtime = new SecOpsRuntime({
-    caseFieldReveal: environment['B89_SOC_CASE_FIELD_REVEAL'] === 'true',
+    caseFieldReveal: environment['QAPAQ_SOC_CASE_FIELD_REVEAL'] === 'true',
     access,
     ...(demoMfaExceptionUntil ? { demoMfaExceptionUntil } : {}),
     ...mfaRelaxedFrom(environment),
@@ -785,7 +597,7 @@ export async function buildApi(
     profile: config.profile,
     detectionContext: detectionContextFrom(detection),
     closureReasonRequired: loadSocClosurePolicy(environment).reasonRequired,
-    governedAssistant: environment['B89_ASSISTANT_GOVERNED'] === 'true',
+    governedAssistant: environment['QAPAQ_ASSISTANT_GOVERNED'] === 'true',
     ...alertGroupingFrom(loadSocGrouping(environment)),
     ...learningFrom(environment),
     ...(entityRefSecret
@@ -798,27 +610,8 @@ export async function buildApi(
       ? { soc: durable.soc, notifications: durable.notifications, sessions: durable.sessions }
       : {}),
     ...(durable?.wazuhPushInbox ? { wazuhPushInbox: durable.wazuhPushInbox } : {}),
-    ...(durable ? { dlpPolicyStore: durable.dlpPolicy, allowlistStore: durable.allowlist } : {}),
-    ...(durable ? { cloudflareIpReviewStore: durable.cloudflareIpReviews } : {}),
-    ...(cloudflareBlocks && durable?.cloudflareBlocks
-      ? { cloudflareBlocks, cloudflareBlockStore: durable.cloudflareBlocks }
-      : {}),
-    ...(ingestionConfig.source === 'wazuh' && ingestionConfig.pushSecret
-      ? {
-          cloudflareNightContainment: {
-            ...(cloudflareNightService ? { service: cloudflareNightService } : {}),
-            dispatchSecret: ingestionConfig.pushSecret.reveal(),
-            now: () => runtime.now(),
-            ...(!cloudflareNightService
-              ? { blockedStatus: 'blocked_configuration_unavailable' }
-              : {}),
-          },
-        }
-      : {}),
-    ...(environment['B89_ALLOWLIST_FEED_TOKEN'] &&
-    environment['B89_ALLOWLIST_FEED_TOKEN'].length >= 32
-      ? { allowlistFeedToken: environment['B89_ALLOWLIST_FEED_TOKEN'] }
-      : {}),
+    dlpAgentUpdate: agentUpdateSettings(environment),
+    ...(durable ? { dlpPolicyStore: durable.dlpPolicy } : {}),
     ...(onDispatchError ? { onDispatchError } : {}),
     ...(onSignInDenied ? { onSignInDenied } : {}),
     ...(processInfo ? { processInfo } : {}),
@@ -827,15 +620,14 @@ export async function buildApi(
       ? { wazuhPushSecret: ingestionConfig.pushSecret.reveal() }
       : {}),
     ...(ipReputation ? { ipReputation } : {}),
-    ...(cloudflareTraffic ? { cloudflareTraffic } : {}),
-    ...(environment['B89_CORRELATOR_SERVICE_TOKEN']
-      ? { correlatorServiceToken: environment['B89_CORRELATOR_SERVICE_TOKEN'] }
+    ...(environment['QAPAQ_CORRELATOR_SERVICE_TOKEN']
+      ? { correlatorServiceToken: environment['QAPAQ_CORRELATOR_SERVICE_TOKEN'] }
       : {}),
-    ...(environment['B89_CORRELATOR_URL'] && environment['B89_CORRELATOR_READ_TOKEN']
+    ...(environment['QAPAQ_CORRELATOR_URL'] && environment['QAPAQ_CORRELATOR_READ_TOKEN']
       ? {
           correlatorRead: {
-            baseUrl: correlatorUrl(environment['B89_CORRELATOR_URL']),
-            token: environment['B89_CORRELATOR_READ_TOKEN'],
+            baseUrl: correlatorUrl(environment['QAPAQ_CORRELATOR_URL']),
+            token: environment['QAPAQ_CORRELATOR_READ_TOKEN'],
           },
         }
       : {}),
@@ -883,10 +675,10 @@ export async function buildApi(
       // Contexto de riesgo del correlador para «Por qué importa»; sin correlador, no aporta.
       entityRisk: entityRiskLookup({
         link:
-          environment['B89_CORRELATOR_URL'] && environment['B89_CORRELATOR_READ_TOKEN']
+          environment['QAPAQ_CORRELATOR_URL'] && environment['QAPAQ_CORRELATOR_READ_TOKEN']
             ? {
-                baseUrl: correlatorUrl(environment['B89_CORRELATOR_URL']),
-                token: environment['B89_CORRELATOR_READ_TOKEN'],
+                baseUrl: correlatorUrl(environment['QAPAQ_CORRELATOR_URL']),
+                token: environment['QAPAQ_CORRELATOR_READ_TOKEN'],
               }
             : undefined,
       }),
@@ -977,7 +769,7 @@ export async function buildApi(
               const code = (error as { code?: unknown } | undefined)?.code;
               console.error(
                 JSON.stringify({
-                  event: 'b89_opensearch_anomaly_ingestion_error',
+                  event: 'qapaq_opensearch_anomaly_ingestion_error',
                   code:
                     typeof code === 'string' && /^ANOMALY_[A-Z0-9_]+$/u.test(code)
                       ? code
@@ -988,7 +780,7 @@ export async function buildApi(
         })
       : undefined;
   const channelInitialization = await channels.initialize({ audit: runtime.audit });
-  // Bunny (asistente de IA): solo existe con B89_BUNNY_ENABLED=true; sin él, el endpoint no responde.
+  // Qapaqzito (asistente de IA): solo existe con QAPAQ_QAPAQZITO_ENABLED=true; sin él, el endpoint no responde.
   // Su historial va a PostgreSQL cuando el SOC es durable (pool propio y mínimo); si no, a memoria.
   const assistantDatabase =
     persistenceConfig.mode === 'postgres'
@@ -1003,7 +795,7 @@ export async function buildApi(
     environment,
     assistantDatabase,
   );
-  // Archivos de los informes de Bunny (24 h): mismo criterio de almacén; purga periódica.
+  // Archivos de los informes de Qapaqzito (24 h): mismo criterio de almacén; purga periódica.
   const assistantArtifacts = await assistantArtifactStoreFor(environment, assistantDatabase);
   runtime.assistant = createAssistantService(
     environment,
@@ -1015,7 +807,7 @@ export async function buildApi(
     ? startArtifactPurge(runtime.assistant.artifacts)
     : undefined;
   // Analista IA (docs/27): la consola siempre ve lista, ajustes y presupuesto; el bucle solo corre
-  // con B89_ANALYST_ENABLED=true. Pool propio y mínimo en PostgreSQL; memoria en otro caso.
+  // con QAPAQ_ANALYST_ENABLED=true. Pool propio y mínimo en PostgreSQL; memoria en otro caso.
   const analyst = await composeAnalyst({
     environment,
     runtime,
@@ -1032,6 +824,15 @@ export async function buildApi(
     ...(onAnalystEvent ? { log: onAnalystEvent } : {}),
   });
   runtime.analyst = analyst.host;
+  // Registro de Microsoft 365 (docs/34): accesos a buzones y aplicaciones que ya se conocen.
+  const m365Registry = await composeM365Registry({
+    environment,
+    runtime,
+    clientId: access.clientId,
+    clientSecret,
+    ...(assistantDatabase ? { connection: assistantDatabase } : {}),
+  });
+  runtime.m365Registry = m365Registry.registry;
   const ingestion =
     eventProvider && ingestionConfig.source === 'wazuh'
       ? createWazuhIngestion({
@@ -1130,7 +931,7 @@ export async function buildApi(
       : undefined;
   kickDirectorySync = () => directorySync?.kick();
   const application = await composeApi(config, lifecycle, runtime);
-  // Bunny lee el SOC por esta misma API (inject de Fastify, sin red) con la sesión de la persona.
+  // Qapaqzito lee el SOC por esta misma API (inject de Fastify, sin red) con la sesión de la persona.
   runtime.internalServer = application.getHttpAdapter().getInstance() as unknown as InjectingServer;
   let listening: Promise<unknown> | undefined;
   const stop = () =>
@@ -1141,10 +942,10 @@ export async function buildApi(
       // tomados por un proceso que ya no existe.
       await ingestion?.stop();
       await anomalyIngestion?.stop();
-      await cloudflareNightDispatcher?.stop();
       await activation?.stop();
       await directorySync?.stop();
       // El analista se drena antes que el despacho: sus acciones pueden encolar avisos.
+      await m365Registry.stop();
       await analyst.host?.stop();
       await runtime.stopDispatcher();
       await application.close();
@@ -1155,15 +956,12 @@ export async function buildApi(
       await durable?.push.close();
       await durable?.roleAdministration.close();
       await durable?.dlpPolicy.close();
-      await durable?.allowlist.close();
-      await durable?.cloudflareIpReviews.close();
-      await durable?.cloudflareBlocks?.close();
-      await durable?.cloudflareNightContainment?.close();
       await durable?.wazuhPushInbox?.close();
       stopArtifactPurge?.();
       await assistantConversations?.close();
       await assistantArtifacts?.close();
       await analyst.close();
+      await m365Registry.close();
     }, API_SHUTDOWN_TIMEOUT_MS);
   return {
     application,
@@ -1209,8 +1007,8 @@ export async function buildApi(
           // El despacho arranca con el servidor listo; las specs que no llaman `start` no lo
           // activan y despachan con `POST /api/notifications/drain`.
           runtime.startDispatcher();
-          cloudflareNightDispatcher?.start();
           analyst.host?.start();
+          m365Registry.start();
           ingestion?.start();
           anomalyIngestion?.start();
           directorySync?.start();

@@ -1,13 +1,14 @@
 {
-  "generated_by": "detections/tools/b89_detections.py coverage",
+  "generated_by": "detections/tools/qapaq_detections.py coverage",
   "attack_version": "Enterprise v16",
-  "official_ruleset": true,
+  "official_ruleset": false,
   "before_program": {
     "rules": 137,
-    "rules_with_mitre": 93,
+    "rules_with_mitre": 78,
     "techniques": [
       "T1003.006",
       "T1027",
+      "T1052.001",
       "T1053.005",
       "T1059",
       "T1059.001",
@@ -25,8 +26,6 @@
       "T1114",
       "T1114.003",
       "T1136.003",
-      "T1190",
-      "T1195",
       "T1204",
       "T1204.002",
       "T1484",
@@ -41,6 +40,7 @@
       "T1543.003",
       "T1547",
       "T1548.003",
+      "T1552.001",
       "T1556.006",
       "T1556.009",
       "T1558.003",
@@ -52,13 +52,12 @@
       "T1562.008",
       "T1564.008",
       "T1567",
-      "T1584.002",
-      "T1595",
       "T1599"
     ],
     "parents": [
       "T1003",
       "T1027",
+      "T1052",
       "T1053",
       "T1059",
       "T1070",
@@ -68,8 +67,6 @@
       "T1110",
       "T1114",
       "T1136",
-      "T1190",
-      "T1195",
       "T1204",
       "T1484",
       "T1485",
@@ -81,13 +78,12 @@
       "T1543",
       "T1547",
       "T1548",
+      "T1552",
       "T1556",
       "T1558",
       "T1562",
       "T1564",
       "T1567",
-      "T1584",
-      "T1595",
       "T1599"
     ],
     "tactics_covered": [
@@ -100,27 +96,31 @@
       "impact",
       "initial-access",
       "persistence",
-      "privilege-escalation",
-      "reconnaissance",
-      "resource-development"
+      "privilege-escalation"
     ]
   },
   "after_program": {
-    "rules": 161,
-    "rules_with_mitre": 117,
+    "rules": 287,
+    "rules_with_mitre": 190,
     "techniques": [
       "T1003.006",
       "T1021.004",
       "T1027",
+      "T1040",
+      "T1046",
+      "T1052.001",
       "T1053.003",
       "T1053.005",
       "T1053.006",
       "T1059",
       "T1059.001",
+      "T1059.004",
       "T1070.001",
       "T1071",
+      "T1078",
       "T1078.003",
       "T1078.004",
+      "T1090.003",
       "T1098",
       "T1098.001",
       "T1098.002",
@@ -128,21 +128,27 @@
       "T1098.004",
       "T1098.005",
       "T1098.007",
+      "T1105",
       "T1110",
       "T1110.001",
       "T1110.003",
       "T1114",
+      "T1114.002",
       "T1114.003",
+      "T1133",
       "T1136.003",
       "T1190",
-      "T1195",
       "T1204",
       "T1204.002",
+      "T1213.002",
       "T1484",
       "T1484.001",
       "T1484.002",
       "T1485",
+      "T1490",
       "T1496",
+      "T1499",
+      "T1505.003",
       "T1528",
       "T1530",
       "T1535",
@@ -152,6 +158,7 @@
       "T1547",
       "T1548",
       "T1548.003",
+      "T1552.001",
       "T1556",
       "T1556.003",
       "T1556.006",
@@ -165,30 +172,43 @@
       "T1562.008",
       "T1564.008",
       "T1567",
-      "T1584.002",
+      "T1571",
+      "T1572",
       "T1595",
       "T1595.002",
-      "T1599"
+      "T1595.003",
+      "T1599",
+      "T1609",
+      "T1610"
     ],
     "parents": [
       "T1003",
       "T1021",
       "T1027",
+      "T1040",
+      "T1046",
+      "T1052",
       "T1053",
       "T1059",
       "T1070",
       "T1071",
       "T1078",
+      "T1090",
       "T1098",
+      "T1105",
       "T1110",
       "T1114",
+      "T1133",
       "T1136",
       "T1190",
-      "T1195",
       "T1204",
+      "T1213",
       "T1484",
       "T1485",
+      "T1490",
       "T1496",
+      "T1499",
+      "T1505",
       "T1528",
       "T1530",
       "T1535",
@@ -196,20 +216,25 @@
       "T1543",
       "T1547",
       "T1548",
+      "T1552",
       "T1556",
       "T1558",
       "T1562",
       "T1564",
       "T1567",
-      "T1584",
+      "T1571",
+      "T1572",
       "T1595",
-      "T1599"
+      "T1599",
+      "T1609",
+      "T1610"
     ],
     "tactics_covered": [
       "collection",
       "command-and-control",
       "credential-access",
       "defense-evasion",
+      "discovery",
       "execution",
       "exfiltration",
       "impact",
@@ -217,36 +242,54 @@
       "lateral-movement",
       "persistence",
       "privilege-escalation",
-      "reconnaissance",
-      "resource-development"
+      "reconnaissance"
     ]
   },
   "new_techniques": [
     "T1021.004",
+    "T1040",
+    "T1046",
     "T1053.003",
     "T1053.006",
+    "T1059.004",
+    "T1078",
     "T1078.003",
+    "T1090.003",
     "T1098.004",
     "T1098.005",
+    "T1105",
+    "T1114.002",
+    "T1133",
+    "T1190",
+    "T1213.002",
+    "T1490",
+    "T1499",
+    "T1505.003",
     "T1543.002",
     "T1548",
     "T1556",
     "T1556.003",
-    "T1595.002"
+    "T1571",
+    "T1572",
+    "T1595",
+    "T1595.002",
+    "T1595.003",
+    "T1609",
+    "T1610"
   ],
   "per_tactic": {
     "reconnaissance": [
       "T1595",
-      "T1595.002"
+      "T1595.002",
+      "T1595.003"
     ],
-    "resource-development": [
-      "T1584.002"
-    ],
+    "resource-development": [],
     "initial-access": [
+      "T1078",
       "T1078.003",
       "T1078.004",
-      "T1190",
-      "T1195"
+      "T1133",
+      "T1190"
     ],
     "execution": [
       "T1053.003",
@@ -254,13 +297,17 @@
       "T1053.006",
       "T1059",
       "T1059.001",
+      "T1059.004",
       "T1204",
-      "T1204.002"
+      "T1204.002",
+      "T1609",
+      "T1610"
     ],
     "persistence": [
       "T1053.003",
       "T1053.005",
       "T1053.006",
+      "T1078",
       "T1078.003",
       "T1078.004",
       "T1098",
@@ -270,7 +317,9 @@
       "T1098.004",
       "T1098.005",
       "T1098.007",
+      "T1133",
       "T1136.003",
+      "T1505.003",
       "T1543.002",
       "T1543.003",
       "T1547",
@@ -283,6 +332,7 @@
       "T1053.003",
       "T1053.005",
       "T1053.006",
+      "T1078",
       "T1078.003",
       "T1078.004",
       "T1098",
@@ -304,6 +354,7 @@
     "defense-evasion": [
       "T1027",
       "T1070.001",
+      "T1078",
       "T1078.003",
       "T1078.004",
       "T1484",
@@ -322,14 +373,17 @@
       "T1562.007",
       "T1562.008",
       "T1564.008",
-      "T1599"
+      "T1599",
+      "T1610"
     ],
     "credential-access": [
       "T1003.006",
+      "T1040",
       "T1110",
       "T1110.001",
       "T1110.003",
       "T1528",
+      "T1552.001",
       "T1556",
       "T1556.003",
       "T1556.006",
@@ -337,25 +391,37 @@
       "T1558.003",
       "T1558.004"
     ],
-    "discovery": [],
+    "discovery": [
+      "T1040",
+      "T1046"
+    ],
     "lateral-movement": [
       "T1021.004"
     ],
     "collection": [
       "T1114",
+      "T1114.002",
       "T1114.003",
+      "T1213.002",
       "T1530"
     ],
     "command-and-control": [
-      "T1071"
+      "T1071",
+      "T1090.003",
+      "T1105",
+      "T1571",
+      "T1572"
     ],
     "exfiltration": [
+      "T1052.001",
       "T1537",
       "T1567"
     ],
     "impact": [
       "T1485",
-      "T1496"
+      "T1490",
+      "T1496",
+      "T1499"
     ]
   },
   "technique_rules": {
@@ -364,12 +430,15 @@
       101213,
       101608,
       101713,
-      101750
+      101750,
+      101844,
+      101845
     ],
     "T1110.003": [
       100504,
       101307,
-      101703
+      101703,
+      101846
     ],
     "T1078.004": [
       100505,
@@ -381,11 +450,22 @@
       101700,
       101703,
       101711,
-      101713
+      101713,
+      101904,
+      101906,
+      101907,
+      101908,
+      101909,
+      101914,
+      101941
     ],
     "T1110": [
       100505,
-      101607
+      101607,
+      101842,
+      101873,
+      101875,
+      101876
     ],
     "T1114.003": [
       100510,
@@ -396,6 +476,7 @@
     "T1564.008": [
       100510,
       100511,
+      100536,
       101702
     ],
     "T1098.002": [
@@ -436,39 +517,57 @@
       101644,
       101710,
       101711,
-      101712
+      101712,
+      101715
     ],
     "T1114": [
       100529
     ],
     "T1567": [
-      100515
+      100515,
+      101926,
+      101948,
+      101965,
+      101966,
+      101967,
+      101972
     ],
     "T1204.002": [
       101100
     ],
+    "T1552.001": [
+      101111
+    ],
+    "T1052.001": [
+      101119,
+      101120
+    ],
     "T1059": [
-      101201,
-      101219
+      101201
     ],
     "T1204": [
-      101201,
-      101219,
-      101402,
-      101403,
-      101410,
-      101411,
-      101720,
-      101722,
-      101723
+      101201
     ],
     "T1562": [
       101202,
-      101504,
-      101636
+      101636,
+      101945,
+      101946,
+      101947,
+      101948,
+      101951
     ],
     "T1071": [
-      101203
+      101203,
+      101807,
+      101808,
+      101814,
+      101816,
+      101864,
+      101866,
+      101883,
+      101885,
+      101887
     ],
     "T1098.007": [
       101207,
@@ -481,17 +580,11 @@
     ],
     "T1562.001": [
       101209,
-      101405,
-      101406,
       101622,
       101623,
       101624,
       101625,
-      101712,
-      101720,
-      101721,
-      101722,
-      101723
+      101712
     ],
     "T1027": [
       101210
@@ -527,40 +620,6 @@
     "T1003.006": [
       101306
     ],
-    "T1190": [
-      101455,
-      101456,
-      101457,
-      101458,
-      101513,
-      101730,
-      101731,
-      101740
-    ],
-    "T1584.002": [
-      101503
-    ],
-    "T1562.007": [
-      101216,
-      101505,
-      101640,
-      101641,
-      101642
-    ],
-    "T1098": [
-      101506,
-      101630,
-      101631,
-      101633
-    ],
-    "T1485": [
-      101507,
-      101656,
-      101657
-    ],
-    "T1595": [
-      101513
-    ],
     "T1535": [
       101611,
       101612
@@ -568,29 +627,149 @@
     "T1496": [
       101612
     ],
+    "T1098": [
+      101630,
+      101631,
+      101633,
+      101938,
+      101940,
+      101941
+    ],
     "T1136.003": [
       101631
     ],
     "T1484": [
       101635,
-      101636
+      101636,
+      101935,
+      101936,
+      101937,
+      101962,
+      101963
+    ],
+    "T1562.007": [
+      101640,
+      101641,
+      101642
     ],
     "T1599": [
       101643
     ],
     "T1537": [
-      101645
+      101645,
+      101927,
+      101928,
+      101930,
+      101965,
+      101968
     ],
     "T1530": [
       101650,
       101651,
-      101652
+      101652,
+      101902,
+      101903,
+      101904,
+      101906,
+      101911,
+      101913,
+      101914,
+      101940
     ],
-    "T1195": [
-      101218
+    "T1485": [
+      101656,
+      101657,
+      101917,
+      101918,
+      101920
+    ],
+    "T1190": [
+      101831,
+      101832,
+      101833,
+      101834,
+      101837,
+      101873,
+      101874
     ],
     "T1595.002": [
-      101740
+      101835
+    ],
+    "T1595.003": [
+      101836,
+      101840
+    ],
+    "T1595": [
+      101837,
+      101862,
+      101884,
+      101888
+    ],
+    "T1499": [
+      101841
+    ],
+    "T1078": [
+      101845,
+      101860,
+      101861,
+      101875,
+      101876
+    ],
+    "T1609": [
+      101850,
+      101851
+    ],
+    "T1610": [
+      101852
+    ],
+    "T1059.004": [
+      101803,
+      101807,
+      101812,
+      101814
+    ],
+    "T1571": [
+      101800,
+      101803,
+      101805,
+      101812,
+      101818
+    ],
+    "T1040": [
+      101813
+    ],
+    "T1046": [
+      101813,
+      101815,
+      101882
+    ],
+    "T1505.003": [
+      101816
+    ],
+    "T1133": [
+      101809,
+      101867
+    ],
+    "T1021.004": [
+      101750,
+      101760,
+      101761,
+      101762,
+      101763,
+      101820,
+      101821,
+      101865,
+      101868
+    ],
+    "T1078.003": [
+      101750,
+      101761,
+      101762,
+      101763,
+      101820,
+      101821,
+      101865,
+      101874
     ],
     "T1098.004": [
       101755
@@ -607,21 +786,43 @@
     "T1556.003": [
       101759
     ],
-    "T1021.004": [
-      101750,
-      101760
-    ],
     "T1556": [
       101760
     ],
     "T1548": [
       101752
     ],
-    "T1078.003": [
-      101750
-    ],
     "T1098.005": [
       101701
+    ],
+    "T1114.002": [
+      100531,
+      100532,
+      100533,
+      100535
+    ],
+    "T1090.003": [
+      101861,
+      101863,
+      101868,
+      101909
+    ],
+    "T1213.002": [
+      101902,
+      101903,
+      101908,
+      101949,
+      101950,
+      101951
+    ],
+    "T1490": [
+      101920
+    ],
+    "T1105": [
+      101886
+    ],
+    "T1572": [
+      101887
     ]
   },
   "priorities": [
@@ -635,8 +836,8 @@
       "data": "Sysmon 10 sobre lsass",
       "name": "OS Credential Dumping: LSASS Memory",
       "state": "brecha",
-      "b89_rules": [],
-      "official_rules": 1
+      "qapaq_rules": [],
+      "official_rules": null
     },
     {
       "technique": "T1003.006",
@@ -648,10 +849,10 @@
       "data": "4662 en DC",
       "name": "OS Credential Dumping: DCSync",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         101306
       ],
-      "official_rules": 0
+      "official_rules": null
     },
     {
       "technique": "T1059.001",
@@ -663,10 +864,10 @@
       "data": "PowerShell 4104 (opt-in con gate de privacidad)",
       "name": "Command and Scripting Interpreter: PowerShell",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         101210
       ],
-      "official_rules": 19
+      "official_rules": null
     },
     {
       "technique": "T1078.004",
@@ -680,7 +881,7 @@
       "data": "Sign-ins de Entra/O365 y ConsoleLogin de AWS",
       "name": "Valid Accounts: Cloud Accounts",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         100505,
         100530,
         101205,
@@ -690,9 +891,16 @@
         101700,
         101703,
         101711,
-        101713
+        101713,
+        101904,
+        101906,
+        101907,
+        101908,
+        101909,
+        101914,
+        101941
       ],
-      "official_rules": 6
+      "official_rules": null
     },
     {
       "technique": "T1098.001",
@@ -705,10 +913,10 @@
       "data": "Credenciales en app/SP (O365) y CreateAccessKey (AWS)",
       "name": "Account Manipulation: Additional Cloud Credentials",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         100523
       ],
-      "official_rules": 4
+      "official_rules": null
     },
     {
       "technique": "T1098.003",
@@ -721,7 +929,7 @@
       "data": "Add member to role (O365) y IAM/Identity Center (AWS)",
       "name": "Account Manipulation: Additional Cloud Roles",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         100520,
         100521,
         101206,
@@ -731,7 +939,7 @@
         101704,
         101710
       ],
-      "official_rules": 6
+      "official_rules": null
     },
     {
       "technique": "T1098.004",
@@ -743,10 +951,10 @@
       "data": "FIM realtime /root/.ssh",
       "name": "Account Manipulation: SSH Authorized Keys",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         101755
       ],
-      "official_rules": 0
+      "official_rules": null
     },
     {
       "technique": "T1110.001",
@@ -760,14 +968,16 @@
       "data": "sshd del agente 001; ConsoleLogin AWS",
       "name": "Brute Force: Password Guessing",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         100503,
         101213,
         101608,
         101713,
-        101750
+        101750,
+        101844,
+        101845
       ],
-      "official_rules": 5
+      "official_rules": null
     },
     {
       "technique": "T1110.003",
@@ -780,12 +990,13 @@
       "data": "UserLoginFailed (Audit.AzureActiveDirectory); hoy bloqueado por ActivityFeed.Read",
       "name": "Brute Force: Password Spraying",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         100504,
         101307,
-        101703
+        101703,
+        101846
       ],
-      "official_rules": 0
+      "official_rules": null
     },
     {
       "technique": "T1114.003",
@@ -797,13 +1008,13 @@
       "data": "Reglas de bandeja/transporte",
       "name": "Email Collection: Email Forwarding Rule",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         100510,
         100512,
         100514,
         101702
       ],
-      "official_rules": 2
+      "official_rules": null
     },
     {
       "technique": "T1136.003",
@@ -816,10 +1027,10 @@
       "data": "CreateUser IAM; Add user (Entra)",
       "name": "Create Account: Cloud Account",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         101631
       ],
-      "official_rules": 1
+      "official_rules": null
     },
     {
       "technique": "T1190",
@@ -829,20 +1040,19 @@
         "aws"
       ],
       "blocker": "none",
-      "data": "Snyk + WAF de Cloudflare",
+      "data": "Logs del edge nginx y red; sin WAF de terceros",
       "name": "Exploit Public-Facing Application",
       "state": "cubierta",
-      "b89_rules": [
-        101455,
-        101456,
-        101457,
-        101458,
-        101513,
-        101730,
-        101731,
-        101740
+      "qapaq_rules": [
+        101831,
+        101832,
+        101833,
+        101834,
+        101837,
+        101873,
+        101874
       ],
-      "official_rules": 18
+      "official_rules": null
     },
     {
       "technique": "T1204.002",
@@ -854,10 +1064,10 @@
       "data": "Sysmon 1 en estaciones (grupo windows-telemetry-extended, gate de privacidad)",
       "name": "User Execution: Malicious File",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         101100
       ],
-      "official_rules": 7
+      "official_rules": null
     },
     {
       "technique": "T1484.002",
@@ -869,10 +1079,10 @@
       "data": "Federación de dominio",
       "name": "Domain or Tenant Policy Modification: Trust Modification",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         100524
       ],
-      "official_rules": 0
+      "official_rules": null
     },
     {
       "technique": "T1486",
@@ -882,11 +1092,11 @@
         "linux"
       ],
       "blocker": "endpoint-agent",
-      "data": "EDR (Bitdefender) + FIM de alto volumen",
+      "data": "EDR (Sophos) + FIM de alto volumen",
       "name": "Data Encrypted for Impact",
       "state": "brecha",
-      "b89_rules": [],
-      "official_rules": 2
+      "qapaq_rules": [],
+      "official_rules": null
     },
     {
       "technique": "T1490",
@@ -898,9 +1108,11 @@
       "blocker": "endpoint-agent",
       "data": "vssadmin/wbadmin (Sysmon 1); DeleteSnapshot/DeleteBackupVault en AWS",
       "name": "Inhibit System Recovery",
-      "state": "brecha",
-      "b89_rules": [],
-      "official_rules": 0
+      "state": "cubierta",
+      "qapaq_rules": [
+        101920
+      ],
+      "official_rules": null
     },
     {
       "technique": "T1528",
@@ -912,10 +1124,10 @@
       "data": "Consent to application (O365)",
       "name": "Steal Application Access Token",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         100522
       ],
-      "official_rules": 0
+      "official_rules": null
     },
     {
       "technique": "T1539",
@@ -927,8 +1139,8 @@
       "data": "Reuso de token/sesión: Identity Protection (anomalousToken)",
       "name": "Steal Web Session Cookie",
       "state": "brecha",
-      "b89_rules": [],
-      "official_rules": 0
+      "qapaq_rules": [],
+      "official_rules": null
     },
     {
       "technique": "T1548.003",
@@ -940,11 +1152,11 @@
       "data": "sudo y FIM de sudoers.d",
       "name": "Abuse Elevation Control Mechanism: Sudo and Sudo Caching",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         101214,
         101758
       ],
-      "official_rules": 9
+      "official_rules": null
     },
     {
       "technique": "T1556.006",
@@ -956,11 +1168,11 @@
       "data": "User registered security info",
       "name": "Modify Authentication Process: Multi-Factor Authentication",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         100526,
         101701
       ],
-      "official_rules": 2
+      "official_rules": null
     },
     {
       "technique": "T1556.009",
@@ -972,10 +1184,10 @@
       "data": "Cambios de Conditional Access",
       "name": "Modify Authentication Process: Conditional Access Policies",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         100525
       ],
-      "official_rules": 0
+      "official_rules": null
     },
     {
       "technique": "T1557",
@@ -987,8 +1199,8 @@
       "data": "Riesgo de sign-in (Identity Protection, P2) y token issuer anómalo",
       "name": "Adversary-in-the-Middle",
       "state": "brecha",
-      "b89_rules": [],
-      "official_rules": 0
+      "qapaq_rules": [],
+      "official_rules": null
     },
     {
       "technique": "T1562.001",
@@ -998,24 +1210,18 @@
         "windows"
       ],
       "blocker": "none",
-      "data": "GuardDuty/Config/SecurityHub; Bitdefender antimalware",
+      "data": "GuardDuty/Config/SecurityHub; Sophos",
       "name": "Impair Defenses: Disable or Modify Tools",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         101209,
-        101405,
-        101406,
         101622,
         101623,
         101624,
         101625,
-        101712,
-        101720,
-        101721,
-        101722,
-        101723
+        101712
       ],
-      "official_rules": 16
+      "official_rules": null
     },
     {
       "technique": "T1562.008",
@@ -1028,7 +1234,7 @@
       "data": "StopLogging/DeleteTrail; Set-AdminAuditLogConfig",
       "name": "Impair Defenses: Disable or Modify Cloud Logs",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         100527,
         100528,
         101615,
@@ -1037,9 +1243,10 @@
         101644,
         101710,
         101711,
-        101712
+        101712,
+        101715
       ],
-      "official_rules": 3
+      "official_rules": null
     },
     {
       "technique": "T1564.008",
@@ -1051,12 +1258,13 @@
       "data": "Reglas de ocultación",
       "name": "Hide Artifacts: Email Hiding Rules",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         100510,
         100511,
+        100536,
         101702
       ],
-      "official_rules": 0
+      "official_rules": null
     },
     {
       "technique": "T1566.001",
@@ -1068,8 +1276,8 @@
       "data": "Defender for Office 365 P2",
       "name": "Phishing: Spearphishing Attachment",
       "state": "brecha",
-      "b89_rules": [],
-      "official_rules": 0
+      "qapaq_rules": [],
+      "official_rules": null
     },
     {
       "technique": "T1566.002",
@@ -1081,8 +1289,8 @@
       "data": "Defender for Office 365 (AlertInfo/ClickEvents) requiere licencia P2",
       "name": "Phishing: Spearphishing Link",
       "state": "brecha",
-      "b89_rules": [],
-      "official_rules": 0
+      "qapaq_rules": [],
+      "official_rules": null
     },
     {
       "technique": "T1621",
@@ -1094,8 +1302,8 @@
       "data": "Logs de sign-in de Entra (Graph AuditLog.Read.All); el feed de O365 no trae la denegación MFA",
       "name": "Multi-Factor Authentication Request Generation",
       "state": "brecha",
-      "b89_rules": [],
-      "official_rules": 0
+      "qapaq_rules": [],
+      "official_rules": null
     },
     {
       "technique": "T1021.001",
@@ -1107,8 +1315,8 @@
       "data": "4624 tipo 10",
       "name": "Remote Services: Remote Desktop Protocol",
       "state": "brecha",
-      "b89_rules": [],
-      "official_rules": 8
+      "qapaq_rules": [],
+      "official_rules": null
     },
     {
       "technique": "T1021.004",
@@ -1120,11 +1328,18 @@
       "data": "sshd",
       "name": "Remote Services: SSH",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         101750,
-        101760
+        101760,
+        101761,
+        101762,
+        101763,
+        101820,
+        101821,
+        101865,
+        101868
       ],
-      "official_rules": 8
+      "official_rules": null
     },
     {
       "technique": "T1053.003",
@@ -1136,10 +1351,10 @@
       "data": "FIM realtime de cron",
       "name": "Scheduled Task/Job: Cron",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         101757
       ],
-      "official_rules": 1
+      "official_rules": null
     },
     {
       "technique": "T1070.001",
@@ -1152,11 +1367,11 @@
       "data": "1102",
       "name": "Indicator Removal: Clear Windows Event Logs",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         101208,
         101302
       ],
-      "official_rules": 2
+      "official_rules": null
     },
     {
       "technique": "T1087.004",
@@ -1169,8 +1384,8 @@
       "data": "Lecturas masivas de Graph/IAM (read-only)",
       "name": "Account Discovery: Cloud Account",
       "state": "brecha",
-      "b89_rules": [],
-      "official_rules": 0
+      "qapaq_rules": [],
+      "official_rules": null
     },
     {
       "technique": "T1098.007",
@@ -1183,12 +1398,12 @@
       "data": "gpasswd y 4728/4732/4756",
       "name": "Account Manipulation: Additional Local or Domain Groups",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         101207,
         101300,
         101752
       ],
-      "official_rules": 0
+      "official_rules": null
     },
     {
       "technique": "T1195.001",
@@ -1196,12 +1411,12 @@
       "env": [
         "saas"
       ],
-      "blocker": "none",
-      "data": "Snyk (paquetes maliciosos)",
+      "blocker": "budget",
+      "data": "Sin fuente de análisis de dependencias",
       "name": "Supply Chain Compromise: Compromise Software Dependencies and Development Tools",
-      "state": "parcial",
-      "b89_rules": [],
-      "official_rules": 0
+      "state": "brecha",
+      "qapaq_rules": [],
+      "official_rules": null
     },
     {
       "technique": "T1213.002",
@@ -1212,9 +1427,16 @@
       "blocker": "entra-permission",
       "data": "Audit.SharePoint (FileAccessed masivo)",
       "name": "Data from Information Repositories: Sharepoint",
-      "state": "brecha",
-      "b89_rules": [],
-      "official_rules": 4
+      "state": "cubierta",
+      "qapaq_rules": [
+        101902,
+        101903,
+        101908,
+        101949,
+        101950,
+        101951
+      ],
+      "official_rules": null
     },
     {
       "technique": "T1219",
@@ -1226,8 +1448,8 @@
       "data": "Inventario de software (syscollector) + Sysmon 3",
       "name": "Remote Access Software",
       "state": "brecha",
-      "b89_rules": [],
-      "official_rules": 0
+      "qapaq_rules": [],
+      "official_rules": null
     },
     {
       "technique": "T1484.001",
@@ -1239,10 +1461,10 @@
       "data": "5136 GPO",
       "name": "Domain or Tenant Policy Modification: Group Policy Modification",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         101303
       ],
-      "official_rules": 8
+      "official_rules": null
     },
     {
       "technique": "T1496",
@@ -1254,10 +1476,10 @@
       "data": "RunInstances en región no habitual, GuardDuty CryptoCurrency",
       "name": "Resource Hijacking",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         101612
       ],
-      "official_rules": 0
+      "official_rules": null
     },
     {
       "technique": "T1505.003",
@@ -1268,9 +1490,11 @@
       "blocker": "config",
       "data": "FIM de raíces web (no hay servidores web con agente aún)",
       "name": "Server Software Component: Web Shell",
-      "state": "brecha",
-      "b89_rules": [],
-      "official_rules": 4
+      "state": "cubierta",
+      "qapaq_rules": [
+        101816
+      ],
+      "official_rules": null
     },
     {
       "technique": "T1530",
@@ -1283,12 +1507,20 @@
       "data": "S3 data events (costo CloudTrail) y FileDownloaded de SharePoint",
       "name": "Data from Cloud Storage",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         101650,
         101651,
-        101652
+        101652,
+        101902,
+        101903,
+        101904,
+        101906,
+        101911,
+        101913,
+        101914,
+        101940
       ],
-      "official_rules": 6
+      "official_rules": null
     },
     {
       "technique": "T1535",
@@ -1300,11 +1532,11 @@
       "data": "Región no habitual",
       "name": "Unused/Unsupported Cloud Regions",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         101611,
         101612
       ],
-      "official_rules": 0
+      "official_rules": null
     },
     {
       "technique": "T1537",
@@ -1316,10 +1548,15 @@
       "data": "ModifySnapshotAttribute/PutBucketPolicy",
       "name": "Transfer Data to Cloud Account",
       "state": "cubierta",
-      "b89_rules": [
-        101645
+      "qapaq_rules": [
+        101645,
+        101927,
+        101928,
+        101930,
+        101965,
+        101968
       ],
-      "official_rules": 1
+      "official_rules": null
     },
     {
       "technique": "T1543.002",
@@ -1331,10 +1568,10 @@
       "data": "FIM realtime de systemd/system",
       "name": "Create or Modify System Process: Systemd Service",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         101756
       ],
-      "official_rules": 0
+      "official_rules": null
     },
     {
       "technique": "T1552.005",
@@ -1346,8 +1583,8 @@
       "data": "GuardDuty InstanceCredentialExfiltration",
       "name": "Unsecured Credentials: Cloud Instance Metadata API",
       "state": "brecha",
-      "b89_rules": [],
-      "official_rules": 0
+      "qapaq_rules": [],
+      "official_rules": null
     },
     {
       "technique": "T1556.003",
@@ -1359,10 +1596,10 @@
       "data": "FIM realtime de pam.d",
       "name": "Modify Authentication Process: Pluggable Authentication Modules",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         101759
       ],
-      "official_rules": 0
+      "official_rules": null
     },
     {
       "technique": "T1558.003",
@@ -1374,10 +1611,10 @@
       "data": "4769 RC4 en DC",
       "name": "Steal or Forge Kerberos Tickets: Kerberoasting",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         101304
       ],
-      "official_rules": 0
+      "official_rules": null
     },
     {
       "technique": "T1562.007",
@@ -1387,17 +1624,15 @@
         "saas"
       ],
       "blocker": "none",
-      "data": "Security groups y WAF de Cloudflare",
+      "data": "Security groups",
       "name": "Impair Defenses: Disable or Modify Cloud Firewall",
       "state": "cubierta",
-      "b89_rules": [
-        101216,
-        101505,
+      "qapaq_rules": [
         101640,
         101641,
         101642
       ],
-      "official_rules": 3
+      "official_rules": null
     },
     {
       "technique": "T1567",
@@ -1409,10 +1644,16 @@
       "data": "AnonymousLinkCreated",
       "name": "Exfiltration Over Web Service",
       "state": "cubierta",
-      "b89_rules": [
-        100515
+      "qapaq_rules": [
+        100515,
+        101926,
+        101948,
+        101965,
+        101966,
+        101967,
+        101972
       ],
-      "official_rules": 1
+      "official_rules": null
     },
     {
       "technique": "T1580",
@@ -1424,8 +1665,8 @@
       "data": "Volumen de Describe*/List* (eventos read-only en CloudTrail: costo)",
       "name": "Cloud Infrastructure Discovery",
       "state": "brecha",
-      "b89_rules": [],
-      "official_rules": 0
+      "qapaq_rules": [],
+      "official_rules": null
     },
     {
       "technique": "T1609",
@@ -1436,9 +1677,12 @@
       "blocker": "config",
       "data": "Auditoría de docker exec (auditd en el nodo)",
       "name": "Container Administration Command",
-      "state": "brecha",
-      "b89_rules": [],
-      "official_rules": 0
+      "state": "cubierta",
+      "qapaq_rules": [
+        101850,
+        101851
+      ],
+      "official_rules": null
     },
     {
       "technique": "T1610",
@@ -1449,9 +1693,11 @@
       "blocker": "config",
       "data": "Eventos del daemon de Docker",
       "name": "Deploy Container",
-      "state": "brecha",
-      "b89_rules": [],
-      "official_rules": 0
+      "state": "cubierta",
+      "qapaq_rules": [
+        101852
+      ],
+      "official_rules": null
     },
     {
       "technique": "T1611",
@@ -1463,8 +1709,8 @@
       "data": "auditd + Falco/Tetragon (presupuesto de tiempo)",
       "name": "Escape to Host",
       "state": "brecha",
-      "b89_rules": [],
-      "official_rules": 0
+      "qapaq_rules": [],
+      "official_rules": null
     },
     {
       "technique": "T1485",
@@ -1477,12 +1723,14 @@
       "data": "DeleteBucket/DeleteZone",
       "name": "Data Destruction",
       "state": "cubierta",
-      "b89_rules": [
-        101507,
+      "qapaq_rules": [
         101656,
-        101657
+        101657,
+        101917,
+        101918,
+        101920
       ],
-      "official_rules": 11
+      "official_rules": null
     },
     {
       "technique": "T1498",
@@ -1491,11 +1739,11 @@
         "saas"
       ],
       "blocker": "budget",
-      "data": "Analytics DDoS de Cloudflare (plan Enterprise para logs completos)",
+      "data": "Sin analítica DDoS contratada",
       "name": "Network Denial of Service",
       "state": "brecha",
-      "b89_rules": [],
-      "official_rules": 15
+      "qapaq_rules": [],
+      "official_rules": null
     },
     {
       "technique": "T1531",
@@ -1508,8 +1756,8 @@
       "data": "Borrado de usuarios",
       "name": "Account Access Removal",
       "state": "brecha",
-      "b89_rules": [],
-      "official_rules": 25
+      "qapaq_rules": [],
+      "official_rules": null
     },
     {
       "technique": "T1584.002",
@@ -1517,14 +1765,12 @@
       "env": [
         "saas"
       ],
-      "blocker": "none",
-      "data": "Auditoría DNS de Cloudflare",
+      "blocker": "config",
+      "data": "Cambios de Route 53 en CloudTrail",
       "name": "Compromise Infrastructure: DNS Server",
-      "state": "cubierta",
-      "b89_rules": [
-        101503
-      ],
-      "official_rules": 3
+      "state": "brecha",
+      "qapaq_rules": [],
+      "official_rules": null
     },
     {
       "technique": "T1595.002",
@@ -1533,13 +1779,13 @@
         "saas"
       ],
       "blocker": "none",
-      "data": "WAF de Cloudflare",
+      "data": "Logs del edge nginx",
       "name": "Active Scanning: Vulnerability Scanning",
       "state": "cubierta",
-      "b89_rules": [
-        101740
+      "qapaq_rules": [
+        101835
       ],
-      "official_rules": 2
+      "official_rules": null
     },
     {
       "technique": "T1648",
@@ -1551,8 +1797,8 @@
       "data": "CreateFunction/UpdateFunctionCode",
       "name": "Serverless Execution",
       "state": "brecha",
-      "b89_rules": [],
-      "official_rules": 0
+      "qapaq_rules": [],
+      "official_rules": null
     },
     {
       "technique": "T1651",
@@ -1564,8 +1810,8 @@
       "data": "ssm:SendCommand",
       "name": "Cloud Administration Command",
       "state": "brecha",
-      "b89_rules": [],
-      "official_rules": 0
+      "qapaq_rules": [],
+      "official_rules": null
     }
   ]
 }

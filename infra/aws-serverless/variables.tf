@@ -4,7 +4,7 @@
 variable "project" {
   description = "Prefijo corto del proyecto para nombres de recursos."
   type        = string
-  default     = "b89"
+  default     = "qapaq"
 
   validation {
     condition     = can(regex("^[a-z][a-z0-9-]{1,14}$", var.project))
@@ -130,8 +130,8 @@ variable "enable_waf" {
   default     = true
 }
 
-variable "enable_bunny" {
-  description = "Habilita el asistente IA Bunny en la Lambda api."
+variable "enable_qapaqzito" {
+  description = "Habilita el asistente IA Qapaqzito en la Lambda api."
   type        = bool
   default     = false
 }
@@ -239,7 +239,7 @@ variable "wazuh_version" {
 }
 
 variable "wazuh_overlay_s3_uri" {
-  description = "URI s3:// opcional de un tar.gz con el overlay B89 (reglas, decoders, dashboard). Debe estar en el bucket artifacts."
+  description = "URI s3:// opcional de un tar.gz con el overlay QAPAQ (reglas, decoders, dashboard). Debe estar en el bucket artifacts."
   type        = string
   default     = ""
 
@@ -422,7 +422,7 @@ variable "monthly_budget_usd" {
 # Agentes Wazuh dinámicos
 # ---------------------------------------------------------------------------
 variable "agent_target_mode" {
-  description = "tag: solo instancias con b89-agent=enabled; all: la Lambda de onboarding etiqueta toda instancia nueva salvo b89-agent=disabled."
+  description = "tag: solo instancias con qapaq-agent=enabled; all: la Lambda de onboarding etiqueta toda instancia nueva salvo qapaq-agent=disabled."
   type        = string
   default     = "tag"
 
@@ -433,7 +433,7 @@ variable "agent_target_mode" {
 }
 
 variable "agent_default_group" {
-  description = "Grupo Wazuh por defecto cuando la instancia no tiene el tag b89-agent-group."
+  description = "Grupo Wazuh por defecto cuando la instancia no tiene el tag qapaq-agent-group."
   type        = string
   default     = "default"
 
@@ -518,56 +518,56 @@ variable "entra_client_secret" {
 }
 
 # ---------------------------------------------------------------------------
-# Bunny (asistente IA)
+# Qapaqzito (asistente IA)
 # ---------------------------------------------------------------------------
-variable "bunny_provider" {
+variable "qapaqzito_provider" {
   description = "bedrock (recomendado, vía endpoint de VPC) o anthropic (API directa; requiere salida a Internet)."
   type        = string
   default     = "bedrock"
 
   validation {
-    condition     = contains(["bedrock", "anthropic"], var.bunny_provider)
-    error_message = "bunny_provider debe ser bedrock o anthropic."
+    condition     = contains(["bedrock", "anthropic"], var.qapaqzito_provider)
+    error_message = "qapaqzito_provider debe ser bedrock o anthropic."
   }
 }
 
-variable "bunny_model" {
-  description = "Modelo Claude de Bunny. Con bedrock (cliente Mantle) se le antepone 'anthropic.' si no lo trae."
+variable "qapaqzito_model" {
+  description = "Modelo Claude de Qapaqzito. Con bedrock (cliente Mantle) se le antepone 'anthropic.' si no lo trae."
   type        = string
   default     = "claude-opus-5-5"
 }
 
-variable "bunny_model_ids" {
-  description = "IDs de modelo/perfil de inferencia de Bedrock autorizados. Vacío = derivado de bunny_model."
+variable "qapaqzito_model_ids" {
+  description = "IDs de modelo/perfil de inferencia de Bedrock autorizados. Vacío = derivado de qapaqzito_model."
   type        = list(string)
   default     = []
 }
 
-variable "bunny_effort" {
-  description = "Nivel de esfuerzo por defecto de Bunny (B89_BUNNY_EFFORT)."
+variable "qapaqzito_effort" {
+  description = "Nivel de esfuerzo por defecto de Qapaqzito (QAPAQ_QAPAQZITO_EFFORT)."
   type        = string
   default     = "medium"
 
   validation {
-    condition     = contains(["low", "medium", "high", "xhigh", "max"], var.bunny_effort)
-    error_message = "bunny_effort debe ser low, medium, high, xhigh o max."
+    condition     = contains(["low", "medium", "high", "xhigh", "max"], var.qapaqzito_effort)
+    error_message = "qapaqzito_effort debe ser low, medium, high, xhigh o max."
   }
 }
 
-variable "bunny_redact_pii" {
-  description = "Redacta PII antes de enviar contexto al modelo (B89_BUNNY_REDACT_PII)."
+variable "qapaqzito_redact_pii" {
+  description = "Redacta PII antes de enviar contexto al modelo (QAPAQ_QAPAQZITO_REDACT_PII)."
   type        = bool
   default     = true
 }
 
-variable "bunny_bedrock_endpoint_services" {
+variable "qapaqzito_bedrock_endpoint_services" {
   description = "Servicios de endpoint de VPC para Bedrock (sufijo tras com.amazonaws.<región>.). Añadir el de Mantle si el cliente lo usa y existe en la región."
   type        = list(string)
   default     = ["bedrock-runtime"]
 }
 
-variable "bunny_internet_egress_available" {
-  description = "Declara que el operador añadió una salida a Internet (NAT/proxy) para las Lambdas en VPC. Necesario si bunny_provider = anthropic."
+variable "qapaqzito_internet_egress_available" {
+  description = "Declara que el operador añadió una salida a Internet (NAT/proxy) para las Lambdas en VPC. Necesario si qapaqzito_provider = anthropic."
   type        = bool
   default     = false
 }

@@ -1,12 +1,12 @@
-// B89 SOC · cierre auditado de alertas falsas positivas por regla (docs/17 §Ajuste y reducción de falsos positivos).
+// QAPAQ SOC · cierre auditado de alertas falsas positivas por regla (docs/17 §Ajuste y reducción de falsos positivos).
 //
 // Corre UNA vez dentro de la imagen de la API (mismo código de dominio, misma auditoría con cadena hash) como
 // principal de servicio, nunca con el login de una persona. Cada alerta pasa por los comandos normales del
 // dominio: assign → triage(false_positive, nota) → close(nota). Sin --apply solo lista lo que haría.
 //
-//   docker run --rm --network b89_default --env-file <env de b89-api-1> \
-//     -v "$PWD/detections/tools/close-false-positives.mjs:/app/dist/b89-close-fp.mjs:ro" \
-//     b89/api:local dist/b89-close-fp.mjs --rule 521 --search rootkit \
+//   docker run --rm --network qapaq_default --env-file <env de qapaq-api-1> \
+//     -v "$PWD/detections/tools/close-false-positives.mjs:/app/dist/qapaq-close-fp.mjs:ro" \
+//     qapaq/api:local dist/qapaq-close-fp.mjs --rule 521 --search rootkit \
 //     --reason "falso positivo: rootcheck sobre overlay de Docker (regla 521)" --evidence "https://.../PR-o-ticket-del-ajuste" [--apply]
 //
 // Aprendizaje SOC · etapa A: el cierre lleva motivo FP_REGLA_MAL_AFINADA y la referencia de
@@ -14,7 +14,7 @@
 // Toda la corrida comparte un decisionGroupId (una sola decisión, no N).
 import { randomUUID } from 'node:crypto';
 
-import { executeAlertCommand } from '@b89/soc';
+import { executeAlertCommand } from '@qapaq/soc';
 import { buildApi } from './bootstrap.js';
 
 const args = process.argv.slice(2);
@@ -41,11 +41,11 @@ const runtime = api.runtime;
 const tenantId = runtime.tenantId;
 const stamp = new Date().toISOString().replace(/[-:.]/gu, '');
 const actor = {
-  subjectId: 'svc:b89-detection-engineering',
+  subjectId: 'svc:qapaq-detection-engineering',
   tenantId,
   sessionId: `oneoff:close-fp:${rule}:${stamp}`,
   capabilities: new Set(['alerts.assign', 'alerts.triage']),
-  roles: ['b89.service.detection-engineering'],
+  roles: ['qapaq.service.detection-engineering'],
 };
 const correlationId = `close-fp-${rule}-${stamp}`;
 const decisionGroupId = randomUUID();

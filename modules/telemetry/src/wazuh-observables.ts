@@ -1,15 +1,15 @@
 /**
  * Aprendizaje SOC · etapa B — proyección de observables de una alerta Wazuh a la extensión
- * `b89.observables` v1 (mapping `wazuh.alerts` 1.5.0, docs/soc-learning/01-diseno.md §4.2).
+ * `qapaq.observables` v1 (mapping `wazuh.alerts` 1.5.0, docs/soc-learning/01-diseno.md §4.2).
  *
  * Solo lee campos conocidos y nunca inventa: si un decoder no trae el campo, queda ausente y la
  * huella cae a nivel grueso, que nunca autocierra. La normalización y la redacción de secretos
- * viven en el contrato (`@b89/contracts`) para que productor y huella apliquen las mismas reglas.
+ * viven en el contrato (`@qapaq/contracts`) para que productor y huella apliquen las mismas reglas.
  */
 
 import { createHash } from 'node:crypto';
 
-import { buildObservables, type ObservablesV1 } from '@b89/contracts';
+import { buildObservables, type ObservablesV1 } from '@qapaq/contracts';
 
 type RawObject = Readonly<Record<string, unknown>>;
 
@@ -52,7 +52,6 @@ export function projectWazuhObservables(source: RawObject): ObservablesV1 | unde
   const win = readObject(readObject(data?.['win'])?.['eventdata']);
   const audit = readObject(data?.['audit']);
   const syscheck = readObject(source['syscheck']);
-  const cloudflare = readObject(data?.['cloudflare']);
   const mitre = readObject(readObject(source['rule'])?.['mitre']);
 
   return buildObservables(
@@ -66,12 +65,7 @@ export function projectWazuhObservables(source: RawObject): ObservablesV1 | unde
       fileSha256: syscheck?.['sha256_after'],
       destinationIp: first(win?.['destinationIp'], data?.['dstip']),
       destinationPort: first(win?.['destinationPort'], data?.['dstport']),
-      destinationDomain: first(
-        win?.['destinationHostname'],
-        win?.['queryName'],
-        readObject(cloudflare?.['http'])?.['host'],
-        readObject(cloudflare?.['firewall'])?.['host'],
-      ),
+      destinationDomain: first(win?.['destinationHostname'], win?.['queryName']),
       techniques: stringList(mitre?.['id']),
       tactics: stringList(mitre?.['tactic']),
     },

@@ -1,15 +1,15 @@
 /** Internal, service-authenticated contract for the private deterministic correlator. */
 import { createHash, randomUUID } from 'node:crypto';
 import { Body, Controller, Get, Inject, Post, Query, Req } from '@nestjs/common';
-import { constantTimeEquals } from '@b89/access';
+import { constantTimeEquals } from '@qapaq/access';
 import {
   candidateId,
   type DetectionCandidate,
   type Priority,
   type SignalClass,
-} from '@b89/detection';
-import { ingestCandidate } from '@b89/soc';
-import { recordAudit } from '@b89/audit';
+} from '@qapaq/detection';
+import { ingestCandidate } from '@qapaq/soc';
+import { recordAudit } from '@qapaq/audit';
 import { ApiError } from '../http/api-error.js';
 import type { IncomingRequest } from '../http/http-contracts.js';
 import { SECOPS_RUNTIME } from './tokens.js';
@@ -262,7 +262,7 @@ export class CorrelatorController {
     return { items, truncated: result.total > result.items.length, correlationId };
   }
 
-  /** Correlated candidates become normal B89 alerts through the existing audited outbox path. */
+  /** Correlated candidates become normal QAPAQ alerts through the existing audited outbox path. */
   @Post('candidates')
   public async createCandidate(@Req() request: IncomingRequest, @Body() input: unknown) {
     const correlationId = this.authenticate(request);
@@ -306,11 +306,11 @@ export class CorrelatorController {
     // IDs and domain idempotency are tenant-scoped and stable even if a retry has a changed
     // timestamp or content. The persisted tenant+key uniqueness is a second guard.
     const idem = createHash('sha256')
-      .update(`b89-correlator\0${this.runtime.tenantId}\0${body['idempotencyKey']}`)
+      .update(`qapaq-correlator\0${this.runtime.tenantId}\0${body['idempotencyKey']}`)
       .digest('hex');
     const idTimestamp = new Date(0);
-    const id = candidateId(`b89-correlator|candidate|${idem}`, idTimestamp);
-    const eventRecordId = candidateId(`b89-correlator|event|${idem}`, idTimestamp);
+    const id = candidateId(`qapaq-correlator|candidate|${idem}`, idTimestamp);
+    const eventRecordId = candidateId(`qapaq-correlator|event|${idem}`, idTimestamp);
     for (const relatedId of related as string[]) {
       if (!(await this.runtime.soc.alertById(this.runtime.tenantId, relatedId))) {
         throw new ApiError('RESOURCE_UNAVAILABLE', correlationId);
@@ -328,7 +328,7 @@ export class CorrelatorController {
       id,
       tenantId: this.runtime.tenantId,
       eventRecordId,
-      eventUid: `b89-correlator:${idem}`,
+      eventUid: `qapaq-correlator:${idem}`,
       idempotencyKey: idem,
       priority: body['priority'] as Priority,
       score,
@@ -344,20 +344,20 @@ export class CorrelatorController {
         },
         ...explanation,
       ],
-      rulesetId: 'b89-correlator',
+      rulesetId: 'qapaq-correlator',
       rulesetVersion: '1.0.0',
       occurredAt,
       createdAt: this.runtime.now(),
       title: body['title'].trim(),
       entityKeys: keys as string[],
       signal: body['signal'] as SignalClass,
-      ruleId: `b89-correlator:${body['patternId']}`,
+      ruleId: `qapaq-correlator:${body['patternId']}`,
       relatedAlertIds: related as string[],
     };
     const result = await ingestCandidate(
       this.runtime.socDependencies(),
       candidate,
-      'system:b89-correlator',
+      'system:qapaq-correlator',
     );
     if (!result.ok) throw new ApiError('DEPENDENCY_DEGRADED', correlationId);
     this.runtime.dispatcher.kick();
@@ -393,7 +393,7 @@ export class CorrelatorController {
     const action = body['action'] as string;
     const resourceId = body['resourceId'] as string;
     const identity = createHash('sha256')
-      .update(`b89-correlator|audit|${this.runtime.tenantId}|${action}|${resourceId}`)
+      .update(`qapaq-correlator|audit|${this.runtime.tenantId}|${action}|${resourceId}`)
       .digest('hex');
     const eventId = candidateId(identity, new Date(0));
     const occurredAt = this.runtime.now();
@@ -425,7 +425,7 @@ export class CorrelatorController {
         id: eventId,
         tenantId: this.runtime.tenantId,
         occurredAt: this.runtime.now(),
-        actor: { id: 'system:b89-correlator', type: 'service' },
+        actor: { id: 'system:qapaq-correlator', type: 'service' },
         action,
         resource: { type: 'detection_feedback', id: resourceId },
         outcome: 'succeeded',

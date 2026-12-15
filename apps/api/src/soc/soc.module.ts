@@ -26,14 +26,7 @@ import { LocalAuthController } from './local-auth.controller.js';
 import { NotificationChannelsController } from './notification-channels.controller.js';
 import { DlpPolicyController } from './dlp-policy.controller.js';
 import { DlpPackagesController } from './dlp-packages.controller.js';
-import { AllowlistController } from './allowlist.controller.js';
-import { CloudflareIpReviewController } from './cloudflare-ip-review.controller.js';
-import { CloudflareBlocksController } from './cloudflare-blocks.controller.js';
-import {
-  CloudflareNightContainmentController,
-  CLOUDFLARE_NIGHT_CONTAINMENT,
-} from './cloudflare-night-containment.controller.js';
-import { CloudflareNightContainmentViewController } from './cloudflare-night-containment-view.controller.js';
+import { M365RegistryController } from './m365-registry.controller.js';
 import { OperationsController } from './operations.controller.js';
 import { SocController } from './soc.controller.js';
 import { WazuhPushController } from './wazuh-push.controller.js';
@@ -53,10 +46,7 @@ export class SocModule {
         NotificationChannelsController,
         DlpPolicyController,
         DlpPackagesController,
-        AllowlistController,
-        CloudflareIpReviewController,
-        CloudflareBlocksController,
-        CloudflareNightContainmentViewController,
+        M365RegistryController,
         OperationsController,
         AdminSessionsController,
         IncidentWorkController,
@@ -74,21 +64,10 @@ export class SocModule {
         LearningController,
         RiskController,
         ...(runtime.canAcceptWazuhPush ? [WazuhPushController] : []),
-        ...(runtime.cloudflareNightContainment ? [CloudflareNightContainmentController] : []),
         // Las rutas del emisor local solo se registran cuando ese emisor existe.
         ...(runtime.isLocalIdentity ? [LocalAuthController] : []),
       ],
-      providers: [
-        { provide: SECOPS_RUNTIME, useValue: runtime },
-        ...(runtime.cloudflareNightContainment
-          ? [
-              {
-                provide: CLOUDFLARE_NIGHT_CONTAINMENT,
-                useValue: runtime.cloudflareNightContainment,
-              },
-            ]
-          : []),
-      ],
+      providers: [{ provide: SECOPS_RUNTIME, useValue: runtime }],
     };
   }
 }

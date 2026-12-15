@@ -8,7 +8,7 @@ Una fuente silenciosa no equivale a una fuente sana ni a ausencia de ataques. Al
 
 ## Implementación
 
-El runtime `common/b89_collector.py` permite activar recuperación inmediata por lotes mediante:
+El runtime `common/qapaq_collector.py` permite activar recuperación inmediata por lotes mediante:
 
 ```json
 {
@@ -41,4 +41,4 @@ Un retroceso del cursor o desaparición de un stream impide confirmar el lote. U
 
 ## Validación
 
-`python -m unittest discover -s wazuh/provider-ingestion/tests -p test_source_recovery.py`: 7 pruebas pasan. Cubren drenaje progresivo, presupuesto acotado, rollback del cursor, ausencia de progreso, fallo después de un lote confirmado, desaparición de stream y colectores no elegibles. La suite existente `test_b89_collectors.py` se ejecuta como regresión del runtime compartido.
+`python -m unittest discover -s wazuh/provider-ingestion/tests -p test_source_recovery.py`: 7 pruebas pasan. Cubren drenaje progresivo, presupuesto acotado, rollback del cursor, ausencia de progreso, fallo después de un lote confirmado, desaparición de stream y colectores no elegibles. La suite existente `test_qapaq_collectors.py` se ejecuta como regresión del runtime compartido.

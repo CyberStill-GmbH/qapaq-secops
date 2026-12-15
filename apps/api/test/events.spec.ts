@@ -8,8 +8,8 @@
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { SecurityEventProviderError } from '@b89/connectors';
-import { parseEventsQuery } from '@b89/contracts';
+import { SecurityEventProviderError } from '@qapaq/connectors';
+import { parseEventsQuery } from '@qapaq/contracts';
 
 import { buildApi } from '../src/bootstrap.js';
 import type { EventsReader } from '../src/runtime/events-reader.js';
@@ -40,7 +40,7 @@ describe('compilador de filtros para el Indexer', () => {
     expect(category).toEqual({ terms: { 'rule.groups': ['exchange', 'mail', 'postfix'] } });
     expect(outcome).toEqual({
       terms: {
-        'rule.groups': ['authentication_failed', 'authentication_failures', 'b89_remittance_failed_call', 'invalid_login'],
+        'rule.groups': ['authentication_failed', 'authentication_failures', 'invalid_login'],
       },
     });
   });
@@ -55,17 +55,17 @@ describe('compilador de filtros para el Indexer', () => {
   it('entidad: coincidencia exacta por campo (usuario sin mayúsculas) y full_log de respaldo', () => {
     const [clause] = compileWazuhEventFilters({
       entities: [
-        { kind: 'user', value: 'JPerez@B89.example' },
+        { kind: 'user', value: 'JPerez@QAPAQ.pe' },
         { kind: 'ip', value: '203.0.113.7' },
       ],
     })!;
     const should = (clause as { bool: { should: unknown[]; minimum_should_match: number } }).bool;
     expect(should.minimum_should_match).toBe(1);
     expect(should.should).toContainEqual({
-      term: { 'data.office365.UserId': { value: 'JPerez@B89.example', case_insensitive: true } },
+      term: { 'data.office365.UserId': { value: 'JPerez@QAPAQ.pe', case_insensitive: true } },
     });
     expect(should.should).toContainEqual({ term: { 'data.srcip': '203.0.113.7' } });
-    expect(should.should).toContainEqual({ match_phrase: { full_log: 'JPerez@B89.example' } });
+    expect(should.should).toContainEqual({ match_phrase: { full_log: 'JPerez@QAPAQ.pe' } });
     // Literal: nunca query_string ni comodines que el valor pudiera abrir.
     expect(JSON.stringify(clause)).not.toMatch(/query_string|wildcard|regexp/u);
   });
@@ -135,7 +135,7 @@ describe('GET /api/events', () => {
         integration: 'office365',
         office365: {
           Operation: 'New-InboxRule',
-          UserId: 'u@b89-lab.example',
+          UserId: 'u@qapaq-lab.example',
           ClientIP: '203.0.113.24',
         },
       },
@@ -143,7 +143,7 @@ describe('GET /api/events', () => {
   };
 
   beforeAll(async () => {
-    const built = await buildApi({ B89_PROFILE: 'test' }, () => {});
+    const built = await buildApi({ QAPAQ_PROFILE: 'test' }, () => {});
     runtime = built.runtime;
     stop = built.stop;
     application = built.application;
