@@ -34,6 +34,7 @@ import {
   CLOUDFLARE_NIGHT_CONTAINMENT,
 } from './cloudflare-night-containment.controller.js';
 import { CloudflareNightContainmentViewController } from './cloudflare-night-containment-view.controller.js';
+import { M365RegistryController } from './m365-registry.controller.js';
 import { OperationsController } from './operations.controller.js';
 import { SocController } from './soc.controller.js';
 import { WazuhPushController } from './wazuh-push.controller.js';
@@ -57,6 +58,7 @@ export class SocModule {
         CloudflareIpReviewController,
         CloudflareBlocksController,
         CloudflareNightContainmentViewController,
+        M365RegistryController,
         OperationsController,
         AdminSessionsController,
         IncidentWorkController,

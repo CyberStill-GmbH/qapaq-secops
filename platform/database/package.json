@@ -59,6 +59,11 @@
       "development": "./src/allowlist-store.ts",
       "default": "./dist/src/allowlist-store.js"
     },
+    "./m365-registry-store": {
+      "types": "./src/m365-registry-store.ts",
+      "development": "./src/m365-registry-store.ts",
+      "default": "./dist/src/m365-registry-store.js"
+    },
     "./cloudflare-night-containment-store": {
       "types": "./src/cloudflare-night-containment-store.ts",
       "development": "./src/cloudflare-night-containment-store.ts",

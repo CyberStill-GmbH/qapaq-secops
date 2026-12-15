@@ -127,6 +127,7 @@ import {
 import type { AssistantService } from '../assistant/assistant-service.js';
 import { rolesFromIdToken } from './role-grants.js';
 import type { AnalystHost } from './analyst-host.js';
+import type { M365Registry } from '../m365-registry/service.js';
 import type { InjectingServer } from '../assistant/internal-client.js';
 import { csrfTokenFor } from '../http/csrf.js';
 import { DEFAULT_RETURN_TO } from '../http/return-to.js';
@@ -532,6 +533,8 @@ export class SecOpsRuntime {
    * `B89_ANALYST_ENABLED=true`. `undefined` si su almacén no está disponible.
    */
   public analyst: AnalystHost | undefined;
+  /** Accesos a buzones y aplicaciones de Microsoft 365 conocidos (docs/34). */
+  public m365Registry: M365Registry | undefined;
   /** Servidor HTTP para las lecturas internas de Bunny (lo asigna el arranque; ver bootstrap). */
   public internalServer: InjectingServer | undefined;
   public readonly networkPolicy: NetworkPolicy;
@@ -928,6 +931,8 @@ export class SecOpsRuntime {
     event: SecurityEvent,
   ): Promise<'promoted' | 'duplicate' | 'not_promoted' | 'below_threshold' | 'suppressed'> {
     const tenantId = event.tenant.id;
+    // Acceso rutinario a un buzón ya autorizado: queda indexado y no abre alerta.
+    if (await this.m365Registry?.authorizes(event)) return 'suppressed';
     const key = promotionKey(tenantId, event.recordId, PRIORITIZATION_RULESET_VERSION);
     const existingAlert = await this.soc.alertByEventRecordId(tenantId, event.recordId);
     const existing = existingAlert

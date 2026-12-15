@@ -98,7 +98,7 @@ function readInternetMessageId(value: unknown): string | undefined {
   return text;
 }
 
-function readNetworkMessageId(value: unknown): string | undefined {
+function readGuid(value: unknown): string | undefined {
   const text = readText(value, 64);
   if (!text || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu.test(text)) {
     return undefined;
@@ -193,8 +193,13 @@ export function projectOffice365(
   // These Exchange/Defender message fields are optional and vary by record type. Never inspect
   // Parameters or ModifiedProperties: only explicit schema fields are eligible for projection.
   const mailboxOwnerUpn = readMailbox(record['MailboxOwnerUPN']);
+  // Aplicación con la que se accedió y tipo de acceso (0 dueño, 1 administrador, 2 delegado): los usa
+  // el registro de accesos de Microsoft 365. Son GUID de aplicación, no datos de la persona.
+  const clientAppId = readGuid(record['ClientAppId']);
+  const appId = readGuid(record['AppId']);
+  const logonType = readInteger(record['LogonType']);
   const internetMessageId = readInternetMessageId(record['InternetMessageId']);
-  const networkMessageId = readNetworkMessageId(record['NetworkMessageId']);
+  const networkMessageId = readGuid(record['NetworkMessageId']);
   const recipientList = readRecipientList(record['recipientList']);
   const recipientCount = readInteger(record['recipientCount']);
 
@@ -251,6 +256,9 @@ export function projectOffice365(
   if (organizationId !== undefined) extension['organizationId'] = organizationId;
   if (clientIp !== undefined) extension['clientIp'] = clientIp;
   if (mailboxOwnerUpn !== undefined) extension['mailboxOwnerUpn'] = mailboxOwnerUpn;
+  if (clientAppId !== undefined) extension['clientAppId'] = clientAppId;
+  if (appId !== undefined) extension['appId'] = appId;
+  if (logonType !== undefined) extension['logonType'] = logonType;
   if (internetMessageId !== undefined) extension['internetMessageId'] = internetMessageId;
   if (networkMessageId !== undefined) extension['networkMessageId'] = networkMessageId;
   if (recipientList?.values.length) extension['recipients'] = [...recipientList.values];

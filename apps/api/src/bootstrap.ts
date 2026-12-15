@@ -119,6 +119,7 @@ import {
   sourceHealthMonitor,
 } from './runtime/source-health.js';
 import { SourceSignalsService } from './runtime/source-signals.js';
+import { composeM365Registry } from './m365-registry/compose.js';
 
 /** Límite de cierre de C-02: 5 segundos, incluidos el despacho en curso y los pools. */
 export const API_SHUTDOWN_TIMEOUT_MS = 5_000;
@@ -157,7 +158,7 @@ export function mfaRelaxedFrom(environment: Readonly<Record<string, string | und
 }
 
 /** URL de conexión armada solo en memoria del proceso; nunca se registra. */
-function connectionStringFor({ postgres }: PostgresPersistenceConfig): string {
+export function connectionStringFor({ postgres }: PostgresPersistenceConfig): string {
   const url = new URL('postgresql://placeholder');
   url.hostname = postgres.host;
   url.port = String(postgres.port);
@@ -1032,6 +1033,15 @@ export async function buildApi(
     ...(onAnalystEvent ? { log: onAnalystEvent } : {}),
   });
   runtime.analyst = analyst.host;
+  // Registro de Microsoft 365 (docs/34): accesos a buzones y aplicaciones que ya se conocen.
+  const m365Registry = await composeM365Registry({
+    environment,
+    runtime,
+    clientId: access.clientId,
+    clientSecret,
+    ...(assistantDatabase ? { connection: assistantDatabase } : {}),
+  });
+  runtime.m365Registry = m365Registry.registry;
   const ingestion =
     eventProvider && ingestionConfig.source === 'wazuh'
       ? createWazuhIngestion({
@@ -1145,6 +1155,7 @@ export async function buildApi(
       await activation?.stop();
       await directorySync?.stop();
       // El analista se drena antes que el despacho: sus acciones pueden encolar avisos.
+      await m365Registry.stop();
       await analyst.host?.stop();
       await runtime.stopDispatcher();
       await application.close();
@@ -1164,6 +1175,7 @@ export async function buildApi(
       await assistantConversations?.close();
       await assistantArtifacts?.close();
       await analyst.close();
+      await m365Registry.close();
     }, API_SHUTDOWN_TIMEOUT_MS);
   return {
     application,
@@ -1211,6 +1223,7 @@ export async function buildApi(
           runtime.startDispatcher();
           cloudflareNightDispatcher?.start();
           analyst.host?.start();
+          m365Registry.start();
           ingestion?.start();
           anomalyIngestion?.start();
           directorySync?.start();
