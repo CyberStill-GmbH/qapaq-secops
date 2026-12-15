@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Genera b89-aws.ndjson: dashboard OSD «B89 · AWS» del monitoreo de la cuenta AWS sin IAM.
+"""Genera b89-aws.ndjson: dashboard OSD «B89 · AWS» del monitoreo de la cuenta AWS.
 
-EventBridge → SNS → receptor aws-events → JSONL → reglas Wazuh 101600–101699 (wazuh/aws-events).
+EventBridge → SQS → poller aws-events → JSONL → reglas Wazuh 101600–101699 (wazuh/aws-events).
 Mismo formato e IDs estables que build_provider_dashboards.py (dashboard `b89-dashboard-aws`,
 objetos `b89-aws-*`): importar con overwrite es idempotente. Uso:
 
@@ -29,11 +29,11 @@ AWS = {
     "query": "rule.groups:aws and data.b89.vendor:aws",
 }
 ABOUT = (
-    "### ![AWS](/ui/b89/vendors/aws.svg) AWS (cuenta 061098277310)\n\n"
-    "CloudTrail (trail de organización) → EventBridge (reglas por categoría en us-east-1 y centinelas en las "
-    "otras 16 regiones habilitadas) → SNS → `https://dev.security.b89.io/hooks/aws-sns` → receptor "
-    "`aws-events` (firma SNS v2 verificada, TopicArn esperado, dedupe) → Wazuh. Sin IAM: el módulo AWS nativo "
-    "de Wazuh no se usa.\n\n"
+    "### ![AWS](/ui/b89/vendors/aws.svg) AWS (cuenta 170817959217)\n\n"
+    "CloudTrail (trail de organización) → EventBridge (reglas por categoría en la región principal y "
+    "centinelas en otras 16 regiones habilitadas que reenvían a su bus) → cola SQS (SSE, DLQ) → poller "
+    "`aws-events` del nodo (long polling saliente con el rol de instancia, dedupe) → Wazuh. Sin dominio ni "
+    "certificado públicos; el módulo AWS nativo de Wazuh no se usa.\n\n"
     "**Cubre:** inicios de sesión de consola (fallos, fuerza bruta, sin MFA, root), IAM / Identity Center / "
     "Organizations, security groups / NACL / rutas / flow logs, S3 (políticas, ACL, bloqueo público), KMS, "
     "CloudTrail / GuardDuty / Security Hub / Config deshabilitados, actividad en regiones no habituales y "
