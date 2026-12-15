@@ -18,7 +18,7 @@
  */
 
 import { execFile } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
@@ -96,7 +96,7 @@ async function provisionDatabase() {
 }
 
 function hex(seed: string): string {
-  return seed.repeat(64).slice(0, 64);
+  return createHash('sha256').update(seed).digest('hex');
 }
 
 function components(user = 'svc-backup'): FingerprintComponents {
