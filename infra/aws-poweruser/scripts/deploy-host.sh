@@ -447,8 +447,21 @@ log "respaldo: $db_dump ($(stat -c %s "$db_dump") bytes)"
 # Se conservan los cinco últimos.
 find "$ROOT/backups/postgres" -maxdepth 1 -name 'pre-migrate-*.dump' -printf '%f\n' | sort -r | tail -n +6 \
   | while IFS= read -r old_dump; do rm -f -- "$ROOT/backups/postgres/$old_dump"; done
-log 'migraciones'
+# Las migraciones de soc_alerts abortan si no obtienen el bloqueo en 5 s, y una consulta del API puede
+# retenerlo hasta 15 s (su statement_timeout). Un aborto deja la migración marcada como fallida en
+# Prisma y bloquea los despliegues siguientes, así que el API se detiene solo mientras dura la
+# migración. El contenedor anterior vuelve a arrancar siempre, también si la migración falla.
+log 'migraciones (API en pausa)'
+resume_api() {
+  trap - EXIT
+  [[ -z $("${COMPOSE[@]}" ps -aq api) ]] || "${COMPOSE[@]}" start api
+}
+trap resume_api EXIT
+"${COMPOSE[@]}" stop -t 30 api
+"${COMPOSE[@]}" exec -T postgres psql -v ON_ERROR_STOP=1 -U qapaq_admin -d qapaq_secops -qAt -c \
+  "SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity WHERE usename = 'qapaq_soc_runtime'" >/dev/null
 "${COMPOSE[@]}" --profile tools run --rm migrator migrate
+resume_api
 
 log 'proxy auth QAPAQ en el indexer (solo desde la IP del dashboard)'
 INDEXER_ADMIN_PASSWORD="$INDEXER_ADMIN_PASSWORD" bash "$SRC/infra/aws-poweruser/scripts/apply-indexer-security.sh"
