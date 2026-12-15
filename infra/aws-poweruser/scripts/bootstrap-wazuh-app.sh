@@ -130,8 +130,7 @@ if code != 200:
 sys.exit(1 if failed else 0)
 PY
 
-# Dashboards B89 de los proveedores sin mÃ³dulo nativo en la app de Wazuh (Bitdefender GravityZone,
-# Snyk, Cloudflare, AWS) y de Microsoft 365 (wazuh/dashboard/saved-objects). Tenant global, misma
+# Dashboards B89 de proveedores, AWS y Microsoft 365 (wazuh/dashboard/saved-objects). Tenant global, misma
 # identidad de servicio. Idempotente: IDs estables `b89-*` + overwrite.
 SO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)/wazuh/dashboard/saved-objects"
 for NDJSON in "${B89_PROVIDER_DASHBOARDS:-$SO_DIR/b89-provider-dashboards.ndjson}" "$SO_DIR/b89-aws.ndjson"; do

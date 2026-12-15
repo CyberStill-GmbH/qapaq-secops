@@ -84,7 +84,7 @@ Credenciales generadas (en el host, solo root):
 - B89 Respond: `SHUFFLE_ADMIN_USERNAME` / `SHUFFLE_ADMIN_PASSWORD` de `/opt/b89/secrets/compose.env`.
 - Break-glass del indexer (solo por SSH, no por el dashboard): `admin` / `INDEXER_ADMIN_PASSWORD`.
 - Contraseña de enrolamiento de agentes: `/opt/b89/secrets/wazuh-authd.pass`.
-- Secretos de servicios (Anthropic, Entra, Bitdefender, Snyk, correo, Cloudflare y Teams):
+- Secretos de servicios (Anthropic, Entra, Sophos, Cato, correo y Teams):
   `/opt/b89/secrets/services.env`, copiado por SSH desde el `.env` local, nunca versionado.
 
 ### Alertas de revisión en Teams
