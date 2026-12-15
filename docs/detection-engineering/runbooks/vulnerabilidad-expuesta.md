@@ -1,12 +1,12 @@
 # Runbook · Vulnerabilidad expuesta
 
-Alcance: Wazuh Vulnerability Detection (`wazuh-states-vulnerabilities-*`, dashboard «B89 · Gestión de
+Alcance: Wazuh Vulnerability Detection (`wazuh-states-vulnerabilities-*`, dashboard «QAPAQ · Gestión de
 vulnerabilidades»), su priorización KEV/EPSS (102160–102179) y recursos de AWS abiertos a Internet
-(`rule.groups:b89_exposure`).
+(`rule.groups:qapaq_exposure`).
 
 ## Triage en 10 minutos
 
-1. **¿Expuesta a Internet?** Equipo declarado en `exposure.agents` o recurso con regla `b89_exposure` → P1 crítica,
+1. **¿Expuesta a Internet?** Equipo declarado en `exposure.agents` o recurso con regla `qapaq_exposure` → P1 crítica,
    P2 alta. Si no está declarado, confirmar con el dueño si el servicio se publica.
 2. **¿Explotable?** CVE en CISA KEV o EPSS alto → sube un nivel de prioridad.
 3. **¿En uso?** Paquete instalado sin servicio que lo exponga → P3.
@@ -33,6 +33,6 @@ nginx, docker). Panel «paquetes a parchar primero».
 ## Consultas
 
 ```text
-rule.groups:b89_exposure
+rule.groups:qapaq_exposure
 vulnerability.severity:(Critical or High)          (índice wazuh-states-vulnerabilities-*)
 ```

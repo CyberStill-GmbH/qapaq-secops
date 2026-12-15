@@ -5,12 +5,12 @@ import {
   createDatabaseClient,
   PrismaAuditStore,
   type DatabaseConnectionOptions,
-} from '@b89/database';
+} from '@qapaq/database';
 import {
   PrismaNotificationAttemptStore,
   PrismaNotificationChannelStore,
-} from '@b89/database/notification-stores';
-import { recordAudit, type AuditEventDraft, type AuditStore } from '@b89/audit';
+} from '@qapaq/database/notification-stores';
+import { recordAudit, type AuditEventDraft, type AuditStore } from '@qapaq/audit';
 
 import {
   NOTIFICATION_CHANNELS,
@@ -258,5 +258,5 @@ export class PostgresNotificationAttemptStore implements AttemptStore {
   }
 }
 
-// Sprint 5: dispositivos Web Push en el mismo subpath `@b89/soar/postgres`.
+// Sprint 5: dispositivos Web Push en el mismo subpath `@qapaq/soar/postgres`.
 export { PostgresPushSubscriptionStore } from './postgres-push-store.js';

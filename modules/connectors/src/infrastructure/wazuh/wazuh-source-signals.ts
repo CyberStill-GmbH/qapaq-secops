@@ -2,8 +2,8 @@
  * Señales de salud por fuente sobre `wazuh-alerts-*` (docs/20 «Salud por fuente»): una sola
  * búsqueda `size: 0`, acotada por construcción.
  *
- * - Latidos (`rule.groups: b89_source_health`): `terms` por `data.b89.heartbeat.source_id` con
- *   `top_hits` de tamaño fijo (solo `timestamp` y `data.b89.heartbeat`) y la última hora con
+ * - Latidos (`rule.groups: qapaq_source_health`): `terms` por `data.qapaq.heartbeat.source_id` con
+ *   `top_hits` de tamaño fijo (solo `timestamp` y `data.qapaq.heartbeat`) y la última hora con
  *   `auth: ok`.
  * - Datos por fuente: un `filter` por selector de la allowlist (sin latidos ni canarios), con el
  *   último `timestamp` y un `date_range` de la ventana actual y la misma ventana N semanas atrás.
@@ -21,8 +21,8 @@ import {
   type SourceSignalsReport,
 } from '../../application/security-event-provider.js';
 
-export const SOURCE_HEALTH_GROUP = 'b89_source_health';
-const CANARY_GROUP = 'b89_canary';
+export const SOURCE_HEALTH_GROUP = 'qapaq_source_health';
+const CANARY_GROUP = 'qapaq_canary';
 const MAX_SOURCES = 16;
 const MAX_HEARTBEAT_IDS = 20;
 const MAX_SAMPLES = 10;
@@ -31,9 +31,9 @@ const WEEK_MS = 7 * 24 * 3_600_000;
 const ID = /^[a-z0-9][a-z0-9._-]{0,63}$/u;
 const RULE_ID = /^\d{3,6}$/u;
 const SELECTOR_VALUE = /^[A-Za-z0-9._-]{1,64}$/u;
-const FIELD: Readonly<Record<'office365.subscription' | 'b89.source', string>> = {
+const FIELD: Readonly<Record<'office365.subscription' | 'qapaq.source', string>> = {
   'office365.subscription': 'data.office365.Subscription',
-  'b89.source': 'data.b89.source',
+  'qapaq.source': 'data.qapaq.source',
 };
 
 type Json = Record<string, unknown>;
@@ -144,7 +144,7 @@ export function buildSourceSignalsQuery(query: SourceSignalsQuery, maxRangeMs: n
             aggs: {
               ids: {
                 terms: {
-                  field: 'data.b89.heartbeat.source_id',
+                  field: 'data.qapaq.heartbeat.source_id',
                   include: heartbeatIds,
                   size: heartbeatIds.length,
                 },
@@ -153,11 +153,11 @@ export function buildSourceSignalsQuery(query: SourceSignalsQuery, maxRangeMs: n
                     top_hits: {
                       size: query.heartbeatSamples,
                       sort: [{ timestamp: { order: 'desc' } }],
-                      _source: ['timestamp', 'data.b89.heartbeat'],
+                      _source: ['timestamp', 'data.qapaq.heartbeat'],
                     },
                   },
                   auth_ok: {
-                    filter: { term: { 'data.b89.heartbeat.auth': 'ok' } },
+                    filter: { term: { 'data.qapaq.heartbeat.auth': 'ok' } },
                     aggs: { last: { max: { field: 'timestamp' } } },
                   },
                 },
@@ -246,7 +246,7 @@ function windowCounts(aggregation: unknown, size: number): (number | null)[] {
 
 function heartbeatOf(hit: unknown): HeartbeatSample | null {
   const source = obj(obj(hit)['_source']);
-  const beat = obj(obj(obj(source['data'])['b89'])['heartbeat']);
+  const beat = obj(obj(obj(source['data'])['qapaq'])['heartbeat']);
   const indexedAt = isoText(source['timestamp']);
   const sourceId = text(beat['source_id']);
   if (!indexedAt || !sourceId) return null;

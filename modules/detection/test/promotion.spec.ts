@@ -20,7 +20,7 @@ import { securityEvent, withSeverity } from './support/events.js';
 const NOW = new Date('2026-10-07T15:31:00.000Z');
 
 const CONTEXT: PrioritizationContext = {
-  privilegedIdentities: new Set(['jperez@b89.example']),
+  privilegedIdentities: new Set(['jperez@qapaq.pe']),
   criticalAssets: new Set(['host-1']),
 };
 
@@ -189,7 +189,7 @@ describe('C-16 · promoción 1.2.0: media o menor solo con contexto', () => {
   };
   const correlated = (relatedCount: number, recentSimilarCount: number): CorrelationSignal => ({
     version: 'test',
-    entityKeys: ['user:jperez@b89.example'],
+    entityKeys: ['user:jperez@qapaq.pe'],
     signal: 'other',
     relatedAlertIds: Array.from({ length: relatedCount }, (_, i) => `alert-${i}`),
     relatedCount,
@@ -229,7 +229,7 @@ describe('C-16 · promoción 1.2.0: media o menor solo con contexto', () => {
     ['activo crítico', { ...NO_CONTEXT, criticalAssets: new Set(['host-1']) }],
     [
       'identidad privilegiada',
-      { ...NO_CONTEXT, privilegedIdentities: new Set(['jperez@b89.example']) },
+      { ...NO_CONTEXT, privilegedIdentities: new Set(['jperez@qapaq.pe']) },
     ],
     ['correlación con otras alertas', { ...NO_CONTEXT, correlation: correlated(3, 0) }],
   ])('una alerta media con %s sí se promueve', (_label, context) => {
@@ -242,7 +242,7 @@ describe('C-16 · promoción 1.2.0: media o menor solo con contexto', () => {
   it('una baja con identidad privilegiada alcanza el umbral y tiene contexto', () => {
     const decision = decide(withSeverity('low'), {
       ...NO_CONTEXT,
-      privilegedIdentities: new Set(['jperez@b89.example']),
+      privilegedIdentities: new Set(['jperez@qapaq.pe']),
     });
 
     expect(decision.outcome).toBe('promoted');
@@ -280,10 +280,10 @@ describe('C-16 · promoción 1.3.0: hallazgos DLP de endpoint', () => {
       detection: {
         rule: {
           id: ruleId,
-          name: 'B89 DLP',
+          name: 'QAPAQ DLP',
           version: '1',
           provider: 'wazuh',
-          groups: ['b89_dlp', 'b89_endpoint'],
+          groups: ['qapaq_dlp', 'qapaq_endpoint'],
         },
       },
     });

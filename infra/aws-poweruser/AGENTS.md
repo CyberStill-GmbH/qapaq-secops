@@ -1,4 +1,4 @@
-# Agentes Wazuh hacia el SOC B89 (nodo PowerUser)
+# Agentes Wazuh hacia el SOC QAPAQ (nodo PowerUser)
 
 Manager: **`agents.app.jappi.net.pe`** (A → EIP del nodo; el ALB de `app.jappi.net.pe`
 no transporta estos puertos). Versión: **Wazuh 4.14.8**.
@@ -16,7 +16,7 @@ Cambiarla es decisión explícita del dueño. Usar CIDR acotados cuando se conoz
 Se genera en el host y nunca se versiona:
 
 ```bash
-ssh -i <clave> ubuntu@<EIP> 'sudo cat /opt/b89/secrets/wazuh-authd.pass'
+ssh -i <clave> ubuntu@<EIP> 'sudo cat /opt/qapaq/secrets/wazuh-authd.pass'
 ```
 
 Distribuirla por un canal seguro (gestor de secretos o MDM), no por correo ni chat.
@@ -66,6 +66,6 @@ host: `GET /agents` de la API del manager (127.0.0.1:55000).
 
 ## Estado probado (2026-11-03)
 
-- El propio nodo está enrolado como agente `001 b89-soc-dev-node` (grupo `linux-pilot`, `active`)
+- El propio nodo está enrolado como agente `001 qapaq-soc-dev-node` (grupo `linux-pilot`, `active`)
   con la contraseña generada (`scripts/setup-host-agent.sh`).
 - Enrolamiento con contraseña incorrecta: `agent-auth: ERROR: Invalid password`.

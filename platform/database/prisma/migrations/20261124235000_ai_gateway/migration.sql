@@ -1,4 +1,4 @@
--- Shared between Bunny and the analyst. Admission, circuit state and stop serialize per tenant.
+-- Shared between Qapaqzito and the analyst. Admission, circuit state and stop serialize per tenant.
 CREATE TABLE ai_gateway_control (
   tenant text PRIMARY KEY, stopped boolean NOT NULL DEFAULT false,
   revision integer NOT NULL DEFAULT 0, stopped_by text, stopped_at timestamptz

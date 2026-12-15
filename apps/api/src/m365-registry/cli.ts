@@ -12,7 +12,7 @@
 import { text } from 'node:stream/consumers';
 import { parseArgs } from 'node:util';
 
-import { loadAccessConfig, loadSocPersistenceConfig } from '@b89/configuration';
+import { loadAccessConfig, loadSocPersistenceConfig } from '@qapaq/configuration';
 
 import { connectionStringFor } from '../bootstrap.js';
 import { resolveApiSecretEnvironment } from '../runtime/secret-environment.js';
@@ -62,8 +62,8 @@ async function run(): Promise<Readonly<Record<string, unknown>>> {
     maxConnections: 2,
   };
   const [{ PostgresSocPersistence }, { PrismaM365RegistryStore }] = await Promise.all([
-    import('@b89/soc/postgres'),
-    import('@b89/database'),
+    import('@qapaq/soc/postgres'),
+    import('@qapaq/database'),
   ]);
   const soc = PostgresSocPersistence.connect(connection);
   const store = PrismaM365RegistryStore.connect(connection);

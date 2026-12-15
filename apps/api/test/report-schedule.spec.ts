@@ -10,7 +10,7 @@ const sub: Subscription = { tenant: 'test', owner: 'turno', audience: 'turno', k
 let temp: string | undefined;
 const connections: LocalReportSchedule[] = [];
 function open() {
-  temp ??= mkdtempSync(join(tmpdir(), 'b89-test-schedule-'));
+  temp ??= mkdtempSync(join(tmpdir(), 'qapaq-test-schedule-'));
   const schedule = new LocalReportSchedule(join(temp, 'test.sqlite'));
   connections.push(schedule);
   return schedule;

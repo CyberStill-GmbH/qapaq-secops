@@ -1,4 +1,4 @@
-name: b89-local
+name: qapaq-local
 
 services:
   postgres:

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""B89 · SharePoint y OneDrive → JSONL para Wazuh (solo lectura). docs/23-sharepoint-onedrive.md.
+"""QAPAQ · SharePoint y OneDrive → JSONL para Wazuh (solo lectura). docs/23-sharepoint-onedrive.md.
 
 Dos modos, cada uno con su timer, estado y JSONL (el driver común hace checkpoint write-ahead y fsync):
 
@@ -11,9 +11,9 @@ Dos modos, cada uno con su timer, estado y JSONL (el driver común hace checkpoi
               ``[cursor - solape, ahora - demora]``, la sondea en cada ejecución y pagina los registros.
               Deduplica por id de registro, resume la paginación tras un corte y emite cada registro con la
               MISMA forma que el módulo office365 (``integration: office365`` + ``office365.*`` = auditData),
-              así las reglas oficiales 0755, las B89 100515 y las de SharePoint 1019xx aplican igual.
+              así las reglas oficiales 0755, las QAPAQ 100515 y las de SharePoint 1019xx aplican igual.
             - ``blocked``: sin permisos → evento de capacidad (regla 101969/101970) y nada más.
-            Enriquecimiento B89 (``b89.*``): fuera de horario B89, red nueva para el usuario (línea base),
+            Enriquecimiento QAPAQ (``qapaq.*``): fuera de horario QAPAQ, red nueva para el usuario (línea base),
             cuenta deshabilitada (Graph ``User.Read.All``) e invitado.
 ``posture`` Postura periódica: configuración de uso compartido del tenant (``/admin/sharepoint/settings``,
             diff contra la foto anterior con dirección weakened/strengthened), inventario de sitios
@@ -36,7 +36,7 @@ from datetime import datetime, timedelta, timezone
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "common"))
-from b89_collector import ProviderError, bounded_ids, iso, parse_iso, run_collector, utc_now  # noqa: E402
+from qapaq_collector import ProviderError, bounded_ids, iso, parse_iso, run_collector, utc_now  # noqa: E402
 from m365_graph import (  # noqa: E402
     GRAPH_SCOPE,
     MANAGE_SCOPE,
@@ -83,7 +83,7 @@ def text(value) -> str:
 
 
 def flag(value: bool) -> str:
-    """Wazuh compara cadenas: los booleanos B89 se emiten como "true"/"false"."""
+    """Wazuh compara cadenas: los booleanos QAPAQ se emiten como "true"/"false"."""
     return "true" if value else "false"
 
 
@@ -116,7 +116,7 @@ def capability_events(source: str, features: dict[str, tuple[bool, list[str]]], 
         if before == status and not repeat:
             continue
         events.append({
-            "b89": {"vendor": "m365", "source": source, "event_type": "capability", "collected_at": iso(now),
+            "qapaq": {"vendor": "m365", "source": source, "event_type": "capability", "collected_at": iso(now),
                     "capability": {"feature": feature, "status": status, "previous": before or "unknown",
                                    "missing": ",".join(missing), "changed": flag(before is not None and before != status)}},
         })
@@ -133,7 +133,7 @@ def remember_capabilities(state: dict, features: dict, events: list[dict], now: 
 
 
 class Enricher:
-    """Contexto B89 sobre cada registro: horario, red nueva, cuenta deshabilitada, invitado."""
+    """Contexto QAPAQ sobre cada registro: horario, red nueva, cuenta deshabilitada, invitado."""
 
     def __init__(self, config: dict, state: dict, disabled: set[str]) -> None:
         hours = config.get("business_hours") or {}
@@ -270,7 +270,7 @@ def audit_event(record: dict, now: datetime, enricher: Enricher, query_id: str) 
     return {
         "integration": "office365",
         "office365": office,
-        "b89": {"vendor": "m365", "source": "sharepoint_audit", "api": "graph-audit-search", "event_type": "audit",
+        "qapaq": {"vendor": "m365", "source": "sharepoint_audit", "api": "graph-audit-search", "event_type": "audit",
                 "collected_at": iso(now), "query": query_id[:64], "record_type": rtype,
                 **enricher.context(office, created)},
     }
@@ -279,7 +279,7 @@ def audit_event(record: dict, now: datetime, enricher: Enricher, query_id: str) 
 def create_query(graph: Graph, start: datetime, end: datetime, types: list[str], version: str) -> str:
     body = {
         "@odata.type": "#microsoft.graph.security.auditLogQuery",
-        "displayName": f"b89-sharepoint-{iso(start)}",
+        "displayName": f"qapaq-sharepoint-{iso(start)}",
         "filterStartDateTime": iso(start),
         "filterEndDateTime": iso(end),
         "recordTypeFilters": types,
@@ -439,12 +439,12 @@ def tenant_events(settings: dict, previous: dict | None, now: datetime, snapshot
             old, new = previous.get(key), current.get(key)
             if old == new:
                 continue
-            events.append({"b89": {**base, "event_type": "tenant_setting_changed"},
+            events.append({"qapaq": {**base, "event_type": "tenant_setting_changed"},
                            "sharepoint": {"change": {"setting": key, "old": short_value(old), "new": short_value(new),
                                                      "direction": compare(key, old, new)}}})
     if snapshot_due or previous is None:
         capability = text(current.get("sharingCapability"))
-        events.append({"b89": {**base, "event_type": "tenant_settings_snapshot"},
+        events.append({"qapaq": {**base, "event_type": "tenant_settings_snapshot"},
                        "sharepoint": {"tenant": {
                            "sharing_capability": capability,
                            "anyone_links_enabled": flag(capability == "externalUserAndGuestSharing"),
@@ -587,7 +587,7 @@ def collect_posture(config: dict, state: dict, graph: Graph | None = None, now: 
             if recent:
                 recent_ids.add(text(site.get("id")))
             if sid not in known and (not first_inventory or recent):
-                events.append({"b89": {**base, "event_type": "site_created"}, "sharepoint": {"site": site_view(site, recent)}})
+                events.append({"qapaq": {**base, "event_type": "site_created"}, "sharepoint": {"site": site_view(site, recent)}})
             known.add(sid)
         next_state["known_sites"] = sorted(known)
         # Recorrido rotativo de enlaces: primero los sitios recientes, luego por turno.
@@ -624,7 +624,7 @@ def collect_posture(config: dict, state: dict, graph: Graph | None = None, now: 
                 seen_findings.append(finding["key"])
                 item = finding["item"]
                 recent = text(site.get("id")) in recent_ids
-                events.append({"b89": {**base, "event_type": "sharing_finding"}, "sharepoint": {
+                events.append({"qapaq": {**base, "event_type": "sharing_finding"}, "sharepoint": {
                     "finding": {"kind": finding["kind"], "key": finding["key"]},
                     "site": site_view(site, recent),
                     "item": {"name": text(item.get("name"))[:300], "url": text(item.get("webUrl"))[:500],
@@ -639,11 +639,11 @@ def collect_posture(config: dict, state: dict, graph: Graph | None = None, now: 
                 if marker not in seen_set:
                     seen_set.add(marker)
                     seen_findings.append(marker)
-                    events.append({"b89": {**base, "event_type": "recent_site_external_sharing"},
+                    events.append({"qapaq": {**base, "event_type": "recent_site_external_sharing"},
                                    "sharepoint": {"site": site_view(site, True)}})
         next_state["findings"] = bounded_ids(seen_findings, int(config.get("findings_limit", FINDINGS_LIMIT)))
         if snapshot_due:
-            events.append({"b89": {**base, "event_type": "inventory_snapshot"}, "sharepoint": {"inventory": {
+            events.append({"qapaq": {**base, "event_type": "inventory_snapshot"}, "sharepoint": {"inventory": {
                 "sites": str(len(sites)), "personal_sites": str(sum(1 for s in sites if s.get("isPersonalSite"))),
                 "recent_sites": str(len(recent_ids)), "crawled_this_run": str(len(batch)),
                 "known_findings": str(len(seen_findings)), "crawl_errors": str(crawl_errors)}}})
@@ -660,12 +660,12 @@ def probe(config: dict, tokens: TokenCache | None = None) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="B89 SharePoint/OneDrive collector (read-only)")
+    parser = argparse.ArgumentParser(description="QAPAQ SharePoint/OneDrive collector (read-only)")
     parser.add_argument("mode", choices=("audit", "posture"))
     parser.add_argument("--config", type=pathlib.Path, required=True)
     args = parser.parse_args()
     collect = collect_audit if args.mode == "audit" else collect_posture
-    return run_collector(f"b89-sharepoint-{args.mode}", args.config, collect, source_id=f"sharepoint-{args.mode}",
+    return run_collector(f"qapaq-sharepoint-{args.mode}", args.config, collect, source_id=f"sharepoint-{args.mode}",
                          vendor="m365", source=f"sharepoint_{args.mode}", probe=probe)
 
 

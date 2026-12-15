@@ -14,10 +14,10 @@ El grupo de pruebas cubre el contrato de cierre, las dos posiciones de la bander
 
 ```powershell
 $env:PYTEST_DISABLE_PLUGIN_AUTOLOAD='1'
-python -B -m pytest -q -p no:cacheprovider services/b89-reports/tests/test_spec.py services/b89-reports/tests/test_csv.py
+python -B -m pytest -q -p no:cacheprovider services/qapaq-reports/tests/test_spec.py services/qapaq-reports/tests/test_csv.py
 ```
 
-Este segundo comando prueba la especificación de informes y la salida CSV. Para el resultado integrado de PDF, HTML, presentación, UX y evaluación usar los comandos por rebanada registrados en el [informe de riesgos](33-riesgos-residuales.md). El evaluador histórico `tests/bunny-eval/run.mjs` apunta por defecto a un servicio remoto y obtiene alertas del SOC. Queda fuera del ensayo local.
+Este segundo comando prueba la especificación de informes y la salida CSV. Para el resultado integrado de PDF, HTML, presentación, UX y evaluación usar los comandos por rebanada registrados en el [informe de riesgos](33-riesgos-residuales.md). El evaluador histórico `tests/qapaqzito-eval/run.mjs` apunta por defecto a un servicio remoto y obtiene alertas del SOC. Queda fuera del ensayo local.
 
 ## Preparación y adjudicación
 

@@ -3,7 +3,7 @@
  *
  * - **Habilitación por regla y tenant** (capa 2): una persona designada la pide (modo `dry_run` o
  *   `active`, motivo y vencimiento ≤ 90 días) y OTRA persona designada la aprueba. El modo efectivo
- *   de una regla es el mínimo del techo del entorno (capa 1), de `B89_LEARNING_ACTIVE_RULES` y de la
+ *   de una regla es el mínimo del techo del entorno (capa 1), de `QAPAQ_LEARNING_ACTIVE_RULES` y de la
  *   habilitación aprobada y vigente; sin ella, la regla queda en sombra. Las reglas de alto impacto
  *   no se pueden pedir.
  * - **Contexto** (activos críticos, identidades privilegiadas, break-glass, confirmación del
@@ -13,9 +13,9 @@
  * Nada se borra: se revoca o vence. Todo queda auditado.
  */
 
-import { authorize, type Actor } from '@b89/access';
-import { recordAudit } from '@b89/audit';
-import { isHighImpactRuleKey } from '@b89/detection';
+import { authorize, type Actor } from '@qapaq/access';
+import { recordAudit } from '@qapaq/audit';
+import { isHighImpactRuleKey } from '@qapaq/detection';
 
 import type { SocTransactionContext } from './ports.js';
 import { socAuditDraft, socFailure, type SocDependencies, type SocResult } from './use-cases.js';

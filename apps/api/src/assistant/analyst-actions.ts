@@ -2,7 +2,7 @@
  * Acciones del Analista IA sobre el SOC (puerto `SocActions` de docs/27).
  *
  * Cada acción usa los casos de uso SOC existentes con la identidad de servicio
- * `svc:b89-ai-analyst` y un conjunto explícito de capacidades: autorización, compare-and-set,
+ * `svc:qapaq-ai-analyst` y un conjunto explícito de capacidades: autorización, compare-and-set,
  * auditoría append-only y outbox ocurren en la misma transacción que cualquier acción humana.
  * Nada aquí relaja una guarda: el plan (`planActions`) ya aplicó las del dominio y estas
  * comprobaciones son defensa en profundidad.
@@ -22,15 +22,15 @@
 
 import { randomUUID } from 'node:crypto';
 
-import { fingerprintOf } from '@b89/assistant';
-import type { Actor, Capability } from '@b89/access';
-import { recordAudit, type AuditStore } from '@b89/audit';
+import { fingerprintOf } from '@qapaq/assistant';
+import type { Actor, Capability } from '@qapaq/access';
+import { recordAudit, type AuditStore } from '@qapaq/audit';
 import type {
   InvestigationJob,
   InvestigationResult,
   ReviewRequest,
   SocActions,
-} from '@b89/assistant';
+} from '@qapaq/assistant';
 import {
   addIncidentNote,
   attachAlertToIncident,
@@ -42,12 +42,12 @@ import {
   type IncidentSeverity,
   type SocDependencies,
   type SocReadModel,
-} from '@b89/soc';
+} from '@qapaq/soc';
 
-export const ANALYST_SERVICE_ACTOR_ID = 'svc:b89-ai-analyst';
+export const ANALYST_SERVICE_ACTOR_ID = 'svc:qapaq-ai-analyst';
 
 /**
- * Lecturas de la evidencia (el mismo alcance que Bunny): sin `events.read_raw` (el documento crudo
+ * Lecturas de la evidencia (el mismo alcance que Qapaqzito): sin `events.read_raw` (el documento crudo
  * nunca entra al paquete) ni `audit.read_sensitive`.
  */
 export const ANALYST_SERVICE_READ_CAPABILITIES: readonly Capability[] = Object.freeze([
@@ -395,13 +395,13 @@ export function analystNoteBody(job: InvestigationJob): string {
     );
     block(
       'Qué falta ver:',
-      result.gaps.filter((gap) => !/no medida por B89/u.test(gap)),
+      result.gaps.filter((gap) => !/no medida por QAPAQ/u.test(gap)),
       3,
     );
     block('Qué hacer:', result.nextSteps, 3);
   } else {
     lines.push('', 'La investigación no produjo resultado.');
   }
-  lines.push('', `Expediente completo: /app/b89-ai-analyst?id=${job.id}`);
+  lines.push('', `Expediente completo: /app/qapaq-ai-analyst?id=${job.id}`);
   return lines.join('\n');
 }

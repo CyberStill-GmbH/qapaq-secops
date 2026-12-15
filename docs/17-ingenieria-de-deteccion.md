@@ -3,9 +3,9 @@
 > Leyenda: **[verificado]** hecho y comprobado contra el manager real; **[sin verificar]** existe en el repo
 > pero no se probó de extremo a extremo; **[propuesto]** diseño sin implementación. Estado al 2026-11-04.
 
-B89 SOC detecta con Wazuh (reglas, capa 1 y 1b de [07](07-deteccion-ml-y-soar.md)), prioriza con B89 Core
-(P1–P4 con razones, `modules/detection`) y responde con B89 Respond bajo aprobación humana
-([13](13-b89-respond.md), [14](14-b89-respond-conexion-b89.md)). Este documento define el **programa** que
+QAPAQ SOC detecta con Wazuh (reglas, capa 1 y 1b de [07](07-deteccion-ml-y-soar.md)), prioriza con QAPAQ Core
+(P1–P4 con razones, `modules/detection`) y responde con Ankay Qapaq bajo aprobación humana
+([13](13-ankay-qapaq.md), [14](14-ankay-conexion-qapaq.md)). Este documento define el **programa** que
 hace que eso funcione como una disciplina: cómo nace, se prueba, se despliega, se mide y se retira una
 detección, quién opera las alertas y con qué tiempos, y qué falta para cerrar las brechas.
 
@@ -18,24 +18,24 @@ detección, quién opera las alertas y con qué tiempos, y qué falta para cerra
 | Cobertura MITRE ATT&CK generada desde el XML + brechas | [detection-engineering/02](detection-engineering/02-cobertura-mitre.md), [`detections/reports/mitre-coverage.md`](../detections/reports/mitre-coverage.md) | 49 → 60 técnicas, 12 → 13 tácticas **[verificado]** |
 | Runbooks de triage e investigación | [detection-engineering/runbooks](detection-engineering/runbooks/README.md) | Vigente |
 | Modelo operativo del Blue Team (turnos, SLA, escalamiento, métricas) | [detection-engineering/03](detection-engineering/03-modelo-operativo.md) | Propuesto; objetivos sin publicar hasta medir (N8) |
-| Playbooks de B89 Respond (triage, contención con aprobación) | [detection-engineering/04](detection-engineering/04-playbooks-b89-respond.md), [`b89-respond/playbooks/`](../b89-respond/playbooks/) | Exportables, **no importados**; contención apagada |
+| Playbooks de Ankay Qapaq (triage, contención con aprobación) | [detection-engineering/04](detection-engineering/04-playbooks-ankay.md), [`ankay/playbooks/`](../ankay/playbooks/) | Exportables, **no importados**; contención apagada |
 | Backlog y hoja de ruta de ingeniería de seguridad | [detection-engineering/05](detection-engineering/05-backlog.md) | Priorizado |
 | Ajuste y reducción de falsos positivos (allowlists CDB, contexto, corroboración, anomalías, registro) | [detection-engineering/07](detection-engineering/07-ajuste-falsos-positivos.md), [`detections/lists/`](../detections/lists/) | 16 reglas de ajuste, 6 listas versionadas; 328 FP de 521 cerrados con auditoría **[verificado]** |
 | Vistas de análisis (OSD) | [detection-engineering/06](detection-engineering/06-vistas-de-analisis.md), `wazuh/dashboard/saved-objects/detection/` | 6 dashboards importados en AWS **[verificado]** |
 
-## Qué quedó desplegado en AWS (dev.security.b89.io, 2026-11-04)
+## Qué quedó desplegado en AWS (dev.security.qapaq.pe, 2026-11-04)
 
 - **Reglas:** 14 archivos instalados con `detections/tools/deploy-detections.sh` (respaldo
-  `etc/b89-backup-20261104T201808Z-detections`, `wazuh-analysisd -t` OK, manager reiniciado, agente 001
-  `Active`). 10 archivos nuevos `b89_soc_*.xml` (24 reglas, 101700–101760) y las descripciones normalizadas de
-  O365, AD, lanzamiento y endpoint (mismos IDs). Lista CDB `b89-internet-facing-projects` creada con un
+  `etc/qapaq-backup-20261104T201808Z-detections`, `wazuh-analysisd -t` OK, manager reiniciado, agente 001
+  `Active`). 10 archivos nuevos `qapaq_soc_*.xml` (24 reglas, 101700–101760) y las descripciones normalizadas de
+  O365, AD, lanzamiento y endpoint (mismos IDs). Lista CDB `qapaq-internet-facing-projects` creada con un
   centinela `.invalid` y declarada en `<ruleset>` (también en el `ossec.conf` montado de wazuh-docker).
 - **Pruebas:** 317 casos de `wazuh-logtest` en un manager desechable 4.14.8 (185 de suites existentes + 132
   nuevos), todos correctos; 7 casos de suites existentes quedan **refinados** a una regla hija más específica
   (declarado en `detections/catalog.yaml`). En el manager productivo, los 8 casos de uso nuevos con logtest pasan
   salvo Snyk expuesto, que depende de poblar la lista (comportamiento esperado). **Prueba en vivo FIM** en el
   agente 001: `authorized_keys2`, `cron.d` y unidad systemd disparan 101755, 101757 y 101756 en el mismo segundo.
-- **Vistas:** 73 objetos guardados (6 dashboards `B89 · …`, 10 cazas) importados en el tenant global con
+- **Vistas:** 73 objetos guardados (6 dashboards `QAPAQ · …`, 10 cazas) importados en el tenant global con
   `infra/aws-poweruser/scripts/bootstrap-detection-content.sh` (proxy auth desde el contenedor del dashboard).
 
 ### Metricas de calidad del correlador (2026-11-11)
@@ -55,9 +55,9 @@ calidad por sí mismo. `go test ./...` y `gofmt` pasaron en la imagen local Go 1
 
 #### Evaluación reproducible sobre corpus adjudicado
 
-`services/b89-correlator/cmd/evaluate-corpus` compara dos versiones congeladas del correlador sobre
+`services/qapaq-correlator/cmd/evaluate-corpus` compara dos versiones congeladas del correlador sobre
 el mismo conjunto de casos con una ventana temporal de evaluación (`[evaluationStart, evaluationEnd)`).
-El formato `b89-correlator-eval/v1` requiere un `corpusId`, hash SHA-256 de snapshot, versión de
+El formato `qapaq-correlator-eval/v1` requiere un `corpusId`, hash SHA-256 de snapshot, versión de
 protocolo de adjudicación, familia, número de eventos fuente elegibles, `occurredAt`, etiqueta
 `positive|negative|ambiguous`, predicciones baseline/candidate y prioridad baseline. Los IDs deben
 ser pseudónimos estables; no se admiten cuerpos, logs crudos, entidades ni direcciones de correo.
@@ -102,7 +102,7 @@ un protocolo de adjudicación revisado, conservar un holdout temporal sin usarlo
 matcher y cumplir la retención aprobada. Las pruebas del evaluador usan filas sintéticas y solo
 verifican el cálculo y las guardas; no son datos SOC ni evidencian una reducción real de falsos
 positivos. El matcher, el umbral y la supresión automática permanecen sin cambios por esta herramienta.
-`go test ./...` pasó en `services/b89-correlator`; no se aporta aquí un corpus adjudicado ni resultados
+`go test ./...` pasó en `services/qapaq-correlator`; no se aporta aquí un corpus adjudicado ni resultados
 de comparación, por lo que no se afirma reducción real de falsos positivos.
 
 ## Principios
@@ -111,10 +111,10 @@ de comparación, por lo que no se afirma reducción real de falsos positivos.
    Nada se edita a mano en el manager ni en el dashboard.
 2. **Sin datos no hay detección:** una regla sin fuente que la alimente se marca `pending-provider-evidence` o
    `experimental`; la cobertura MITRE cuenta reglas, el dashboard de cobertura muestra lo que **dispara**.
-3. **Wazuh detecta, B89 prioriza, una persona decide:** las reglas no ejecutan nada (Active Response apagado,
-   docs/16); toda acción con efectos pasa por B89 Respond con aprobación del Líder SOC (N5, A13).
+3. **Wazuh detecta, QAPAQ prioriza, una persona decide:** las reglas no ejecutan nada (Active Response apagado,
+   docs/16); toda acción con efectos pasa por Ankay Qapaq con aprobación del Líder SOC (N5, A13).
 4. **Los IDs no se reutilizan** y cada fuente tiene un rango (`detections/catalog.yaml`).
-5. **Toda descripción empieza por `B89 <Fuente>:`** (M365, Entra, AWS, Linux, Windows, AD,
+5. **Toda descripción empieza por `QAPAQ <Fuente>:`** (M365, Entra, AWS, Linux, Windows, AD,
    Sophos y Cato). El lint lo exige en las reglas del SOC.
 
 ## Ajuste y reducción de falsos positivos
@@ -123,19 +123,19 @@ Resumen (detalle, técnicas y registro con fixtures en [detection-engineering/07
 
 - **Degradar, no silenciar:** nivel 0 solo para ruido redundante (sesiones PAM de cuentas admin, que ya
   auditan 5402/5715) o FP técnicos probados (rootcheck sobre overlay de Docker). Los principales de confianza
-  (rol SSO del SOC, `b89service@b89.io`) bajan de nivel pero siguen indexados; lo destructivo sigue alertando.
+  (rol SSO del SOC, `qapaqservice@qapaq.pe`) bajan de nivel pero siguen indexados; lo destructivo sigue alertando.
 - **Allowlists en `detections/lists/`** (CDB versionadas, cambio por PR). El motor de correlación y riesgo propone
   altas desde los veredictos `false_positive`; un humano aprueba.
-- **Severidad con corroboración:** correo (≥ 8) y B89 Respond (≥ 12) solo con activo crítico, exposición, exploit
+- **Severidad con corroboración:** correo (≥ 8) y Ankay Qapaq (≥ 12) solo con activo crítico, exposición, exploit
   maduro, horario o segunda señal.
-- **Anomalías:** detectores RCF `b89-logins-per-user` y `b89-waf-blocks-per-zone` con monitores de Alerting
+- **Anomalías:** detectores RCF `qapaq-logins-per-user` y `qapaq-waf-blocks-per-zone` con monitores de Alerting
   (`detections/tools/apply-anomaly-monitors.sh`).
-- **Histórico:** las 328 alertas B89 de la regla 521 se cerraron como `false_positive` con el script de servicio
+- **Histórico:** las 328 alertas QAPAQ de la regla 521 se cerraron como `false_positive` con el script de servicio
   `detections/tools/close-false-positives.mjs` (984 eventos de auditoría con cadena hash, correlación `close-fp-521-*`).
 
 ## Correlador de riesgo (código local, 2026-11-11)
 
-`services/b89-correlator` mantiene una correlación determinista por entidad con decaimiento temporal,
+`services/qapaq-correlator` mantiene una correlación determinista por entidad con decaimiento temporal,
 límite a repetición de una misma regla, diversidad de fuentes, secuencia MITRE, agrupación por ventana,
 deduplicación y propuestas de supresión sujetas a revisión humana. Al evaluar una secuencia ordenada,
 `Pattern.Match` ahora selecciona la cadena más reciente que conserva el orden de sus etapas; para una
@@ -143,5 +143,5 @@ secuencia no ordenada usa la evidencia más reciente disponible por etapa. Tambi
 las observaciones de cada etapa dentro de la ventana antes de probar combinaciones. Esto mejora la
 coherencia de la evidencia explicativa y reduce trabajo repetido; por sí solo no cambia las prioridades
 ni demuestra una reducción medida de falsos positivos. La regresión correspondiente está en
-`services/b89-correlator/internal/risk/risk_test.go`; el código no se ha validado contra tráfico real
+`services/qapaq-correlator/internal/risk/risk_test.go`; el código no se ha validado contra tráfico real
 desplegado en esta revisión.

@@ -1,12 +1,12 @@
 /**
- * Read link from the API to the private correlator (`services/b89-correlator`, `/v1/*`).
+ * Read link from the API to the private correlator (`services/qapaq-correlator`, `/v1/*`).
  *
  * The correlator has no published port: the API reaches it over the private Docker network and
  * re-exposes a projection as `/api/risk/*` with the person's session and capabilities. The URL
  * must be plain `http(s)://host[:port]` without credentials, query or fragment.
  */
 
-import { ConfigurationError } from '@b89/configuration';
+import { ConfigurationError } from '@qapaq/configuration';
 
 export function correlatorUrl(raw: string): string {
   let url: URL;
@@ -26,7 +26,7 @@ export function correlatorUrl(raw: string): string {
     throw new ConfigurationError({
       code: 'CONFIG_VALUE_INVALID',
       message: 'La URL del correlador no es válida.',
-      path: 'B89_CORRELATOR_URL',
+      path: 'QAPAQ_CORRELATOR_URL',
       profile: 'production',
     });
   }

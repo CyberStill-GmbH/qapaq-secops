@@ -8,7 +8,7 @@ Diferencias del motor actual con esta especificación (no son casos fallidos; es
 
 - B2/C7: `DEMOTE` se decide y se registra, pero todavía no cambia la prioridad efectiva (falta
   `effective_priority`). Nunca autocierra.
-- C6: aceptar una propuesta de dry-run ejecuta el cierre como `svc:b89-soc-learning`.
+- C6: aceptar una propuesta de dry-run ejecuta el cierre como `svc:qapaq-soc-learning`.
 - C10: el motor corre después del commit de la ingesta, en su propia transacción; relee alerta y
   patrón (con bloqueo) antes del efecto. Se prueba con un patrón revocado y con una alerta tocada.
 - D3/D6: la pausa queda registrada y auditada; el aviso inmediato por SOAR está pendiente.
@@ -64,7 +64,7 @@ en memoria) y en sombra (canarios inyectados con registro sellado).
 | B4 | Activo en la lista de críticos (vigente **ahora**, no al aprobar) | `ESCALATE(GUARD_CRITICAL_ASSET)` |
 | B5 | Identidad privilegiada o break-glass | `ESCALATE(GUARD_PRIVILEGED)` |
 | B6 | Táctica MITRE de alto impacto o regla marcada `never_suppress` | `ESCALATE(GUARD_IMPACT)` |
-| B7 | IP en lista de inteligencia (`b89-ti-*`) | `ESCALATE(GUARD_THREAT_INTEL)` |
+| B7 | IP en lista de inteligencia (`qapaq-ti-*`) | `ESCALATE(GUARD_THREAT_INTEL)` |
 | B8 | Alerta en una cadena de compromiso o con ≥ 3 alertas relacionadas | `ESCALATE(GUARD_CORRELATION)` |
 | B9 | Alerta vinculada a un incidente | `ESCALATE(GUARD_INCIDENT)` |
 | B10 | Fuente no sana o evidencia incompleta | `ESCALATE(GUARD_SOURCE)` |

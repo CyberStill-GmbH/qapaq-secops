@@ -13,7 +13,7 @@ import { randomUUID } from 'node:crypto';
 import { Body, Controller, Get, Inject, Param, Post, Query, Req } from '@nestjs/common';
 import type { IncomingRequest } from '../http/http-contracts.js';
 
-import { projectFields } from '@b89/access';
+import { projectFields } from '@qapaq/access';
 import {
   ALERT_STATUSES,
   ALERT_GROUP_CLOSE_LIMIT,
@@ -31,7 +31,7 @@ import {
   type ClosureInput,
   type TriageVerdict,
   TRIAGE_VERDICTS,
-} from '@b89/soc';
+} from '@qapaq/soc';
 
 import { ApiError, fromSocFailure } from '../http/api-error.js';
 import { ENTITY_REF_PATTERN } from '../runtime/entity-refs.js';

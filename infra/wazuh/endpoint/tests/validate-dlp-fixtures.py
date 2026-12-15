@@ -12,7 +12,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 here = Path(__file__).resolve().parent
-root = ET.parse(here.parent / "rules" / "b89_endpoint_rules.xml").getroot()
+root = ET.parse(here.parent / "rules" / "qapaq_endpoint_rules.xml").getroot()
 
 
 def fields(rule_id: str) -> dict:

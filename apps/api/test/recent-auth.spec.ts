@@ -8,11 +8,11 @@ describe('sesión reciente (step-up) para configurar canales y el Analista IA', 
   const fresh = { createdAt: new Date(now.getTime() - 60_000) };
 
   it('la administración de plataforma configura con su sesión vigente', () => {
-    expect(needsRecentAuth({ roles: ['b89.platform.admin'] }, old, now)).toBe(false);
+    expect(needsRecentAuth({ roles: ['qapaq.platform.admin'] }, old, now)).toBe(false);
   });
 
   it('otros roles con permiso necesitan un inicio de sesión de menos de 30 min', () => {
-    expect(needsRecentAuth({ roles: ['b89.soc.lead'] }, old, now)).toBe(true);
-    expect(needsRecentAuth({ roles: ['b89.soc.lead'] }, fresh, now)).toBe(false);
+    expect(needsRecentAuth({ roles: ['qapaq.soc.lead'] }, old, now)).toBe(true);
+    expect(needsRecentAuth({ roles: ['qapaq.soc.lead'] }, fresh, now)).toBe(false);
   });
 });

@@ -1,6 +1,6 @@
 /**
  * Proyección HTTP del Analista IA. La forma es EXACTAMENTE la que normaliza la consola en
- * `wazuh/dashboard/plugins/b89_ops/common/ai_investigations.ts` (fuente de verdad del contrato):
+ * `wazuh/dashboard/plugins/qapaq_ops/common/ai_investigations.ts` (fuente de verdad del contrato):
  * cambiar un campo aquí exige revisar ese archivo.
  *
  * Nunca salen: prompts, paquete de evidencia, respuesta cruda del modelo, claves de entidad,
@@ -24,9 +24,9 @@ import {
   type OperationsDigest,
   type RunReport,
   type StoredAnalystSettings,
-} from '@b89/assistant';
-import { maskText } from '@b89/soar';
-import type { Alert } from '@b89/soc';
+} from '@qapaq/assistant';
+import { maskText } from '@qapaq/soar';
+import type { Alert } from '@qapaq/soc';
 
 import type { AnalystBacklog, AnalystHostStatus } from '../runtime/analyst-host.js';
 

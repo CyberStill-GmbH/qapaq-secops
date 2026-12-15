@@ -25,7 +25,7 @@ import { promisify } from 'node:util';
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { capabilitiesForRoles, type Actor } from '@b89/access';
+import { capabilitiesForRoles, type Actor } from '@qapaq/access';
 import {
   candidateId,
   FINGERPRINT_COMPONENTS,
@@ -33,7 +33,7 @@ import {
   type AlertFingerprint,
   type DetectionCandidate,
   type FingerprintComponents,
-} from '@b89/detection';
+} from '@qapaq/detection';
 
 import { PostgresSocPersistence } from '../src/infrastructure/postgres-soc.js';
 import {
@@ -69,7 +69,7 @@ const APPROVERS = ['lead-a', 'lead-b', 'lead-c'];
 async function provisionDatabase() {
   if (!databaseUrl) throw new Error('DATABASE_URL es obligatorio para esta spec.');
   const parsed = new URL(databaseUrl);
-  const name = `b89_learning_${process.pid}_${Date.now()}`.toLowerCase();
+  const name = `qapaq_learning_${process.pid}_${Date.now()}`.toLowerCase();
   const adminUrl = new URL(parsed);
   adminUrl.pathname = '/postgres';
   const admin = new Client(adminUrl.toString());
@@ -142,7 +142,7 @@ function candidate(
     priority: 'P4',
     score: 20,
     reasons: [{ code: 'BASE_SEVERITY', delta: 20, detail: 'Severidad normalizada low.' }],
-    rulesetId: 'b89.detection.prioritization',
+    rulesetId: 'qapaq.detection.prioritization',
     rulesetVersion: '1.1.0',
     occurredAt,
     createdAt: occurredAt,
@@ -157,7 +157,7 @@ function candidate(
   };
 }
 
-function actor(subjectId: string, role = 'b89.soc.lead'): Actor {
+function actor(subjectId: string, role = 'qapaq.soc.lead'): Actor {
   return {
     subjectId,
     tenantId: TENANT,
@@ -340,7 +340,7 @@ describe.skipIf(!databaseUrl)('Aprendizaje SOC D/E · PostgreSQL real', () => {
     const fp = fingerprintOf('b');
     const alerts = await Promise.all([ingest(fp), ingest(fp)]);
     for (const alert of alerts) {
-      const analyst = actor('ana', 'b89.soc.analyst');
+      const analyst = actor('ana', 'qapaq.soc.analyst');
       const assign = await executeAlertCommand(deps, {
         actor: analyst,
         alertId: alert.id,
@@ -383,7 +383,7 @@ describe.skipIf(!databaseUrl)('Aprendizaje SOC D/E · PostgreSQL real', () => {
     }
     const second = (await persistence.alertById(TENANT, alerts[1]!.id))!;
     const reopened = await executeAlertCommand(deps, {
-      actor: actor('beto', 'b89.soc.analyst'),
+      actor: actor('beto', 'qapaq.soc.analyst'),
       alertId: second.id,
       correlationId: 'c',
       command: { name: 'reopen', expectedRevision: second.revision },
@@ -571,14 +571,14 @@ describe.skipIf(!databaseUrl)('Aprendizaje SOC D/E · PostgreSQL real', () => {
     const attempts = await Promise.allSettled([
       ...Array.from({ length: 10 }, (_, index) =>
         revertLearningDecision(deps, {
-          actor: actor(`analista-${index}`, 'b89.soc.analyst'),
+          actor: actor(`analista-${index}`, 'qapaq.soc.analyst'),
           decisionId,
           reason: 'El host cambió de rol esta semana.',
           correlationId: `rv-${index}`,
         }),
       ),
       executeAlertCommand(deps, {
-        actor: actor('ana', 'b89.soc.analyst'),
+        actor: actor('ana', 'qapaq.soc.analyst'),
         alertId: alert.id,
         correlationId: 'manual',
         command: { name: 'reopen', expectedRevision: closed.revision },
@@ -607,7 +607,7 @@ describe.skipIf(!databaseUrl)('Aprendizaje SOC D/E · PostgreSQL real', () => {
     const outcomes = await Promise.allSettled(
       ['ana', 'beto'].map((subject) =>
         resolveLearningReview(deps, {
-          actor: actor(subject, 'b89.soc.analyst'),
+          actor: actor(subject, 'qapaq.soc.analyst'),
           reviewId: review.id,
           expectedRevision: review.revision,
           outcome: 'agree',

@@ -1,5 +1,5 @@
 /**
- * Aprendizaje SOC · fase 2 — cableado real del API: con `B89_LEARNING_ENABLED=true` (sombra por
+ * Aprendizaje SOC · fase 2 — cableado real del API: con `QAPAQ_LEARNING_ENABLED=true` (sombra por
  * defecto) la ingesta solo encola, el worker decide fuera de ella y la salud lo refleja.
  */
 
@@ -11,9 +11,9 @@ import {
   promotionKey,
   type DetectionCandidate,
   type FingerprintComponents,
-} from '@b89/detection';
-import { capabilitiesForRoles } from '@b89/access';
-import { approveRuleEnablement, ingestCandidate, requestRuleEnablement } from '@b89/soc';
+} from '@qapaq/detection';
+import { capabilitiesForRoles } from '@qapaq/access';
+import { approveRuleEnablement, ingestCandidate, requestRuleEnablement } from '@qapaq/soc';
 
 import { buildApi } from '../src/bootstrap.js';
 
@@ -45,7 +45,7 @@ function candidate(tenantId: string, sequence: number): DetectionCandidate {
     priority: 'P4',
     score: 20,
     reasons: [{ code: 'BASE_SEVERITY', delta: 20, detail: 'low' }],
-    rulesetId: 'b89.detection.prioritization',
+    rulesetId: 'qapaq.detection.prioritization',
     rulesetVersion: '1.1.0',
     occurredAt,
     createdAt: occurredAt,
@@ -68,7 +68,7 @@ function candidate(tenantId: string, sequence: number): DetectionCandidate {
 
 describe('fase 2 · motor en el API', () => {
   it('apagado (por defecto): no encola, no decide y la salud dice OFF', async () => {
-    const built = await buildApi({ B89_PROFILE: 'test' }, () => {});
+    const built = await buildApi({ QAPAQ_PROFILE: 'test' }, () => {});
     stop = built.stop;
     const { runtime } = built;
     expect(runtime.learningEnabled).toBe(false);
@@ -80,7 +80,7 @@ describe('fase 2 · motor en el API', () => {
 
   it('encendido en sombra: la ingesta encola, el worker decide sin efectos y deja latido', async () => {
     const built = await buildApi(
-      { B89_PROFILE: 'test', B89_LEARNING_ENABLED: 'true' },
+      { QAPAQ_PROFILE: 'test', QAPAQ_LEARNING_ENABLED: 'true' },
       () => {},
     );
     stop = built.stop;
@@ -115,10 +115,10 @@ describe('fase 3 · piso de impacto al arrancar', () => {
     await expect(
       buildApi(
         {
-          B89_PROFILE: 'test',
-          B89_LEARNING_ENABLED: 'true',
-          B89_LEARNING_MAX_MODE: 'active',
-          B89_LEARNING_ACTIVE_RULES: 'm365:100502',
+          QAPAQ_PROFILE: 'test',
+          QAPAQ_LEARNING_ENABLED: 'true',
+          QAPAQ_LEARNING_MAX_MODE: 'active',
+          QAPAQ_LEARNING_ACTIVE_RULES: 'm365:100502',
         },
         () => {},
       ),
@@ -130,10 +130,10 @@ describe('fase 3 · sin canal de notificación el motor no pasa de sombra', () =
   it('se pide activo sin Teams: queda en sombra y la salud lo marca crítico', async () => {
     const built = await buildApi(
       {
-        B89_PROFILE: 'test',
-        B89_LEARNING_ENABLED: 'true',
-        B89_LEARNING_MAX_MODE: 'active',
-        B89_LEARNING_ACTIVE_RULES: 'linux-process:100200',
+        QAPAQ_PROFILE: 'test',
+        QAPAQ_LEARNING_ENABLED: 'true',
+        QAPAQ_LEARNING_MAX_MODE: 'active',
+        QAPAQ_LEARNING_ACTIVE_RULES: 'linux-process:100200',
       },
       () => {},
     );
@@ -148,14 +148,14 @@ describe('fase 3 · habilitación en dos capas en el API', () => {
   it('la regla en el entorno no basta: sin habilitación aprobada en base, sombra; con ella, dry_run', async () => {
     const built = await buildApi(
       {
-        B89_PROFILE: 'test',
-        B89_LEARNING_ENABLED: 'true',
-        B89_LEARNING_MAX_MODE: 'dry_run',
-        B89_LEARNING_ACTIVE_RULES: 'linux-process:100200',
-        B89_LEARNING_SAMPLING_KEY: 'k'.repeat(40),
-        B89_TEAMS_WORKFLOW_URL:
+        QAPAQ_PROFILE: 'test',
+        QAPAQ_LEARNING_ENABLED: 'true',
+        QAPAQ_LEARNING_MAX_MODE: 'dry_run',
+        QAPAQ_LEARNING_ACTIVE_RULES: 'linux-process:100200',
+        QAPAQ_LEARNING_SAMPLING_KEY: 'k'.repeat(40),
+        QAPAQ_TEAMS_WORKFLOW_URL:
           'https://prod-00.westus.logic.azure.com/workflows/abc/triggers/manual/paths/invoke',
-        B89_SOC_LEARNING_APPROVERS: 'lead-a,lead-b',
+        QAPAQ_SOC_LEARNING_APPROVERS: 'lead-a,lead-b',
       },
       () => {},
     );
@@ -180,8 +180,8 @@ describe('fase 3 · habilitación en dos capas en el API', () => {
       subjectId,
       tenantId: runtime.tenantId,
       sessionId: 's',
-      roles: ['b89.soc.lead'],
-      capabilities: capabilitiesForRoles(['b89.soc.lead']),
+      roles: ['qapaq.soc.lead'],
+      capabilities: capabilitiesForRoles(['qapaq.soc.lead']),
     });
     const asked = await requestRuleEnablement(runtime.socDependencies(), {
       actor: lead('lead-a'),

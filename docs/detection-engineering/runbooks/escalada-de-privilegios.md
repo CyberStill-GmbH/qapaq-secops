@@ -7,7 +7,7 @@ del paquete AWS (101630–101636), `aws/cloudtrail-tampering` (101710), `ad/priv
 
 ## Triage en 10 minutos
 
-1. **¿Hay un cambio aprobado?** Buscar el ticket de cambio o la ventana de mantenimiento cargada en B89. Sin
+1. **¿Hay un cambio aprobado?** Buscar el ticket de cambio o la ventana de mantenimiento cargada en QAPAQ. Sin
    cambio aprobado → mínimo P2; tier 0 (Global/Privileged Role Admin, `AdministratorAccess`, Domain Admins, root) → P1.
 2. **¿Quién lo hizo y quién lo recibió?** Actor (`UserId`, `aws.principal`, `srcuser`) y objetivo (`ObjectId`,
    rol, `dstuser`). Un actor que se otorga a sí mismo = P1.
@@ -49,7 +49,7 @@ del paquete AWS (101630–101636), `aws/cloudtrail-tampering` (101710), `ad/priv
 ## Consultas
 
 ```text
-rule.groups:(b89_privilege_escalation or b89_aws_iam or azure_ad)
+rule.groups:(qapaq_privilege_escalation or qapaq_aws_iam or azure_ad)
 rule.id:(100520 or 100521 or 101704 or 101700)
 rule.id:(101755 or 101756 or 101757 or 101758 or 101759 or 101760)
 rule.id:(2960 or 2961 or 101752)

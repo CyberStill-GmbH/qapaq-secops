@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Valida las reglas B89 de AWS (101600-101699) contra un manager Wazuh real.
+# Valida las reglas QAPAQ de AWS (101600-101699) contra un manager Wazuh real.
 #   bash wazuh/aws-events/tests/run-aws-logtest.sh <contenedor-manager>
 # El contenedor debe tener instaladas las reglas de wazuh/aws-events/rules/.
 set -Eeuo pipefail

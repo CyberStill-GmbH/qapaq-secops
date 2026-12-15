@@ -11,7 +11,7 @@
  *   resultados de herramientas) pasa por `scrubCredentials`. Los bloques firmados del proveedor
  *   (`thinking`) solo se reenvían intactos dentro del turno que necesita continuar herramientas;
  *   el dominio no los guarda ni los devuelve a la persona.
- * - Robustez: `timeout` por intento (`B89_BUNNY_TIMEOUT_MS`) y 2 reintentos con backoff exponencial
+ * - Robustez: `timeout` por intento (`QAPAQ_QAPAQZITO_TIMEOUT_MS`) y 2 reintentos con backoff exponencial
  *   del SDK ante 408/409/429/5xx o error de red. Nunca se registran prompts ni respuestas.
  * - Caché de prompt: herramientas + sistema forman un prefijo estable (orden determinista, sin datos
  *   variables) con un punto de caché en el sistema; además, `cache_control` de nivel superior
@@ -26,7 +26,7 @@
 
 import Anthropic from '@anthropic-ai/sdk';
 import { AnthropicBedrockMantle } from '@anthropic-ai/bedrock-sdk';
-import { isGovernedModelRequest } from '@b89/assistant';
+import { isGovernedModelRequest } from '@qapaq/assistant';
 import type {
   AssistantModel,
   ConversationMessage,
@@ -34,7 +34,7 @@ import type {
   ModelRequest,
   ModelResponse,
   ModelStopReason,
-} from '@b89/assistant';
+} from '@qapaq/assistant';
 
 import type { AssistantConfig } from './assistant-config.js';
 import { scrubCredentials, scrubCredentialsJson } from './outbound-scrub.js';

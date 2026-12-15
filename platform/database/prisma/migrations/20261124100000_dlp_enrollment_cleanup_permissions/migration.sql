@@ -20,9 +20,9 @@ BEGIN
 END;
 $$;
 
-ALTER FUNCTION public.dlp_cleanup_expired_enrollment_tokens(TEXT) OWNER TO b89_migrator;
+ALTER FUNCTION public.dlp_cleanup_expired_enrollment_tokens(TEXT) OWNER TO qapaq_migrator;
 REVOKE ALL ON FUNCTION public.dlp_cleanup_expired_enrollment_tokens(TEXT) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.dlp_cleanup_expired_enrollment_tokens(TEXT) TO b89_soc_runtime;
+GRANT EXECUTE ON FUNCTION public.dlp_cleanup_expired_enrollment_tokens(TEXT) TO qapaq_soc_runtime;
 
 CREATE FUNCTION public.dlp_cancel_enrollment_token(p_tenant_id TEXT, p_id TEXT)
 RETURNS BOOLEAN
@@ -42,8 +42,8 @@ BEGIN
 END;
 $$;
 
-ALTER FUNCTION public.dlp_cancel_enrollment_token(TEXT, TEXT) OWNER TO b89_migrator;
+ALTER FUNCTION public.dlp_cancel_enrollment_token(TEXT, TEXT) OWNER TO qapaq_migrator;
 REVOKE ALL ON FUNCTION public.dlp_cancel_enrollment_token(TEXT, TEXT) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.dlp_cancel_enrollment_token(TEXT, TEXT) TO b89_soc_runtime;
+GRANT EXECUTE ON FUNCTION public.dlp_cancel_enrollment_token(TEXT, TEXT) TO qapaq_soc_runtime;
 
 COMMIT;

@@ -18,7 +18,7 @@ PAYLOAD_DIR="$1"; MODE="$2"; shift 2
 [ -f "$PAYLOAD_DIR/install-unix-endpoint.sh" ] || { echo 'El paquete de RabbitDLP está incompleto.' >&2; exit 1; }
 case "$MODE" in install|upgrade) ;; *) echo "Modo no admitido: $MODE" >&2; exit 2 ;; esac
 
-if [ "$(uname -s)" = Darwin ]; then LOG=/Library/Logs/B89/rabbitdlp-setup.log; else LOG=/var/log/b89-rabbitdlp-setup.log; fi
+if [ "$(uname -s)" = Darwin ]; then LOG=/Library/Logs/QAPAQ/rabbitdlp-setup.log; else LOG=/var/log/qapaq-rabbitdlp-setup.log; fi
 mkdir -p "$(dirname "$LOG")"
 : > "$LOG"; chmod 0600 "$LOG"
 
@@ -48,11 +48,11 @@ else
 fi
 
 # Desinstalación sin el paquete original: copia del instalador y un acceso directo.
-DEST=/opt/b89/ferrispector
+DEST=/opt/qapaq/ferrispector
 install -m 0755 "$PAYLOAD_DIR/install-unix-endpoint.sh" "$DEST/install-unix-endpoint.sh"
 cat > "$DEST/uninstall.sh" <<'UNINSTALL'
 #!/bin/sh
 # Quita RabbitDLP de este equipo (conserva Wazuh y la cuarentena). Ejecutar con sudo.
-exec sh /opt/b89/ferrispector/install-unix-endpoint.sh remove
+exec sh /opt/qapaq/ferrispector/install-unix-endpoint.sh remove
 UNINSTALL
 chmod 0755 "$DEST/uninstall.sh"

@@ -34,8 +34,8 @@ import {
   normalizeRunPage,
   normalizeRunReport,
   normalizeSettingsView,
-} from '../../wazuh/dashboard/plugins/b89_ops/common/ai_investigations';
-import { feedSentence, normalizeActivity } from '../../wazuh/dashboard/plugins/b89_ops/common/ai_activity';
+} from '../../wazuh/dashboard/plugins/qapaq_ops/common/ai_investigations';
+import { feedSentence, normalizeActivity } from '../../wazuh/dashboard/plugins/qapaq_ops/common/ai_activity';
 
 const AT = new Date('2026-11-14T10:00:00.000Z');
 const ID = '0f8e2c1a-1111-4222-8333-444455556666';
@@ -43,15 +43,15 @@ const ID = '0f8e2c1a-1111-4222-8333-444455556666';
 const job: InvestigationJob = {
   id: ID,
   tenantId: 't1',
-  subject: { kind: 'alert', id: 'alert-1', title: 'B89 Wazuh: acceso', ruleId: '5716' },
+  subject: { kind: 'alert', id: 'alert-1', title: 'QAPAQ Wazuh: acceso', ruleId: '5716' },
   alertIds: ['alert-1'],
   priority: 'P2',
   trigger: 'user',
   source: 'manual',
-  initiatedBy: 'jperez@b89.example',
+  initiatedBy: 'jperez@qapaq.pe',
   idempotencyKey: 'manual:alert-1:1',
   fingerprint: 'f'.repeat(64),
-  policyVersion: 'b89-analyst-2026-11-14.1',
+  policyVersion: 'qapaq-analyst-2026-11-14.1',
   status: 'completed',
   stage: null,
   inference: 'economy',
@@ -146,7 +146,7 @@ describe('contrato del Analista IA (API ↔ consola)', () => {
       status: 'completed',
       priority: 'P2',
       trigger: 'user',
-      initiatedBy: 'jp***@b89.example',
+      initiatedBy: 'jp***@qapaq.pe',
       inference: 'economy',
       verdict: 'likely_true_positive',
       revision: 3,
@@ -183,13 +183,13 @@ describe('contrato del Analista IA (API ↔ consola)', () => {
     };
     const review = { ...job, status: 'requires_review' as const };
     const alert = runAlertView(
-      { status: 'acknowledged', assigneeId: 'jperez@b89.example', verdict: null, incidentId: 'inc-analyst' },
+      { status: 'acknowledged', assigneeId: 'jperez@qapaq.pe', verdict: null, incidentId: 'inc-analyst' },
       [...actions, escalated],
-      'jperez@b89.example',
+      'jperez@qapaq.pe',
     );
     expect(alert).toEqual({
       status: 'acknowledged',
-      assigneeId: 'jp***@b89.example',
+      assigneeId: 'jp***@qapaq.pe',
       assignedToYou: true,
       verdict: null,
       incidentId: 'inc-analyst',

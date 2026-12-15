@@ -10,12 +10,12 @@ function enabled(env: Record<string, string>) {
   return config;
 }
 
-describe('Bunny con la API directa de Anthropic', () => {
+describe('Qapaqzito con la API directa de Anthropic', () => {
   it('usa claude-sonnet-5-5 por defecto, configurable, con timeout por defecto de 20 s', () => {
     const base = {
-      B89_BUNNY_ENABLED: 'true',
-      B89_BUNNY_PROVIDER: 'anthropic',
-      B89_BUNNY_API_KEY: 'k',
+      QAPAQ_QAPAQZITO_ENABLED: 'true',
+      QAPAQ_QAPAQZITO_PROVIDER: 'anthropic',
+      QAPAQ_QAPAQZITO_API_KEY: 'k',
     };
     expect(enabled(base)).toMatchObject({
       provider: 'anthropic',
@@ -23,18 +23,18 @@ describe('Bunny con la API directa de Anthropic', () => {
       timeoutMs: 20_000,
     });
     expect(
-      enabled({ ...base, B89_BUNNY_MODEL: 'claude-opus-5-5', B89_BUNNY_TIMEOUT_MS: '45000' }),
+      enabled({ ...base, QAPAQ_QAPAQZITO_MODEL: 'claude-opus-5-5', QAPAQ_QAPAQZITO_TIMEOUT_MS: '45000' }),
     ).toMatchObject({
       model: 'claude-opus-5-5',
       timeoutMs: 45_000,
     });
-    expect(() => loadAssistantConfig({ ...base, B89_BUNNY_TIMEOUT_MS: '5' })).toThrow(
+    expect(() => loadAssistantConfig({ ...base, QAPAQ_QAPAQZITO_TIMEOUT_MS: '5' })).toThrow(
       AssistantConfigError,
     );
   });
 
   it('Bedrock no cambia: claude-opus-5-5 con prefijo anthropic.', () => {
-    expect(enabled({ B89_BUNNY_ENABLED: 'true', AWS_REGION: 'us-east-1' })).toMatchObject({
+    expect(enabled({ QAPAQ_QAPAQZITO_ENABLED: 'true', AWS_REGION: 'us-east-1' })).toMatchObject({
       provider: 'bedrock',
       model: 'anthropic.claude-opus-5-5',
     });
@@ -43,9 +43,9 @@ describe('Bunny con la API directa de Anthropic', () => {
   it('ya no acepta deepseek como proveedor', () => {
     expect(() =>
       loadAssistantConfig({
-        B89_BUNNY_ENABLED: 'true',
-        B89_BUNNY_PROVIDER: 'deepseek',
-        B89_BUNNY_API_KEY: 'k',
+        QAPAQ_QAPAQZITO_ENABLED: 'true',
+        QAPAQ_QAPAQZITO_PROVIDER: 'deepseek',
+        QAPAQ_QAPAQZITO_API_KEY: 'k',
       }),
     ).toThrow(AssistantConfigError);
   });
@@ -96,9 +96,9 @@ describe('minimización de credenciales hacia el modelo', () => {
     } as unknown as MessagesClient;
     const model = createClaudeModel(
       enabled({
-        B89_BUNNY_ENABLED: 'true',
-        B89_BUNNY_PROVIDER: 'anthropic',
-        B89_BUNNY_API_KEY: 'k',
+        QAPAQ_QAPAQZITO_ENABLED: 'true',
+        QAPAQ_QAPAQZITO_PROVIDER: 'anthropic',
+        QAPAQ_QAPAQZITO_API_KEY: 'k',
       }),
       client,
     );
@@ -159,7 +159,7 @@ describe('fallback ante negativas', () => {
       },
     } as unknown as MessagesClient;
     const model = createClaudeModel(
-      enabled({ B89_BUNNY_ENABLED: 'true', B89_BUNNY_PROVIDER: 'anthropic', B89_BUNNY_API_KEY: 'k' }),
+      enabled({ QAPAQ_QAPAQZITO_ENABLED: 'true', QAPAQ_QAPAQZITO_PROVIDER: 'anthropic', QAPAQ_QAPAQZITO_API_KEY: 'k' }),
       client,
     );
     const response = await model.complete({

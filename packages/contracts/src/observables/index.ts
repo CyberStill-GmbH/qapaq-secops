@@ -1,5 +1,5 @@
 /**
- * Aprendizaje SOC · etapa B — extensión `b89.observables` v1 del SecurityEvent
+ * Aprendizaje SOC · etapa B — extensión `qapaq.observables` v1 del SecurityEvent
  * (docs/soc-learning/01-diseno.md §4.2–§4.3).
  *
  * Es un namespace dentro de `extensions`, igual que `microsoft.office365`: aditivo dentro del
@@ -15,7 +15,7 @@
  * `OBSERVABLES_NORMALIZER_VERSION`, porque cambia la huella de las alertas.
  */
 
-export const OBSERVABLES_EXTENSION_NAMESPACE = 'b89.observables' as const;
+export const OBSERVABLES_EXTENSION_NAMESPACE = 'qapaq.observables' as const;
 export const OBSERVABLES_SCHEMA_VERSION = 1 as const;
 /**
  * Historial:
@@ -57,7 +57,7 @@ export interface ObservedMitre {
   readonly tactics: readonly string[];
 }
 
-/** Contenido de `extensions['b89.observables']`. Todo opcional salvo las versiones. */
+/** Contenido de `extensions['qapaq.observables']`. Todo opcional salvo las versiones. */
 export interface ObservablesV1 {
   readonly v: typeof OBSERVABLES_SCHEMA_VERSION;
   readonly normalizer: string;
@@ -425,7 +425,7 @@ function cleanStrings(values: unknown, normalize: (value: unknown) => string | u
 }
 
 /**
- * Lee `extensions['b89.observables']` de un evento y lo vuelve a normalizar (idempotente). Un
+ * Lee `extensions['qapaq.observables']` de un evento y lo vuelve a normalizar (idempotente). Un
  * valor ausente, de otra versión o mal formado se trata como ausente: la huella cae a nivel
  * grueso, que nunca autocierra. Nunca lanza.
  */

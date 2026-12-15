@@ -25,11 +25,11 @@ Empieza por [`docs/README.md`](docs/README.md). Accesos directos:
 
 | Ruta                                 | Contenido                                                                                                                                                                   |
 | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `wazuh/`                             | Overlay B89 de Wazuh: dashboard (marca, `b89_ops`, `b89_i18n`), seguridad e ISM del indexer, políticas del manager, Office 365, collectors, correo de alertas, receptor AWS |
+| `wazuh/`                             | Overlay QAPAQ de Wazuh: dashboard (marca, `qapaq_ops`, `qapaq_i18n`), seguridad e ISM del indexer, políticas del manager, Office 365, collectors, correo de alertas, receptor AWS |
 | `detections/`                        | Reglas, casos de prueba, catálogo de IDs y herramientas de despliegue                                                                                                       |
-| `apps/api`                           | Motor B89: sesión, alertas, incidentes, auditoría, avisos y Qapaqzito                                                                                                           |
+| `apps/api`                           | Motor QAPAQ: sesión, alertas, incidentes, auditoría, avisos y Qapaqzito                                                                                                           |
 | `modules/`, `platform/`, `packages/` | Dominio hexagonal, configuración, base de datos, auditoría y contrato `SecurityEvent`                                                                                       |
-| `b89-respond/`                       | Ankay: frontend rebrandeado, puente SSO y playbooks                                                                                                                   |
+| `ankay/`                       | Ankay: frontend rebrandeado, puente SSO y playbooks                                                                                                                   |
 | `infra/aws-poweruser`                | Terraform y scripts del nodo vigente                                                                                                                                        |
 | `infra/local`                        | Stack Docker local                                                                                                                                                          |
 | `infra/aws-serverless`               | Diseño objetivo serverless (requiere IAM; no desplegado)                                                                                                                    |
@@ -48,7 +48,7 @@ Requisitos: Node 24.21 y pnpm 12.4 ([toolchain](docs/reference/toolchain-and-cap
 
 ## Licencias y atribución
 
-Código B89: ver [LICENSE](LICENSE). B89 SOC se basa en software abierto que conserva sus licencias:
+Código QAPAQ: ver [LICENSE](LICENSE). QAPAQ SOC se basa en software abierto que conserva sus licencias:
 Wazuh (manager, reglas y decoders, GPLv2), Wazuh Indexer y Dashboard / OpenSearch (Apache-2.0) y
-Shuffle (AGPL-3.0), base de B89 Respond, cuyo código fuente modificado se publica dentro de la imagen
+Shuffle (AGPL-3.0), base de Ankay Qapaq, cuyo código fuente modificado se publica dentro de la imagen
 del frontend. Las reglas derivadas que viven en `wazuh/` y `detections/` mantienen la atribución GPLv2.

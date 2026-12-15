@@ -1,5 +1,5 @@
 /**
- * Herramienta `generate_report` de Bunny: arma un informe (PDF, Excel o CSV) y lo guarda como
+ * Herramienta `generate_report` de Qapaqzito: arma un informe (PDF, Excel o CSV) y lo guarda como
  * artefacto descargable de la persona.
  *
  * Quién hace qué:
@@ -14,7 +14,7 @@
  *   contenido del archivo.
  */
 
-import type { AssistantTool, Citation, ToolInput, ToolOutcome } from '@b89/assistant';
+import type { AssistantTool, Citation, ToolInput, ToolOutcome } from '@qapaq/assistant';
 import {
   ArtifactError,
   artifactRefOf,
@@ -22,8 +22,8 @@ import {
   type ArtifactOwner,
   type ArtifactRef,
   type ArtifactVault,
-} from '@b89/assistant';
-import { incidentLink, investigationLink } from '@b89/soar';
+} from '@qapaq/assistant';
+import { incidentLink, investigationLink } from '@qapaq/soar';
 
 import { providerOf } from './investigation-tools.js';
 import { PRODUCT_KINDS, type ProductKind } from './report-projection.js';
@@ -49,7 +49,7 @@ const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/u;
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 const LIMA_OFFSET_MS = 5 * HOUR;
-const CLASSIFICATION = 'Confidencial · uso interno B89';
+const CLASSIFICATION = 'Confidencial · uso interno QAPAQ';
 const TIME_ZONE = 'America/Lima';
 
 export const REPORT_LIMITS = Object.freeze({
@@ -457,7 +457,7 @@ async function gatherAlerts(context: ToolContext, scope: Row): Promise<Gathered>
   return {
     kpis,
     sections,
-    sources: [`B89 SecOps API · alertas (consulta ${stamp(context.now)} hora de Lima)`],
+    sources: [`QAPAQ SecOps API · alertas (consulta ${stamp(context.now)} hora de Lima)`],
     period: { from: parsed.from.toISOString(), to: parsed.to.toISOString() },
     ...(filters.length > 0 ? { subtitle: `Filtros: ${filters.join(' · ')}` } : {}),
     rows: shown.length,
@@ -530,7 +530,7 @@ async function gatherInvestigation(context: ToolContext, scope: Row): Promise<Ga
   related.sort((a, b) => String(a['occurredAt']).localeCompare(String(b['occurredAt'])));
 
   // Eventos relacionados de la ventana (si la persona puede leer eventos).
-  const sources = [`B89 SecOps API · alerta ${alertId}`];
+  const sources = [`QAPAQ SecOps API · alerta ${alertId}`];
   let events: Row[] = [];
   let eventsNote: string | undefined;
   let eventsRead = false;
@@ -603,7 +603,7 @@ async function gatherInvestigation(context: ToolContext, scope: Row): Promise<Ga
         { field: 'Fuente', value: providerOf(alert['title']) },
         { field: 'Ocurrió', value: isoOf(alert['occurredAt']) ?? '' },
         { field: 'Incidente', value: str(alert['incidentId'], 64) || 'sin incidente' },
-        { field: 'Abrir en B89', value: investigationLink(context.consoleBaseUrl, alertId) },
+        { field: 'Abrir en QAPAQ', value: investigationLink(context.consoleBaseUrl, alertId) },
       ],
     },
   ];
@@ -798,7 +798,7 @@ async function gatherIncident(context: ToolContext, scope: Row): Promise<Gathere
         { field: 'Resumen', value: str(incident['summary']) },
         { field: 'Apertura', value: isoOf(incident['openedAt']) ?? '' },
         { field: 'Cierre', value: isoOf(incident['closedAt']) ?? 'abierto' },
-        { field: 'Abrir en B89', value: incidentLink(context.consoleBaseUrl, incidentId) },
+        { field: 'Abrir en QAPAQ', value: incidentLink(context.consoleBaseUrl, incidentId) },
       ],
     },
     {
@@ -864,7 +864,7 @@ async function gatherIncident(context: ToolContext, scope: Row): Promise<Gathere
     ],
     sections,
     sources: [
-      `B89 SecOps API · incidente ${incidentId} (consulta ${stamp(context.now)} hora de Lima)`,
+      `QAPAQ SecOps API · incidente ${incidentId} (consulta ${stamp(context.now)} hora de Lima)`,
     ],
     subtitle: str(incident['title'], 200),
     rows: shownAlerts.length + tasks.length + incidentNotes.length,
@@ -1023,18 +1023,18 @@ export function buildReportTool(deps: ReportToolDependencies): AssistantTool {
           title,
           ...(gathered.subtitle ? { subtitle: str(gathered.subtitle, 240) } : {}),
           generatedAt: now.toISOString(),
-          generatedBy: str(deps.displayName, 120) || 'Usuario B89',
+          generatedBy: str(deps.displayName, 120) || 'Usuario QAPAQ',
           timeZone: TIME_ZONE,
           classification: CLASSIFICATION,
           ...(gathered.period ? { period: gathered.period } : {}),
           kpis: gathered.kpis.slice(0, 8),
           sections: sections.slice(0, 40),
-          sources: [...gathered.sources, 'Informe generado por Bunny (narrativa revisable)'],
+          sources: [...gathered.sources, 'Informe generado por Qapaqzito (narrativa revisable)'],
         };
         const rendered = await deps.reports.render(spec, deps.signal);
         const stampName = stamp(now).replace(' ', '-').replace(':', '');
         const meta = await deps.vault.create(deps.owner, {
-          filename: `B89-informe-${KIND_FILE[reportKind]}-${stampName}`,
+          filename: `QAPAQ-informe-${KIND_FILE[reportKind]}-${stampName}`,
           format: reportFormat,
           title,
           content: rendered.bytes,

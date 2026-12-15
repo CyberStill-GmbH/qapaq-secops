@@ -1,7 +1,7 @@
 /**
- * Cliente interno de lectura de Bunny: ejecuta `GET` contra la propia API **con la sesión de la
+ * Cliente interno de lectura de Qapaqzito: ejecuta `GET` contra la propia API **con la sesión de la
  * persona** (cookie y cabeceras de origen de la petición original), mediante `inject` de Fastify
- * (sin red). Solo admite rutas `/api/...` por `GET`: Bunny no puede mutar nada por este camino.
+ * (sin red). Solo admite rutas `/api/...` por `GET`: Qapaqzito no puede mutar nada por este camino.
  */
 
 import type { IncomingRequest } from '../http/http-contracts.js';

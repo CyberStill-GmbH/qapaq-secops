@@ -12,7 +12,7 @@
  *
  * Aditivo (docs/20 «Salud por fuente»): `verdicts` trae el veredicto multiseñal de cada fuente
  * (`healthy | quiet | degraded | failing | unknown`, motivos y última señal de cada tipo), con la
- * ingesta Wazuh → B89 primero; `healthModel` la versión de umbrales. La entrada de `sources`
+ * ingesta Wazuh → QAPAQ primero; `healthModel` la versión de umbrales. La entrada de `sources`
  * conserva su forma y suma `verdict`.
  */
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Shared RabbitDLP package manifest contract (schema ``b89.rabbitdlp.package-manifest/1``).
+"""Shared RabbitDLP package manifest contract (schema ``qapaq.rabbitdlp.package-manifest/1``).
 
 Both builders (``build-release-packages.py`` and ``build-unix-package.sh``) write
 ``manifest.json`` with :func:`package_manifest`, and the Unix installer validates the
@@ -24,7 +24,7 @@ import pathlib
 import sys
 from typing import Any, Mapping
 
-MANIFEST_SCHEMA = "b89.rabbitdlp.package-manifest/1"
+MANIFEST_SCHEMA = "qapaq.rabbitdlp.package-manifest/1"
 PRODUCT = "RabbitDLP"
 PRODUCT_VERSION = "1.3.2"
 ENGINE = "YARA-X CLI"

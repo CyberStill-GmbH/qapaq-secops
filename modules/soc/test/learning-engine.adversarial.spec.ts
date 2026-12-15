@@ -2,18 +2,18 @@
  * Aprendizaje SOC · etapa E — revisión adversarial del motor (docs/soc-learning/22-verificacion-motor.md).
  *
  * Cada hallazgo de la revisión es una prueba: rutas donde un fallo, un dato ausente, el reloj o un
- * reintento podrían terminar en cierre, y lo que la cuenta `svc:b89-soc-learning` no puede hacer.
+ * reintento podrían terminar en cierre, y lo que la cuenta `svc:qapaq-soc-learning` no puede hacer.
  * En memoria; la concurrencia real está en `learning-postgres.integration.spec.ts`.
  */
 
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { capabilitiesForRoles, type Actor } from '@b89/access';
+import { capabilitiesForRoles, type Actor } from '@qapaq/access';
 import {
   FINGERPRINT_COMPONENTS,
   type AlertFingerprint,
   type FingerprintComponents,
-} from '@b89/detection';
+} from '@qapaq/detection';
 
 import { createAlert, type Alert } from '../src/alert.js';
 import {
@@ -118,7 +118,7 @@ function pattern(overrides: Partial<LearningPattern> = {}): LearningPattern {
   };
 }
 
-function actor(subjectId: string, role = 'b89.soc.lead'): Actor {
+function actor(subjectId: string, role = 'qapaq.soc.lead'): Actor {
   return {
     subjectId,
     tenantId: TENANT,
@@ -261,7 +261,7 @@ describe('revisión adversarial · reloj, fallos y reintentos', () => {
     expect(statusOf(alert)).toBe('closed');
     const closed = soc.alertRows.get(`${TENANT}|${alert.id}`)!;
     const reopened = await executeAlertCommand(deps, {
-      actor: actor('ana', 'b89.soc.analyst'),
+      actor: actor('ana', 'qapaq.soc.analyst'),
       alertId: alert.id,
       correlationId: 'corr-reopen',
       command: {
@@ -287,7 +287,7 @@ describe('revisión adversarial · reloj, fallos y reintentos', () => {
       closedAt: NOW,
     });
     const reopened = await executeAlertCommand(deps, {
-      actor: actor('beto', 'b89.soc.analyst'),
+      actor: actor('beto', 'qapaq.soc.analyst'),
       alertId: alert.id,
       correlationId: 'c',
       command: { name: 'reopen', expectedRevision: alert.revision },
@@ -298,7 +298,7 @@ describe('revisión adversarial · reloj, fallos y reintentos', () => {
   });
 });
 
-describe('cuenta svc:b89-soc-learning', () => {
+describe('cuenta svc:qapaq-soc-learning', () => {
   /** El servicio con las capabilities de un líder: las negativas vienen de la regla, no del rol. */
   const service: Actor = { ...actor(LEARNING_SERVICE_ACTOR), sessionId: 'system' };
   const request = (target: LearningPattern) => ({
@@ -424,7 +424,7 @@ describe('cuenta svc:b89-soc-learning', () => {
     await evaluate(alert);
     const closed = soc.alertRows.get(`${TENANT}|${alert.id}`)!;
     await executeAlertCommand(deps, {
-      actor: { ...service, capabilities: capabilitiesForRoles(['b89.soc.lead']) },
+      actor: { ...service, capabilities: capabilitiesForRoles(['qapaq.soc.lead']) },
       alertId: alert.id,
       correlationId: 'c',
       command: { name: 'reopen', expectedRevision: closed.revision },

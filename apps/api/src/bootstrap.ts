@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { recordAudit } from '@b89/audit';
-import { isHighImpactRuleKey } from '@b89/detection';
-import { DEFAULT_ENGINE_SETTINGS } from '@b89/soc';
+import { recordAudit } from '@qapaq/audit';
+import { isHighImpactRuleKey } from '@qapaq/detection';
+import { DEFAULT_ENGINE_SETTINGS } from '@qapaq/soc';
 import {
   loadAccessConfig,
   loadApiConfig,
@@ -23,21 +23,21 @@ import {
   type DetectionContextConfig,
   type EnvironmentInput,
   type SocPersistenceConfig,
-} from '@b89/configuration';
-import type { PrioritizationContext } from '@b89/detection';
-import type { SessionStore } from '@b89/access';
+} from '@qapaq/configuration';
+import type { PrioritizationContext } from '@qapaq/detection';
+import type { SessionStore } from '@qapaq/access';
 import {
   ConsoleFallbackChannel,
   InMemoryChannelStore,
   notificationPolicyFrom,
   type AttemptStore,
   type ChannelStore,
-} from '@b89/soar';
+} from '@qapaq/soar';
 import { SOC_KNOWLEDGE } from './assistant/soc-knowledge.generated.js';
 import { deriveChannelKey, NotificationChannelRegistry } from './runtime/notification-channels.js';
 import { notificationEnricher } from './runtime/notification-enricher.js';
 import { entityRiskLookup } from './runtime/entity-risk.js';
-import type { SocPersistence, WazuhPushInboxStore } from '@b89/soc';
+import type { SocPersistence, WazuhPushInboxStore } from '@qapaq/soc';
 import { composeApi } from './composition-root.js';
 import { createAssistantService } from './assistant/assistant-service.js';
 import { assistantArtifactStoreFor, startArtifactPurge } from './assistant/artifact-store.js';
@@ -88,14 +88,14 @@ import { GraphDirectoryReader } from './runtime/graph-directory.js';
 import { directoryRecipients } from './runtime/notification-recipients.js';
 import { GraphMailFallbackChannel } from './runtime/email-fallback.js';
 import { ephemeralVapidKey, VapidPushSender, vapidKeyFrom } from './runtime/web-push.js';
-import { InMemoryPushSubscriptionStore, type PushSubscriptionStore } from '@b89/soar';
+import { InMemoryPushSubscriptionStore, type PushSubscriptionStore } from '@qapaq/soar';
 import { NotificationDispatcher } from './runtime/notification-dispatcher.js';
 import {
   InMemoryDirectoryStore,
   InMemoryRoleAdministration,
   type DirectoryStore,
   type RoleAdministration,
-} from '@b89/access';
+} from '@qapaq/access';
 import { clearRemovedMembers } from './runtime/role-administration.js';
 import { correlatorUrl } from './runtime/correlator-link.js';
 import {
@@ -123,21 +123,21 @@ export function detectionContextFrom(config: DetectionContextConfig): Prioritiza
 type PostgresPersistenceConfig = Extract<SocPersistenceConfig, { mode: 'postgres' }>;
 
 /**
- * `B89_ENTRA_MFA_RELAXED_UNTIL` (ISO 8601): MFA relajado temporal para Entra real. Una fecha
+ * `QAPAQ_ENTRA_MFA_RELAXED_UNTIL` (ISO 8601): MFA relajado temporal para Entra real. Una fecha
  * inválida es un error de arranque (no se adivina); una ya vencida o a más de 90 días no
  * relaja nada (la ventana la vuelve a comprobar el runtime en cada inicio de sesión).
  */
 export function mfaRelaxedFrom(environment: Readonly<Record<string, string | undefined>>): {
   mfaRelaxedUntil?: Date;
 } {
-  const raw = environment['B89_ENTRA_MFA_RELAXED_UNTIL']?.trim();
+  const raw = environment['QAPAQ_ENTRA_MFA_RELAXED_UNTIL']?.trim();
   if (!raw) return {};
   const until = new Date(raw);
   if (
     !/^\d{4}-\d{2}-\d{2}(T[\d:.]+(Z|[+-]\d{2}:\d{2}))?$/u.test(raw) ||
     Number.isNaN(until.getTime())
   ) {
-    throw new Error('CONFIG_VALUE_INVALID: B89_ENTRA_MFA_RELAXED_UNTIL');
+    throw new Error('CONFIG_VALUE_INVALID: QAPAQ_ENTRA_MFA_RELAXED_UNTIL');
   }
   return { mfaRelaxedUntil: until };
 }
@@ -193,9 +193,9 @@ async function durableStoresFor(
       PrismaDlpPolicyStore,
     },
   ] = await Promise.all([
-    import('@b89/soc/postgres'),
-    import('@b89/soar/postgres'),
-    import('@b89/access/postgres'),
+    import('@qapaq/soc/postgres'),
+    import('@qapaq/soar/postgres'),
+    import('@qapaq/access/postgres'),
   ]);
   const { postgres } = config;
   const connectionString = connectionStringFor(config);
@@ -286,7 +286,7 @@ async function durableStoresFor(
 }
 
 /**
- * Etapas D y E: sin `B89_LEARNING_ENABLED=true` no se pasa `learning` y no se refresca ni se evalúa
+ * Etapas D y E: sin `QAPAQ_LEARNING_ENABLED=true` no se pasa `learning` y no se refresca ni se evalúa
  * nada. Las listas de reglas y los topes vienen de la configuración; las guardas duras del motor
  * (`LEARNING_HARD_GUARDS`) no se pueden aflojar desde aquí.
  */
@@ -296,7 +296,7 @@ function learningFrom(environment: Readonly<Record<string, string | undefined>>)
   const forbidden = engine.activeRules.filter((ruleKey) => isHighImpactRuleKey(ruleKey));
   if (forbidden.length > 0) {
     throw new Error(
-      `B89_LEARNING_ACTIVE_RULES incluye reglas de alto impacto (${forbidden.join(', ')}): el motor no puede habilitarlas.`,
+      `QAPAQ_LEARNING_ACTIVE_RULES incluye reglas de alto impacto (${forbidden.join(', ')}): el motor no puede habilitarlas.`,
     );
   }
   // Identificador de la clave de muestreo (nunca la clave): permite ver rotaciones en la bitácora.
@@ -407,11 +407,11 @@ export async function buildApi(
         username: demoAdminConfig.username,
         passwordHash: demoAdminConfig.passwordHash.reveal(),
         until: demoAdminConfig.until,
-        issuer: 'urn:b89:demo-admin-password',
+        issuer: 'urn:qapaq:demo-admin-password',
         audience: access.clientId,
         tenantId: access.tenantId,
         profile: config.profile,
-        // Cuentas demo adicionales (B89_DEMO_ACCOUNTS): mismas reglas, un rol cada una.
+        // Cuentas demo adicionales (QAPAQ_DEMO_ACCOUNTS): mismas reglas, un rol cada una.
         accounts: demoAdminConfig.accounts.map((account) => ({
           username: account.username,
           role: account.role,
@@ -445,7 +445,7 @@ export async function buildApi(
     : config.profile === 'production'
       ? undefined
       : ephemeralVapidKey();
-  const clientSecret = environment['B89_ENTRA_CLIENT_SECRET'];
+  const clientSecret = environment['QAPAQ_ENTRA_CLIENT_SECRET'];
   // Sprint 5 · fase 3: el padrón usa un token de aplicación de Graph con el mismo secreto.
   if (directoryConfig.mode === 'graph' && !clientSecret) {
     throw new Error('DIRECTORY_CLIENT_SECRET_MISSING');
@@ -585,11 +585,11 @@ export async function buildApi(
   // entorno. Mientras ese provider no esté disponible, el transporte queda sin destino
   // alcanzable y el crítico sale por el fallback de C-20, que es el comportamiento
   // declarado para esta condición.
-  // Reputación de IP (AbuseIPDB) para el Analista IA y Bunny; sin clave queda apagada.
+  // Reputación de IP (AbuseIPDB) para el Analista IA y Qapaqzito; sin clave queda apagada.
   const ipReputation = abuseIpdbFromEnvironment(environment);
   let runtime!: SecOpsRuntime;
   runtime = new SecOpsRuntime({
-    caseFieldReveal: environment['B89_SOC_CASE_FIELD_REVEAL'] === 'true',
+    caseFieldReveal: environment['QAPAQ_SOC_CASE_FIELD_REVEAL'] === 'true',
     access,
     ...(demoMfaExceptionUntil ? { demoMfaExceptionUntil } : {}),
     ...mfaRelaxedFrom(environment),
@@ -597,7 +597,7 @@ export async function buildApi(
     profile: config.profile,
     detectionContext: detectionContextFrom(detection),
     closureReasonRequired: loadSocClosurePolicy(environment).reasonRequired,
-    governedAssistant: environment['B89_ASSISTANT_GOVERNED'] === 'true',
+    governedAssistant: environment['QAPAQ_ASSISTANT_GOVERNED'] === 'true',
     ...alertGroupingFrom(loadSocGrouping(environment)),
     ...learningFrom(environment),
     ...(entityRefSecret
@@ -620,14 +620,14 @@ export async function buildApi(
       ? { wazuhPushSecret: ingestionConfig.pushSecret.reveal() }
       : {}),
     ...(ipReputation ? { ipReputation } : {}),
-    ...(environment['B89_CORRELATOR_SERVICE_TOKEN']
-      ? { correlatorServiceToken: environment['B89_CORRELATOR_SERVICE_TOKEN'] }
+    ...(environment['QAPAQ_CORRELATOR_SERVICE_TOKEN']
+      ? { correlatorServiceToken: environment['QAPAQ_CORRELATOR_SERVICE_TOKEN'] }
       : {}),
-    ...(environment['B89_CORRELATOR_URL'] && environment['B89_CORRELATOR_READ_TOKEN']
+    ...(environment['QAPAQ_CORRELATOR_URL'] && environment['QAPAQ_CORRELATOR_READ_TOKEN']
       ? {
           correlatorRead: {
-            baseUrl: correlatorUrl(environment['B89_CORRELATOR_URL']),
-            token: environment['B89_CORRELATOR_READ_TOKEN'],
+            baseUrl: correlatorUrl(environment['QAPAQ_CORRELATOR_URL']),
+            token: environment['QAPAQ_CORRELATOR_READ_TOKEN'],
           },
         }
       : {}),
@@ -675,10 +675,10 @@ export async function buildApi(
       // Contexto de riesgo del correlador para «Por qué importa»; sin correlador, no aporta.
       entityRisk: entityRiskLookup({
         link:
-          environment['B89_CORRELATOR_URL'] && environment['B89_CORRELATOR_READ_TOKEN']
+          environment['QAPAQ_CORRELATOR_URL'] && environment['QAPAQ_CORRELATOR_READ_TOKEN']
             ? {
-                baseUrl: correlatorUrl(environment['B89_CORRELATOR_URL']),
-                token: environment['B89_CORRELATOR_READ_TOKEN'],
+                baseUrl: correlatorUrl(environment['QAPAQ_CORRELATOR_URL']),
+                token: environment['QAPAQ_CORRELATOR_READ_TOKEN'],
               }
             : undefined,
       }),
@@ -769,7 +769,7 @@ export async function buildApi(
               const code = (error as { code?: unknown } | undefined)?.code;
               console.error(
                 JSON.stringify({
-                  event: 'b89_opensearch_anomaly_ingestion_error',
+                  event: 'qapaq_opensearch_anomaly_ingestion_error',
                   code:
                     typeof code === 'string' && /^ANOMALY_[A-Z0-9_]+$/u.test(code)
                       ? code
@@ -780,7 +780,7 @@ export async function buildApi(
         })
       : undefined;
   const channelInitialization = await channels.initialize({ audit: runtime.audit });
-  // Bunny (asistente de IA): solo existe con B89_BUNNY_ENABLED=true; sin él, el endpoint no responde.
+  // Qapaqzito (asistente de IA): solo existe con QAPAQ_QAPAQZITO_ENABLED=true; sin él, el endpoint no responde.
   // Su historial va a PostgreSQL cuando el SOC es durable (pool propio y mínimo); si no, a memoria.
   const assistantDatabase =
     persistenceConfig.mode === 'postgres'
@@ -795,7 +795,7 @@ export async function buildApi(
     environment,
     assistantDatabase,
   );
-  // Archivos de los informes de Bunny (24 h): mismo criterio de almacén; purga periódica.
+  // Archivos de los informes de Qapaqzito (24 h): mismo criterio de almacén; purga periódica.
   const assistantArtifacts = await assistantArtifactStoreFor(environment, assistantDatabase);
   runtime.assistant = createAssistantService(
     environment,
@@ -807,7 +807,7 @@ export async function buildApi(
     ? startArtifactPurge(runtime.assistant.artifacts)
     : undefined;
   // Analista IA (docs/27): la consola siempre ve lista, ajustes y presupuesto; el bucle solo corre
-  // con B89_ANALYST_ENABLED=true. Pool propio y mínimo en PostgreSQL; memoria en otro caso.
+  // con QAPAQ_ANALYST_ENABLED=true. Pool propio y mínimo en PostgreSQL; memoria en otro caso.
   const analyst = await composeAnalyst({
     environment,
     runtime,
@@ -931,7 +931,7 @@ export async function buildApi(
       : undefined;
   kickDirectorySync = () => directorySync?.kick();
   const application = await composeApi(config, lifecycle, runtime);
-  // Bunny lee el SOC por esta misma API (inject de Fastify, sin red) con la sesión de la persona.
+  // Qapaqzito lee el SOC por esta misma API (inject de Fastify, sin red) con la sesión de la persona.
   runtime.internalServer = application.getHttpAdapter().getInstance() as unknown as InjectingServer;
   let listening: Promise<unknown> | undefined;
   const stop = () =>

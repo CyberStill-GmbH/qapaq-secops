@@ -1,14 +1,14 @@
 /**
  * Reputación de IP (AbuseIPDB): solo IP públicas, caché, enfriamiento ante 429, y su paso por el
- * lector de evidencia del Analista IA (referencia opaca, nunca la IP) y por la herramienta de Bunny.
+ * lector de evidencia del Analista IA (referencia opaca, nunca la IP) y por la herramienta de Qapaqzito.
  */
 
 import { randomUUID } from 'node:crypto';
 
 import { describe, expect, it } from 'vitest';
 
-import type { InvestigationJob } from '@b89/assistant';
-import { createAlert, InMemorySoc, type Alert } from '@b89/soc';
+import type { InvestigationJob } from '@qapaq/assistant';
+import { createAlert, InMemorySoc, type Alert } from '@qapaq/soc';
 
 import { RuntimeEvidenceReader } from '../src/assistant/analyst-evidence.js';
 import { buildSocTools } from '../src/assistant/soc-tools.js';
@@ -152,7 +152,7 @@ function putAlert(soc: InMemorySoc, entityKeys: string[], entityRefs: string[]):
     tenantId: 't1',
     candidateId: id,
     eventRecordId: randomUUID(),
-    title: 'B89 Wazuh: fuerza bruta SSH',
+    title: 'QAPAQ Wazuh: fuerza bruta SSH',
     priority: 'P3',
     score: 40,
     reasons: [{ code: 'BASE_SEVERITY', delta: 40, detail: 'base' }],
@@ -248,7 +248,7 @@ describe('lector de evidencia con reputación de IP', () => {
   });
 });
 
-describe('herramienta ip_reputation de Bunny', () => {
+describe('herramienta ip_reputation de Qapaqzito', () => {
   const get = async () => ({ status: 404, body: null });
   const lookup: IpReputationLookup = {
     check: async (ip) =>
@@ -339,6 +339,6 @@ describe('VirusTotal como proveedor de reputación', () => {
 
   it('usa VirusTotal solo si no hay clave de AbuseIPDB', () => {
     expect(abuseIpdbFromEnvironment({})).toBeUndefined();
-    expect(abuseIpdbFromEnvironment({ B89_VIRUSTOTAL_API_KEY: 'x' })).toBeDefined();
+    expect(abuseIpdbFromEnvironment({ QAPAQ_VIRUSTOTAL_API_KEY: 'x' })).toBeDefined();
   });
 });

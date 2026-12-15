@@ -1,6 +1,6 @@
-# B89 SecOps · metadatos de detección (estándar: docs/detection-engineering/01-ciclo-de-vida.md#metadatos)
+# QAPAQ SecOps · metadatos de detección (estándar: docs/detection-engineering/01-ciclo-de-vida.md#metadatos)
 # Visibilidad de red: docs/18. Pruebas: infra/wazuh/network/tests/run-network-tests.sh (decoders propios).
-id: B89-DET-NET-008
+id: QAPAQ-DET-NET-008
 title: Misma IP atacante en el edge del SOC y SSH
 source: network
 use_case: cross-source-correlation
@@ -8,7 +8,7 @@ status: testing
 version: 2.0.0
 owner: network-visibility
 reviewers:
-- b89.soc.lead
+- qapaq.soc.lead
 created: '2026-11-09'
 updated: '2026-12-04'
 hypothesis: Quien ataca la consola web del SOC y luego su SSH (o al revés) es un actor dirigido, no ruido.
@@ -22,7 +22,7 @@ rules:
   - 101874
   - 101875
   - 101876
-  installed_as: etc/rules/b89_soc_network_cross_source_correlation.xml
+  installed_as: etc/rules/qapaq_soc_network_cross_source_correlation.xml
 mitre:
 - technique: T1190
   tactic: initial-access

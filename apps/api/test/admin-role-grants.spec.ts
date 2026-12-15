@@ -19,18 +19,18 @@ import {
   InMemoryRoleAdministration,
   openSession,
   SECURITY_APPROVER_ROLE,
-} from '@b89/access';
+} from '@qapaq/access';
 
 import { buildApi } from '../src/bootstrap.js';
 
 /**
- * Hoy solo `b89.platform.admin` tiene `roles.request`, y ese rol concede directo: ningún rol de
+ * Hoy solo `qapaq.platform.admin` tiene `roles.request`, y ese rol concede directo: ningún rol de
  * producción recorre la cadena de aprobación. Para probarla, este rol de prueba recibe
  * `roles.request` en la resolución del actor de ESTE runtime (ver `beforeAll`). No va inyectado en
  * la sesión porque el runtime recalcula las capabilities desde los roles en cada petición (9e3b05a),
  * ni con `vi.mock` del módulo: la suite raíz corre sin aislamiento y el módulo ya puede estar cargado.
  */
-const DELEGATED_REQUESTER_ROLE = 'b89.test.delegated-requester';
+const DELEGATED_REQUESTER_ROLE = 'qapaq.test.delegated-requester';
 import type { RuntimeDirectory, SecOpsRuntime } from '../src/runtime/secops-runtime.js';
 
 const GROUP = '99999999-9999-4999-8999-999999999999';
@@ -80,7 +80,7 @@ async function sessionFor(
     runtime.now(),
   );
   await runtime.sessions.create(session);
-  const cookie = `b89_session=${encodeURIComponent(session.id)}`;
+  const cookie = `qapaq_session=${encodeURIComponent(session.id)}`;
   return {
     session,
     cookie,
@@ -126,7 +126,7 @@ async function auditLength(): Promise<number> {
 }
 
 beforeAll(async () => {
-  const built = await buildApi({ B89_PROFILE: 'test' }, () => {});
+  const built = await buildApi({ QAPAQ_PROFILE: 'test' }, () => {});
   application = built.application;
   runtime = built.runtime;
   stop = built.stop;
@@ -206,17 +206,17 @@ beforeEach(() => {
  * aprobaciones. El admin de plataforma y el dueño del grupo conceden directo (decisión 2026-11-18).
  */
 function requesterSession() {
-  return sessionFor(['b89.soc.lead', DELEGATED_REQUESTER_ROLE], ADMIN_OID, ['pwd']);
+  return sessionFor(['qapaq.soc.lead', DELEGATED_REQUESTER_ROLE], ADMIN_OID, ['pwd']);
 }
 
 describe('administración de roles · solicitudes y aprobación', () => {
   it('no existe reemplazo directo del grant', async () => {
-    const admin = await sessionFor(['b89.platform.admin'], ADMIN_OID);
+    const admin = await sessionFor(['qapaq.platform.admin'], ADMIN_OID);
     const put = await server().inject({
       method: 'PUT',
       url: `/api/admin/users/${ANA}/role-grant`,
       headers: admin.mutation,
-      payload: { roles: ['b89.soc.lead'], expectedRevision: 0, reason: REASON },
+      payload: { roles: ['qapaq.soc.lead'], expectedRevision: 0, reason: REASON },
       remoteAddress: officeIp,
     });
     expect(put.statusCode).toBe(404);
@@ -224,11 +224,11 @@ describe('administración de roles · solicitudes y aprobación', () => {
   });
 
   it('solicitar exige roles.request y CSRF; valida forma y catálogo', async () => {
-    const lead = await sessionFor(['b89.soc.lead'], BETO);
-    const body = { action: 'grant', role: 'b89.soc.lead', reason: REASON, expectedRevision: 0 };
+    const lead = await sessionFor(['qapaq.soc.lead'], BETO);
+    const body = { action: 'grant', role: 'qapaq.soc.lead', reason: REASON, expectedRevision: 0 };
     expect((await submit(lead, ANA, body)).statusCode).toBe(404);
 
-    const admin = await sessionFor(['b89.platform.admin'], ADMIN_OID);
+    const admin = await sessionFor(['qapaq.platform.admin'], ADMIN_OID);
     const unverified = await post(
       admin,
       `/api/admin/users/${ANA}/role-requests`,
@@ -260,7 +260,7 @@ describe('administración de roles · solicitudes y aprobación', () => {
 
   it('SoD y padrón: ni a sí mismo, ni a deshabilitados, bajas u OID fuera del padrón', async () => {
     const admin = await requesterSession();
-    const body = { action: 'grant', role: 'b89.soc.lead', reason: REASON, expectedRevision: 0 };
+    const body = { action: 'grant', role: 'qapaq.soc.lead', reason: REASON, expectedRevision: 0 };
     expect((await submit(admin, ADMIN_OID.toUpperCase(), body)).statusCode).toBe(409);
     for (const oid of [CARLA, DANI, '88888888-8888-4888-8888-888888888888', 'no-es-un-guid']) {
       expect((await submit(admin, oid, body)).statusCode).toBe(404);
@@ -271,12 +271,12 @@ describe('administración de roles · solicitudes y aprobación', () => {
     const admin = await requesterSession();
     // AMR sin MFA: la etapa de Acceso de un rol ordinario no la exige.
     const approver = await sessionFor([ACCESS_APPROVER_ROLE], ACCESS_OID, ['pwd']);
-    const target = await sessionFor(['b89.soc.analyst'], ANA);
+    const target = await sessionFor(['qapaq.soc.analyst'], ANA);
     const start = await auditLength();
 
     const created = await submit(admin, ANA, {
       action: 'grant',
-      role: 'b89.soc.lead',
+      role: 'qapaq.soc.lead',
       reason: REASON,
       ticket: 'CHG-1042',
       expectedRevision: 0,
@@ -310,11 +310,11 @@ describe('administración de roles · solicitudes y aprobación', () => {
     expect(approved.statusCode).toBe(201);
     expect(JSON.parse(approved.body)).toMatchObject({
       request: { status: 'approved', priorApproverOid: ACCESS_OID },
-      grant: { roles: ['b89.soc.lead'], revision: 1 },
+      grant: { roles: ['qapaq.soc.lead'], revision: 1 },
       sessionRevocation: { revoked: 1, remaining: 0 },
     });
     expect((await runtime.sessions.byId(target.session.id))?.state).toBe('revoked');
-    expect((await grantOf(ANA)).roles).toEqual(['b89.soc.lead']);
+    expect((await grantOf(ANA)).roles).toEqual(['qapaq.soc.lead']);
 
     const actions = await auditActions(start);
     expect(actions).toEqual(
@@ -329,13 +329,13 @@ describe('administración de roles · solicitudes y aprobación', () => {
     const view = JSON.parse((await get(admin, `/api/admin/users/${ANA}/role-grant`)).body);
     expect(view).toMatchObject({
       eligible: true,
-      grant: { roles: ['b89.soc.lead'], revision: 1 },
+      grant: { roles: ['qapaq.soc.lead'], revision: 1 },
     });
     expect(view.assignableRoles).toEqual([
-      'b89.auditor',
-      'b89.platform.admin',
-      'b89.soc.analyst',
-      'b89.soc.lead',
+      'qapaq.auditor',
+      'qapaq.platform.admin',
+      'qapaq.soc.analyst',
+      'qapaq.soc.lead',
     ]);
   });
 
@@ -344,7 +344,7 @@ describe('administración de roles · solicitudes y aprobación', () => {
     const approver = await sessionFor([ACCESS_APPROVER_ROLE], ACCESS_OID);
     const submitted = await submit(admin, BETO, {
       action: 'grant',
-      role: 'b89.auditor',
+      role: 'qapaq.auditor',
       reason: REASON,
       expectedRevision: 0,
     });
@@ -362,7 +362,7 @@ describe('administración de roles · solicitudes y aprobación', () => {
     const security = await sessionFor([SECURITY_APPROVER_ROLE], SECURITY_OID, ['fido']);
     const submitted = await submit(admin, BETO, {
       action: 'grant',
-      role: 'b89.platform.admin',
+      role: 'qapaq.platform.admin',
       reason: REASON,
       expectedRevision: 0,
     });
@@ -383,7 +383,7 @@ describe('administración de roles · solicitudes y aprobación', () => {
     const blocked = await decide(security, created.id, 'approve', reviewed(first.request.revision));
     expect(blocked.statusCode).toBe(403);
     expect(JSON.parse(blocked.body).code).toBe('STEP_UP_REQUIRED');
-    expect((await grantOf(BETO)).roles).not.toContain('b89.platform.admin');
+    expect((await grantOf(BETO)).roles).not.toContain('qapaq.platform.admin');
     expect(await auditActions(start)).toEqual(['access.role_request.step_up_required']);
 
     // Rechazar no amplía privilegios: no exige step-up.
@@ -392,7 +392,7 @@ describe('administración de roles · solicitudes y aprobación', () => {
   });
 
   it('la bandeja exige una capability de roles y valida filtros', async () => {
-    const lead = await sessionFor(['b89.soc.lead'], BETO);
+    const lead = await sessionFor(['qapaq.soc.lead'], BETO);
     expect((await get(lead, '/api/admin/role-requests')).statusCode).toBe(404);
     const approver = await sessionFor([ACCESS_APPROVER_ROLE], ACCESS_OID);
     expect((await get(approver, '/api/admin/role-requests?status=open')).statusCode).toBe(422);
@@ -409,7 +409,7 @@ describe('administración de roles · solicitudes y aprobación', () => {
 
 describe('capabilities recalculadas desde los roles en cada petición', () => {
   it('una capability guardada en la sesión que ningún rol concede no sirve', async () => {
-    const forged = await sessionFor(['b89.soc.lead'], BETO, ['pwd'], ['roles.request', 'roles.approve']);
+    const forged = await sessionFor(['qapaq.soc.lead'], BETO, ['pwd'], ['roles.request', 'roles.approve']);
     expect((await get(forged, '/api/admin/role-requests')).statusCode).toBe(404);
   });
 
@@ -422,20 +422,20 @@ describe('capabilities recalculadas desde los roles en cada petición', () => {
 
 describe('administración de roles · concesión directa del admin', () => {
   it('el admin aplica el rol al instante, con auditoría y sin solicitud pendiente', async () => {
-    const admin = await sessionFor(['b89.platform.admin'], ADMIN_OID);
-    const target = await sessionFor(['b89.soc.analyst'], BETO);
+    const admin = await sessionFor(['qapaq.platform.admin'], ADMIN_OID);
+    const target = await sessionFor(['qapaq.soc.analyst'], BETO);
     const before = await grantOf(BETO);
     const created = await submit(admin, BETO, {
       action: 'grant',
-      role: 'b89.auditor',
+      role: 'qapaq.auditor',
       reason: REASON,
       expectedRevision: before.revision,
     });
     expect(created.statusCode).toBe(201);
     const body = JSON.parse(created.body);
     expect(body).toMatchObject({ applied: true, request: null });
-    expect(body.grant.roles).toContain('b89.auditor');
-    expect((await grantOf(BETO)).roles).toContain('b89.auditor');
+    expect(body.grant.roles).toContain('qapaq.auditor');
+    expect((await grantOf(BETO)).roles).toContain('qapaq.auditor');
     expect((await runtime.sessions.byId(target.session.id))?.state).toBe('revoked');
     const pending = await administration.requests.list(runtime.tenantIdForDirectory, [
       'pending_access',
@@ -445,10 +445,10 @@ describe('administración de roles · concesión directa del admin', () => {
   });
 
   it('ni el admin se asigna roles a sí mismo', async () => {
-    const admin = await sessionFor(['b89.platform.admin'], ADMIN_OID);
+    const admin = await sessionFor(['qapaq.platform.admin'], ADMIN_OID);
     const self = await submit(admin, ADMIN_OID, {
       action: 'grant',
-      role: 'b89.soc.lead',
+      role: 'qapaq.soc.lead',
       reason: REASON,
       expectedRevision: (await grantOf(ADMIN_OID)).revision,
     });

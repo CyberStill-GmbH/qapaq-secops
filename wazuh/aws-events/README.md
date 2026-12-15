@@ -1,4 +1,4 @@
-# AWS → Wazuh B89 (EventBridge → SQS → long polling)
+# AWS → Wazuh QAPAQ (EventBridge → SQS → long polling)
 
 Monitoreo de la propia cuenta AWS desde el nodo PowerUser. El módulo AWS de Wazuh (que lee S3/CloudWatch
 con credenciales amplias) no se usa. En su lugar, EventBridge deja los eventos en una cola SQS y el nodo
@@ -13,18 +13,18 @@ CloudTrail (trail de organización, ya existente)
   → cola SQS <name>-aws-events (SSE-SQS, 4 días, DLQ tras 5 recepciones, solo TLS;
     política: events.amazonaws.com + aws:SourceArn de las reglas de la región principal)
   → poller aws-events (contenedor node, sin puertos; rol de instancia vía IMDSv2, hop limit 2)
-  → /var/ossec/logs/b89-collectors/aws/aws-events.jsonl (<localfile log_format="json">)
-  → reglas 101600–101699 → wazuh-alerts-* → dashboard «B89 · AWS»
+  → /var/ossec/logs/qapaq-collectors/aws/aws-events.jsonl (<localfile log_format="json">)
+  → reglas 101600–101699 → wazuh-alerts-* → dashboard «QAPAQ · AWS»
 ```
 
 | Pieza                     | Dónde                                                                                                                                                    |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Terraform                 | `infra/aws-poweruser/aws-monitoring.tf` (cola + DLQ, reglas, rol del nodo, rol de reenvío), `modules/aws-events-sentinel` (regla regional → bus principal) |
 | Poller                    | `receiver/sqs-poller.mjs` + `receiver/aws-events-core.mjs` (normalización, JSONL, dedupe); pruebas `node --test wazuh/aws-events/receiver/*.test.mjs`    |
-| Servicio                  | `infra/aws-poweruser/host/compose.b89.yaml` (`aws-events`), `host/aws-events.env` (`B89_AWS_SQS_QUEUE_URL`)                                            |
-| Reglas y logtest          | `rules/b89_aws_rules.xml`, `tests/make-cases.mjs` → `aws-cases.jsonl`, `tests/run-aws-logtest.sh`                                                        |
+| Servicio                  | `infra/aws-poweruser/host/compose.qapaq.yaml` (`aws-events`), `host/aws-events.env` (`QAPAQ_AWS_SQS_QUEUE_URL`)                                            |
+| Reglas y logtest          | `rules/qapaq_aws_rules.xml`, `tests/make-cases.mjs` → `aws-cases.jsonl`, `tests/run-aws-logtest.sh`                                                        |
 | Instalación en el manager | `sudo bash wazuh/aws-events/install-aws-events.sh` (crea el directorio de salida, reglas, `<localfile>`, `wazuh-analysisd -t`, reinicia solo el manager) |
-| Dashboard                 | `wazuh/dashboard/saved-objects/build_aws_dashboard.py` → `b89-aws.ndjson`                                                                                |
+| Dashboard                 | `wazuh/dashboard/saved-objects/build_aws_dashboard.py` → `qapaq-aws.ndjson`                                                                                |
 
 ## Poller
 
@@ -41,8 +41,8 @@ CloudTrail (trail de organización, ya existente)
   (`/tmp/aws-events.heartbeat`); errores con backoff exponencial hasta 60 s.
 - Normaliza a campos planos `aws.*` (`event_name`, `event_source`, `user_type`, `principal`, `source_ip`,
   `console_login`, `mfa_used`, `open_to_world`, …) y deja `request_parameters` / `response_elements` como texto
-  recortado: el decodificador JSON de Wazuh limita campos y la línea a 64 KB. `b89.sqs_message_id` y
-  `b89.sqs_queue` identifican el origen.
+  recortado: el decodificador JSON de Wazuh limita campos y la línea a 64 KB. `qapaq.sqs_message_id` y
+  `qapaq.sqs_queue` identifican el origen.
 - Sin secretos en archivos; nunca registra el contenido de los mensajes ni las credenciales.
 
 ## Reglas (101600–101699)
@@ -50,12 +50,12 @@ CloudTrail (trail de organización, ya existente)
 | Nivel | Regla                                                                                                                                                                                                                                                                                                                                                                |
 | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 13    | 101605 login de consola root · 101620 CloudTrail StopLogging/DeleteTrail · 101664/101673 hallazgo crítico                                                                                                                                                                                                                                                            |
-| 12    | 101606 API de root · 101612 cómputo/VPC en región no habitual · 101615 manipulación del pipeline B89 · 101622–101624 GuardDuty/Security Hub/Config deshabilitados · 101632 admin concedido · 101636 Organizations/SCP · 101657 KMS ScheduleKeyDeletion · 101663/101672 hallazgo alto                                                                                 |
+| 12    | 101606 API de root · 101612 cómputo/VPC en región no habitual · 101615 manipulación del pipeline QAPAQ · 101622–101624 GuardDuty/Security Hub/Config deshabilitados · 101632 admin concedido · 101636 Organizations/SCP · 101657 KMS ScheduleKeyDeletion · 101663/101672 hallazgo alto                                                                                 |
 | 10    | 101608 fuerza bruta (5 fallos/5 min por IP) · 101611 actividad en región no habitual · 101621 CloudTrail modificado · 101625 Access Analyzer · 101631 IAM alto riesgo · 101634 permission sets · 101635 Organizations · 101641 SG abierto a Internet · 101644 flow logs borrados · 101645 snapshot/AMI compartido · 101651/101652 S3 público · 101656 KMS DisableKey |
 | 8     | 101609 login IAM sin MFA · 101630 IAM · 101633 Identity Center · 101640 SG · 101642 NACL · 101643 rutas/gateways · 101650 S3 · 101655 KMS política · hallazgos medios                                                                                                                                                                                                |
 | 3–6   | 101601/101602/101610 actividad, 101607 login fallido (5), 101613 servicio AWS en otra región (4), 101616 cambio del pipeline (6), 101646 EC2 RunInstances                                                                                                                                                                                                            |
 
-`bash wazuh/aws-events/tests/run-aws-logtest.sh b89-wazuh.manager-1` → 53/53 casos.
+`bash wazuh/aws-events/tests/run-aws-logtest.sh qapaq-wazuh.manager-1` → 53/53 casos.
 
 ## Despliegue PowerUser y push de alertas
 
@@ -66,14 +66,14 @@ validación o el reinicio y persiste el archivo host con reemplazo atómico. Si 
 el despliegue se detiene antes del edge; la cola SQS retiene los eventos 4 días. El flujo no se ha
 ejecutado aquí contra un host AWS.
 
-El fast path `custom-b89` sigue separado del despliegue normal. Tras aprobar el canario y sincronizar
+El fast path `custom-qapaq` sigue separado del despliegue normal. Tras aprobar el canario y sincronizar
 el HMAC, el operador debe ejecutar explícitamente `activate-wazuh-push.sh`; hace backup, valida con
 `wazuh-analysisd -t` y `wazuh-integratord -t`, reinicia Manager y revierte si falla. No forma parte de
 `deploy-host.sh`.
 
-Filtro de salida: nivel mínimo 3 y grupos `b89_provider,office365`. Wazuh 4.14.8 comprueba nivel y
+Filtro de salida: nivel mínimo 3 y grupos `qapaq_provider,office365`. Wazuh 4.14.8 comprueba nivel y
 grupo como condiciones sucesivas (AND); los nombres dentro de `<group>` son alternativas (OR). Los
-roots de reglas AWS B89 ya heredan `b89_provider`; el root de reglas B89 M365 lo incorpora. El grupo
+roots de reglas AWS QAPAQ ya heredan `qapaq_provider`; el root de reglas QAPAQ M365 lo incorpora. El grupo
 `office365` añade las alertas base oficiales de M365 3–6, evitando reenviar reglas Wazuh ajenas a esos
 providers. Contrato contrastado con el [manual de integración externo de Wazuh](https://documentation.wazuh.com/current/user-manual/manager/integration-with-external-apis.html)
 y el [código del integrator fijado a v4.14.8](https://github.com/wazuh/wazuh/blob/v4.14.8/src/os_integrator/integrator.c#L187-L226).
@@ -81,12 +81,12 @@ y el [código del integrator fijado a v4.14.8](https://github.com/wazuh/wazuh/bl
 ### Gate de latencia y volumen
 
 Objetivo propuesto, todavía no medido: p95 desde el `aws.time` del evento hasta la recepción durable
-de su hint en la inbox B89 ≤10 segundos bajo 10 mensajes/segundo sostenidos durante 10 minutos en un
+de su hint en la inbox QAPAQ ≤10 segundos bajo 10 mensajes/segundo sostenidos durante 10 minutos en un
 entorno de canario autorizado, sin pérdidas en el conjunto sintético y con duplicados identificados.
 Separar además el p95 de visibilidad en Indexer para distinguir entrega SQS + long polling, lectura JSONL,
 decodificación y escritura de Wazuh. Ejecutar 53/53 reglas de `wazuh-logtest`, tests del poller,
 tests estáticos de orden/config y después medir el canario con timestamps/IDs correlables antes de
-activar `custom-b89`.
+activar `custom-qapaq`.
 
 Riesgo de volumen: `office365` también incluye los eventos base de M365 de nivel 3–6; al habilitar
 push puede elevar mucho la tasa y `integratord` lanza el script por alerta. El emisor es best-effort,

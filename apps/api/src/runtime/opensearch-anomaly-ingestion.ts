@@ -1,8 +1,8 @@
 /** Lee hallazgos RCF recientes por el gateway allowlist y los entrega al pipeline idempotente SOC. */
 import { createHash } from 'node:crypto';
 
-import { validateSecurityEvent, type SecurityEvent } from '@b89/contracts';
-import { deterministicUuid7 } from '@b89/telemetry';
+import { validateSecurityEvent, type SecurityEvent } from '@qapaq/contracts';
+import { deterministicUuid7 } from '@qapaq/telemetry';
 
 import { NotificationDispatcher } from './notification-dispatcher.js';
 
@@ -28,31 +28,31 @@ type DetectorPresentation = {
 };
 
 const PRESENTATION: Readonly<Record<string, Omit<DetectorPresentation, 'name'>>> = Object.freeze({
-  'b89-m365-login-failures': {
+  'qapaq-m365-login-failures': {
     title: 'Aumento inusual de inicios de sesión fallidos',
     vendor: 'Microsoft',
     product: 'Microsoft 365',
     category: 'authentication',
   },
-  'b89-m365-file-downloads': {
+  'qapaq-m365-file-downloads': {
     title: 'Descarga inusual de archivos de SharePoint',
     vendor: 'Microsoft',
     product: 'Microsoft 365',
     category: 'file',
   },
-  'b89-agent-alert-volume': {
+  'qapaq-agent-alert-volume': {
     title: 'Aumento inusual de alertas en un equipo',
     vendor: 'Wazuh',
     product: 'Wazuh endpoint monitoring',
     category: 'host',
   },
-  'b89-logins-per-user': {
+  'qapaq-logins-per-user': {
     title: 'Aumento inusual de inicios de sesión de una cuenta',
     vendor: 'Wazuh',
     product: 'Wazuh authentication monitoring',
     category: 'authentication',
   },
-  'b89-provider-aws-activity': {
+  'qapaq-provider-aws-activity': {
     title: 'Aumento inusual de actividad de riesgo en AWS',
     vendor: 'Amazon Web Services',
     product: 'AWS',
@@ -161,7 +161,7 @@ function eventFromHit(input: {
   const episodeId = createHash('sha256')
     .update(`${detectorId}\0${entityKey}\0${episodeAt.toISOString()}`)
     .digest('hex');
-  const recordId = deterministicUuid7(`b89-ad:${input.tenantId}`, episodeId, episodeAt);
+  const recordId = deterministicUuid7(`qapaq-ad:${input.tenantId}`, episodeId, episodeAt);
   const featureData = Array.isArray(source.feature_data)
     ? source.feature_data
         .slice(0, 16)
@@ -199,7 +199,7 @@ function eventFromHit(input: {
       originalValue: grade,
       originalLabel: `Desviación ${Math.round(grade * 100)} %, confianza ${Math.round(confidence * 100)} %`,
       originalScale: 'opensearch-anomaly-grade-0-1',
-      mappingId: 'b89.opensearch-ad.severity',
+      mappingId: 'qapaq.opensearch-ad.severity',
       mappingVersion: '1.0.0',
     },
     category: [input.presentation.category],
@@ -230,11 +230,11 @@ function eventFromHit(input: {
       ingestionPath: [
         { kind: 'origin', vendor: input.presentation.vendor, product: input.presentation.product },
         { kind: 'adapter', vendor: 'OpenSearch', product: 'Anomaly Detection' },
-        { kind: 'adapter', vendor: 'B89', product: 'SOC' },
+        { kind: 'adapter', vendor: 'QAPAQ', product: 'SOC' },
       ],
     },
     extensions: {
-      'b89.opensearch-ad': {
+      'qapaq.opensearch-ad': {
         resultId,
         detectorId,
         grade,
@@ -263,7 +263,7 @@ export interface OpenSearchAnomalyIngestionOptions {
 
 /**
  * Polls the OpenSearch result index with an overlap and stable search_after pagination.
- * Only the versioned B89 detector catalog is promoted; unknown detectors remain in OpenSearch.
+ * Only the versioned QAPAQ detector catalog is promoted; unknown detectors remain in OpenSearch.
  */
 export function createOpenSearchAnomalyIngestion(
   options: OpenSearchAnomalyIngestionOptions,
@@ -328,7 +328,7 @@ export function createOpenSearchAnomalyIngestion(
     if (detectorCache && now - detectorCache.at < DETECTOR_CACHE_MS) return detectorCache.byId;
     const body = await post('/wazuh/anomaly-detectors/_search', {
       size: 1000,
-      query: { prefix: { 'name.keyword': 'b89-' } },
+      query: { prefix: { 'name.keyword': 'qapaq-' } },
       _source: ['name', 'enabled'],
       sort: [{ 'name.keyword': 'asc' }],
     });

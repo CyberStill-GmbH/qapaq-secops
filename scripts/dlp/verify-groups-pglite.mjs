@@ -48,7 +48,7 @@ const apply = async (name) => {
 };
 
 // Roles de platform/database/bootstrap/roles.sql que nombran las migraciones.
-await db.exec(`CREATE ROLE b89_migrator; CREATE ROLE b89_soc_runtime;`);
+await db.exec(`CREATE ROLE qapaq_migrator; CREATE ROLE qapaq_soc_runtime;`);
 
 const T = 't-dlp';
 const before = migrations.filter((name) => name < GROUPS_MIGRATION);

@@ -1,11 +1,11 @@
-# Correo de alertas críticas/altas (B89 SOC)
+# Correo de alertas críticas/altas (QAPAQ SOC)
 
-`b89_alert_mail.py` envía por Microsoft Graph `sendMail` (client credentials) un correo por
-intervalo (`ALERT_INTERVAL_MIN`, timer `b89-alert-mail.timer`) con las alertas Wazuh de
+`qapaq_alert_mail.py` envía por Microsoft Graph `sendMail` (client credentials) un correo por
+intervalo (`ALERT_INTERVAL_MIN`, timer `qapaq-alert-mail.timer`) con las alertas Wazuh de
 `rule.level >= 8` nuevas en `alerts.json`. Severidad según `modules/telemetry`: 12+ crítica,
-8–11 alta (umbral 8: críticas y altas según B89; `min_level` es configurable). Lotes de hasta 50 alertas,
+8–11 alta (umbral 8: críticas y altas según QAPAQ; `min_level` es configurable). Lotes de hasta 50 alertas,
 máximo 6 correos/hora, dedupe por id de alerta, cola acotada si Graph falla o se alcanza el límite.
-HTML + texto en español con enlace a https://app.jappi.net.pe/app/b89-alerts. No registra
+HTML + texto en español con enlace a https://app.jappi.net.pe/app/qapaq-alerts. No registra
 secretos, tokens ni contenido de alertas.
 
 Requisito: permiso de aplicación **Microsoft Graph `Mail.Send`** con consentimiento de
@@ -14,11 +14,11 @@ Application Access Policy de Exchange). Estado 2026-11-04: la app "Soc Interno" 
 (roles: Organization.Read.All, Policy.Read.All, SecurityEvents.Read.All, User.Read.All,
 UserAuthenticationMethod.Read.All); el instalador deja el timer apagado hasta que exista.
 
-Lo instala `wazuh/provider-ingestion/install-b89-collectors.sh`. Comprobación y prueba:
+Lo instala `wazuh/provider-ingestion/install-qapaq-collectors.sh`. Comprobación y prueba:
 
 ```bash
-sudo python3 /opt/b89/collectors/alert-mail/b89_alert_mail.py --config /opt/b89/collectors/etc/alert-mail.json --check
-sudo python3 /opt/b89/collectors/alert-mail/b89_alert_mail.py --config /opt/b89/collectors/etc/alert-mail.json --test
+sudo python3 /opt/qapaq/collectors/alert-mail/qapaq_alert_mail.py --config /opt/qapaq/collectors/etc/alert-mail.json --check
+sudo python3 /opt/qapaq/collectors/alert-mail/qapaq_alert_mail.py --config /opt/qapaq/collectors/etc/alert-mail.json --test
 ```
 
-Pruebas: `python -m unittest tests/test_b89_alert_mail.py`.
+Pruebas: `python -m unittest tests/test_qapaq_alert_mail.py`.

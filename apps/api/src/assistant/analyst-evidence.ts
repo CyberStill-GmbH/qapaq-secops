@@ -2,7 +2,7 @@
  * Lector de evidencia del Analista IA (puerto `EvidenceReader` de docs/27).
  *
  * Reúne de forma determinista, sin cookie humana y sin llamadas a modelos, el mismo alcance que
- * Bunny consulta por herramientas: alerta y regla (MITRE, runbook, falsos positivos conocidos),
+ * Qapaqzito consulta por herramientas: alerta y regla (MITRE, runbook, falsos positivos conocidos),
  * relacionadas, historial de 30 días de la misma regla y entidad, incidentes abiertos de la entidad
  * (conteos y títulos, nunca notas), candidato y riesgo de la entidad del correlador, eventos de
  * origen ±15 min y actividad de la entidad (alertas 7 d / eventos 24 h) con el lector del servidor,
@@ -18,8 +18,8 @@
  */
 
 import { createHash } from 'node:crypto';
-import { entityKeysOf } from '@b89/detection';
-import { hasPromptInjection } from '@b89/assistant';
+import { entityKeysOf } from '@qapaq/detection';
+import { hasPromptInjection } from '@qapaq/assistant';
 import { findEmittingCandidate, readCandidateMembers } from './candidate-members.js';
 
 import type {
@@ -31,8 +31,8 @@ import type {
   EvidenceSourceHealth,
   InvestigationJob,
   InvestigationPriority,
-} from '@b89/assistant';
-import type { AuditStore } from '@b89/audit';
+} from '@qapaq/assistant';
+import type { AuditStore } from '@qapaq/audit';
 import type {
   EvidenceActivity,
   EvidenceAuditAction,
@@ -45,11 +45,11 @@ import type {
   EvidenceIpReputation,
   EvidenceNotification,
   EvidenceRule,
-} from '@b89/assistant';
-import type { Alert, SocReadModel } from '@b89/soc';
-import { maskText, type AttemptStore } from '@b89/soar';
-import type { SecurityEvent } from '@b89/contracts';
-import type { JsonObject } from '@b89/connectors';
+} from '@qapaq/assistant';
+import type { Alert, SocReadModel } from '@qapaq/soc';
+import { maskText, type AttemptStore } from '@qapaq/soar';
+import type { SecurityEvent } from '@qapaq/contracts';
+import type { JsonObject } from '@qapaq/connectors';
 
 import { AbuseIpdbError, publicIp, type IpReputationLookup } from '../runtime/abuseipdb.js';
 import type { EventsReader } from '../runtime/events-reader.js';
@@ -109,7 +109,7 @@ export interface AnalystEvidenceSources {
     >;
   /** Conocimiento SOC versionado (reglas, MITRE, runbooks). */
   readonly knowledge?: SocKnowledge;
-  /** Lector de eventos del servidor (el del explorador y de Bunny); ausente si no hay ingesta. */
+  /** Lector de eventos del servidor (el del explorador y de Qapaqzito); ausente si no hay ingesta. */
   readonly events?: EventsReader;
   /** Auditoría append-only (solo lectura de acciones recientes). */
   readonly audit?: Pick<AuditStore, 'read'>;
@@ -289,7 +289,7 @@ export class RuntimeEvidenceReader implements EvidenceReader {
 
     // ── Correlador (solo alertas que nacieron de él) ──────────────────────────────────────
     let candidate: EvidenceCandidate | null = null;
-    if (primary?.ruleId?.startsWith('b89-correlator:')) {
+    if (primary?.ruleId?.startsWith('qapaq-correlator:')) {
       abortIf(signal);
       if (!this.sources.correlator) {
         complete = false;
@@ -356,7 +356,7 @@ export class RuntimeEvidenceReader implements EvidenceReader {
       gaps.push('Salud de fuentes no medida en este despliegue');
     }
 
-    // ── Contexto ampliado (mismo alcance que Bunny, sin modelo) ───────────────────────────
+    // ── Contexto ampliado (mismo alcance que Qapaqzito, sin modelo) ───────────────────────────
     const extra = primary
       ? await this.context(primary, entityRef, alerts, signal, gaps)
       : {
@@ -372,7 +372,7 @@ export class RuntimeEvidenceReader implements EvidenceReader {
         };
     if (extra.incomplete) complete = false;
     for (const provider of extra.unmeasured) {
-      gaps.push(`Salud de la fuente ${provider} no medida por B89`);
+      gaps.push(`Salud de la fuente ${provider} no medida por QAPAQ`);
     }
 
     const watermark = createHash('sha256')

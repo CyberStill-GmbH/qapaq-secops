@@ -26,7 +26,7 @@
 import { Body, Controller, Get, Inject, Param, Post, Put, Query, Req } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 
-import type { Actor, Capability } from '@b89/access';
+import type { Actor, Capability } from '@qapaq/access';
 import {
   ACTIVITY_LIMITS,
   HARD_DAILY_CEILING_MICRO_USD,
@@ -38,8 +38,8 @@ import {
   type AnalystSettings,
   type InvestigationJob,
   type InvestigationStatus,
-} from '@b89/assistant';
-import { recordAudit } from '@b89/audit';
+} from '@qapaq/assistant';
+import { recordAudit } from '@qapaq/audit';
 
 import { ApiError } from '../http/api-error.js';
 import type { IncomingRequest } from '../http/http-contracts.js';

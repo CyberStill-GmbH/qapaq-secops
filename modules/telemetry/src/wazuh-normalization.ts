@@ -11,7 +11,7 @@ import {
   type SecurityEvent,
   type SecurityEventCategory,
   type SecurityEventValidationError,
-} from '@b89/contracts';
+} from '@qapaq/contracts';
 
 import { deterministicUuid7 } from './deterministic-id.js';
 import { projectWazuhObservables } from './wazuh-observables.js';
@@ -44,13 +44,13 @@ import {
  *   workload, objeto, resultado y extensión `microsoft.office365`; además `data.srcip`
  *   como recurso IP para cualquier alerta. Un evento 1.0.0 almacenado sigue siendo válido:
  *   el cambio es aditivo dentro del contrato 1.0.0.
- * - 1.2.0: proveedores integrados por los collectors B89 (wazuh/provider-ingestion):
- *   Sophos Central, Cato Networks y AWS. Sus grupos (`sophos`, `cato`, `aws`, `b89_*`)
+ * - 1.2.0: proveedores integrados por los collectors QAPAQ (wazuh/provider-ingestion):
+ *   Sophos Central, Cato Networks y AWS. Sus grupos (`sophos`, `cato`, `aws`, `qapaq_*`)
  *   tienen categoría, y el proveedor de origen viaja como primer salto
  *   `origin` de `provenance.ingestionPath`. Aditivo, como 1.1.0.
  * - 1.3.0: Office 365 proyecta metadatos opcionales de correo bajo allowlist, con tope de
  *   50 destinatarios y sin Parameters, ModifiedProperties, cuerpo o adjuntos.
- * - 1.4.0: extensión `b89.observables` v1 (aprendizaje SOC · etapa B): proceso, proceso padre,
+ * - 1.4.0: extensión `qapaq.observables` v1 (aprendizaje SOC · etapa B): proceso, proceso padre,
  *   línea de comando normalizada y redactada, hashes, destino y MITRE, solo si el decoder los
  *   trae. Aditivo dentro del contrato 1.0.0, como 1.1.0.
  * - 1.5.0 y 1.6.0: orígenes retirados en 2026-12 (Atlassian, remittance-api). El número de
@@ -232,18 +232,18 @@ const CATEGORY_BY_GROUP: Readonly<Record<string, SecurityEventCategory>> = Objec
   mssql: 'database',
   mysql: 'database',
   postgresql: 'database',
-  // Collectors B89 (wazuh/provider-ingestion/rules): grupo del proveedor + grupo `b89_*`.
+  // Collectors QAPAQ (wazuh/provider-ingestion/rules): grupo del proveedor + grupo `qapaq_*`.
   sophos: 'host',
   cato: 'network',
-  b89_malware: 'malware',
-  b89_defense_evasion: 'configuration',
-  b89_vulnerability: 'vulnerability',
-  b89_privilege_change: 'iam',
-  b89_waf: 'web',
-  b89_attack: 'intrusion_detection',
-  b89_audit: 'configuration',
-  b89_persistence: 'iam',
-  b89_impact: 'configuration',
+  qapaq_malware: 'malware',
+  qapaq_defense_evasion: 'configuration',
+  qapaq_vulnerability: 'vulnerability',
+  qapaq_privilege_change: 'iam',
+  qapaq_waf: 'web',
+  qapaq_attack: 'intrusion_detection',
+  qapaq_audit: 'configuration',
+  qapaq_persistence: 'iam',
+  qapaq_impact: 'configuration',
   aws: 'api',
   amazon: 'api',
 });
@@ -508,7 +508,7 @@ export function normalizeWazuhAlert(
   }
 
   // El manager concatena los grupos del `<group>` del fichero con los de la regla, así que
-  // uno puede repetirse (p. ej. `b89_endpoint` en las reglas DLP 1011xx). El contrato exige
+  // uno puede repetirse (p. ej. `qapaq_endpoint` en las reglas DLP 1011xx). El contrato exige
   // grupos únicos: sin quitar duplicados, todo el evento acabaría en cuarentena.
   const groups = Array.isArray(rule['groups'])
     ? [
@@ -594,7 +594,7 @@ export function normalizeWazuhAlert(
           product: 'Wazuh',
           instanceId: context.instanceId,
         },
-        { kind: 'adapter', vendor: 'B89', product: 'B89 SecOps' },
+        { kind: 'adapter', vendor: 'QAPAQ', product: 'QAPAQ SecOps' },
       ]),
     },
     ...(Object.keys(extensions).length > 0 ? { extensions } : {}),

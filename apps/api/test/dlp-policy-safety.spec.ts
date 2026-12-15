@@ -11,7 +11,7 @@ import { agent, console, failure, harness } from './dlp-harness.js';
 
 const BASE_POLICY = {
   policyVersion: '1.1.0',
-  enabledRuleIds: ['B89_CRED_GITHUB_TOKEN'],
+  enabledRuleIds: ['QAPAQ_CRED_GITHUB_TOKEN'],
   fingerprintsSha256: [] as string[],
   quarantineExactFingerprints: false,
   usbControl: { enabled: false, supportedPlanConfirmed: false, allowedGroups: [] as unknown[] },
@@ -187,7 +187,7 @@ describe('edición concurrente de la política', () => {
     await controller.putPolicy(console(), {
       expectedRevision: 1,
       ...BASE_POLICY,
-      enabledRuleIds: ['B89_CRED_GITHUB_TOKEN', 'B89_CRED_SLACK_TOKEN'],
+      enabledRuleIds: ['QAPAQ_CRED_GITHUB_TOKEN', 'QAPAQ_CRED_SLACK_TOKEN'],
     });
     const body = await conflictBody(() =>
       controller.putPolicy(console(), {
@@ -202,7 +202,7 @@ describe('edición concurrente de la política', () => {
       publishedRevision: 2,
       published: {
         revision: 2,
-        enabledRuleIds: ['B89_CRED_GITHUB_TOKEN', 'B89_CRED_SLACK_TOKEN'],
+        enabledRuleIds: ['QAPAQ_CRED_GITHUB_TOKEN', 'QAPAQ_CRED_SLACK_TOKEN'],
         fingerprintsSha256: [],
       },
     });
@@ -211,7 +211,7 @@ describe('edición concurrente de la política', () => {
     const saved = await controller.putPolicy(console(), {
       expectedRevision: body['publishedRevision'],
       ...BASE_POLICY,
-      enabledRuleIds: ['B89_CRED_GITHUB_TOKEN', 'B89_CRED_SLACK_TOKEN'],
+      enabledRuleIds: ['QAPAQ_CRED_GITHUB_TOKEN', 'QAPAQ_CRED_SLACK_TOKEN'],
       fingerprintsSha256: [FINGERPRINT_A],
     });
     expect(saved.revision).toBe(3);
@@ -243,7 +243,7 @@ describe('vista previa de impacto', () => {
       expectedRevision: 1,
       ...BASE_POLICY,
       policyVersion: '1.2.0',
-      enabledRuleIds: ['B89_CRED_SLACK_TOKEN', 'B89_PII_PERU_DNI_CONTEXTUAL'],
+      enabledRuleIds: ['QAPAQ_CRED_SLACK_TOKEN', 'QAPAQ_PII_PERU_DNI_CONTEXTUAL'],
       fingerprintsSha256: [FINGERPRINT_B],
       quarantineExactFingerprints: true,
       usbControl: {
@@ -260,8 +260,8 @@ describe('vista previa de impacto', () => {
       hasChanges: true,
       requiresImpactReview: true,
       rules: {
-        enabled: ['B89_CRED_SLACK_TOKEN', 'B89_PII_PERU_DNI_CONTEXTUAL'],
-        disabled: ['B89_CRED_GITHUB_TOKEN'],
+        enabled: ['QAPAQ_CRED_SLACK_TOKEN', 'QAPAQ_PII_PERU_DNI_CONTEXTUAL'],
+        disabled: ['QAPAQ_CRED_GITHUB_TOKEN'],
       },
       fingerprints: {
         added: 1,
@@ -312,7 +312,7 @@ describe('vista previa de impacto', () => {
   });
 
   it('marca el borrador desactualizado y no exige sesión reciente', async () => {
-    const { controller, advance } = harness({ roles: ['b89.soc.lead'], sessionAgeMs: 60_000 });
+    const { controller, advance } = harness({ roles: ['qapaq.soc.lead'], sessionAgeMs: 60_000 });
     await controller.putPolicy(console(), { expectedRevision: 0, ...BASE_POLICY });
     await controller.putPolicy(console(), {
       expectedRevision: 1,
@@ -381,7 +381,7 @@ describe('vista previa de impacto', () => {
     ).toBeGreaterThanOrEqual(400);
 
     const admin = harness();
-    const withoutCsrf = { headers: { cookie: 'b89_session=session-1' }, ip: '127.0.0.1' };
+    const withoutCsrf = { headers: { cookie: 'qapaq_session=session-1' }, ip: '127.0.0.1' };
     expect(await failure(() => admin.controller.previewPolicy(withoutCsrf, BASE_POLICY))).toBe(403);
     expect(
       await failure(() =>

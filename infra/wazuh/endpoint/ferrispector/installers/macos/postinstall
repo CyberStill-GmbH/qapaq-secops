@@ -3,7 +3,7 @@
 #
 # El Instalador de macOS muestra bienvenida, léeme, licencia, destino y resumen; este script corre
 # como root al final y pide, con diálogos nativos en la sesión de la persona, las carpetas
-# aprobadas, la URL de la consola B89 y la clave de inscripción de un solo uso. Si RabbitDLP ya
+# aprobadas, la URL de la consola QAPAQ y la clave de inscripción de un solo uso. Si RabbitDLP ya
 # está instalado, actualiza sin preguntar y conserva la inscripción. El paquete del endpoint
 # (motor, reglas, manifiesto) viaja junto a este script en el mismo directorio.
 set -eu
@@ -65,9 +65,9 @@ command -v python3 >/dev/null 2>&1 && python3 -c 'import sys' >/dev/null 2>&1 \
 [ -f /Library/Ossec/etc/ossec.conf ] \
   || say_error 'No se encontró el agente Wazuh (/Library/Ossec). Instálalo y conéctalo al administrador antes de instalar RabbitDLP.'
 
-if [ -f /Library/LaunchDaemons/io.b89.ferrispector.plist ]; then
+if [ -f /Library/LaunchDaemons/io.qapaq.ferrispector.plist ]; then
   sh "$PAYLOAD_DIR/rabbitdlp-setup-root.sh" "$PAYLOAD_DIR" upgrade < /dev/null \
-    || say_error 'No se pudo actualizar RabbitDLP. Revisa /Library/Logs/B89/rabbitdlp-setup.log.'
+    || say_error 'No se pudo actualizar RabbitDLP. Revisa /Library/Logs/QAPAQ/rabbitdlp-setup.log.'
   exit 0
 fi
 
@@ -93,7 +93,7 @@ done
 
 CONTROL_URL=''
 while :; do
-  CONTROL_URL="$(ask_text 'URL HTTPS de la consola B89, sin ruta (por ejemplo https://security.b89.io)' "$CONTROL_URL" 0 2>/dev/null)" \
+  CONTROL_URL="$(ask_text 'URL HTTPS de la consola QAPAQ, sin ruta (por ejemplo https://app.jappi.net.pe)' "$CONTROL_URL" 0 2>/dev/null)" \
     || say_error 'Instalación cancelada; no se modificó el equipo.'
   CONTROL_URL="$(printf '%s' "$CONTROL_URL" | tr -d '[:space:]')"; CONTROL_URL="${CONTROL_URL%/}"
   case "$CONTROL_URL" in https://?*) case "$CONTROL_URL" in *@*|*\?*|*\#*) ;; *) break ;; esac ;; esac
@@ -117,7 +117,7 @@ if ! OUTPUT="$(printf '%s\n' "$TOKEN" | sh "$@" 2>&1)"; then
 
 $(printf '%s\n' "$OUTPUT" | tail -n 8)
 
-Registro completo: /Library/Logs/B89/rabbitdlp-setup.log"
+Registro completo: /Library/Logs/QAPAQ/rabbitdlp-setup.log"
 fi
 TOKEN=''
 exit 0

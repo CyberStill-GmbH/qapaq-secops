@@ -1,6 +1,6 @@
 /**
- * Adaptador PostgreSQL del historial de Bunny. Se publica como subpath
- * (`@b89/assistant/postgres`) para que el runtime en memoria no cargue Prisma.
+ * Adaptador PostgreSQL del historial de Qapaqzito. Se publica como subpath
+ * (`@qapaq/assistant/postgres`) para que el runtime en memoria no cargue Prisma.
  *
  * Los mensajes se guardan como arreglo `jsonb` con fechas ISO. Al leer, cada mensaje se valida
  * campo por campo: un valor fuera de forma se omite del campo opcional o, si rompe el mensaje,
@@ -11,11 +11,11 @@ import {
   closeDatabaseClient,
   createDatabaseClient,
   type DatabaseConnectionOptions,
-} from '@b89/database';
+} from '@qapaq/database';
 import {
   PrismaAssistantConversationStore,
   type AssistantConversationRow,
-} from '@b89/database/assistant-conversation-stores';
+} from '@qapaq/database/assistant-conversation-stores';
 
 import {
   assertStorableMessages,

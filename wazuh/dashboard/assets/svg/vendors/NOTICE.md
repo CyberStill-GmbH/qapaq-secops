@@ -1,6 +1,6 @@
 # Marcas de terceros: logotipos de proveedores integrados
 
-Estos archivos identifican **servicios de terceros integrados con B89 SecOps** (uso nominativo:
+Estos archivos identifican **servicios de terceros integrados con QAPAQ SecOps** (uso nominativo:
 la tarjeta, la fila o el título muestran qué proveedor originó el dato). No implican patrocinio,
 aval ni relación comercial. Cada marca pertenece a su titular. Se muestran sin recortar, girar
 ni deformar, y siempre con el nombre completo del servicio al lado.
@@ -14,7 +14,7 @@ ni deformar, y siempre con el nombre completo del servicio al lado.
 ## Marcas textuales neutras (sin logotipo del proveedor)
 
 `cato.svg`, `cato-on-dark.svg`, `sophos.svg` y `sophos-on-dark.svg` **no son logotipos** de Cato
-Networks ni de Sophos: son marcas textuales neutras dibujadas por B89 (el nombre en tipografía
+Networks ni de Sophos: son marcas textuales neutras dibujadas por QAPAQ (el nombre en tipografía
 del sistema dentro de un marco gris o blanco), sin colores, formas ni tipografías de esas marcas.
 Solo identifican el origen del dato junto al nombre completo del servicio. Cato Networks® es marca
 de Cato Networks Ltd.; Sophos® es marca de Sophos Ltd. Si se incorpora el logotipo oficial, debe
@@ -25,4 +25,4 @@ para superficies oscuras donde el color oficial no tiene contraste suficiente. E
 logotipos en color se muestran sobre una placa blanca, así conservan los colores oficiales en
 el tema claro y en el oscuro.
 
-Se sirven en `/ui/b89/vendors/<archivo>` (ver `assets/targets.tsv`).
+Se sirven en `/ui/qapaq/vendors/<archivo>` (ver `assets/targets.tsv`).

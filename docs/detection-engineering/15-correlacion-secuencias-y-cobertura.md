@@ -1,6 +1,6 @@
 # 15 · Correlación: secuencias, identidad, evidencia tardía y cobertura
 
-Estado: implementado en local en `services/b89-correlator` y en la ingesta de candidatos de la API
+Estado: implementado en local en `services/qapaq-correlator` y en la ingesta de candidatos de la API
 (2026-11-18). Sin despliegue ni medición sobre datos reales. Ninguna regla nueva está activa: la
 secuencia nueva corre en modo sombra.
 
@@ -9,7 +9,7 @@ secuencia nueva corre en modo sombra.
 Un candidato es una agrupación propuesta para investigar. No es un incidente. El SOC acepta los
 incidentes; el correlador solo propone. Cada explicación lleva `lifecycle` con ese texto y la API
 lo guarda como razón `Alcance:`. Las alertas originales siguen visibles y vinculadas. El resumen
-inline (`b89AlertIds`) llega como máximo a 50; el ledger guarda la membresía completa
+inline (`qapaqAlertIds`) llega como máximo a 50; el ledger guarda la membresía completa
 (`GET /v1/candidates/{id}/members?kind=alerts|observations`). Así, el límite del resumen nunca
 recorta el expediente ni el informe.
 
@@ -17,14 +17,14 @@ recorta el expediente ni el informe.
 
 `Pattern` admite etapas ordenadas, `MinStages`, `MinSources` (fuentes distintas),
 `MinDistinctRules` (reglas distintas), ventana y `Mode` (`active` | `shadow`).
-`B89_CORRELATOR_PATTERNS_JSON` ajusta `Window`, `MinSources`, `MinStages`, `MinDistinctRules` y
+`QAPAQ_CORRELATOR_PATTERNS_JSON` ajusta `Window`, `MinSources`, `MinStages`, `MinDistinctRules` y
 `Mode`. Un valor fuera de rango impide el arranque. `PatternVersion` es la huella de la regla
 efectiva, así que cualquier ajuste cambia la versión citada.
 
 Secuencia nueva `identity-change-new-location-endpoint`, que empieza en sombra:
 
 1. `identity.change`: cambio de contraseña o de método MFA (operaciones de M365/Entra en lista
-   cerrada; `UpdateLoginProfile`, `DeactivateMFADevice` y otras de AWS; grupo `b89_identity_change`).
+   cerrada; `UpdateLoginProfile`, `DeactivateMFADevice` y otras de AWS; grupo `qapaq_identity_change`).
 2. `auth.new_location`: el motor la deriva de un acceso exitoso desde un país (o, sin
    geolocalización, una IP exacta) que no figura en la línea base de 30 días del usuario. El primer
    lugar visto nunca cuenta como «nuevo». Un país solo se compara con países y una IP solo con IPs.
@@ -56,7 +56,7 @@ pruebas con UPN casi iguales y con sufijos de dominio.
 
 ## Tiempo y evidencia tardía
 
-- `Observation.Time` es la hora del proveedor (`data.b89.event_time`, `CreationTime` de O365,
+- `Observation.Time` es la hora del proveedor (`data.qapaq.event_time`, `CreationTime` de O365,
   `eventTime` de AWS, `systemTime` de Windows) cuando es plausible: no más de 5 min por delante de
   la ingesta ni más de 7 días por detrás. Si no lo es, se usa la hora de ingesta, y la explicación
   lo declara como dato faltante. `IngestedAt` conserva la hora en que Wazuh registró el evento.
@@ -70,7 +70,7 @@ pruebas con UPN casi iguales y con sufijos de dominio.
 - Las pruebas cubren tres órdenes invertidos o mezclados (mismo ID y mismas etapas), replay y
   solapamiento (deduplicación por ID) y reinicio sobre el mismo ledger (mismos IDs, sin miembros
   duplicados).
-- Límite: una alerta B89 ya emitida no se reescribe con revisiones posteriores. El expediente debe
+- Límite: una alerta QAPAQ ya emitida no se reescribe con revisiones posteriores. El expediente debe
   leer `GET /v1/candidates/{id}` y el ledger.
 
 ## Explicación para el analista
@@ -102,13 +102,13 @@ Regla de latidos: antes no había ninguna regla para `source_heartbeat`. El even
 bajo la raíz de cada proveedor y nunca llegaba a `wazuh-alerts`. Ahora existe
 `detections/platform/collector-heartbeat` (ids 101980–101981, nivel 3, sin notificación):
 
-- 101980 es hija de cualquier raíz `b89_provider` (Cloudflare, Bitdefender, Snyk, AWS, M365).
+- 101980 es hija de cualquier raíz `qapaq_provider` (Cloudflare, Bitdefender, Snyk, AWS, M365).
 - 101981 es raíz para los latidos que no tienen regla de proveedor (SharePoint).
 
-Ambas alcanzan el nivel mínimo predeterminado del correlador (`B89_CORRELATOR_MIN_LEVEL=3`).
-El release del host AWS instala `etc/rules/b89_soc_collector_heartbeat.xml` mediante
+Ambas alcanzan el nivel mínimo predeterminado del correlador (`QAPAQ_CORRELATOR_MIN_LEVEL=3`).
+El release del host AWS instala `etc/rules/qapaq_soc_collector_heartbeat.xml` mediante
 `infra/aws-poweruser/scripts/setup-wazuh-content.sh`, junto con las reglas de Office 365 y de
-proveedores que definen el grupo `b89_provider`. El instalador ejecuta `wazuh-analysisd -t`
+proveedores que definen el grupo `qapaq_provider`. El instalador ejecuta `wazuh-analysisd -t`
 antes de reiniciar el manager. Las cuatro muestras sintéticas pasaron en Wazuh 4.14.8.
 La comprobación en el entorno desplegado queda pendiente hasta observar un latido real en
 `wazuh-alerts` y el estado de su fuente en `/readyz`.
@@ -126,7 +126,7 @@ La comprobación en el entorno desplegado queda pendiente hasta observar un lati
   evaluación). Cada candidato agrega `mode`, `revision`, `updatedAt` y `linkedAlertCount`. La
   explicación agrega `checks`, `contradictions`, `missingData`, `additionalStageEvidence` y
   `lifecycle`. `provenance` no se proyecta porque contiene claves internas. Cuando hay candidatos en
-  sombra, la herramienta de Bunny agrega `shadowNote` para que el modelo no los presente como
+  sombra, la herramienta de Qapaqzito agrega `shadowNote` para que el modelo no los presente como
   hallazgos.
 - Vista de alerta, investigación y bandeja: las razones se agrupan en «Motivos de la prioridad»,
   «Secuencia observada», «Umbrales de la regla» (cumplido o no), «Contradicciones», «Datos
@@ -135,7 +135,7 @@ La comprobación en el entorno desplegado queda pendiente hasta observar un lati
 
 ## Tuning medido
 
-`evaluate-corpus` (esquema `b89-correlator-eval/v1`) acepta ahora `source` y `candidateDuplicate`
+`evaluate-corpus` (esquema `qapaq-correlator-eval/v1`) acepta ahora `source` y `candidateDuplicate`
 opcionales por ejemplo. El informe agrega `bySource`, `byBaselinePriority` y `candidateDuplicates`.
 Los duplicados se cuentan aparte y no como falsos positivos. Los cortes son descriptivos: no tienen
 prueba de significancia propia. Para activar una regla en sombra hace falta:

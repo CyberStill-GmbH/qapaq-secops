@@ -26,11 +26,11 @@ Las decisiones fijas del proyecto se respetan en todas las fichas:
 | Correlación | Claves `user:`/`ip:`, repetición, cadenas de compromiso en ventana de 24 h. | `modules/detection/src/correlation.ts:58-61` |
 | Decisión (motor) | **No existe todavía** (etapas D–F). | `docs/soc-learning/01-diseno.md` §7 |
 | Decisión (Analista IA) | `KNOWN_BENIGN_PATTERN` exige ≥ 5 FP (configurable), 0 TP, < 2 fuentes y < 2 tácticas. El cierre automático exige además P3/P4 y ≥ `closeMinHistory` (3). Cuenta **solo cierres humanos** desde la etapa A. | `modules/assistant/src/investigations/policy.ts:46`, `actions.ts:102`, `:104`, `:174`, `:191` |
-| Feedback del correlador | Par (regla, entidad) con ≥ 3 FP humanos y ratio ≥ 0,8 → propuesta. Por defecto no suprime. | `services/b89-correlator/internal/feedback/feedback.go:26`, `:36`, `:105`, `:226` |
+| Feedback del correlador | Par (regla, entidad) con ≥ 3 FP humanos y ratio ≥ 0,8 → propuesta. Por defecto no suprime. | `services/qapaq-correlator/internal/feedback/feedback.go:26`, `:36`, `:105`, `:226` |
 | Muestreo de revisión | Diseñado (10 %, HMAC); **no implementado**. | diseño §7.1 punto 9 |
 | Auditoría | Cadena hash por tenant (`previousHash` → `hash`) y triggers append-only. No hay anclaje externo ni firma. | `platform/audit/src/hash-chain.ts:44`, `:72`, `:80`; `file-archive.ts` |
 | Envío a LLM | El seudonimizador reemplaza solo **correos e IPv4** por marcadores estables dentro de una conversación (`<usuario_1>`, `<ip_2>`); el propio archivo declara ese alcance. Hostnames, IPv6, rutas y líneas de comando viajan en claro. | `modules/assistant/src/pseudonymizer.ts:1-17`; `investigations/evidence-pack.ts:295` |
-| Canarios | Existen canarios **de canal** (¿llegó el evento?), no de calidad de decisión. | `wazuh/platform-monitoring/b89_canary.py:1-20` |
+| Canarios | Existen canarios **de canal** (¿llegó el evento?), no de calidad de decisión. | `wazuh/platform-monitoring/qapaq_canary.py:1-20` |
 
 **Lectura cuantitativa del estado actual [calc].** Un patrón con *n* confirmaciones y 0 errores
 tiene una cota inferior unilateral al 95 % para su precisión (Clopper–Pearson) de `0,05^(1/n)`:
@@ -120,7 +120,7 @@ decisiones de ingeniería que pueden ir directo a ADR.
 3. **Supuestos.**
    - El atacante no conoce `k` (secreto en el gestor de secretos). Si lo conoce, puede evitar la
      muestra.
-   - El alert_id no lo controla el emisor del evento. En B89 se deriva del hash de la clave de
+   - El alert_id no lo controla el emisor del evento. En QAPAQ se deriva del hash de la clave de
      idempotencia (`promotion.ts`), que incluye el `recordId` del evento. Un atacante con
      control del `recordId` podría **buscar** IDs fuera de muestra; mitigación: la PRF usa además
      un nonce del servidor que no se persiste en el evento.
@@ -163,7 +163,7 @@ decisiones de ingeniería que pueden ir directo a ADR.
 ### 4 · P3-B — Canarios de casi-coincidencia (TP sintéticos)
 
 1. **Problema y evidencia.** El canario actual mide si el canal funciona
-   (`b89_canary.py:1-20`); nada mide si las **salvaguardas** del motor funcionan en producción.
+   (`qapaq_canary.py:1-20`); nada mide si las **salvaguardas** del motor funcionan en producción.
    La huella exacta cierra por construcción un evento idéntico a un patrón aprobado; el riesgo
    real está en las variantes.
 2. **Formulación.**
@@ -258,7 +258,7 @@ decisiones de ingeniería que pueden ir directo a ADR.
    evidencia (`evidence-pack.ts:295`).
 2. **Formulación.**
    - **Allowlist** de campos por tipo de evidencia, en vez de enmascarar por regex.
-   - Reutilizar la normalización y redacción de `b89.observables` para comandos y rutas.
+   - Reutilizar la normalización y redacción de `qapaq.observables` para comandos y rutas.
    - Hostnames → marcadores por ejecución.
    - Medida: bytes y campos enviados por expediente, antes y después.
 3. **Supuestos.** El modelo sigue siendo útil con menos detalle; se valida con el gold set del

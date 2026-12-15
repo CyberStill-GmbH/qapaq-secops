@@ -5,9 +5,9 @@
 
 import { createHash, randomUUID } from 'node:crypto';
 
-import { recordAudit } from '@b89/audit';
-import type { SecurityEvent } from '@b89/contracts';
-import { candidateId, type DetectionCandidate } from '@b89/detection';
+import { recordAudit } from '@qapaq/audit';
+import type { SecurityEvent } from '@qapaq/contracts';
+import { candidateId, type DetectionCandidate } from '@qapaq/detection';
 
 import { M365ReadError } from './graph.js';
 import type { ImportedDelegation } from './import.js';

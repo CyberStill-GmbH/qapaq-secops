@@ -5,9 +5,9 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { InMemoryAuditStore } from '@b89/audit';
-import { capabilitiesForRoles } from '@b89/access';
-import { InMemoryChannelStore } from '@b89/soar';
+import { InMemoryAuditStore } from '@qapaq/audit';
+import { capabilitiesForRoles } from '@qapaq/access';
+import { InMemoryChannelStore } from '@qapaq/soar';
 
 import { ApiError } from '../src/http/api-error.js';
 import {
@@ -111,7 +111,7 @@ describe('registro de canales', () => {
     }) as unknown as typeof fetch;
     const channels = registry(new InMemoryChannelStore(), fetchImplementation);
     await channels.setTeamsUrl(URL_B, 'admin-1');
-    const message = { type: 'message', attachments: [{ contentType: 'application/vnd.microsoft.card.adaptive', contentUrl: null, content: {} }], b89: { version: '2', clientRequestId: 'c', aggregateId: 'a' } } as const;
+    const message = { type: 'message', attachments: [{ contentType: 'application/vnd.microsoft.card.adaptive', contentUrl: null, content: {} }], qapaq: { version: '2', clientRequestId: 'c', aggregateId: 'a' } } as const;
     const outcome = await channels.teamsTransport.send(message, 'c');
     expect(outcome).toMatchObject({ delivered: true, httpStatus: 202, providerMessageId: 'x-ms-workflow-run-id:0858407198265688965' });
     expect(calls).toEqual([URL_B]);
@@ -298,7 +298,7 @@ describe('revisión de la configuración (compare-and-set)', () => {
     await admin.refresh();
     // El administrador cambia el webhook en otra réplica; `sender` aún no releyó.
     await admin.setTeamsUrl(URL_B, 'admin-1', 1);
-    const message = { type: 'message', attachments: [{ contentType: 'application/vnd.microsoft.card.adaptive', contentUrl: null, content: {} }], b89: { version: '2', clientRequestId: 'c', aggregateId: 'a' } } as const;
+    const message = { type: 'message', attachments: [{ contentType: 'application/vnd.microsoft.card.adaptive', contentUrl: null, content: {} }], qapaq: { version: '2', clientRequestId: 'c', aggregateId: 'a' } } as const;
     expect((await sender.teamsTransport.send(message, 'c')).delivered).toBe(true);
     const saved = await store.get('t1', 'teams');
     // El 202 fue del destino anterior: no certifica la configuración nueva.
@@ -337,7 +337,7 @@ describe('autorización y auditoría de la administración', () => {
       now: () => NOW,
       audit,
       channels,
-      consoleBaseUrl: 'https://dev.security.b89.io',
+      consoleBaseUrl: 'https://dev.security.qapaq.pe',
       csrfTokenFor: () => 'csrf-ok',
       resolveActor: () =>
         Promise.resolve({
@@ -355,7 +355,7 @@ describe('autorización y auditoría de la administración', () => {
     const request = {
       ip: '10.0.0.1',
       headers: {
-        cookie: 'b89_session=s1',
+        cookie: 'qapaq_session=s1',
         ...(options.csrf === false ? {} : { 'x-csrf-token': 'csrf-ok' }),
       },
     };
@@ -371,9 +371,9 @@ describe('autorización y auditoría de la administración', () => {
   };
 
   it('solo el administrador de plataforma tiene notifications.manage', () => {
-    expect(capabilitiesForRoles(['b89.platform.admin']).has('notifications.manage')).toBe(true);
-    expect(capabilitiesForRoles(['b89.soc.lead']).has('notifications.manage')).toBe(false);
-    expect(capabilitiesForRoles(['b89.soc.analyst']).has('notifications.manage')).toBe(false);
+    expect(capabilitiesForRoles(['qapaq.platform.admin']).has('notifications.manage')).toBe(true);
+    expect(capabilitiesForRoles(['qapaq.soc.lead']).has('notifications.manage')).toBe(false);
+    expect(capabilitiesForRoles(['qapaq.soc.analyst']).has('notifications.manage')).toBe(false);
   });
 
   it('sin capability, sin CSRF o con sesión vieja no se cambia nada', async () => {

@@ -8,9 +8,9 @@ import re
 
 import pytest
 
-import b89_vuln_priority as vp
-import b89_vulnprio as job
-from b89_platform_common import HttpResult, ProviderError
+import qapaq_vuln_priority as vp
+import qapaq_vulnprio as job
+from qapaq_platform_common import HttpResult, ProviderError
 from conftest import NOW, epss_csv, kev_json
 
 PM = pathlib.Path(__file__).resolve().parents[1]
@@ -74,8 +74,8 @@ def test_policy_thresholds_are_configurable(cache_dir):
 
 def test_exposure_sources(cache_dir):
     intel = vp.load_intel(cache_dir, now=NOW)
-    assert vp.agent_exposed("b89-soc-dev-node", intel)
-    assert vp.agent_exposed("B89-SOC-DEV-NODE", intel)
+    assert vp.agent_exposed("qapaq-soc-dev-node", intel)
+    assert vp.agent_exposed("QAPAQ-SOC-DEV-NODE", intel)
     assert not vp.agent_exposed("internal-node", intel)
 
 
@@ -85,7 +85,7 @@ def test_vd_level_mirror():
 
 
 def test_rule_file_ids_are_in_reserved_range():
-    for name in ("b89_watch_platform_rules.xml", "b89_watch_vulnprio_rules.xml"):
+    for name in ("qapaq_watch_platform_rules.xml", "qapaq_watch_vulnprio_rules.xml"):
         ids = [int(i) for i in re.findall(r'rule id="(\d+)"', (PM / "rules" / name).read_text(encoding="utf-8"))]
         assert ids and all(102100 <= i <= 102179 for i in ids)
         assert len(ids) == len(set(ids))
@@ -163,12 +163,12 @@ def vd_hit(agent, cve, severity, n=0):
 
 def test_run_end_to_end(tmp_path, cache_dir):
     config = {"cache_dir": str(cache_dir), "state_file": str(tmp_path / "state.json"), "output_file": str(tmp_path / "out.jsonl"),
-              "refresh_hours": 24, "exposure": {"agents": ["b89-soc-dev-node"]}}
+              "refresh_hours": 24, "exposure": {"agents": ["qapaq-soc-dev-node"]}}
     indexer = FakeIndexer([
-        vd_hit("b89-soc-dev-node", "CVE-2021-44228", "Critical", 1),   # KEV + exposed → P1
+        vd_hit("qapaq-soc-dev-node", "CVE-2021-44228", "Critical", 1),   # KEV + exposed → P1
         vd_hit("internal-node", "CVE-2020-0003", "High", 2),           # low EPSS, fix UNKNOWN → stays P3
         vd_hit("internal-node", "CVE-2023-0002", "High", 3),           # P3
-        vd_hit("b89-soc-dev-node", "CVE-2020-0004", "High", 4),        # exposed host → never P4
+        vd_hit("qapaq-soc-dev-node", "CVE-2020-0004", "High", 4),        # exposed host → never P4
     ])
     result = job.cmd_run(config, NOW, indexer=indexer, getter=None, do_sync=False)
     report = result["report"]
@@ -177,13 +177,13 @@ def test_run_end_to_end(tmp_path, cache_dir):
     assert report["wazuh-vd"]["before"]["high_or_critical"] == 4 and report["wazuh-vd"]["after"]["high_or_critical"] == 4
     assert report["wazuh-vd"]["priority"].get("P4", 0) == 0
     events = [json.loads(l) for l in (tmp_path / "out.jsonl").read_text(encoding="utf-8").splitlines()]
-    findings = [e for e in events if e["b89"]["event_type"] == "finding"]
+    findings = [e for e in events if e["qapaq"]["event_type"] == "finding"]
     # only the VD P1 is emitted; P3 findings are not emitted one by one
-    assert [e["b89"]["vuln"]["finding_id"].split("|")[0] for e in findings] == ["001"]
-    assert findings[0]["b89"]["vuln"]["asset_type"] == "agent"
-    assert any(e["b89"]["event_type"] == "summary" for e in events)
+    assert [e["qapaq"]["vuln"]["finding_id"].split("|")[0] for e in findings] == ["001"]
+    assert findings[0]["qapaq"]["vuln"]["asset_type"] == "agent"
+    assert any(e["qapaq"]["event_type"] == "summary" for e in events)
     exposure = json.loads((cache_dir / "exposure.json").read_text(encoding="utf-8"))
-    assert exposure["agents"] == ["b89-soc-dev-node"] and set(exposure) == {"generated_at", "agents"}
+    assert exposure["agents"] == ["qapaq-soc-dev-node"] and set(exposure) == {"generated_at", "agents"}
     # second run: no change → no new findings, no new summary
     indexer.calls = 0
     again = job.cmd_run(config, NOW, indexer=indexer, getter=None, do_sync=False)
@@ -197,9 +197,9 @@ def test_cdb_lists_never_demote_on_unknown_fix(cache_dir):
          "mature": False, "package": "", "package_version": "", "title": ""},
         {"kind": "wazuh-vd", "id": "2", "asset": "internal", "cves": ["CVE-2020-0004"], "severity": "High", "fixable": None,
          "mature": False, "package": "", "package_version": "", "title": ""},
-        {"kind": "wazuh-vd", "id": "3", "asset": "b89-soc-dev-node", "cves": ["CVE-2020-0004"], "severity": "High",
+        {"kind": "wazuh-vd", "id": "3", "asset": "qapaq-soc-dev-node", "cves": ["CVE-2020-0004"], "severity": "High",
          "fixable": None, "mature": False, "package": "", "package_version": "", "title": ""},
     ], intel)
     lists = job.cdb_lists(findings, intel)
-    assert lists["b89-vuln-noise"].startswith("CVE-0000-0000.invalid")  # fix unknown → never noise
-    assert lists["b89-vuln-kev"] == "CVE-2021-44228:kev\n"
+    assert lists["qapaq-vuln-noise"].startswith("CVE-0000-0000.invalid")  # fix unknown → never noise
+    assert lists["qapaq-vuln-kev"] == "CVE-2021-44228:kev\n"

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
-import { hasPromptInjection, type AssistantTool, type ChatCaseEvidence, type Citation } from '@b89/assistant';
-import type { Actor } from '@b89/access';
+import { hasPromptInjection, type AssistantTool, type ChatCaseEvidence, type Citation } from '@qapaq/assistant';
+import type { Actor } from '@qapaq/access';
 import { ApiError } from '../http/api-error.js';
 import type { SecOpsRuntime } from '../runtime/secops-runtime.js';
 

@@ -16,7 +16,7 @@ foreach ($st in $ast.EndBlock.Statements) {
 
 $tmp = Join-Path $env:TEMP ('fsp-update-' + [guid]::NewGuid().ToString('N')); New-Item -ItemType Directory $tmp | Out-Null
 try {
-  $releases = Join-Path $tmp 'Program Files\B89\RabbitDLP\releases'
+  $releases = Join-Path $tmp 'Program Files\QAPAQ\RabbitDLP\releases'
   $current = Join-Path $releases 'yara-x-1.24.0-x64-0000000000000000'
   New-Item -ItemType Directory $current -Force | Out-Null
   $script:AgentRoot = $current

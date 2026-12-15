@@ -1,5 +1,5 @@
 {
-  "name": "@b89/telemetry",
+  "name": "@qapaq/telemetry",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -22,11 +22,11 @@
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1164.0",
-    "@b89/contracts": "workspace:*",
-    "@b89/database": "workspace:*"
+    "@qapaq/contracts": "workspace:*",
+    "@qapaq/database": "workspace:*"
   },
   "devDependencies": {
-    "@b89/testing": "workspace:*",
+    "@qapaq/testing": "workspace:*",
     "@types/node": "24.13.6",
     "typescript": "6.0.3",
     "vitest": "5.1.0"

@@ -1,4 +1,4 @@
-"""Source-health heartbeat and auth probes of the B89 collectors (no network, temp dirs only)."""
+"""Source-health heartbeat and auth probes of the QAPAQ collectors (no network, temp dirs only)."""
 
 from __future__ import annotations
 
@@ -25,8 +25,8 @@ def load(name: str, relative: str):
     return module
 
 
-COMMON = load("b89_collector_hb", "common/b89_collector.py")
-MG = load("b89_m365_graph_hb", "sharepoint/m365_graph.py")
+COMMON = load("qapaq_collector_hb", "common/qapaq_collector.py")
+MG = load("qapaq_m365_graph_hb", "sharepoint/m365_graph.py")
 
 ALLOWED = {
     "schema", "source_id", "run_id", "started_at", "finished_at", "outcome", "auth", "http_status_class",
@@ -63,7 +63,7 @@ def run(base: pathlib.Path, collect, **kwargs) -> tuple[int, list[dict], str]:
     config = base / "c.json"
     config.write_text(json.dumps({"output_file": str(base / "o.jsonl"), "state_file": str(base / "s.json")}))
     with patch("sys.stderr", new=io.StringIO()) as stderr:
-        code = COMMON.run_collector("b89-test", config, collect, source_id="test", vendor="test", **kwargs)
+        code = COMMON.run_collector("qapaq-test", config, collect, source_id="test", vendor="test", **kwargs)
     lines = [json.loads(line) for line in (base / "o.jsonl").read_text().splitlines()]
     return code, lines, stderr.getvalue()
 
@@ -72,11 +72,11 @@ class HeartbeatTests(unittest.TestCase):
     def test_ok_run_appends_data_then_one_allowlisted_heartbeat(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             base = pathlib.Path(temp)
-            code, lines, _ = run(base, lambda c, s: ([{"b89": {"event_type": "x"}}], {"cursors": {"a": "2026-11-17T10:00:00Z"}}),
+            code, lines, _ = run(base, lambda c, s: ([{"qapaq": {"event_type": "x"}}], {"cursors": {"a": "2026-11-17T10:00:00Z"}}),
                                  watermark=COMMON.oldest_cursor("cursors"))
             self.assertEqual(code, 0)
             self.assertEqual(len(lines), 2)
-            event = lines[-1]["b89"]
+            event = lines[-1]["qapaq"]
             self.assertEqual((event["vendor"], event["event_type"]), ("test", "source_heartbeat"))
             beat = event["heartbeat"]
             self.assertTrue(set(beat) <= ALLOWED, set(beat) - ALLOWED)
@@ -93,7 +93,7 @@ class HeartbeatTests(unittest.TestCase):
             code, lines, _ = run(base, lambda c, s: ([], {"cursors": {"a": "2026-11-17T10:00:00Z"}}))
             self.assertEqual(code, 0)
             self.assertEqual(len(lines), 1)
-            beat = lines[0]["b89"]["heartbeat"]
+            beat = lines[0]["qapaq"]["heartbeat"]
             self.assertEqual((beat["outcome"], beat["items_fetched"], beat["cursor_advanced"]), ("ok", 0, False))
 
     def test_probe_denial_skips_collect_and_reports_auth(self) -> None:
@@ -107,7 +107,7 @@ class HeartbeatTests(unittest.TestCase):
             code, lines, stderr = run(base, lambda c, s: called.append(1) or ([], {}), probe=probe)
             self.assertEqual(code, 1)
             self.assertEqual(called, [])
-            beat = lines[0]["b89"]["heartbeat"]
+            beat = lines[0]["qapaq"]["heartbeat"]
             self.assertEqual((beat["outcome"], beat["auth"], beat["error_code"]), ("failed", "expired", "auth_expired"))
             self.assertIn("HTTP 401", stderr)
 
@@ -119,7 +119,7 @@ class HeartbeatTests(unittest.TestCase):
                 raise COMMON.ProviderError("provider request failed (network)", code="network")
 
             code, lines, _ = run(base, collect, probe=lambda c: None)
-            beat = lines[0]["b89"]["heartbeat"]
+            beat = lines[0]["qapaq"]["heartbeat"]
             self.assertEqual(code, 1)
             # The probe succeeded before the network fault: the credential is known good.
             self.assertEqual((beat["auth"], beat["error_code"], beat["http_status_class"]), ("ok", "network", "none"))
@@ -139,7 +139,7 @@ class HeartbeatTests(unittest.TestCase):
             COMMON.save_state(base / "s.json", {"pending": pending})
             config = {"output_file": str(base / "o.jsonl"), "state_file": str(base / "s.json")}
             with patch("sys.stderr", new=io.StringIO()):
-                self.assertFalse(COMMON.emit_heartbeat(config, {"b89": {}}, "t"))
+                self.assertFalse(COMMON.emit_heartbeat(config, {"qapaq": {}}, "t"))
             self.assertFalse((base / "o.jsonl").exists())
 
     def test_partial_when_catchup_leaves_backlog(self) -> None:
@@ -150,8 +150,8 @@ class HeartbeatTests(unittest.TestCase):
                                           "catchup_cursor_field": "cursors", "catchup_max_batches": 1,
                                           "catchup_delay_seconds": 0}))
             with patch("sys.stderr", new=io.StringIO()):
-                COMMON.run_collector("b89-t", config, lambda c, s: ([{}], {"cursors": {"z": "2026-01-01T00:00:00Z"}}))
-            beat = json.loads((base / "o.jsonl").read_text().splitlines()[-1])["b89"]["heartbeat"]
+                COMMON.run_collector("qapaq-t", config, lambda c, s: ([{}], {"cursors": {"z": "2026-01-01T00:00:00Z"}}))
+            beat = json.loads((base / "o.jsonl").read_text().splitlines()[-1])["qapaq"]["heartbeat"]
             self.assertEqual(beat["outcome"], "partial")
             self.assertGreater(beat["provider_lag_seconds"], 0)
 
@@ -173,7 +173,7 @@ class ProbeTests(unittest.TestCase):
         self.assertEqual(MG.token_rejection(401, other).auth, "denied")
 
 
-TP = load("b89_third_party_hb", "third_party.py")
+TP = load("qapaq_third_party_hb", "third_party.py")
 
 
 class M365HealthTests(unittest.TestCase):
@@ -194,7 +194,7 @@ class M365HealthTests(unittest.TestCase):
         content = TP.m365_coverage("tenant", "token", self.NOW, fetch=fetch)
         self.assertEqual(content["aad"], {"enabled": True, "last_blob_at": "2026-11-17T11:40:00Z"})
         self.assertEqual(content["exchange"], {"enabled": False})
-        beat = TP.m365_heartbeat(self.NOW, self.NOW, "ok", "ok", 200, content, None)["b89"]["heartbeat"]
+        beat = TP.m365_heartbeat(self.NOW, self.NOW, "ok", "ok", 200, content, None)["qapaq"]["heartbeat"]
         self.assertEqual(beat["provider_lag_seconds"], 1200)
         self.assertNotIn("token", json.dumps(beat))
 

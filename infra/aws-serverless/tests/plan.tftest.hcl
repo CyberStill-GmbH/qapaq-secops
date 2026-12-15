@@ -47,7 +47,7 @@ run "dev_minimo" {
 
   assert {
     condition     = length(aws_vpc_endpoint.interface) == 5
-    error_message = "Se esperaban 5 endpoints de interfaz sin Bunny."
+    error_message = "Se esperaban 5 endpoints de interfaz sin Qapaqzito."
   }
 
   assert {
@@ -61,24 +61,24 @@ run "prod_completo" {
 
   variables {
     environment             = "prod"
-    enable_bunny            = true
+    enable_qapaqzito            = true
     enable_security_hub     = true
     enable_flow_logs        = true
     hybrid_activation_limit = 10
     agent_target_mode       = "all"
-    github_repository       = "org/b89-secops"
+    github_repository       = "org/qapaq-secops"
     aurora_min_capacity     = 0.5
     aurora_instance_count   = 2
   }
 
   assert {
-    condition     = local.bunny_model_id == "anthropic.claude-opus-5-5"
+    condition     = local.qapaqzito_model_id == "anthropic.claude-opus-5-5"
     error_message = "Con Bedrock el modelo debe llevar el prefijo anthropic."
   }
 
   assert {
     condition     = contains(keys(aws_vpc_endpoint.interface), "bedrock-runtime")
-    error_message = "Con Bunny en Bedrock debe existir el endpoint bedrock-runtime."
+    error_message = "Con Qapaqzito en Bedrock debe existir el endpoint bedrock-runtime."
   }
 
   assert {
@@ -106,9 +106,9 @@ run "anthropic_sin_salida_avisa" {
   command = plan
 
   variables {
-    enable_bunny   = true
-    bunny_provider = "anthropic"
+    enable_qapaqzito   = true
+    qapaqzito_provider = "anthropic"
   }
 
-  expect_failures = [check.bunny_network_path]
+  expect_failures = [check.qapaqzito_network_path]
 }

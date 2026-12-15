@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
-import { ingestCandidate, type InMemorySoc } from '@b89/soc';
-import type { DetectionCandidate } from '@b89/detection';
+import { ingestCandidate, type InMemorySoc } from '@qapaq/soc';
+import type { DetectionCandidate } from '@qapaq/detection';
 import { buildApi } from '../src/bootstrap.js';
 
 const TOKEN = 'test-only-correlator-service-token-0123456789';
@@ -42,7 +42,7 @@ function serviceHeaders(token = TOKEN) {
 
 beforeAll(async () => {
   const built = await buildApi(
-    { B89_PROFILE: 'test', B89_CORRELATOR_SERVICE_TOKEN: TOKEN },
+    { QAPAQ_PROFILE: 'test', QAPAQ_CORRELATOR_SERVICE_TOKEN: TOKEN },
     () => {},
   );
   application = built.application;
@@ -63,7 +63,7 @@ beforeEach(() => {
 
 describe('contrato privado del correlador', () => {
   it('falla cerrado si no se configuró token de servicio', async () => {
-    const built = await buildApi({ B89_PROFILE: 'test' }, () => {});
+    const built = await buildApi({ QAPAQ_PROFILE: 'test' }, () => {});
     try {
       await built.application.init();
       const internalServer = built.application.getHttpAdapter().getInstance();

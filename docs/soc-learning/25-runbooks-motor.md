@@ -5,8 +5,8 @@ de plataforma). Versión para la **sombra**: el motor no cambia ninguna alerta, 
 incidente de este documento pierde una detección; lo que se pierde es la evidencia de la sombra.
 La versión completa (dry-run y activo) es parte de la fase 4.
 
-**Apagado de emergencia (válido para todos):** `B89_LEARNING_KILL_SWITCH=true` o
-`B89_LEARNING_ENABLED=false` y reiniciar el API. Hoy el efecto llega con el reinicio (hallazgo H10
+**Apagado de emergencia (válido para todos):** `QAPAQ_LEARNING_KILL_SWITCH=true` o
+`QAPAQ_LEARNING_ENABLED=false` y reiniciar el API. Hoy el efecto llega con el reinicio (hallazgo H10
 de doc 22). Registrar el cambio en `docs/22-registro-de-cambios.md`.
 
 ## motor-caido
@@ -55,7 +55,7 @@ concurrencia del worker.
 Alerta: `ESCALATION_SPIKE` (razón principal en el resumen).
 
 - `GUARD_CONTEXT`: faltan listas de activos críticos o identidades privilegiadas, o venció
-  `B89_LEARNING_CHANGE_CALENDAR_ACK_UNTIL`. Es lo esperado hasta poblarlas (doc 01 §6.2).
+  `QAPAQ_LEARNING_CHANGE_CALENDAR_ACK_UNTIL`. Es lo esperado hasta poblarlas (doc 01 §6.2).
 - `GUARD_SOURCE`: ver salud-de-fuente.
 - `DRIFT`: el comportamiento cambió respecto de un patrón; revisar el patrón con su dueño.
 - Otras: revisar en `GET /api/learning/decisions` los `checks` de las decisiones.
@@ -97,7 +97,7 @@ quitar la variable, reiniciar y verificar `GET /api/learning/health`.
 Alertas: `ENGINE_SELF_PAUSED` (crítica), `NOTIFICATION_CHANNEL_MISSING` (crítica).
 
 1. El motor ya está en sombra (sin efectos): ninguna alerta se cerrará ni bajará de prioridad.
-2. Canal: `B89_TEAMS_WORKFLOW_URL` configurado y el despacho vivo (`GET /api/operations/health`,
+2. Canal: `QAPAQ_TEAMS_WORKFLOW_URL` configurado y el despacho vivo (`GET /api/operations/health`,
    sección de outbox). Si falta el canal, el motor no pasará de sombra hasta configurarlo.
 3. Avisos pendientes: `SELECT available_at, payload->>'reasonCodes', payload->>'urgency' FROM soc_outbox_messages WHERE message_type = 'soc.alert.review_requested' AND status <> 'published' AND payload->>'reasonCodes' LIKE 'LEARNING%' ORDER BY 1;`
 4. Con el canal reparado y los avisos publicados, un aprobador designado reanuda:
@@ -108,9 +108,9 @@ Alertas: `ENGINE_SELF_PAUSED` (crítica), `NOTIFICATION_CHANNEL_MISSING` (críti
 Alerta relacionada: `SAMPLING_KEY_ROTATION_DUE`, `SAMPLING_KEY_UNDATED`. Si la clave de muestreo se
 filtró, un atacante puede predecir qué alertas NO se revisan (muestreo de calidad).
 
-1. Kill switch o `B89_LEARNING_MAX_MODE=shadow` y reinicio (sin cierres mientras tanto).
+1. Kill switch o `QAPAQ_LEARNING_MAX_MODE=shadow` y reinicio (sin cierres mientras tanto).
 2. Generar una clave nueva fuera del repo (`openssl rand -base64 48`) en el gestor de secretos, con
-   `B89_LEARNING_SAMPLING_KEY_ID` nuevo y `B89_LEARNING_SAMPLING_KEY_ISSUED_AT` de hoy. Reiniciar.
+   `QAPAQ_LEARNING_SAMPLING_KEY_ID` nuevo y `QAPAQ_LEARNING_SAMPLING_KEY_ISSUED_AT` de hoy. Reiniciar.
 3. Alcance: `SELECT count(*), min(at), max(at) FROM soc_learning_decisions WHERE sampling_key_version = '<kid viejo>' AND applied_action = 'AUTO_CLOSE';`
    Revisar por personas una muestra ampliada de esos cierres (o todos, si son pocos).
 4. Registrar el incidente y el cambio en `docs/22-registro-de-cambios.md`. La bitácora

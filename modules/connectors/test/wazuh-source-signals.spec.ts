@@ -35,19 +35,19 @@ describe('buildSourceSignalsQuery', () => {
     const body = buildSourceSignalsQuery(QUERY, 31 * DAY) as Record<string, any>;
     expect(body['size']).toBe(0);
     expect(body['aggs']['heartbeats']['aggs']['ids']['terms']).toMatchObject({
-      field: 'data.b89.heartbeat.source_id',
+      field: 'data.qapaq.heartbeat.source_id',
       include: ['aws', 'm365'],
       size: 2,
     });
     expect(body['aggs']['heartbeats']['aggs']['ids']['aggs']['recent']['top_hits']).toMatchObject({
       size: 6,
-      _source: ['timestamp', 'data.b89.heartbeat'],
+      _source: ['timestamp', 'data.qapaq.heartbeat'],
     });
     expect(body['aggs']['s1']['filter']['bool']['filter'][0]).toEqual({
       terms: { 'data.office365.Subscription': ['Audit.AzureActiveDirectory'] },
     });
     // Los latidos y canarios nunca cuentan como datos de la fuente.
-    expect(JSON.stringify(body['aggs']['s0']['filter']['bool']['must_not'])).toContain('b89_source_health');
+    expect(JSON.stringify(body['aggs']['s0']['filter']['bool']['must_not'])).toContain('qapaq_source_health');
     expect(body['aggs']['retention']['date_range']['ranges']).toHaveLength(5);
   });
 
@@ -99,7 +99,7 @@ describe('parseSourceSignals', () => {
                           _source: {
                             timestamp: '2026-11-18T11:58:00.000+0000',
                             data: {
-                              b89: {
+                              qapaq: {
                                 heartbeat: {
                                   source_id: 'm365',
                                   outcome: 'ok',

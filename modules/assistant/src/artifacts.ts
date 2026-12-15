@@ -1,5 +1,5 @@
 /**
- * Archivos generados por Bunny (informes PDF/XLSX/CSV): dominio sin frameworks.
+ * Archivos generados por Qapaqzito (informes PDF/XLSX/CSV): dominio sin frameworks.
  *
  * Reglas que cualquier adaptador debe cumplir:
  * - **Aislamiento absoluto por dueño** (`tenantId` + `ownerId`): un archivo ajeno o vencido se
@@ -58,7 +58,7 @@ export interface StoredArtifact extends ArtifactMeta {
   readonly content: Uint8Array;
 }
 
-/** Referencia que ve la interfaz (ver el contrato de informes de Bunny). */
+/** Referencia que ve la interfaz (ver el contrato de informes de Qapaqzito). */
 export interface ArtifactRef {
   readonly id: string;
   readonly filename: string;
@@ -131,7 +131,7 @@ export function safeArtifactFilename(name: string, format: ArtifactFormat): stri
   const stem = base.toLowerCase().endsWith(`.${format}`)
     ? base.slice(0, -(format.length + 1))
     : base;
-  return `${stem === '' ? 'B89-informe' : stem}.${format}`;
+  return `${stem === '' ? 'QAPAQ-informe' : stem}.${format}`;
 }
 
 /** Reglas de negocio sobre el almacén: topes, vigencia, hash. */

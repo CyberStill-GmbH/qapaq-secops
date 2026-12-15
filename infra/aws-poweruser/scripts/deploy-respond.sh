@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
-# B89 Respond en el nodo PowerUser: Shuffle v2.3.0 (backend, orborus, opensearch) y el frontend
-# rebrandeado de b89-respond/. Se ejecuta EN el host como root, después de deploy-host.sh, con el
-# fuente del frontend ya generado por `b89-respond/build.sh` en /opt/b89/respond/frontend-source.tar.gz.
-# Con SOC_HOSTNAME, vuelve a renderizar /opt/b89/config/edge.conf desde edge.conf.template (rutas del SSO).
+# Ankay Qapaq en el nodo PowerUser: Shuffle v2.3.0 (backend, orborus, opensearch) y el frontend
+# rebrandeado de ankay/. Se ejecuta EN el host como root, después de deploy-host.sh, con el
+# fuente del frontend ya generado por `ankay/build.sh` en /opt/qapaq/respond/frontend-source.tar.gz.
+# Con SOC_HOSTNAME, vuelve a renderizar /opt/qapaq/config/edge.conf desde edge.conf.template (rutas del SSO).
 set -euo pipefail
 umask 022
-ROOT=/opt/b89
+ROOT=/opt/qapaq
 R=$ROOT/respond
 SECRETS=$ROOT/secrets
 WD=$ROOT/wazuh-docker/single-node
 HOST_DIR=$ROOT/src/infra/aws-poweruser/host
-log() { printf '[b89-respond] %s\n' "$*"; }
+log() { printf '[ankay] %s\n' "$*"; }
 
-# This override includes compose.b89.yaml, whose Manager mounts the host CA bundle.
+# This override includes compose.qapaq.yaml, whose Manager mounts the host CA bundle.
 EDGE_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt
 [[ -s $EDGE_CA_BUNDLE && -r $EDGE_CA_BUNDLE ]] || {
   echo "host CA bundle missing or unreadable: $EDGE_CA_BUNDLE" >&2
@@ -22,7 +22,7 @@ EDGE_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt
 [[ -s $R/frontend-source.tar.gz ]] || { echo "falta $R/frontend-source.tar.gz" >&2; exit 1; }
 
 if ! grep -q '^SHUFFLE_OPENSEARCH_PASSWORD=' "$SECRETS/compose.env"; then
-  log 'generando secretos de B89 Respond'
+  log 'generando secretos de Ankay Qapaq'
   {
     # OpenSearch exige mayúscula, minúscula, dígito y símbolo.
     echo "SHUFFLE_OPENSEARCH_PASSWORD=$(openssl rand -hex 16)Aa9!"
@@ -45,32 +45,32 @@ find "$R/frontend" -maxdepth 3 -type f \( -name '*.sh' -o -name '*.tpl' -o -name
   -exec sed -i 's/\r$//' {} +
 
 COMPOSE=(docker compose --env-file "$SECRETS/compose.env" -f "$WD/docker-compose.yml"
-  -f "$HOST_DIR/compose.b89.yaml" -f "$HOST_DIR/compose.respond.yaml")
-log 'construyendo el frontend de B89 Respond'
-"${COMPOSE[@]}" build b89-respond-b89-frontend
-log 'arrancando B89 Respond'
-"${COMPOSE[@]}" up -d shuffle-opensearch shuffle-backend shuffle-orborus b89-respond-b89-frontend
+  -f "$HOST_DIR/compose.qapaq.yaml" -f "$HOST_DIR/compose.respond.yaml")
+log 'construyendo el frontend de Ankay Qapaq'
+"${COMPOSE[@]}" build ankay-qapaq-frontend
+log 'arrancando Ankay Qapaq'
+"${COMPOSE[@]}" up -d shuffle-opensearch shuffle-backend shuffle-orborus ankay-qapaq-frontend
 
-# SSO B89 → B89 Respond (decisión B11): imagen del puente, secretos (token edge↔puente y API key
-# de la cuenta de servicio admin de Shuffle) y edge con las rutas /b89-respond/sso.
-log 'puente SSO de B89 Respond'
-"${COMPOSE[@]}" build b89-respond-sso
+# SSO QAPAQ → Ankay Qapaq (decisión B11): imagen del puente, secretos (token edge↔puente y API key
+# de la cuenta de servicio admin de Shuffle) y edge con las rutas /ankay/sso.
+log 'puente SSO de Ankay Qapaq'
+"${COMPOSE[@]}" build ankay-sso
 install -d -m 0700 -o 1000 -g 1000 "$SECRETS/respond-sso"
 # Credenciales del admin inicial de Shuffle solo para este proceso (no se imprimen).
 set -a; . "$SECRETS/compose.env"; set +a
 for attempt in $(seq 1 20); do
-  if "${COMPOSE[@]}" run --rm --no-deps -v "$SECRETS/respond-sso:/out" -e SHUFFLE_ADMIN_USERNAME -e SHUFFLE_ADMIN_PASSWORD b89-respond-sso node bootstrap.mjs; then
+  if "${COMPOSE[@]}" run --rm --no-deps -v "$SECRETS/respond-sso:/out" -e SHUFFLE_ADMIN_USERNAME -e SHUFFLE_ADMIN_PASSWORD ankay-sso node bootstrap.mjs; then
     break
   fi
   [[ $attempt -lt 20 ]] || { echo 'bootstrap del SSO fallido' >&2; exit 1; }
   sleep 15
 done
-"${COMPOSE[@]}" up -d --no-deps --force-recreate b89-respond-sso
+"${COMPOSE[@]}" up -d --no-deps --force-recreate ankay-sso
 if [[ -n ${SOC_HOSTNAME:-} ]]; then
   SOC_HOSTNAME="$SOC_HOSTNAME" envsubst '${SOC_HOSTNAME}' <"$HOST_DIR/edge.conf.template" >"$ROOT/config/edge.conf.new"
   # nginx -t en un contenedor desechable en la misma red: si falla, el edge vivo no se toca.
-  net="$(docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' b89-edge-1 | awk '{print $1}')"
-  docker run --rm --network "$net" -v "$ROOT/config/edge.conf.new:/etc/nginx/conf.d/default.conf:ro"     -v /etc/letsencrypt:/etc/letsencrypt:ro -v "$SECRETS/respond-sso:/etc/nginx/b89-respond-sso:ro"     nginx:1.29.3 nginx -t
+  net="$(docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' qapaq-edge-1 | awk '{print $1}')"
+  docker run --rm --network "$net" -v "$ROOT/config/edge.conf.new:/etc/nginx/conf.d/default.conf:ro"     -v /etc/letsencrypt:/etc/letsencrypt:ro -v "$SECRETS/respond-sso:/etc/nginx/ankay-sso:ro"     nginx:1.29.3 nginx -t
   install -m 0644 "$ROOT/config/edge.conf.new" "$ROOT/config/edge.conf" && rm -f "$ROOT/config/edge.conf.new"
 fi
 "${COMPOSE[@]}" up -d --no-deps --force-recreate edge

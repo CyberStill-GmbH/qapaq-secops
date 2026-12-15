@@ -1,0 +1,12 @@
+# origen (ankay/frontend/assets)	destino (frontend/ de Shuffle)	propósito
+svg/ankay_mark.svg	public/images/logos/orange_logo.svg	marca (22x22) en menús y tarjetas
+svg/ankay_wordmark.svg	public/images/logos/topleft_logo.svg	logotipo del encabezado (131x28)
+raster/ankay_icon_540.png	public/images/Shuffle_logo.png	logo cuadrado grande (bienvenida, 404, login)
+raster/ankay_icon_174.png	public/images/Shuffle_logo_new.png	logo cuadrado del encabezado nuevo
+raster/favicon.ico	public/favicon.ico	icono de la pestaña
+raster/ankay_icon_144.png	public/images/security/shuffle-icon.png	icono de la sección de seguridad
+svg/ankay_mark.svg	public/images/icons/shuffleLogo.svg	marca pequeña en la barra lateral
+raster/qapaq-qapaqzito.webp	public/images/qapaq-qapaqzito.webp	conejo de marca del login Ankay Qapaq
+raster/ankay-login.webp	public/images/ankay-login.webp	Fondo del login de Ankay Qapaq
+raster/ankay-login-mobile.webp	public/images/ankay-login-mobile.webp	Fondo del login de Ankay Qapaq
+raster/qapaq-head-mark.webp	public/images/qapaq-head-mark.webp	logo cabeza del conejo, separado de la mascota IA

@@ -6,10 +6,10 @@
 import { HttpException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 
-import { InMemoryAuditStore } from '@b89/audit';
-import type { SecurityEvent } from '@b89/contracts';
-import type { DetectionCandidate } from '@b89/detection';
-import { normalizeWazuhAlert } from '@b89/telemetry/wazuh';
+import { InMemoryAuditStore } from '@qapaq/audit';
+import type { SecurityEvent } from '@qapaq/contracts';
+import type { DetectionCandidate } from '@qapaq/detection';
+import { normalizeWazuhAlert } from '@qapaq/telemetry/wazuh';
 
 import type { IncomingRequest } from '../src/http/http-contracts.js';
 import { GraphApplicationReader, M365ReadError } from '../src/m365-registry/graph.js';
@@ -20,7 +20,7 @@ import { InMemoryM365RegistryStore } from '../src/m365-registry/store.js';
 import { SecOpsRuntime } from '../src/runtime/secops-runtime.js';
 import { M365RegistryController } from '../src/soc/m365-registry.controller.js';
 
-const TENANT = 'tenant-b89';
+const TENANT = 'tenant-qapaq';
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 const guid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -58,7 +58,7 @@ function access(ruleId: string, office365: Record<string, unknown>): SecurityEve
         collectedAt: '2026-12-15T11:59:30.000Z',
         raw: {
           timestamp: '2026-12-15T11:59:00.000Z',
-          rule: { id: ruleId, level: 6, description: 'Acceso a buzón', groups: ['office365', 'b89_m365'] },
+          rule: { id: ruleId, level: 6, description: 'Acceso a buzón', groups: ['office365', 'qapaq_m365'] },
           agent: { id: '000', name: 'wazuh-manager' },
           data: {
             integration: 'office365',
@@ -76,7 +76,7 @@ function access(ruleId: string, office365: Record<string, unknown>): SecurityEve
     {
       tenantId: TENANT,
       instanceId: 'siem-lab',
-      connector: 'b89-wazuh-indexer',
+      connector: 'qapaq-wazuh-indexer',
       connectorVersion: '1.0.0',
       receivedAt: new Date('2026-12-15T12:00:00.000Z'),
     },
@@ -429,7 +429,7 @@ describe('API y promoción', () => {
           tenantId: TENANT,
           subjectId: 'user-1',
           sessionId: 'session-1',
-          roles: options.roles ?? ['b89.platform.admin'],
+          roles: options.roles ?? ['qapaq.platform.admin'],
           capabilities: new Set(options.capabilities ?? ['m365.registry.read', 'm365.registry.manage']),
         },
         session: { id: 'session-1', createdAt: new Date(base.now().getTime() - (options.sessionAgeMs ?? 0)) },
@@ -438,7 +438,7 @@ describe('API y promoción', () => {
     return { ...base, controller: new M365RegistryController(runtime) };
   }
   const request = (csrf = 'csrf'): IncomingRequest => ({
-    headers: { cookie: 'b89_session=session-1', 'x-csrf-token': csrf },
+    headers: { cookie: 'qapaq_session=session-1', 'x-csrf-token': csrf },
     ip: '127.0.0.1',
   });
   const status = (action: Promise<unknown>) =>
@@ -472,11 +472,11 @@ describe('API y promoción', () => {
     ]) {
       expect(await status(controller.decideDelegation(request(), { ...grant, ...patch })), JSON.stringify(patch)).toBe(422);
     }
-    const reader = api({ capabilities: ['m365.registry.read'], roles: ['b89.soc.analyst'] });
+    const reader = api({ capabilities: ['m365.registry.read'], roles: ['qapaq.soc.analyst'] });
     expect((await reader.controller.overview(request())).canManage).toBe(false);
     expect(await status(reader.controller.decideDelegation(request(), grant))).toBe(404);
     expect(await status(reader.controller.sync(request()))).toBe(404);
-    const old = api({ roles: ['b89.soc.lead'], sessionAgeMs: DAY });
+    const old = api({ roles: ['qapaq.soc.lead'], sessionAgeMs: DAY });
     expect(await status(old.controller.import(request(), { kind: 'delegations', content: '[]' }))).toBe(403);
     expect(await status(api({ capabilities: [] }).controller.overview(request()))).toBe(404);
   });

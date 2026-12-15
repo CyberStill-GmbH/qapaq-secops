@@ -1,10 +1,10 @@
 /**
- * Conocimiento estático de Bunny (docs/17 · ingeniería de detección), empaquetado en la imagen de
- * la API al compilar: runbooks de triage, playbooks de Ankay, reglas B89 con su mapeo MITRE
- * ATT&CK y casos de uso. Lo genera `apps/api/scripts/generate-bunny-knowledge.py` a partir de
+ * Conocimiento estático de Qapaqzito (docs/17 · ingeniería de detección), empaquetado en la imagen de
+ * la API al compilar: runbooks de triage, playbooks de Ankay, reglas QAPAQ con su mapeo MITRE
+ * ATT&CK y casos de uso. Lo genera `apps/api/scripts/generate-qapaqzito-knowledge.py` a partir de
  * `docs/detection-engineering/` y `detections/`; aquí solo están los tipos y las búsquedas.
  *
- * Es documentación interna del SOC, no datos de clientes: cualquier persona que pueda usar a Bunny
+ * Es documentación interna del SOC, no datos de clientes: cualquier persona que pueda usar a Qapaqzito
  * puede consultarla (igual que el repositorio de runbooks).
  */
 
@@ -74,7 +74,7 @@ export function techniqueView(knowledge: SocKnowledge, id: string) {
   };
 }
 
-/** Regla B89 con su contexto: técnicas, casos de uso, falsos positivos y runbooks. */
+/** Regla QAPAQ con su contexto: técnicas, casos de uso, falsos positivos y runbooks. */
 export function ruleView(knowledge: SocKnowledge, rule: KnowledgeRule) {
   const useCases = (rule.useCases ?? [])
     .map((id) => knowledge.useCases.find((useCase) => useCase.id === id))
@@ -110,7 +110,7 @@ export function ruleForAlert(
   alert: { readonly ruleId?: string | null; readonly title: string },
 ): KnowledgeRule | undefined {
   const id = alert.ruleId?.trim();
-  // Con id de regla no se adivina por título: el prefijo común («B89 Sophos: …») emparejaba otra
+  // Con id de regla no se adivina por título: el prefijo común («QAPAQ Sophos: …») emparejaba otra
   // regla del mismo proveedor (101501 en lugar de 101532, 2026-11-18).
   if (id) return knowledge.rules[id];
   return ruleForTitle(knowledge, alert.title);
@@ -144,7 +144,7 @@ export function findTechniques(knowledge: SocKnowledge, query: string) {
     .slice(0, 10);
 }
 
-/** Reglas B89 que implementan una técnica (incluye subtécnicas). */
+/** Reglas QAPAQ que implementan una técnica (incluye subtécnicas). */
 export function rulesForTechnique(knowledge: SocKnowledge, technique: string): KnowledgeRule[] {
   return Object.values(knowledge.rules).filter((rule) =>
     rule.mitre.some((id) => id === technique || id.startsWith(`${technique}.`)),

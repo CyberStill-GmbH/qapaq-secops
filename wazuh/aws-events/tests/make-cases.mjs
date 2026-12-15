@@ -79,9 +79,9 @@ const sh = (label) => ({
   region: 'us-east-1',
   detail: { findings: [{ Id: `sh-${label}`, Title: `Control ${label}`, Severity: { Label: label }, ProductName: 'Security Hub', Resources: [{ Type: 'AwsS3Bucket', Id: 'arn:aws:s3:::x' }] }] },
 });
-const QUEUE = 'b89-soc-dev-aws-events';
+const QUEUE = 'qapaq-soc-dev-aws-events';
 const QUEUE_URL = `https://sqs.us-east-2.amazonaws.com/${ACCOUNT}/${QUEUE}`;
-const RULE_ARN = `arn:aws:events:us-east-2:${ACCOUNT}:rule/b89-soc-dev-aws-identity`;
+const RULE_ARN = `arn:aws:events:us-east-2:${ACCOUNT}:rule/qapaq-soc-dev-aws-identity`;
 const fail = signin({ type: 'IAMUser', userName: 'victima', accountId: ACCOUNT }, 'Failure', 'No', '192.0.2.66');
 
 export const CASES = [
@@ -97,8 +97,8 @@ export const CASES = [
   [api('ec2.amazonaws.com', 'RunInstances', { region: 'eu-west-1' }), '101612'],
   [api('cloudformation.amazonaws.com', 'CreateStack', { region: 'ap-south-1', ui: SERVICE }), '101613'],
   [api('ec2.amazonaws.com', 'CreateSecurityGroup', { region: 'sa-east-1' }), '101611'],
-  [api('cloudtrail.amazonaws.com', 'StopLogging', { rp: { name: 'b89-trail' } }), '101620'],
-  [api('cloudtrail.amazonaws.com', 'UpdateTrail', { rp: { name: 'b89-trail' } }), '101621'],
+  [api('cloudtrail.amazonaws.com', 'StopLogging', { rp: { name: 'qapaq-trail' } }), '101620'],
+  [api('cloudtrail.amazonaws.com', 'UpdateTrail', { rp: { name: 'qapaq-trail' } }), '101621'],
   [api('guardduty.amazonaws.com', 'DeleteDetector'), '101622'],
   [api('securityhub.amazonaws.com', 'DisableSecurityHub'), '101623'],
   [api('config.amazonaws.com', 'StopConfigurationRecorder'), '101624'],
@@ -110,7 +110,7 @@ export const CASES = [
   [api('sso.amazonaws.com', 'TagResource'), '101633'],
   [api('organizations.amazonaws.com', 'InviteAccountToOrganization'), '101635'],
   [api('organizations.amazonaws.com', 'LeaveOrganization'), '101636'],
-  [api('ec2.amazonaws.com', 'CreateSecurityGroup', { rp: { groupName: 'b89-e2e' } }), '101640'],
+  [api('ec2.amazonaws.com', 'CreateSecurityGroup', { rp: { groupName: 'qapaq-e2e' } }), '101640'],
   [api('ec2.amazonaws.com', 'AuthorizeSecurityGroupIngress', { rp: { groupId: 'sg-1', ipPermissions: { items: [{ fromPort: 22, ipRanges: { items: [{ cidrIp: '0.0.0.0/0' }] } }] } } }), '101641'],
   [api('ec2.amazonaws.com', 'CreateNetworkAclEntry'), '101642'],
   [api('ec2.amazonaws.com', 'CreateRoute'), '101643'],

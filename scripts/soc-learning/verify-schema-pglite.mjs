@@ -207,7 +207,7 @@ await check('A · etiquetado retroactivo: origen por actor, idempotente, sin mot
   );
   await db.exec(`
     INSERT INTO audit_events (id, tenant_id, sequence, occurred_at, actor_id, actor_type, action, resource_type, resource_id, outcome, correlation_id, previous_hash, hash)
-    VALUES (gen_random_uuid(), ${T}, 1, now(), 'svc:b89-ai-analyst', 'service', 'soc.alert.close', 'alert', ${A2}, 'succeeded', 'ai-investigation:x', '${'0'.repeat(64)}', '${'1'.repeat(64)}')`);
+    VALUES (gen_random_uuid(), ${T}, 1, now(), 'svc:qapaq-ai-analyst', 'service', 'soc.alert.close', 'alert', ${A2}, 'succeeded', 'ai-investigation:x', '${'0'.repeat(64)}', '${'1'.repeat(64)}')`);
   const body = sqlBody('scripts/soc-learning/backfill-closure-origin.sql') + '\nCOMMIT;';
   await db.exec(body);
   await db.exec(body); // idempotente

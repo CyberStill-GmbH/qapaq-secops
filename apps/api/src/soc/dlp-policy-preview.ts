@@ -34,8 +34,8 @@ export interface DlpPolicyDocument {
 
 /** Reglas cuyo uso exige aprobación de privacidad (DNI/RUC). */
 const PRIVACY_REVIEW_RULE_IDS = new Set([
-  'B89_PII_PERU_DNI_CONTEXTUAL',
-  'B89_PII_PERU_RUC_CONTEXTUAL',
+  'QAPAQ_PII_PERU_DNI_CONTEXTUAL',
+  'QAPAQ_PII_PERU_RUC_CONTEXTUAL',
 ]);
 /** Huellas listadas por sentido; el resto se informa solo como conteo. */
 const FINGERPRINT_SAMPLE = 100;

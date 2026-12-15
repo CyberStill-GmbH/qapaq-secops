@@ -1,7 +1,7 @@
 # Agentes Wazuh dinámicos: toda instancia que se levanta con el tag <project>-agent=enabled
 # (o cualquiera, con agent_target_mode = "all") se instala sola.
 #
-#  (1) Documento SSM B89-InstallWazuhAgent (Linux apt/dnf/yum y Windows MSI), idempotente.
+#  (1) Documento SSM QAPAQ-InstallWazuhAgent (Linux apt/dnf/yum y Windows MSI), idempotente.
 #  (2) Asociación SSM por tag, rate(1 hour), apply_only_at_cron_interval = false → las
 #      instancias nuevas se instalan en cuanto se registran en SSM; salida a S3.
 #  (3) Política gestionada de enrolamiento + rol/perfil base para instancias sin perfil.
@@ -278,7 +278,7 @@ resource "aws_scheduler_schedule" "agent_sweep" {
   target {
     arn      = module.lambda_agent_onboarding.arn
     role_arn = aws_iam_role.scheduler.arn
-    input    = jsonencode({ source = "b89.scheduler", task = "agent-sweep" })
+    input    = jsonencode({ source = "qapaq.scheduler", task = "agent-sweep" })
   }
 }
 

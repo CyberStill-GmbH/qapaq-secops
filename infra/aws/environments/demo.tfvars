@@ -1,5 +1,5 @@
 aws_region  = "us-east-1"
-project     = "b89-secops"
+project     = "qapaq-secops"
 environment = "demo"
 vpc_cidr    = "10.0.0.0/16"
 az_count    = 2
@@ -11,12 +11,12 @@ allowed_admin_cidrs = []
 # Public application traffic must terminate TLS at the ALB; Terraform requires
 # an ACM certificate ARN in this region before planning or applying.
 enable_https                      = true
-public_api_hostname               = "api.b89.example"
-public_route53_zone_name          = "api.b89.example"
-public_root_route53_zone_name     = "b89.example"
-wazuh_dashboard_hostname          = "app.b89.example"
-wazuh_dashboard_legacy_hostname   = "wazuh.b89.example"
-wazuh_dashboard_redirect_hostname = "b89-secops.b89.example"
+public_api_hostname               = "api.qapaq.pe"
+public_route53_zone_name          = "api.qapaq.pe"
+public_root_route53_zone_name     = "qapaq.pe"
+wazuh_dashboard_hostname          = "app.qapaq.pe"
+wazuh_dashboard_legacy_hostname   = "wazuh.qapaq.pe"
+wazuh_dashboard_redirect_hostname = "qapaq-secops.qapaq.pe"
 siem_app_cutover                  = true
 wazuh_version                     = "4.14.8"
 wazuh_instance_type               = "t3.xlarge"
@@ -47,17 +47,17 @@ soc_database_enabled = true
 
 # Public Vercel-origin requests pass through the private KrakenD/API tasks.
 runtime_api_environment = {
-  B89_ACCESS_ALLOWED_CIDRS        = "0.0.0.0/0,::/0"
-  B89_ACCESS_TRUSTED_PROXY_CIDRS  = "10.0.0.0/16"
-  B89_ENTRA_TENANT_ID             = "11111111-1111-4111-8111-111111111111"
-  B89_ENTRA_CLIENT_ID             = "22222222-2222-4222-8222-222222222222"
-  B89_ENTRA_REDIRECT_URI          = "https://app.b89.example/api/auth/callback"
-  B89_ENTRA_ALLOWED_REDIRECT_URIS = "https://app.b89.example/api/auth/callback"
-  B89_CONSOLE_BASE_URL            = "https://app.b89.example"
+  QAPAQ_ACCESS_ALLOWED_CIDRS        = "0.0.0.0/0,::/0"
+  QAPAQ_ACCESS_TRUSTED_PROXY_CIDRS  = "10.0.0.0/16"
+  QAPAQ_ENTRA_TENANT_ID             = "11111111-1111-4111-8111-111111111111"
+  QAPAQ_ENTRA_CLIENT_ID             = "22222222-2222-4222-8222-222222222222"
+  QAPAQ_ENTRA_REDIRECT_URI          = "https://app.qapaq.pe/api/auth/callback"
+  QAPAQ_ENTRA_ALLOWED_REDIRECT_URIS = "https://app.qapaq.pe/api/auth/callback"
+  QAPAQ_CONSOLE_BASE_URL            = "https://app.qapaq.pe"
   # Sprint 5: asignación permanente (sin vencimiento) de la persona analista del demo. El dueño
   # del grupo de admisión recibe admin por `soc_group_owner_oids` (variable de GitHub); los
-  # miembros del grupo de admisión, por `B89_ADMIN_GROUP_IDS` (identity.tf).
-  B89_ROLE_BINDINGS = "707e3194-cdbe-4072-b17e-712c4e5fdadb=b89.soc.analyst"
+  # miembros del grupo de admisión, por `QAPAQ_ADMIN_GROUP_IDS` (identity.tf).
+  QAPAQ_ROLE_BINDINGS = "707e3194-cdbe-4072-b17e-712c4e5fdadb=qapaq.soc.analyst"
 }
 
 # El token de workload de la ingesta es v1.0 (scope `<clientid>/.default`, la app no expone
@@ -71,10 +71,10 @@ runtime_krakend_environment = {
 
 # Sprint 5 — demo operativo sin pasos manuales (docs/09-plan-de-lanzamiento.md).
 # Wazuh se inicializa por SSM en el apply: lector del Indexer, proxy TLS privado, usuario admin
-# local (`b89-admin`, contraseña en Secrets Manager) y usuario analista de solo lectura, más la
+# local (`qapaq-admin`, contraseña en Secrets Manager) y usuario analista de solo lectura, más la
 # recolección de Office 365 con la misma app de Entra del API.
 wazuh_bootstrap_enabled = true
-wazuh_analyst_username  = "cguevara@b89.example"
+wazuh_analyst_username  = "cguevara@qapaq.pe"
 wazuh_office365_enabled = true
 # Ingesta Wazuh → SOC por KrakenD con token de workload de la app del API.
 wazuh_ingestion_enabled = true
@@ -83,5 +83,5 @@ soc_directory_group_id   = "bbf1d58b-19e6-4261-b196-5ebcd8176d85"
 soc_directory_group_name = "Accesos_SOC"
 # Avisos: si Teams no confirma la entrega, el aviso sale por correo desde este buzón (Mail.Send
 # de la app del API). Teams se activa con teams_notifications_enabled cuando exista el secreto.
-alert_mail_sender = "cguevara@b89.example"
+alert_mail_sender = "cguevara@qapaq.pe"
 

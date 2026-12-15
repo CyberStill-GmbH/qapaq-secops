@@ -3,8 +3,8 @@
 --
 -- Qué hace, para cada alerta cerrada SIN `closure_origin` (cerrada antes de la etapa A):
 --   1. Toma el último `soc.alert.close` exitoso de `audit_events` y deriva el origen por actor:
---      svc:b89-ai-analyst → ai_analyst; svc:b89-detection-engineering o correlación close-fp-*
---      → bulk_script; svc:b89-soc-learning → learning_engine; otro svc: → service_other;
+--      svc:qapaq-ai-analyst → ai_analyst; svc:qapaq-detection-engineering o correlación close-fp-*
+--      → bulk_script; svc:qapaq-soc-learning → learning_engine; otro svc: → service_other;
 --      persona → human. Sin auditoría → legacy_unknown.
 --   2. Completa SOLO columnas vacías de soc_alerts (closure_origin, closed_by, closed_at).
 --      No toca veredicto, nota, estado ni `revision`. closure_reason queda NULL: un cierre
@@ -50,10 +50,10 @@ SELECT
     COALESCE(lc."occurred_at", a."updated_at") AS closed_at,
     CASE
         WHEN lc."actor_id" IS NULL THEN 'legacy_unknown'
-        WHEN lc."actor_id" = 'svc:b89-ai-analyst' THEN 'ai_analyst'
-        WHEN lc."actor_id" = 'svc:b89-detection-engineering'
+        WHEN lc."actor_id" = 'svc:qapaq-ai-analyst' THEN 'ai_analyst'
+        WHEN lc."actor_id" = 'svc:qapaq-detection-engineering'
           OR lc."correlation_id" LIKE 'close-fp-%' THEN 'bulk_script'
-        WHEN lc."actor_id" = 'svc:b89-soc-learning' THEN 'learning_engine'
+        WHEN lc."actor_id" = 'svc:qapaq-soc-learning' THEN 'learning_engine'
         WHEN lc."actor_id" LIKE 'svc:%' OR lc."actor_type" <> 'user' THEN 'service_other'
         ELSE 'human'
     END AS origin

@@ -1,4 +1,4 @@
-import { artifactRefOf, type ToolInput, type ToolOutcome } from '@b89/assistant';
+import { artifactRefOf, type ToolInput, type ToolOutcome } from '@qapaq/assistant';
 import type { ReportToolDependencies } from './report-tool.js';
 import { collectProjection, productCapabilities, type ProductKind } from './report-projection.js';
 import { reportWindow } from './report-schedule.js';
@@ -91,8 +91,8 @@ export async function productReport(deps: ReportToolDependencies, input: ToolInp
   const output = await snapshots.export(snapshot, format, deps.vault, now, async () => {
     const rendered = await reports.render({
       version: 1, format, kind, title: projection.title, period: projection.period,
-      generatedAt: snapshot.cutoff, generatedBy: 'B89 SOC', timeZone: snapshot.zone,
-      classification: 'Confidencial · uso interno B89', subtitle: snapshot.audience,
+      generatedAt: snapshot.cutoff, generatedBy: 'QAPAQ SOC', timeZone: snapshot.zone,
+      classification: 'Confidencial · uso interno QAPAQ', subtitle: snapshot.audience,
       sections: projection.sections, kpis: [], sources: projection.sources,
     }, deps.signal);
     const artifact = await deps.vault.create(owner, {

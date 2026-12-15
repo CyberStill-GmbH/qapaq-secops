@@ -4,9 +4,9 @@ El manager usa grupos separados por sistema operativo. Cada grupo etiqueta los e
 
 | Grupo | Sistema | Etiquetas |
 | --- | --- | --- |
-| `dlp-windows` | Windows | `b89_dlp=ferrispector`, `b89_dlp_platform=windows` |
-| `dlp-linux` | Linux | `b89_dlp=ferrispector`, `b89_dlp_platform=linux` |
-| `dlp-macos` | macOS | `b89_dlp=ferrispector`, `b89_dlp_platform=macos` |
+| `dlp-windows` | Windows | `qapaq_dlp=ferrispector`, `qapaq_dlp_platform=windows` |
+| `dlp-linux` | Linux | `qapaq_dlp=ferrispector`, `qapaq_dlp_platform=linux` |
+| `dlp-macos` | macOS | `qapaq_dlp=ferrispector`, `qapaq_dlp_platform=macos` |
 
 ## Inscripción y asignación
 

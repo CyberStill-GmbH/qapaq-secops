@@ -7,8 +7,8 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
-import type { InMemorySoc } from '@b89/soc';
-import { normalizeWazuhAlert } from '@b89/telemetry/wazuh';
+import type { InMemorySoc } from '@qapaq/soc';
+import { normalizeWazuhAlert } from '@qapaq/telemetry/wazuh';
 
 import { buildApi } from '../src/bootstrap.js';
 import { buildInvestigationTools } from '../src/assistant/investigation-tools.js';
@@ -46,7 +46,7 @@ async function signIn(username: string) {
   });
   const cookies = response.headers['set-cookie'];
   const list = Array.isArray(cookies) ? cookies : cookies ? [cookies as string] : [];
-  const cookie = list.find((value) => value.startsWith('b89_session='))?.split(';', 1)[0] ?? '';
+  const cookie = list.find((value) => value.startsWith('qapaq_session='))?.split(';', 1)[0] ?? '';
   const session = await server().inject({
     method: 'GET',
     url: '/api/auth/session',
@@ -61,7 +61,7 @@ function securityEvent(recordId: string) {
   return {
     schemaVersion: '1.0.0',
     recordId,
-    eventUid: `siem-b89-lab:alerts:${recordId}`,
+    eventUid: `siem-qapaq-lab:alerts:${recordId}`,
     eventUidType: 'native',
     kind: 'alert',
     occurredAt: new Date(Date.now() - 60_000).toISOString(),
@@ -72,7 +72,7 @@ function securityEvent(recordId: string) {
       vendor: 'Wazuh, Inc.',
       product: 'Wazuh',
       dataset: 'alerts',
-      instanceId: 'siem-b89-lab',
+      instanceId: 'siem-qapaq-lab',
       nativeEventId: recordId,
     },
     tenant: { id: runtime.tenantId },
@@ -82,15 +82,15 @@ function securityEvent(recordId: string) {
       originalValue: 14,
       originalLabel: 'critical',
       originalScale: 'wazuh-level-0-15',
-      mappingId: 'b89.wazuh.severity',
+      mappingId: 'qapaq.wazuh.severity',
       mappingVersion: '1.0.0',
     },
     category: ['intrusion_detection'],
     outcome: 'success',
     action: 'alert.created',
     entities: {
-      identities: [{ kind: 'user', id: 'identity-1', principal: 'jperez@b89.example' }],
-      resources: [{ kind: 'host', id: 'host-1', name: 'srv-app-01.b89.local', type: 'endpoint' }],
+      identities: [{ kind: 'user', id: 'identity-1', principal: 'jperez@qapaq.pe' }],
+      resources: [{ kind: 'host', id: 'host-1', name: 'srv-app-01.qapaq.local', type: 'endpoint' }],
     },
     detection: {
       rule: {
@@ -103,14 +103,14 @@ function securityEvent(recordId: string) {
     },
     raw: { ref: `raw:${recordId}`, sha256: 'a'.repeat(64), mediaType: 'application/json', sizeBytes: 1024 },
     provenance: {
-      connector: 'b89-wazuh-indexer',
+      connector: 'qapaq-wazuh-indexer',
       connectorVersion: '1.0.0',
       parserVersion: '1.0.0',
       mappingVersion: '1.0.0',
       timestampQuality: 'source',
       ingestionPath: [
-        { kind: 'collector', vendor: 'Wazuh, Inc.', product: 'Wazuh', instanceId: 'siem-b89-lab' },
-        { kind: 'adapter', vendor: 'B89', product: 'B89 SecOps' },
+        { kind: 'collector', vendor: 'Wazuh, Inc.', product: 'Wazuh', instanceId: 'siem-qapaq-lab' },
+        { kind: 'adapter', vendor: 'QAPAQ', product: 'QAPAQ SecOps' },
       ],
     },
   };
@@ -119,8 +119,8 @@ function securityEvent(recordId: string) {
 beforeAll(async () => {
   // Analista activo sin techo diario: todo se resuelve sin modelo (no hay llamadas al proveedor).
   const built = await buildApi(
-    { B89_PROFILE: 'test', B89_ANALYST_ENABLED: 'true', AWS_REGION: 'us-east-1',
-      B89_SOC_CASE_FIELD_REVEAL: 'true', B89_ENTITY_REF_KEY: 'synthetic-entity-reference-for-test-suite' },
+    { QAPAQ_PROFILE: 'test', QAPAQ_ANALYST_ENABLED: 'true', AWS_REGION: 'us-east-1',
+      QAPAQ_SOC_CASE_FIELD_REVEAL: 'true', QAPAQ_ENTITY_REF_KEY: 'synthetic-entity-reference-for-test-suite' },
     () => {},
   );
   application = built.application;
@@ -129,7 +129,7 @@ beforeAll(async () => {
   await application.init();
   await server().ready();
   runtime.detectionContext = {
-    privilegedIdentities: new Set(['jperez@b89.example']),
+    privilegedIdentities: new Set(['jperez@qapaq.pe']),
     criticalAssets: new Set(['host-1']),
   };
 });
@@ -140,8 +140,8 @@ afterAll(async () => {
 
 describe('Analista IA de punta a punta (memoria)', () => {
   it('alerta ingerida → trabajo → resolución determinista → expediente y informe', async () => {
-    const admin = await signIn('admin@b89.example');
-    const analyst = await signIn('analista@b89.example');
+    const admin = await signIn('admin@qapaq.pe');
+    const analyst = await signIn('analista@qapaq.pe');
 
     // Apagado en ajustes: la consola ve el estado y la revisión 0.
     const initial = await server().inject({
@@ -211,7 +211,7 @@ describe('Analista IA de punta a punta (memoria)', () => {
     expect(run.result.deterministic.reasons).toContain('INFERENCE_DISABLED');
     expect(run.invocations).toEqual([]);
     expect(run.events.length).toBeGreaterThan(3);
-    expect(JSON.stringify(run)).not.toContain('jperez@b89.example');
+    expect(JSON.stringify(run)).not.toContain('jperez@qapaq.pe');
 
     const fieldsPath = '/api/ai-investigations/' + run.id + '/private-fields';
     const manifest = await server().inject({ method: 'GET', url: fieldsPath, headers: admin.read, remoteAddress: IP });
@@ -236,7 +236,7 @@ describe('Analista IA de punta a punta (memoria)', () => {
     } finally { failedWrite.mockRestore(); }
     const field = await reveal(admin.write);
     expect(field.statusCode, field.body).toBe(200);
-    expect(JSON.parse(field.body).value).toBe('jperez@b89.example');
+    expect(JSON.parse(field.body).value).toBe('jperez@qapaq.pe');
     expect(field.headers['cache-control']).toContain('no-store');
 
     const report = await server().inject({
@@ -269,8 +269,8 @@ describe('Analista IA de punta a punta (memoria)', () => {
     expect(alert.status).toBe('new');
 
     for (const { provider, ruleId, title } of [
-      { provider: 'sophos', ruleId: '101558', title: 'B89 Sophos: alerta de seguridad alta' },
-      { provider: 'cato', ruleId: '101573', title: 'B89 Cato: tráfico con detección permitido' },
+      { provider: 'sophos', ruleId: '101558', title: 'QAPAQ Sophos: alerta de seguridad alta' },
+      { provider: 'cato', ruleId: '101573', title: 'QAPAQ Cato: tráfico con detección permitido' },
     ]) {
       const at = new Date().toISOString();
       const result = normalizeWazuhAlert(
@@ -285,9 +285,9 @@ describe('Analista IA de punta a punta (memoria)', () => {
                 id: ruleId,
                 level: 12,
                 description: title,
-                groups: ['b89_provider', provider],
+                groups: ['qapaq_provider', provider],
               },
-              data: { b89: { vendor: provider } },
+              data: { qapaq: { vendor: provider } },
             },
           },
           raw: {
@@ -299,8 +299,8 @@ describe('Analista IA de punta a punta (memoria)', () => {
         },
         {
           tenantId: runtime.tenantId,
-          instanceId: 'siem-b89-lab',
-          connector: 'b89-wazuh-indexer',
+          instanceId: 'siem-qapaq-lab',
+          connector: 'qapaq-wazuh-indexer',
           connectorVersion: '1.0.0',
           receivedAt: new Date(at),
         },
@@ -330,8 +330,8 @@ describe('Analista IA de punta a punta (memoria)', () => {
       .toHaveLength(2);
     expect([...(runtime.soc as InMemorySoc).alertRows.values()].map((item) => item.title)).toEqual(
       expect.arrayContaining([
-        expect.stringContaining('B89 Sophos:'),
-        expect.stringContaining('B89 Cato:'),
+        expect.stringContaining('QAPAQ Sophos:'),
+        expect.stringContaining('QAPAQ Cato:'),
       ]),
     );
   });
@@ -341,9 +341,9 @@ describe('herramientas MCP del analista', () => {
   const get = async () => ({ status: 200, body: { items: [] } });
 
   it.each([
-    ['sophos', 'B89 Sophos: alerta de seguridad alta', '101558'],
-    ['cato', 'B89 Cato: tráfico con detección permitido', '101573'],
-  ])('Bunny encuentra alertas de %s por proveedor', async (provider, title, id) => {
+    ['sophos', 'QAPAQ Sophos: alerta de seguridad alta', '101558'],
+    ['cato', 'QAPAQ Cato: tráfico con detección permitido', '101573'],
+  ])('Qapaqzito encuentra alertas de %s por proveedor', async (provider, title, id) => {
     const read = async () => ({
       status: 200,
       body: {

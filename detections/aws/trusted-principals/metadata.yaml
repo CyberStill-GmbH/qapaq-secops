@@ -1,5 +1,5 @@
-# B89 SOC · ajuste de falsos positivos (docs/detection-engineering/07). Cada cambio: fixture TP + fixture FP.
-id: B89-TUNE-AWS-001
+# QAPAQ SOC · ajuste de falsos positivos (docs/detection-engineering/07). Cada cambio: fixture TP + fixture FP.
+id: QAPAQ-TUNE-AWS-001
 title: Cambios del propio SOC en el pipeline de monitoreo AWS
 source: aws
 use_case: trusted-principals
@@ -8,20 +8,20 @@ status: testing
 version: 1.0.0
 owner: soc-detection-engineering
 reviewers:
-- b89.soc.lead
+- qapaq.soc.lead
 created: '2026-11-08'
 updated: '2026-11-08'
 hypothesis: TagResource y ajustes del pipeline hechos por el rol SSO del SOC son mantenimiento; el mismo cambio
   por otro principal sigue siendo sospechoso.
 data_sources:
-- CloudTrail vía EventBridge → SNS → receptor B89 (trail de la cuenta, 598294a)
+- CloudTrail vía EventBridge → SNS → receptor QAPAQ (trail de la cuenta, 598294a)
 rules:
   file: detections/aws/trusted-principals/rule.xml
   ids:
   - 101714
   - 101715
   - 101716
-  installed_as: etc/rules/b89_soc_aws_trusted_principals.xml
+  installed_as: etc/rules/qapaq_soc_aws_trusted_principals.xml
 mitre:
 - technique: T1562.008
   tactic: defense-evasion
@@ -36,13 +36,13 @@ tuning:
 measurement:
   window: desde la activación del trail (598294a)
   before:
-    '101616': 2 (nivel 6, soc@b89.io)
-    '101640': 3 (nivel 8, soc@b89.io)
+    '101616': 2 (nivel 6, soc@qapaq.pe)
+    '101640': 3 (nivel 8, soc@qapaq.pe)
   expected_after:
     '101616': solo principales no confiables
     '101714': cambios del SOC, nivel 3
 lists:
-- detections/lists/b89-aws-trusted-principals
+- detections/lists/qapaq-aws-trusted-principals
 tests:
   runner: logtest
   fixtures: detections/aws/trusted-principals/fixtures.jsonl

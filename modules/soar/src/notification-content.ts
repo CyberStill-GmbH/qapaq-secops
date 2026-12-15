@@ -1,12 +1,12 @@
 /**
- * Contenido de los avisos B89: tarjeta adaptativa de Teams y correo HTML/texto, en español.
+ * Contenido de los avisos QAPAQ: tarjeta adaptativa de Teams y correo HTML/texto, en español.
  *
  * Cada aviso responde, en este orden: qué pasó, por qué importa, evidencia, siguiente paso y un
  * botón PRIMARIO que abre la investigación de esa alerta en la consola. Los enlaces solo
- * navegan: abrir la consola exige sesión B89 (el proxy lleva a `/b89/login?nextUrl=…` y vuelve a
+ * navegan: abrir la consola exige sesión QAPAQ (el proxy lleva a `/qapaq/login?nextUrl=…` y vuelve a
  * la misma vista). El acuse no viaja como enlace con token (los escáneres de enlaces de Teams y
  * Outlook abren las URL y lo consumirían): «Acusar recibo» abre el aviso en la consola, donde la
- * sesión y el CSRF de B89 registran el acuse con auditoría.
+ * sesión y el CSRF de QAPAQ registran el acuse con auditoría.
  *
  * Redacción: todo el texto sale de `NotificationContext`, ya enmascarado. Nunca crudo, tokens ni
  * IPs/correos completos.
@@ -39,7 +39,7 @@ export interface NotificationLinks {
   readonly primary: { readonly title: string; readonly url: string };
   readonly incident: string | null;
   readonly playbook: string;
-  readonly bunny: string;
+  readonly qapaqzito: string;
   /** Abre el aviso en la consola para registrar el acuse con sesión y CSRF. */
   readonly acknowledge: string | null;
 }
@@ -48,17 +48,17 @@ function base(consoleBaseUrl: string): string {
   return consoleBaseUrl.replace(/\/+$/u, '');
 }
 
-/** Enlace profundo a la vista de investigación de una alerta (`b89_ops`). */
+/** Enlace profundo a la vista de investigación de una alerta (`qapaq_ops`). */
 export function investigationLink(consoleBaseUrl: string, alertId: string): string {
-  return `${base(consoleBaseUrl)}/app/b89-alerts?id=${encodeURIComponent(alertId)}&investigate=1`;
+  return `${base(consoleBaseUrl)}/app/qapaq-alerts?id=${encodeURIComponent(alertId)}&investigate=1`;
 }
 
 export function incidentLink(consoleBaseUrl: string, incidentId: string): string {
-  return `${base(consoleBaseUrl)}/app/b89-incidents?id=${encodeURIComponent(incidentId)}`;
+  return `${base(consoleBaseUrl)}/app/qapaq-incidents?id=${encodeURIComponent(incidentId)}`;
 }
 
 export function notificationLink(consoleBaseUrl: string, attemptId: string): string {
-  return `${base(consoleBaseUrl)}/app/b89-notifications?id=${encodeURIComponent(attemptId)}`;
+  return `${base(consoleBaseUrl)}/app/qapaq-notifications?id=${encodeURIComponent(attemptId)}`;
 }
 
 export function linksFor(
@@ -73,12 +73,12 @@ export function linksFor(
       ? { title: 'Abrir investigación', url: investigationLink(root, context.alertId) }
       : incident
         ? { title: 'Abrir incidente', url: incident }
-        : { title: 'Abrir cola de alertas', url: `${root}/app/b89-alerts` };
+        : { title: 'Abrir cola de alertas', url: `${root}/app/qapaq-alerts` };
   return {
     primary,
     incident: context.kind === 'alert' ? incident : null,
-    playbook: `${root}/app/b89-respond`,
-    bunny: `${primary.url}${primary.url.includes('?') ? '&' : '?'}bunny=1`,
+    playbook: `${root}/app/ankay`,
+    qapaqzito: `${primary.url}${primary.url.includes('?') ? '&' : '?'}qapaqzito=1`,
     acknowledge: attemptId ? notificationLink(root, attemptId) : null,
   };
 }
@@ -188,7 +188,7 @@ export function notificationSections(input: AlertNotificationInput): {
     ? `${clean(context.nextStep, 400)}${context.runbook ? ` (runbook: ${context.runbook.title})` : ''}`
     : context.runbook
       ? `Sigue el triage de 10 minutos del runbook «${context.runbook.title}».`
-      : 'Abre la investigación, confirma si es legítimo con el responsable y registra el triaje en B89.';
+      : 'Abre la investigación, confirma si es legítimo con el responsable y registra el triaje en QAPAQ.';
   return {
     heading,
     badges,
@@ -216,7 +216,7 @@ export interface TeamsCardMessage {
       readonly content: Readonly<Record<string, unknown>>;
     },
   ];
-  readonly b89: {
+  readonly qapaq: {
     readonly version: string;
     readonly clientRequestId: string;
     readonly aggregateId: string;
@@ -261,7 +261,7 @@ export function buildAlertCard(
               type: 'Column',
               width: 'stretch',
               items: [
-                { type: 'TextBlock', text: 'B89 SOC', weight: 'Bolder', size: 'Small', isSubtle: true },
+                { type: 'TextBlock', text: 'QAPAQ SOC', weight: 'Bolder', size: 'Small', isSubtle: true },
                 {
                   type: 'TextBlock',
                   text: parts.heading,
@@ -322,7 +322,7 @@ export function buildAlertCard(
       : []),
     {
       type: 'TextBlock',
-      text: `Aviso ${input.attemptId.slice(0, 8)} · Abrir la consola requiere sesión B89. Enviado no es reconocido: acusa recibo en B89.`,
+      text: `Aviso ${input.attemptId.slice(0, 8)} · Abrir la consola requiere sesión QAPAQ. Enviado no es reconocido: acusa recibo en QAPAQ.`,
       size: 'Small',
       isSubtle: true,
       wrap: true,
@@ -332,8 +332,8 @@ export function buildAlertCard(
   const actions: Record<string, unknown>[] = [
     { type: 'Action.OpenUrl', title: links.primary.title, url: links.primary.url, style: 'positive' },
     ...(links.incident ? [{ type: 'Action.OpenUrl', title: 'Ver incidente', url: links.incident }] : []),
-    { type: 'Action.OpenUrl', title: 'Playbook en B89 Respond', url: links.playbook },
-    { type: 'Action.OpenUrl', title: 'Preguntar a Bunny', url: links.bunny },
+    { type: 'Action.OpenUrl', title: 'Playbook en Ankay Qapaq', url: links.playbook },
+    { type: 'Action.OpenUrl', title: 'Preguntar a Qapaqzito', url: links.qapaqzito },
     ...(links.acknowledge
       ? [{ type: 'Action.OpenUrl', title: 'Acusar recibo', url: links.acknowledge }]
       : []),
@@ -365,7 +365,7 @@ export function buildAlertCard(
         },
       },
     ],
-    b89: {
+    qapaq: {
       version: NOTIFICATION_CONTENT_VERSION,
       clientRequestId: input.clientRequestId,
       aggregateId: input.aggregateId,
@@ -401,7 +401,7 @@ export function buildAlertEmail(input: AlertNotificationInput): RenderedEmail {
   const priority = context.priority ?? (context.kind === 'incident' ? 'P1' : 'P4');
   const style = PRIORITY_STYLE[priority];
   const prefix = context.test ? '[PRUEBA] ' : '';
-  const subject = `${prefix}B89 SOC · ${priority} ${style.label} · ${clean(context.title, 180)}`.slice(0, 255);
+  const subject = `${prefix}QAPAQ SOC · ${priority} ${style.label} · ${clean(context.title, 180)}`.slice(0, 255);
   const factRows = parts.facts
     .map(
       (fact) =>
@@ -415,7 +415,7 @@ export function buildAlertEmail(input: AlertNotificationInput): RenderedEmail {
     '<!doctype html><html lang="es"><body style="margin:0;padding:0;background:#F3F4F6">',
     `<div style="font-family:'Segoe UI',Arial,sans-serif;color:${BRAND.dark};max-width:680px;margin:0 auto;padding:16px">`,
     `<div style="background:${BRAND.dark};color:#ffffff;padding:14px 20px;border-radius:8px 8px 0 0;border-top:4px solid ${BRAND.coral}">`,
-    `<div style="font-size:12px;opacity:.75">B89 SOC</div>`,
+    `<div style="font-size:12px;opacity:.75">QAPAQ SOC</div>`,
     `<div style="font-size:18px;font-weight:700">${escapeHtml(parts.heading)}</div></div>`,
     `<div style="background:#ffffff;border:1px solid #E5E7EB;border-top:0;padding:20px;border-radius:0 0 8px 8px">`,
     `<div style="border-left:4px solid ${style.color};padding-left:12px;margin-bottom:12px">`,
@@ -437,15 +437,15 @@ export function buildAlertEmail(input: AlertNotificationInput): RenderedEmail {
     '<div style="margin-top:20px">',
     button(links.primary.url, links.primary.title, true),
     links.incident ? button(links.incident, 'Ver incidente', false) : '',
-    button(links.playbook, 'Playbook en B89 Respond', false),
-    button(links.bunny, 'Preguntar a Bunny', false),
+    button(links.playbook, 'Playbook en Ankay Qapaq', false),
+    button(links.qapaqzito, 'Preguntar a Qapaqzito', false),
     links.acknowledge ? button(links.acknowledge, 'Acusar recibo', false) : '',
     '</div>',
-    `<p style="margin-top:16px;font-size:12px;color:${BRAND.muted}">Aviso ${escapeHtml(input.attemptId.slice(0, 8))}. Los enlaces abren la consola B89 y requieren iniciar sesión. Enviado no es reconocido: el acuse se registra en B89. Mensaje automático; no respondas a este correo.</p>`,
+    `<p style="margin-top:16px;font-size:12px;color:${BRAND.muted}">Aviso ${escapeHtml(input.attemptId.slice(0, 8))}. Los enlaces abren la consola QAPAQ y requieren iniciar sesión. Enviado no es reconocido: el acuse se registra en QAPAQ. Mensaje automático; no respondas a este correo.</p>`,
     '</div></div></body></html>',
   ].join('');
   const text = [
-    `B89 SOC · ${parts.heading}${parts.badges.length > 0 ? ` [${parts.badges.join(', ')}]` : ''}`,
+    `QAPAQ SOC · ${parts.heading}${parts.badges.length > 0 ? ` [${parts.badges.join(', ')}]` : ''}`,
     clean(context.title, 300),
     '',
     ...parts.facts.map((fact) => `${fact.title}: ${fact.value}`),
@@ -458,11 +458,11 @@ export function buildAlertEmail(input: AlertNotificationInput): RenderedEmail {
     '',
     `${links.primary.title}: ${links.primary.url}`,
     ...(links.incident ? [`Ver incidente: ${links.incident}`] : []),
-    `Playbook en B89 Respond: ${links.playbook}`,
-    `Preguntar a Bunny: ${links.bunny}`,
+    `Playbook en Ankay Qapaq: ${links.playbook}`,
+    `Preguntar a Qapaqzito: ${links.qapaqzito}`,
     ...(links.acknowledge ? [`Acusar recibo: ${links.acknowledge}`] : []),
     '',
-    `Aviso ${input.attemptId.slice(0, 8)}. Los enlaces requieren sesión B89. Mensaje automático.`,
+    `Aviso ${input.attemptId.slice(0, 8)}. Los enlaces requieren sesión QAPAQ. Mensaje automático.`,
   ].join('\n');
   return { subject, html, text };
 }
@@ -529,7 +529,7 @@ export function buildDigestCard(input: DigestInput, clientRequestId: string): Te
               style: 'emphasis',
               bleed: true,
               items: [
-                { type: 'TextBlock', text: 'B89 SOC', weight: 'Bolder', size: 'Small', isSubtle: true },
+                { type: 'TextBlock', text: 'QAPAQ SOC', weight: 'Bolder', size: 'Small', isSubtle: true },
                 { type: 'TextBlock', text: digestHeading(input), weight: 'Bolder', size: 'Medium', wrap: true, spacing: 'None' },
                 {
                   type: 'TextBlock',
@@ -567,13 +567,13 @@ export function buildDigestCard(input: DigestInput, clientRequestId: string): Te
               : []),
           ],
           actions: [
-            { type: 'Action.OpenUrl', title: 'Abrir cola de alertas', url: `${root}/app/b89-alerts`, style: 'positive' },
-            { type: 'Action.OpenUrl', title: 'Ver notificaciones', url: `${root}/app/b89-notifications` },
+            { type: 'Action.OpenUrl', title: 'Abrir cola de alertas', url: `${root}/app/qapaq-alerts`, style: 'positive' },
+            { type: 'Action.OpenUrl', title: 'Ver notificaciones', url: `${root}/app/qapaq-notifications` },
           ],
         },
       },
     ],
-    b89: { version: NOTIFICATION_CONTENT_VERSION, clientRequestId, aggregateId: input.digestId },
+    qapaq: { version: NOTIFICATION_CONTENT_VERSION, clientRequestId, aggregateId: input.digestId },
   };
 }
 
@@ -590,16 +590,16 @@ export function buildDigestEmail(input: DigestInput): RenderedEmail {
   const html = [
     '<!doctype html><html lang="es"><body style="margin:0;padding:0;background:#F3F4F6">',
     `<div style="font-family:'Segoe UI',Arial,sans-serif;color:${BRAND.dark};max-width:760px;margin:0 auto;padding:16px">`,
-    `<div style="background:${BRAND.dark};color:#ffffff;padding:14px 20px;border-radius:8px 8px 0 0;border-top:4px solid ${BRAND.coral}"><div style="font-size:12px;opacity:.75">B89 SOC</div><div style="font-size:18px;font-weight:700">${escapeHtml(heading)}</div></div>`,
+    `<div style="background:${BRAND.dark};color:#ffffff;padding:14px 20px;border-radius:8px 8px 0 0;border-top:4px solid ${BRAND.coral}"><div style="font-size:12px;opacity:.75">QAPAQ SOC</div><div style="font-size:18px;font-weight:700">${escapeHtml(heading)}</div></div>`,
     `<div style="background:#ffffff;border:1px solid #E5E7EB;border-top:0;padding:20px;border-radius:0 0 8px 8px">`,
     `<p style="margin-top:0">Del ${escapeHtml(formatLocal(input.from, input.timeZone))} al ${escapeHtml(formatLocal(input.to, input.timeZone))}. Estas alertas no generaron aviso inmediato para no inundar el canal.</p>`,
     `<table style="border-collapse:collapse;width:100%;font-size:14px"><tr style="text-align:left;color:${BRAND.muted};font-size:12px"><th style="padding:6px 8px">Prioridad</th><th style="padding:6px 8px">Alerta</th><th style="padding:6px 8px;text-align:right">Veces</th><th style="padding:6px 8px">Última</th></tr>${rows}</table>`,
-    `<div style="margin-top:20px">${button(`${root}/app/b89-alerts`, 'Abrir cola de alertas', true)}${button(`${root}/app/b89-notifications`, 'Ver notificaciones', false)}</div>`,
-    `<p style="font-size:12px;color:${BRAND.muted}">Resumen ${escapeHtml(input.digestId.slice(0, 8))}. Los enlaces requieren sesión B89. Mensaje automático.</p>`,
+    `<div style="margin-top:20px">${button(`${root}/app/qapaq-alerts`, 'Abrir cola de alertas', true)}${button(`${root}/app/qapaq-notifications`, 'Ver notificaciones', false)}</div>`,
+    `<p style="font-size:12px;color:${BRAND.muted}">Resumen ${escapeHtml(input.digestId.slice(0, 8))}. Los enlaces requieren sesión QAPAQ. Mensaje automático.</p>`,
     '</div></div></body></html>',
   ].join('');
   const text = [
-    `B89 SOC · ${heading}`,
+    `QAPAQ SOC · ${heading}`,
     `Del ${formatLocal(input.from, input.timeZone)} al ${formatLocal(input.to, input.timeZone)}.`,
     '',
     ...input.lines
@@ -609,7 +609,7 @@ export function buildDigestEmail(input: DigestInput): RenderedEmail {
           `- ${line.priority ?? ''} ${clean(line.title, 160)} · ${line.count} vez/veces · ${line.reason} · ${line.url}`,
       ),
     '',
-    `Abrir cola de alertas: ${root}/app/b89-alerts`,
+    `Abrir cola de alertas: ${root}/app/qapaq-alerts`,
   ].join('\n');
-  return { subject: `B89 SOC · ${heading}`.slice(0, 255), html, text };
+  return { subject: `QAPAQ SOC · ${heading}`.slice(0, 255), html, text };
 }

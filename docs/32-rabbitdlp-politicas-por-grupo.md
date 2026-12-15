@@ -1,7 +1,7 @@
 # RabbitDLP · Arquitectura de políticas por grupo de equipos
 
 **Propuesta para implementación y revisión SOC · 11 de diciembre de 2026**  
-Base inspeccionada: b89-secops, revisión `94ca3656`. El diseño cubre el control plane, la consola y la distribución de las capacidades que ya reconoce RabbitDLP.
+Base inspeccionada: qapaq-secops, revisión `94ca3656`. El diseño cubre el control plane, la consola y la distribución de las capacidades que ya reconoce RabbitDLP.
 
 ## Resultado esperado
 
@@ -17,7 +17,7 @@ Una administradora crea «Finanzas», añade dos portátiles de prueba, habilita
 | Agente | Ferrispector en Python compara revisión y versión para detectar cambios. El resultado USB contiene estados como conflicto o plataforma no aplicable. | Conservar el formato existente y probar cambios de grupo incluso cuando dos grupos tienen la misma revisión editorial. |
 | Consola | Ya existen editor, previsualización, confirmación, inventario y hallazgos. El plan anterior proponía filtrar equipos por grupos Wazuh. | Añadir un ámbito editable y visible de extremo a extremo, desde el inventario hasta el acuse. |
 
-Fuentes primarias: [modelo de datos](../platform/database/prisma/schema.prisma), [API y validadores](../apps/api/src/soc/dlp-policy.controller.ts), [previsualización](../apps/api/src/soc/dlp-policy-preview.ts), [agente](../infra/wazuh/endpoint/ferrispector/ferrispector.py), [consola](../wazuh/dashboard/plugins/b89_ops/public/components/dlp_view.tsx) y [plan de prevención](31-rabbitdlp-plan-prevencion.md).
+Fuentes primarias: [modelo de datos](../platform/database/prisma/schema.prisma), [API y validadores](../apps/api/src/soc/dlp-policy.controller.ts), [previsualización](../apps/api/src/soc/dlp-policy-preview.ts), [agente](../infra/wazuh/endpoint/ferrispector/ferrispector.py), [consola](../wazuh/dashboard/plugins/qapaq_ops/public/components/dlp_view.tsx) y [plan de prevención](31-rabbitdlp-plan-prevencion.md).
 
 ## Alcance y resolución de política
 

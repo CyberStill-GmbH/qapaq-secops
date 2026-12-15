@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { Dedupe, fit, guardDutyLabel, JsonlSink, normalize } from './aws-events-core.mjs';
 
 function tmpSink() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'b89-aws-events-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'qapaq-aws-events-'));
   return new JsonlSink(path.join(dir, 'aws-events.jsonl'));
 }
 
@@ -29,7 +29,7 @@ test('normaliza consola, root, GuardDuty y Security Hub', () => {
       additionalEventData: { MFAUsed: 'No' },
     },
   });
-  assert.equal(login.b89.event_type, 'console_signin');
+  assert.equal(login.qapaq.event_type, 'console_signin');
   assert.equal(login.aws.principal, 'root');
   assert.equal(login.aws.console_login, 'Failure');
   assert.equal(login.aws.mfa_used, 'No');
@@ -39,7 +39,7 @@ test('normaliza consola, root, GuardDuty y Security Hub', () => {
     source: 'aws.guardduty',
     detail: { id: 'f1', type: 'UnauthorizedAccess:EC2/SSHBruteForce', severity: 8, title: 't', resource: { resourceType: 'Instance' } },
   });
-  assert.equal(gd.b89.event_type, 'guardduty_finding');
+  assert.equal(gd.qapaq.event_type, 'guardduty_finding');
   assert.equal(gd.aws.finding.severity_label, 'HIGH');
   assert.deepEqual([1, 4, 6.9, 7, 8.9, 9].map(guardDutyLabel), ['LOW', 'MEDIUM', 'MEDIUM', 'HIGH', 'HIGH', 'CRITICAL']);
 
@@ -53,7 +53,7 @@ test('normaliza consola, root, GuardDuty y Security Hub', () => {
 });
 
 test('líneas grandes se recortan bajo el límite de Wazuh', () => {
-  const rec = fit({ b89: {}, aws: { request_parameters: 'x'.repeat(70000), response_elements: 'y'.repeat(9000) } });
+  const rec = fit({ qapaq: {}, aws: { request_parameters: 'x'.repeat(70000), response_elements: 'y'.repeat(9000) } });
   assert.ok(Buffer.byteLength(JSON.stringify(rec)) < 60000);
   assert.equal(rec.aws.truncated, 'true');
 });

@@ -7,7 +7,7 @@
  * en `detections/catalog.yaml#id_ranges`, generado a `rule-sources.generated.ts`.
  */
 
-import type { SecurityEvent } from '@b89/contracts';
+import type { SecurityEvent } from '@qapaq/contracts';
 
 import { HIGH_IMPACT_RULES } from './high-impact-rules.generated.js';
 import { RULE_SOURCE_RANGES } from './rule-sources.generated.js';
@@ -24,7 +24,7 @@ export interface RuleSourceRange {
  */
 export { RULE_SOURCE_RANGES };
 
-/** IDs reservados a las reglas de serie del SIEM; el overlay B89 usa 100000 en adelante. */
+/** IDs reservados a las reglas de serie del SIEM; el overlay QAPAQ usa 100000 en adelante. */
 const STOCK_RULE_MAXIMUM = 99_999;
 
 function slug(value: string): string {
@@ -40,7 +40,7 @@ function hopProduct(event: SecurityEvent, kind: 'origin' | 'collector'): string 
 }
 
 /**
- * Los rangos del catálogo son del overlay B89 sobre el SIEM colector: aplican cuando la regla la
+ * Los rangos del catálogo son del overlay QAPAQ sobre el SIEM colector: aplican cuando la regla la
  * evaluó ese mismo SIEM (proveedor de la regla = producto del salto `collector`). El dominio no
  * nombra al proveedor (C-23); lo deduce del linaje del evento.
  */
@@ -58,7 +58,7 @@ export function ruleKeyOf(event: SecurityEvent): string | undefined {
   if (!rule) return undefined;
   const id = rule.id.trim();
   if (id.length === 0) return undefined;
-  // Reglas que ya traen su espacio de nombres (p. ej. `b89-correlator:edge-to-ssh`).
+  // Reglas que ya traen su espacio de nombres (p. ej. `qapaq-correlator:edge-to-ssh`).
   if (/^[a-z][a-z0-9-]*:/u.test(id)) return id;
   const provider = slug(rule.provider);
   if (!evaluatedByCollector(event, rule.provider)) return `${provider}:${id}`;
@@ -74,7 +74,7 @@ export function ruleKeyOf(event: SecurityEvent): string | undefined {
 }
 
 /**
- * IDs de regla B89 definidos en dos archivos de reglas a la vez (deuda conocida, ver
+ * IDs de regla QAPAQ definidos en dos archivos de reglas a la vez (deuda conocida, ver
  * tests/architecture/rule-ids.spec.ts, que comprueba que esta lista es exacta). Su clave
  * `fuente:rule_id` es ambigua: la etapa D no activa patrones sobre ellas (precondición 8).
  * Vacía desde 2026-11-25: el monitor de plataforma se renumeró a 102100-102179.

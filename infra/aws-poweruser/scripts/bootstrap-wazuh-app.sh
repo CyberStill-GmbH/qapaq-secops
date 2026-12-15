@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Precrea como administrador TODOS los index patterns que la app de Wazuh crearÃ­a al primer acceso
 # (chequeo de salud: alerts/monitoring/statistics; vistas de mÃ³dulo: vulnerabilidades, IT Hygiene,
-# FIM) y fija los uiSettings que el chequeo de salud escribirÃ­a. AsÃ­ un analista B89 (solo lectura)
+# FIM) y fija los uiSettings que el chequeo de salud escribirÃ­a. AsÃ­ un analista QAPAQ (solo lectura)
 # abre todas las vistas sin escrituras fallidas (Â«Unable to write index patternÂ», chequeos en rojo).
 #
 # Cada index pattern se guarda CON su lista de campos (la de _fields_for_wildcard): un pattern sin
@@ -12,13 +12,13 @@
 # y asÃ­ recoge campos nuevos de las plantillas.
 #
 # Las peticiones salen DESDE el contenedor del dashboard (172.30.89.10, el Ãºnico proxy en el que
-# confÃ­a el indexer) con la identidad de servicio b89-bootstrap y el rol b89.platform.admin.
+# confÃ­a el indexer) con la identidad de servicio qapaq-bootstrap y el rol qapaq.platform.admin.
 set -euo pipefail
-C=b89-wazuh.dashboard-1
+C=qapaq-wazuh.dashboard-1
 osd() {
   docker exec "$C" curl -s -o /dev/null -w '%{http_code}' -H 'osd-xsrf: true' \
     -H 'securitytenant: global' \
-    -H 'x-proxy-user: b89-bootstrap' -H 'x-proxy-roles: b89.platform.admin' \
+    -H 'x-proxy-user: qapaq-bootstrap' -H 'x-proxy-roles: qapaq.platform.admin' \
     -H 'x-forwarded-for: 127.0.0.1' "$@"   # el proxy auth del indexer exige XFF resuelto
 }
 
@@ -36,8 +36,8 @@ BASE = "http://127.0.0.1:5601"
 
 def osd(method, path, body=None):
     cmd = ["docker", "exec", "-i", C, "curl", "-s", "-g", "-X", method, "-w", "\n%{http_code}",
-           "-H", "osd-xsrf: true", "-H", "x-proxy-user: b89-bootstrap",
-           "-H", "x-proxy-roles: b89.platform.admin", "-H", "x-forwarded-for: 127.0.0.1",
+           "-H", "osd-xsrf: true", "-H", "x-proxy-user: qapaq-bootstrap",
+           "-H", "x-proxy-roles: qapaq.platform.admin", "-H", "x-forwarded-for: 127.0.0.1",
            "-H", "securitytenant: global",
            "-H", "Content-Type: application/json"]
     if body is not None:
@@ -89,7 +89,7 @@ for title, time_field, formats in PATTERNS:
     q = urllib.parse.quote(title, safe="")
     code, res = osd("GET", f"/api/index_patterns/_fields_for_wildcard?pattern={q}&{META}")
     if code == 404 or (code == 200 and not res.get("fields")):
-        print(f"[b89-deploy] index pattern {title}: sin Ã­ndices todavÃ­a, se omite")
+        print(f"[qapaq-deploy] index pattern {title}: sin Ã­ndices todavÃ­a, se omite")
         continue
     if code != 200:
         print(f"index pattern {title}: campos â†’ HTTP {code}", file=sys.stderr); failed = True; continue
@@ -107,15 +107,15 @@ for title, time_field, formats in PATTERNS:
     code, res = osd("POST", f"/api/saved_objects/index-pattern/{q}?overwrite=true", {"attributes": attrs})
     if code != 200:
         print(f"index pattern {title} â†’ HTTP {code}: {str(res)[:300]}", file=sys.stderr); failed = True; continue
-    print(f"[b89-deploy] index pattern {title}: {len(fields)} campos")
+    print(f"[qapaq-deploy] index pattern {title}: {len(fields)} campos")
 
-# Restos de un ensayo con prefijo b89-* (los datos viven en wazuh-*): confunden el selector de
+# Restos de un ensayo con prefijo qapaq-* (los datos viven en wazuh-*): confunden el selector de
 # index pattern de la app y apuntan a Ã­ndices inexistentes.
-for stale in ("b89-alerts-*", "b89-statistics-*", "b89-monitoring-*"):
+for stale in ("qapaq-alerts-*", "qapaq-statistics-*", "qapaq-monitoring-*"):
     q = urllib.parse.quote(stale, safe="")
     code, _ = osd("DELETE", f"/api/saved_objects/index-pattern/{q}")
     if code == 200:
-        print(f"[b89-deploy] index pattern obsoleto {stale}: borrado")
+        print(f"[qapaq-deploy] index pattern obsoleto {stale}: borrado")
 
 # uiSettings que el chequeo de salud (checks.maxBuckets/metaFields/timeFilter) escribirÃ­a como el
 # usuario en curso, mÃ¡s el index pattern por defecto.
@@ -130,18 +130,18 @@ if code != 200:
 sys.exit(1 if failed else 0)
 PY
 
-# Dashboards B89 de proveedores, AWS y Microsoft 365 (wazuh/dashboard/saved-objects). Tenant global, misma
-# identidad de servicio. Idempotente: IDs estables `b89-*` + overwrite.
+# Dashboards QAPAQ de proveedores, AWS y Microsoft 365 (wazuh/dashboard/saved-objects). Tenant global, misma
+# identidad de servicio. Idempotente: IDs estables `qapaq-*` + overwrite.
 SO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)/wazuh/dashboard/saved-objects"
-for NDJSON in "${B89_PROVIDER_DASHBOARDS:-$SO_DIR/b89-provider-dashboards.ndjson}" "$SO_DIR/b89-aws.ndjson"; do
+for NDJSON in "${QAPAQ_PROVIDER_DASHBOARDS:-$SO_DIR/qapaq-provider-dashboards.ndjson}" "$SO_DIR/qapaq-aws.ndjson"; do
 if [[ -f $NDJSON ]]; then
   result="$(docker exec -i "$C" curl -s -H 'osd-xsrf: true' \
     -H 'securitytenant: global' \
-    -H 'x-proxy-user: b89-bootstrap' -H 'x-proxy-roles: b89.platform.admin' \
-    -H 'x-forwarded-for: 127.0.0.1' -F 'file=@-;filename=b89-provider-dashboards.ndjson' \
+    -H 'x-proxy-user: qapaq-bootstrap' -H 'x-proxy-roles: qapaq.platform.admin' \
+    -H 'x-forwarded-for: 127.0.0.1' -F 'file=@-;filename=qapaq-provider-dashboards.ndjson' \
     'http://127.0.0.1:5601/api/saved_objects/_import?overwrite=true' <"$NDJSON")"
   if [[ $result == *'"success":true'* ]]; then
-    echo "[b89-deploy] dashboards de proveedores: $(grep -o '"successCount":[0-9]*' <<<"$result")"
+    echo "[qapaq-deploy] dashboards de proveedores: $(grep -o '"successCount":[0-9]*' <<<"$result")"
   else
     echo "dashboards de proveedores: importaciÃ³n fallida: ${result:0:500}" >&2
     exit 1

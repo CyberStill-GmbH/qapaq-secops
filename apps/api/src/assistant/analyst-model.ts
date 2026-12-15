@@ -28,7 +28,7 @@ import {
   type ModelRequest,
   type ModelResponse,
   type ModelStopReason,
-} from '@b89/assistant';
+} from '@qapaq/assistant';
 
 import type { AnalystProviderConfig } from './analyst-config.js';
 import type { MessagesClient } from './claude-model.js';

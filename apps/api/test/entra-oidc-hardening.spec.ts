@@ -9,7 +9,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { HANDSHAKE_LIMITS } from '@b89/access';
+import { HANDSHAKE_LIMITS } from '@qapaq/access';
 
 import {
   EntraJwksProvider,
@@ -59,19 +59,19 @@ describe('roles del ID token', () => {
   it('descarta los roles aprobadores y conserva los roles runtime', () => {
     expect(
       rolesFromIdToken([
-        'b89.soc.analyst',
-        'b89.access.approver',
-        'b89.security.approver',
-        'b89.platform.admin',
+        'qapaq.soc.analyst',
+        'qapaq.access.approver',
+        'qapaq.security.approver',
+        'qapaq.platform.admin',
       ]),
-    ).toEqual(['b89.soc.analyst', 'b89.platform.admin']);
+    ).toEqual(['qapaq.soc.analyst', 'qapaq.platform.admin']);
     expect(rolesFromIdToken(undefined)).toEqual([]);
   });
 });
 
 describe('/api/auth/start · estado del flujo acotado', () => {
   it('no retiene más handshakes, nonces ni destinos que el tope', async () => {
-    const built = await buildApi({ B89_PROFILE: 'test' }, () => {});
+    const built = await buildApi({ QAPAQ_PROFILE: 'test' }, () => {});
     const runtime = built.runtime;
     const origin = { remoteAddress: '10.20.0.10' };
     for (let index = 0; index < HANDSHAKE_LIMITS.maxPending + 25; index += 1) {
@@ -81,8 +81,8 @@ describe('/api/auth/start · estado del flujo acotado', () => {
     expect(runtime.pendingFlowCount.nonces).toBeLessThanOrEqual(HANDSHAKE_LIMITS.maxPending);
     expect(runtime.pendingFlowCount.returnTo).toBeLessThanOrEqual(HANDSHAKE_LIMITS.maxPending);
     // El flujo más reciente sigue completo y usable.
-    const last = await runtime.beginSignIn(origin, '/b89/alerts');
-    expect(runtime.takeReturnTo(last.state, last.browserBinding)).toBe('/b89/alerts');
+    const last = await runtime.beginSignIn(origin, '/qapaq/alerts');
+    expect(runtime.takeReturnTo(last.state, last.browserBinding)).toBe('/qapaq/alerts');
     await built.application.close();
   });
 });

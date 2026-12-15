@@ -40,7 +40,7 @@ $compilerArchitecture = switch ($nativeArchitecture) {
   default { throw "Unsupported Windows build-host architecture code '$nativeArchitecture'; a native x64 or ARM64 Windows host is required." }
 }
 $compilerAsset = $Assets[$compilerArchitecture]
-$temporaryRoot = Join-Path ([IO.Path]::GetTempPath()) ("b89-ferrispector-" + [guid]::NewGuid().ToString('N'))
+$temporaryRoot = Join-Path ([IO.Path]::GetTempPath()) ("qapaq-ferrispector-" + [guid]::NewGuid().ToString('N'))
 $archivePath = Join-Path $temporaryRoot $asset.Name
 $compilerArchivePath = Join-Path $temporaryRoot ('compiler-' + $compilerAsset.Name)
 $extractPath = Join-Path $temporaryRoot 'extract'
@@ -148,8 +148,8 @@ try {
   }
 
   $manifest = [ordered]@{
-    # Schema b89.rabbitdlp.package-manifest/1 (package_contract.py): same fields as the central builder.
-    manifestSchema = 'b89.rabbitdlp.package-manifest/1'
+    # Schema qapaq.rabbitdlp.package-manifest/1 (package_contract.py): same fields as the central builder.
+    manifestSchema = 'qapaq.rabbitdlp.package-manifest/1'
     product = 'RabbitDLP'
     productVersion = $ProductVersion
     platform = "windows-$Architecture"

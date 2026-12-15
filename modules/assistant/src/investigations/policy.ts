@@ -28,7 +28,7 @@ import type {
 // 2026-11-15.3: explicación por dominio (vulnerabilidad, plataforma, FIM, rootcheck) y datos del evento.
 // 2026-11-15.4: unos pocos eventos sin normalizar ya no vuelven parcial la evidencia.
 // 2026-11-18.1: reputación de IP (AbuseIPDB) en el paquete y en la política de triaje.
-export const POLICY_VERSION = 'b89-analyst-2026-11-18.1';
+export const POLICY_VERSION = 'qapaq-analyst-2026-11-18.1';
 
 export interface TriageConfig {
   /** Cierres `false_positive` de la misma regla+entidad (30 d) para considerar el patrón benigno. */

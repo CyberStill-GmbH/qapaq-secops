@@ -2,7 +2,7 @@
 
 Estado: diseño para implementación local. La rama `feat/soc-learning-stage-a` contiene las etapas A–C de cierre estructurado, huella y agrupación. El contrato de esta página incorpora los desvíos registrados en la coordinación a partir de `b9d4b12`. Su despliegue sigue sin verificar. Las decisiones de gobierno y promoción se detallan en el [ADR 001](adr/001-gobierno-y-evaluacion.md).
 Base: [00-diagnostico.md](00-diagnostico.md) y las decisiones del dueño del 2026-11-24.
-Nombre interno del componente: **Motor de aprendizaje SOC** (`@b89/soc-learning`).
+Nombre interno del componente: **Motor de aprendizaje SOC** (`@qapaq/soc-learning`).
 
 > **Ajustes al implementar la etapa A (2026-11-24):** `FP_ACTIVIDAD_LEGITIMA_CONOCIDA` admite
 > los veredictos `false_positive` y `benign`, porque la consola y el Analista IA ya usan
@@ -32,9 +32,9 @@ Nombre interno del componente: **Motor de aprendizaje SOC** (`@b89/soc-learning`
 | #2 Estado real en producción | Desconocido. Se trata como si el Analista IA pudiera estar en `autonomous`. Todo cierre hecho por `svc:*` cuenta como **no humano**. La etapa 0 incluye una consulta de solo lectura que corre el dueño para confirmarlo. |
 | #6 Catálogo de motivos | Se **conserva** `verdict` (4 valores, la consola y la IA dependen de él) y se agrega `closure_reason` como subcódigo obligatorio, con un mapeo fijo motivo→veredicto (§3.1). Se suman dos motivos: `FP_DATOS_ERRONEOS` y `TP_RIESGO_ACEPTADO`. |
 | #7 Techo de severidad | Autocierre **solo P4** con severidad normalizada `low` o `informational`. P3 como máximo baja prioridad o se agrupa. P1/P2 solo se agrupan y siguen visibles. |
-| #8 Inventario externo | No existe. Las listas de contexto se gestionan en B89 (tabla nueva, API con auditoría). Las listas CDB y variables actuales sirven de semilla. |
+| #8 Inventario externo | No existe. Las listas de contexto se gestionan en QAPAQ (tabla nueva, API con auditoría). Las listas CDB y variables actuales sirven de semilla. |
 | #9 Aviso de autocierres | Resuelto por D6. |
-| #10 Dueño de la UI | La consola (`wazuh/dashboard/plugins/b89_ops`) es de Codex. El backend publica primero los contratos y los registra en `COORDINACION-CLAUDE-CODEX.md`. No se toca la UI sin ese registro. |
+| #10 Dueño de la UI | La consola (`wazuh/dashboard/plugins/qapaq_ops`) es de Codex. El backend publica primero los contratos y los registra en `COORDINACION-CLAUDE-CODEX.md`. No se toca la UI sin ese registro. |
 | Aprobadores A/B | Dos titulares humanos designados individualmente, distintos del proponente y de los autores de los cierres de origen. La configuración vacía mantiene el patrón pendiente. Un analista puede resolver un caso ordinario. |
 
 ---
@@ -50,7 +50,7 @@ Principios:
 ```mermaid
 flowchart TB
   subgraph Ingesta existente
-    W[Wazuh / Indexer] --> N[Normalización<br/>mapping 1.4.0 + ext. b89.observables]
+    W[Wazuh / Indexer] --> N[Normalización<br/>mapping 1.4.0 + ext. qapaq.observables]
     N --> P[Priorización C-16]
     P --> C[(detection_candidates)]
     C --> A[(soc_alerts)]
@@ -66,7 +66,7 @@ flowchart TB
     CTX[(soc_context_entries<br/>activos, cuentas, ventanas)] --> DEC
     CFG[(soc_learning_settings<br/>CAS + kill switch)] --> DEC
     DEC --> LOG[(learning_decisions<br/>append-only)]
-    DEC -->|modo activo| EFF[Efectos vía comandos de dominio<br/>actor svc:b89-soc-learning]
+    DEC -->|modo activo| EFF[Efectos vía comandos de dominio<br/>actor svc:qapaq-soc-learning]
     EFF --> A
     DEC --> GRP[(soc_alert_groups)]
     DEC --> SMP[(learning_reviews<br/>muestreo 10 %)]
@@ -76,7 +76,7 @@ flowchart TB
     H[Cierres humanos<br/>con motivo estructurado] --> CAND[Generador de candidatos]
     AI[Analista IA] -->|propuesta| CAND
     COR[Correlador Go feedback.go] -->|propuesta gruesa| CAND
-    KB[B89_DETECTION_KNOWN_BENIGN_RULES] -->|migración| CAND
+    KB[QAPAQ_DETECTION_KNOWN_BENIGN_RULES] -->|migración| CAND
   end
   CAND --> PS
   APR[Dos aprobadores humanos por revisión] --> PS
@@ -91,15 +91,15 @@ flowchart TB
 |---|---|
 | `modules/detection` | Sin cambios de comportamiento. Aporta el `SecurityEvent` para la huella en el momento de promover. |
 | `modules/soc` (`alert.ts`, `use-cases.ts`) | Cierre con motivo estructurado y `closure_origin`. Nuevos eventos de dominio. |
-| `@b89/contracts` (`src/observables`) | Contrato `b89.observables` v1: normalización y redacción, con SHA-256 inyectado por quien llama (el contrato no depende de Node). |
-| `@b89/detection` (`fingerprint.ts`, `rule-key.ts`) | Huella v1 y clave `fuente:rule_id`, puras. Rangos generados desde el catálogo (`rule-sources.generated.ts`). |
+| `@qapaq/contracts` (`src/observables`) | Contrato `qapaq.observables` v1: normalización y redacción, con SHA-256 inyectado por quien llama (el contrato no depende de Node). |
+| `@qapaq/detection` (`fingerprint.ts`, `rule-key.ts`) | Huella v1 y clave `fuente:rule_id`, puras. Rangos generados desde el catálogo (`rule-sources.generated.ts`). |
 | `modules/soc` (`closure.ts`, `alert-group.ts`) | Cierre estructurado y agrupación. |
 | Nuevo `modules/soc-learning` (etapas D–F) | Ciclo de vida de patrones, `decide`, salvaguardas y reportes. Todo puro, con puertos para los stores. Sigue el patrón de `modules/assistant/src/investigations`. Se crea cuando haya pnpm para enlazar el workspace; las etapas A–C viven en los paquetes de arriba. |
 | `platform/database` | Migraciones aditivas y stores Prisma. |
 | `platform/audit` | Toda acción del motor y toda aprobación quedan en `audit_events`. |
 | Outbox SOC | Dispara el worker. En la etapa E se verifica el tipo de mensaje exacto de «alerta creada»; si no existe, se agrega uno aditivo. |
 | `modules/soar` digest | Digest diario de autocierres y aviso inmediato cuando un patrón se pausa. |
-| `services/b89-reports` | Reportes semanal y de tuning (PDF/XLSX/CSV). |
+| `services/qapaq-reports` | Reportes semanal y de tuning (PDF/XLSX/CSV). |
 
 ---
 
@@ -144,7 +144,7 @@ Una fila por cada cierre y por cada reapertura, para que la historia sobreviva a
 - La pertenencia va en **`soc_alert_group_members`** (`alert_id` PK, `group_id`, append-only), no en una columna de `soc_alerts`: agrupar no cambia la revisión de la alerta.
 - La `rule_key` vive en `soc_alert_fingerprints` y en el grupo, no como columna de `soc_alerts`.
 - La agrupación corre **al ingerir**, en la misma transacción que crea la alerta, con la fila del grupo bloqueada (`FOR UPDATE`) e independiente del modo del motor: solo anota.
-- Tope de alertas por grupo (`B89_SOC_GROUPING_MAX_ALERTS`, por defecto 100): uno lleno se sella y la siguiente abre otro.
+- Tope de alertas por grupo (`QAPAQ_SOC_GROUPING_MAX_ALERTS`, por defecto 100): uno lleno se sella y la siguiente abre otro.
 - El resumen expone `coarse` (huella gruesa) y cada fila del listado `collapsible`; P1/P2 se agrupan solo con huella fina.
 
 ### 2.4 Patrones (etapa D)
@@ -224,14 +224,14 @@ Una fila por cada cierre y por cada reapertura, para que la historia sobreviva a
 
 - `close` exige `closure_reason` y `justification` válidos, y el veredicto tiene que coincidir con el motivo según la tabla.
 - Cerrar sin triaje previo solo se permite con `DUPLICADA`, para no perder la etiqueta.
-- Bandera `B89_SOC_CLOSURE_REASON_REQUIRED`:
+- Bandera `QAPAQ_SOC_CLOSURE_REASON_REQUIRED`:
   - `false` en la transición: acepta el payload viejo y lo registra como `legacy_unknown`, que no cuenta.
   - Pasa a `true` cuando Codex publique la UI.
 - `closure_origin` lo fija el backend **según el actor autenticado**, nunca el cliente:
   - sesión humana → `human`
-  - `svc:b89-ai-analyst` → `ai_analyst`
-  - `svc:b89-detection-engineering` → `bulk_script`
-  - `svc:b89-soc-learning` → `learning_engine`
+  - `svc:qapaq-ai-analyst` → `ai_analyst`
+  - `svc:qapaq-detection-engineering` → `bulk_script`
+  - `svc:qapaq-soc-learning` → `learning_engine`
 
 ### 3.3 Etiquetado retroactivo del histórico
 
@@ -239,8 +239,8 @@ Un script idempotente de solo escritura aditiva rellena `closure_origin`, `close
 
 | Señal en la auditoría | `closure_origin` |
 |---|---|
-| `actor_id='svc:b89-ai-analyst'` | `ai_analyst` |
-| `actor_id='svc:b89-detection-engineering'` o `correlation_id` que empieza con `close-fp-` | `bulk_script` |
+| `actor_id='svc:qapaq-ai-analyst'` | `ai_analyst` |
+| `actor_id='svc:qapaq-detection-engineering'` o `correlation_id` que empieza con `close-fp-` | `bulk_script` |
 | `actor_type='user'` | `human` con `closure_reason` NULL (sin motivo estructurado) |
 | Sin auditoría | `legacy_unknown` |
 
@@ -261,15 +261,15 @@ Un script idempotente de solo escritura aditiva rellena `closure_origin`, `close
 - Los rangos aplican solo si la regla la evaluó el SIEM colector (proveedor de la regla = producto del salto `collector`); el dominio no nombra al proveedor (C-23).
 - Si el rango no está catalogado, se usa el producto del primer salto `origin` de `provenance` en minúsculas y con guiones; si tampoco hay, `<proveedor>-custom`.
 - Deuda conocida: `wazuh/platform-monitoring` reutiliza 42 IDs del rango `network` (1018xx); hasta renumerarlos, esas alertas reciben `network:` y solo el nombre de la regla las distingue en la huella.
-- Las reglas del correlador usan `b89-correlator:<pattern_id>`.
+- Las reglas del correlador usan `qapaq-correlator:<pattern_id>`.
 - La huella incluye además `rule_name_norm`: si una regla cambia de significado manteniendo el ID, la huella cambia y el patrón deja de aplicar.
 
-### 4.2 Extensión del evento: `b89.observables` v1
+### 4.2 Extensión del evento: `qapaq.observables` v1
 
 Se usa el mismo patrón que `microsoft.office365`: un **namespace dentro de `extensions`**, con contrato 1.0.0 intacto y mapping `wazuh.alerts` 1.4.0. El contenido se valida con un JSON Schema propio. Ningún consumidor actual lee esa clave, así que no se rompe nada.
 
 ```jsonc
-"extensions": { "b89.observables": {
+"extensions": { "qapaq.observables": {
   "v": 1,
   "agentId": "017",
   "normalizer": "1",
@@ -305,7 +305,7 @@ Se usa el mismo patrón que `microsoft.office365`: un **namespace dentro de `ext
 | Mayúsculas | Rutas e imágenes de Windows en minúsculas; dominios en minúsculas y sin punto final; UPN en minúsculas. |
 | Espacios y comillas en la línea de comando | Espacios colapsados; comillas redundantes fuera. Se mantiene el orden de los argumentos. |
 | **Secretos** | `password=`, `-p <x>`, `--token`, `Authorization: Bearer`, JWT (`eyJ…`), `AKIA…`, cadenas de conexión con `pwd=`, base64 de 40 o más en `-enc`/`-EncodedCommand` → `{REDACTED}`. Se redacta **antes** de persistir y antes del HMAC de la normalizada. |
-| Línea de comando original | Nunca se guarda en B89 (queda en el crudo del Indexer bajo su retención). El `cmdlineHmac` del original se **pospone**: sin la línea original persistida no aporta minimización; se retoma si una etapa necesita comparar originales. |
+| Línea de comando original | Nunca se guarda en QAPAQ (queda en el crudo del Indexer bajo su retención). El `cmdlineHmac` del original se **pospone**: sin la línea original persistida no aporta minimización; se retoma si una etapa necesita comparar originales. |
 
 La normalización tiene una versión propia (`normalizerVersion`) y cada regla se prueba con fixtures. Si cambia la versión, cambia la huella: los patrones de la versión anterior pasan a `superseded` y hay que volver a validarlos. Nunca se migran en silencio.
 
@@ -404,11 +404,11 @@ Valores por defecto, configurables solo hacia más estricto:
 
 ### 6.1 Dos capas
 
-1. **Variables de entorno** (`platform/configuration/src/schema/learning.schema.ts`, convención `B89_<AREA>_<NOMBRE>`). Fijan el techo global:
-   - `B89_LEARNING_ENABLED=false`
-   - `B89_LEARNING_MAX_MODE=shadow` (`off|shadow|dry_run|active`; en producción no puede superar `shadow` hasta que se apruebe el paso a activo).
-   - `B89_LEARNING_FINGERPRINT_KEY_REF`
-   - `B89_SOC_CLOSURE_REASON_REQUIRED=false`
+1. **Variables de entorno** (`platform/configuration/src/schema/learning.schema.ts`, convención `QAPAQ_<AREA>_<NOMBRE>`). Fijan el techo global:
+   - `QAPAQ_LEARNING_ENABLED=false`
+   - `QAPAQ_LEARNING_MAX_MODE=shadow` (`off|shadow|dry_run|active`; en producción no puede superar `shadow` hasta que se apruebe el paso a activo).
+   - `QAPAQ_LEARNING_FINGERPRINT_KEY_REF`
+   - `QAPAQ_SOC_CLOSURE_REASON_REQUIRED=false`
 2. **`soc_learning_settings`** por tenant, con CAS y auditoría (`learning.settings.updated`), que solo puede igualar o bajar el techo. Además, unas **guardas duras en código** (`LEARNING_HARD_GUARDS`) que la configuración solo puede endurecer, igual que `ACTION_HARD_GUARDS`.
 
 ```yaml
@@ -453,11 +453,11 @@ El documento se valida en forma cerrada: un campo desconocido o un valor fuera d
 
 | Lista | Debe incluir como mínimo |
 |---|---|
-| Activos críticos | Controladores de dominio; servidores y bases de pagos (`apipayments.b89.io` y su backend), KYC y onboarding; bastiones y VPN; hosts del SOC (Wazuh manager, indexer, API B89); IdP/Entra Connect; backups; CI/CD con credenciales de producción; cuentas cloud de producción. |
+| Activos críticos | Controladores de dominio; servidores y bases de pagos (`apipayments.qapaq.example` y su backend), KYC y onboarding; bastiones y VPN; hosts del SOC (Wazuh manager, indexer, API QAPAQ); IdP/Entra Connect; backups; CI/CD con credenciales de producción; cuentas cloud de producción. |
 | Identidades privilegiadas | Administradores de dominio y de Entra (Global, Privileged Role, Security, Exchange Admin); IAM admin de AWS; cuentas de servicio con permisos de escritura en producción; break-glass; cuentas de los sistemas de pago. |
 | Ventanas de cambio | Calendario aprobado con activo, intervalo y ticket. Una ventana que afecta al activo genera revisión humana y conserva la prioridad. |
 
-Semilla: `B89_DETECTION_*` y las listas CDB `b89-admin-accounts`, `b89-service-accounts`, `b89-critical-zones` y `b89-break-glass`. Se importan como entradas con `reason='seed:<origen>'` y caducidad de 30 días, para obligar a revisarlas.
+Semilla: `QAPAQ_DETECTION_*` y las listas CDB `qapaq-admin-accounts`, `qapaq-service-accounts`, `qapaq-critical-zones` y `qapaq-break-glass`. Se importan como entradas con `reason='seed:<origen>'` y caducidad de 30 días, para obligar a revisarlas.
 
 ---
 
@@ -467,7 +467,7 @@ Semilla: `B89_DETECTION_*` y las listas CDB `b89-admin-accounts`, `b89-service-a
 
 La primera condición que corta fija el techo de la acción:
 
-1. **Modo efectivo** = `min(B89_LEARNING_MAX_MODE, settings.mode, ruleModes[rule_key])`. Si es `off` o hay kill switch → sin acción, solo se registra.
+1. **Modo efectivo** = `min(QAPAQ_LEARNING_MAX_MODE, settings.mode, ruleModes[rule_key])`. Si es `off` o hay kill switch → sin acción, solo se registra.
 2. **Huella**: se calcula o se lee de `soc_alert_fingerprints`. Si falla → `ESCALATE(FINGERPRINT_ERROR)`.
 3. **Agrupación**: ya ocurrió al ingerir (§2.3); el motor solo la lee. Ocurre en cualquier prioridad y no oculta nada para P1/P2.
 4. **Patrón**: búsqueda exacta por tenant, regla y huella. Comprobar revisión aprobada y vigencia, comparar componentes y repetir la comprobación de revisión, vigencia y paro en la transacción que aplica el efecto.
@@ -478,7 +478,7 @@ La primera condición que corta fija el techo de la acción:
    - táctica MITRE y `signal`
    - `never_suppress`
    - cadena de compromiso y alertas relacionadas
-   - IP en listas de inteligencia (`b89-ti-*` vía `rule.groups`)
+   - IP en listas de inteligencia (`qapaq-ti-*` vía `rule.groups`)
    - incidente vinculado
    - fuentes no sanas
    - ventana de cambio
@@ -490,7 +490,7 @@ La primera condición que corta fija el techo de la acción:
 
 | Acción | Efecto (modo activo) | Permitido para |
 |---|---|---|
-| `AUTO_CLOSE` | Comandos ordinarios de acuse, triaje y cierre como `svc:b89-soc-learning`, con motivo, identificadores de ambas aprobaciones y vencimiento. | Solo P4, severidad low/informational, huella fine, contexto vigente y ninguna guarda activa. |
+| `AUTO_CLOSE` | Comandos ordinarios de acuse, triaje y cierre como `svc:qapaq-soc-learning`, con motivo, identificadores de ambas aprobaciones y vencimiento. | Solo P4, severidad low/informational, huella fine, contexto vigente y ninguna guarda activa. |
 | `DEMOTE` | Prioridad P3→P4 (campo nuevo `effective_priority`; `priority` original intacta). Se va al digest en vez de aviso inmediato. | P3 sin salvaguarda; patrón fine o coarse |
 | `GROUP` | `group_id` y contador. La consola muestra una fila por grupo. | Cualquier prioridad; P1/P2 se colapsan solo con huella fina |
 | `ESCALATE` | Sin cambio de estado. Se marca `attention: learning.<motivo>` (deriva, colisión, límite de volumen, TP previo) y la alerta sube en la cola de atención (`attention-ranking.ts`). | Siempre que algo no cuadre |
@@ -553,7 +553,7 @@ Hay que cumplir **todos**:
    - Coincidencia ≥ 99 % con los cierres humanos de la misma huella.
 4. **Dry-run**: cumple lo de §8.
 5. **Contexto**: `contextReadiness` OK.
-6. **Aprobación**: el dueño del producto y el líder SOC lo aprueban en el registro de cambios (`docs/22`). El techo global `B89_LEARNING_MAX_MODE=active` se sube por cambio de configuración auditado.
+6. **Aprobación**: el dueño del producto y el líder SOC lo aprueban en el registro de cambios (`docs/22`). El techo global `QAPAQ_LEARNING_MAX_MODE=active` se sube por cambio de configuración auditado.
 
 > Con 125/125 propuestas correctas la cota inferior bilateral de Wilson al 95 % supera el 97 %. Un conjunto global de 250 alertas por sí solo no acredita la precisión de cada regla.
 
@@ -570,10 +570,10 @@ Ninguno se elimina en este proyecto. Cada paso es una bandera reversible.
 | **M0** (hoy) | Sin cambios: apagado o en sombra según settings. | Sin cambios; `AutoSuppress=false`. | Sin cambios. |
 | **M1** (con la etapa A) | `alertStats` cuenta solo `origin=human`. Sus cierres quedan como `ai_analyst`. | El feed `/internal/correlator/alerts` agrega `closureOrigin`; el correlador cuenta solo `human`. | Informe de migración (abajo). |
 | **M2** (motor en sombra) | Si `close_benign` aplicaría, además publica una **propuesta** al motor (`source=ai_analyst`). Nunca aprueba. | `POST /internal/learning/candidates` con sus propuestas `allowlist`/`demote` como candidatos **gruesos** (`source=correlator`). | Cada regla benigna genera candidatos granulares (`source=legacy_benign_rule`) con las huellas observadas en 30 días y su `reference`. |
-| **M3** (motor en dry-run o activo en un tenant) | Guarda dura: con el motor en `dry_run` o `active` en ese tenant, `actions.closeBenign` se fuerza a `false` y el Analista IA solo propone. | `B89_CORRELATOR_AUTO_SUPPRESS` se fuerza a `false` con el motor activo. | La regla benigna sigue vigente hasta que el dueño apruebe sus patrones granulares; después se retira la entrada de la variable por cambio auditado. |
+| **M3** (motor en dry-run o activo en un tenant) | Guarda dura: con el motor en `dry_run` o `active` en ese tenant, `actions.closeBenign` se fuerza a `false` y el Analista IA solo propone. | `QAPAQ_CORRELATOR_AUTO_SUPPRESS` se fuerza a `false` con el motor activo. | La regla benigna sigue vigente hasta que el dueño apruebe sus patrones granulares; después se retira la entrada de la variable por cambio auditado. |
 | **M4** (fuera de alcance) | Retirar el código de cierre propio. | Retirar la supresión propia. | Retirar `KNOWN_BENIGN` del ruleset (versión 1.2.0). |
 
-**Informe de migración de reglas benignas** (`docs/soc-learning/migracion-reglas-benignas.md`, etapa D). Por cada entrada de `B89_DETECTION_KNOWN_BENIGN_RULES`:
+**Informe de migración de reglas benignas** (`docs/soc-learning/migracion-reglas-benignas.md`, etapa D). Por cada entrada de `QAPAQ_DETECTION_KNOWN_BENIGN_RULES`:
 - referencia, volumen suprimido (de `source_poll.suppressed`)
 - huellas observadas y cuáles serían `fine` o `coarse`
 - propuesta de patrones granulares
@@ -628,8 +628,8 @@ Incluye evidencia: conteos, días, analistas, intervalo de confianza de la tasa 
 
 Salidas:
 - digest diario por el canal SOAR
-- reporte semanal en `services/b89-reports` (PDF y XLSX)
-- métricas Prometheus `b89_learning_*`
+- reporte semanal en `services/qapaq-reports` (PDF y XLSX)
+- métricas Prometheus `qapaq_learning_*`
 - endpoint `GET /api/learning/metrics` para que Codex lo muestre en la consola
 
 ### K · Similitud/ML
@@ -643,7 +643,7 @@ Salidas:
 Script `scripts/soc-learning/anonymize_dump.py` (Python 3, solo biblioteca estándar).
 
 - **Entrada**: exportaciones JSONL de `soc_alerts`, `audit_events` (solo `soc.alert.*` y `soc.incident.*`), `soc_incidents` y, opcionalmente, alertas del Indexer por `event_record_id`.
-- **Clave**: se lee de `B89_ANON_KEY` o de un archivo indicado con `--key-file`, siempre fuera del repo. Sin clave, el script aborta.
+- **Clave**: se lee de `QAPAQ_ANON_KEY` o de un archivo indicado con `--key-file`, siempre fuera del repo. Sin clave, el script aborta.
 - **Seudónimos** (deterministas, `HMAC-SHA256(clave, tipo|valor)`):
 
 | Dato | Seudónimo |
@@ -681,7 +681,7 @@ Script `scripts/soc-learning/anonymize_dump.py` (Python 3, solo biblioteca está
 |---|---|
 | Extender `close_benign` del Analista IA | Mezcla una decisión determinista con un componente que usa modelo; su historial es grueso (regla + entidades) y es la fuente del autorrefuerzo. Lo conservamos como proponente. |
 | Usar el correlador Go como motor | No ve el ciclo de vida de alertas ni cierra; su clave es regla + entidad y su estado vive en memoria. Duplicaría auth, CAS y auditoría, que ya están en TS. |
-| Suprimir en Wazuh (CDB o nivel 0) desde los patrones | No es reversible por alerta ni explicable en B89, y crea puntos ciegos (la alerta no existe). Se reserva para el tuning por PR. |
+| Suprimir en Wazuh (CDB o nivel 0) desde los patrones | No es reversible por alerta ni explicable en QAPAQ, y crea puntos ciegos (la alerta no existe). Se reserva para el tuning por PR. |
 | Similitud o ML ahora | Sin corpus ni volumen suficientes (§10 K). |
 | Huella con SHA-256 del evento crudo | Cambia con cada PID o timestamp; no generaliza. |
 | Ampliar el contrato a `schemaVersion 1.1.0` con un bloque tipado nuevo | Es más limpio a largo plazo, pero obliga a tocar el validador y a todos los consumidores. El namespace en `extensions` es aditivo dentro de 1.0.0 y ya tiene precedente. Puede promoverse a 1.1.0 más adelante sin cambiar la huella. |
@@ -696,14 +696,14 @@ Cada etapa es una o más PR pequeñas, con migración y rollback propios, y lleg
 |---|---|---|---|
 | **0** | Consulta de solo lectura (la corre el dueño) sobre el estado real del Analista IA y del correlador, y volumen de `soc_alerts`. Nota en `COORDINACION`. | 0,5 | Confirmar supuestos de #2. |
 | **A** | Catálogo de motivos, `justification`, `closure_origin` por actor, `soc_alert_closures`, filtro `origin` en `alertStats`, etiquetado retroactivo, bandera `CLOSURE_REASON_REQUIRED`. Contrato para Codex. | 4–5 | Compatibilidad del payload de la consola; script retroactivo sobre una auditoría grande (en lotes e idempotente). |
-| **B** | Extensión `b89.observables` (mapping 1.4.0), normalizador con redacción, huella v1, `soc_alert_fingerprints`, fixtures. | 5–6 | Campos de Wazuh por decoder que varían; fuga de secretos (pruebas con corpus de secretos). |
+| **B** | Extensión `qapaq.observables` (mapping 1.4.0), normalizador con redacción, huella v1, `soc_alert_fingerprints`, fixtures. | 5–6 | Campos de Wazuh por decoder que varían; fuga de secretos (pruebas con corpus de secretos). |
 | **C** | `soc_alert_groups`, agrupación en el worker, contrato de lista agrupada. | 3 | Concurrencia en el contador (CAS); UI. |
 | **D** | Patrones, aprobaciones con SoD y step-up, candidatos desde cierres humanos, `soc_context_entries` y fail-closed, API de propuestas (IA, correlador), informe de migración de reglas benignas. | 6–7 | Nombres de los aprobadores A/B pendientes; poblar el contexto. |
 | **E** | `decide` puro, worker con lease y fencing sobre el outbox, `learning_decisions`, explicabilidad. | 5 | Exactly-once del efecto: idempotencia por `(alert_id, engine_version)`. |
 | **F** | Salvaguardas configurables, límite de volumen y pausa, kill switch, muestreo, deriva. | 4 | Línea base de volumen con poca historia: se usa `hourlyFloor`. |
 | **G** | Sombra y dry-run por regla, reporte «sistema vs analista». | 3 | — |
 | **H** | Revertir decisión y revocar patrón con reapertura en lotes. | 2–3 | Reapertura masiva: tope y paginación. |
-| **I + J** | Asistente de tuning, métricas, digest diario y reporte semanal. | 4–5 | Integración con `b89-reports`. |
+| **I + J** | Asistente de tuning, métricas, digest diario y reporte semanal. | 4–5 | Integración con `qapaq-reports`. |
 | **Datos** | `anonymize_dump.py`, herramienta de backtesting offline sobre el volcado, muestreo del gold set. | 3–4 | El volcado depende del dueño. |
 | **Fase 4–5** | Pruebas adversariales, regresión, backtesting, CI y documentación 02–04. | 4–5 | — |
 

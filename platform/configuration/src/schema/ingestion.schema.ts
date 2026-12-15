@@ -1,20 +1,20 @@
 /**
  * Sprint 5 · fase 0 — configuración de la ingesta de fuentes hacia el SOC (S5-D1, S5-D2).
  *
- * `B89_INGESTION_SOURCE` decide si el API lee una fuente:
+ * `QAPAQ_INGESTION_SOURCE` decide si el API lee una fuente:
  * - `disabled` (por defecto): el SOC solo recibe lo que entra por la ruta local del E2E. La
  *   salud por fuente lo informa como deshabilitado, sin datos inventados.
  * - `wazuh`: el API lee el Indexer a través del gateway C-28. Exige la URL del gateway; sin
  *   ella no arranca.
  *
- * `B89_WAZUH_GATEWAY_AUTH` decide cómo se autentica el API ante el gateway:
+ * `QAPAQ_WAZUH_GATEWAY_AUTH` decide cómo se autentica el API ante el gateway:
  * - `entra` (por defecto): token de workload de Entra por client credentials; exige el scope.
  *   Sin secretos propios: usa el client secret de Entra que el API ya tiene.
  * - `static-token`: para despliegues de un solo nodo sin Entra (p. ej. la demo con login de
  *   administrador por contraseña), un bearer estático compartido con el gateway. Solo existe si
  *   se declara; exige un token largo y con variedad de caracteres, y TLS hacia el gateway salvo
- *   loopback. El token llega como `B89_WAZUH_GATEWAY_ACCESS_TOKEN` (secreto inyectado) o por
- *   `B89_WAZUH_GATEWAY_ACCESS_TOKEN_REF=secret://environment/<VARIABLE>`; vive en un
+ *   loopback. El token llega como `QAPAQ_WAZUH_GATEWAY_ACCESS_TOKEN` (secreto inyectado) o por
+ *   `QAPAQ_WAZUH_GATEWAY_ACCESS_TOKEN_REF=secret://environment/<VARIABLE>`; vive en un
  *   `SecretValue` y nunca se serializa.
  *
  * La clave de los cursores del proveedor se genera en memoria por proceso (los cursores viven
@@ -94,7 +94,7 @@ function requireStaticTokenTransport(gatewayBaseUrl: string, profile: Configurat
   try {
     url = new URL(gatewayBaseUrl);
   } catch {
-    throw configurationError('CONFIG_URL_INVALID', 'B89_WAZUH_GATEWAY_BASE_URL', profile.name);
+    throw configurationError('CONFIG_URL_INVALID', 'QAPAQ_WAZUH_GATEWAY_BASE_URL', profile.name);
   }
   if (
     (url.protocol !== 'https:' && url.protocol !== 'http:') ||
@@ -104,10 +104,10 @@ function requireStaticTokenTransport(gatewayBaseUrl: string, profile: Configurat
     url.search !== '' ||
     url.hash !== ''
   ) {
-    throw configurationError('CONFIG_URL_INVALID', 'B89_WAZUH_GATEWAY_BASE_URL', profile.name);
+    throw configurationError('CONFIG_URL_INVALID', 'QAPAQ_WAZUH_GATEWAY_BASE_URL', profile.name);
   }
   if (url.protocol === 'http:' && !isLoopbackHost(url.hostname)) {
-    throw configurationError('CONFIG_TLS_REQUIRED', 'B89_WAZUH_GATEWAY_BASE_URL', profile.name, {
+    throw configurationError('CONFIG_TLS_REQUIRED', 'QAPAQ_WAZUH_GATEWAY_BASE_URL', profile.name, {
       reason: 'STATIC_TOKEN_REQUIRES_TLS',
     });
   }
@@ -122,25 +122,25 @@ function readStaticGatewayToken(
   environment: EnvironmentInput,
   profile: ConfigurationProfile,
 ): SecretValue {
-  const direct = environment['B89_WAZUH_GATEWAY_ACCESS_TOKEN'];
-  const reference = environment['B89_WAZUH_GATEWAY_ACCESS_TOKEN_REF'];
+  const direct = environment['QAPAQ_WAZUH_GATEWAY_ACCESS_TOKEN'];
+  const reference = environment['QAPAQ_WAZUH_GATEWAY_ACCESS_TOKEN_REF'];
   const hasDirect = direct !== undefined && direct !== '';
   const hasReference = reference !== undefined && reference !== '';
   if (hasDirect && hasReference) {
     throw configurationError(
       'CONFIG_VALUE_INVALID',
-      'B89_WAZUH_GATEWAY_ACCESS_TOKEN',
+      'QAPAQ_WAZUH_GATEWAY_ACCESS_TOKEN',
       profile.name,
       { reason: 'TOKEN_AND_REFERENCE_BOTH_SET' },
     );
   }
-  let path = 'B89_WAZUH_GATEWAY_ACCESS_TOKEN';
+  let path = 'QAPAQ_WAZUH_GATEWAY_ACCESS_TOKEN';
   let token = direct;
   if (hasReference) {
-    path = 'B89_WAZUH_GATEWAY_ACCESS_TOKEN_REF';
+    path = 'QAPAQ_WAZUH_GATEWAY_ACCESS_TOKEN_REF';
     const variable = ENVIRONMENT_SECRET_REFERENCE.exec(reference)?.[1];
-    // Una referencia a otra variable B89_ podría apuntar a un valor que no es secreto.
-    if (!variable || variable.startsWith('B89_')) {
+    // Una referencia a otra variable QAPAQ_ podría apuntar a un valor que no es secreto.
+    if (!variable || variable.startsWith('QAPAQ_')) {
       throw configurationError('SECRET_REFERENCE_INVALID', path, profile.name);
     }
     token = environment[variable];
@@ -165,47 +165,47 @@ export function parseIngestionConfig(
   environment: EnvironmentInput,
   profile: ConfigurationProfile,
 ): IngestionConfig {
-  const source = optionalString(environment, profile, 'B89_INGESTION_SOURCE') ?? 'disabled';
+  const source = optionalString(environment, profile, 'QAPAQ_INGESTION_SOURCE') ?? 'disabled';
   if (!(INGESTION_SOURCES as readonly string[]).includes(source)) {
-    throw configurationError('CONFIG_VALUE_INVALID', 'B89_INGESTION_SOURCE', profile.name);
+    throw configurationError('CONFIG_VALUE_INVALID', 'QAPAQ_INGESTION_SOURCE', profile.name);
   }
   if (source === 'disabled') return { source: 'disabled' };
 
   const sourceId =
-    optionalString(environment, profile, 'B89_INGESTION_SOURCE_ID') ?? 'wazuh-indexer';
+    optionalString(environment, profile, 'QAPAQ_INGESTION_SOURCE_ID') ?? 'wazuh-indexer';
   if (!SOURCE_ID_PATTERN.test(sourceId)) {
-    throw configurationError('CONFIG_VALUE_INVALID', 'B89_INGESTION_SOURCE_ID', profile.name);
+    throw configurationError('CONFIG_VALUE_INVALID', 'QAPAQ_INGESTION_SOURCE_ID', profile.name);
   }
-  const gatewayBaseUrl = optionalString(environment, profile, 'B89_WAZUH_GATEWAY_BASE_URL');
+  const gatewayBaseUrl = optionalString(environment, profile, 'QAPAQ_WAZUH_GATEWAY_BASE_URL');
   if (!gatewayBaseUrl) {
     throw configurationError(
       'CONFIG_REQUIRED_VALUE_MISSING',
-      'B89_WAZUH_GATEWAY_BASE_URL',
+      'QAPAQ_WAZUH_GATEWAY_BASE_URL',
       profile.name,
     );
   }
-  const gatewayAuth = optionalString(environment, profile, 'B89_WAZUH_GATEWAY_AUTH') ?? 'entra';
+  const gatewayAuth = optionalString(environment, profile, 'QAPAQ_WAZUH_GATEWAY_AUTH') ?? 'entra';
   if (!(WAZUH_GATEWAY_AUTH_MODES as readonly string[]).includes(gatewayAuth)) {
-    throw configurationError('CONFIG_VALUE_INVALID', 'B89_WAZUH_GATEWAY_AUTH', profile.name);
+    throw configurationError('CONFIG_VALUE_INVALID', 'QAPAQ_WAZUH_GATEWAY_AUTH', profile.name);
   }
   const base: WazuhIngestionBase = {
     source: 'wazuh',
     sourceId,
     gatewayBaseUrl,
-    intervalMs: durationOr(environment, profile, 'B89_INGESTION_INTERVAL', 60_000),
+    intervalMs: durationOr(environment, profile, 'QAPAQ_INGESTION_INTERVAL', 60_000),
     // Minutos enteros: la ventana inicial supera el tope global de duraciones (120 s).
     initialLookbackMs:
-      (optionalString(environment, profile, 'B89_INGESTION_INITIAL_LOOKBACK_MINUTES') === undefined
+      (optionalString(environment, profile, 'QAPAQ_INGESTION_INITIAL_LOOKBACK_MINUTES') === undefined
         ? 60
-        : parseInteger(environment, profile, 'B89_INGESTION_INITIAL_LOOKBACK_MINUTES', 1, 1_440)) *
+        : parseInteger(environment, profile, 'QAPAQ_INGESTION_INITIAL_LOOKBACK_MINUTES', 1, 1_440)) *
       60_000,
   };
 
   if (gatewayAuth === 'static-token') {
     requireStaticTokenTransport(gatewayBaseUrl, profile);
-    const pushSecret = environment['B89_WAZUH_PUSH_SECRET'];
+    const pushSecret = environment['QAPAQ_WAZUH_PUSH_SECRET'];
     if (pushSecret !== undefined && (pushSecret.length < 32 || pushSecret.length > 512)) {
-      throw configurationError('CONFIG_VALUE_INVALID', 'B89_WAZUH_PUSH_SECRET', profile.name, {
+      throw configurationError('CONFIG_VALUE_INVALID', 'QAPAQ_WAZUH_PUSH_SECRET', profile.name, {
         minimumLength: 32,
       });
     }
@@ -217,20 +217,20 @@ export function parseIngestionConfig(
     };
   }
 
-  const gatewayScope = optionalString(environment, profile, 'B89_INGESTION_GATEWAY_SCOPE');
+  const gatewayScope = optionalString(environment, profile, 'QAPAQ_INGESTION_GATEWAY_SCOPE');
   if (!gatewayScope) {
     throw configurationError(
       'CONFIG_REQUIRED_VALUE_MISSING',
-      'B89_INGESTION_GATEWAY_SCOPE',
+      'QAPAQ_INGESTION_GATEWAY_SCOPE',
       profile.name,
     );
   }
   if (!SCOPE_PATTERN.test(gatewayScope)) {
-    throw configurationError('CONFIG_VALUE_INVALID', 'B89_INGESTION_GATEWAY_SCOPE', profile.name);
+    throw configurationError('CONFIG_VALUE_INVALID', 'QAPAQ_INGESTION_GATEWAY_SCOPE', profile.name);
   }
-  const pushSecret = environment['B89_WAZUH_PUSH_SECRET'];
+  const pushSecret = environment['QAPAQ_WAZUH_PUSH_SECRET'];
   if (pushSecret !== undefined && (pushSecret.length < 32 || pushSecret.length > 512)) {
-    throw configurationError('CONFIG_VALUE_INVALID', 'B89_WAZUH_PUSH_SECRET', profile.name, {
+    throw configurationError('CONFIG_VALUE_INVALID', 'QAPAQ_WAZUH_PUSH_SECRET', profile.name, {
       minimumLength: 32,
     });
   }

@@ -17,7 +17,7 @@ set -euo pipefail
 command -v psql >/dev/null || { echo 'psql no está instalado' >&2; exit 2; }
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"
-name="b89_soc_learning_$$_$(date +%s)"
+name="qapaq_soc_learning_$$_$(date +%s)"
 base="${ADMIN_DATABASE_URL%/*}"
 db_url="${base}/${name}"
 prior_name="${name}_prior"
@@ -77,7 +77,7 @@ INSERT INTO soc_learning_patterns (id, tenant_id, rule_key, fingerprint, normali
   closure_reason, status, proposed_by, origin_alert_ids, origin_closers, confirmations, distinct_alerts, distinct_days,
   distinct_analysts, true_positive_seen, priority_ceiling, readiness_blockers, created_at, updated_at, renewal_count, revision)
 VALUES ('0199c1b0-0000-7000-8000-0000000000aa', 't-prior', 'linux-process:100200', 'fp1_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', '2',
-  'fine', '{}', 'auto_close', 'FP_ACTIVIDAD_LEGITIMA_CONOCIDA', 'candidate', 'svc:b89-soc-learning', '{}', '{}', 5, 5, 3, 2, 0,
+  'fine', '{}', 'auto_close', 'FP_ACTIVIDAD_LEGITIMA_CONOCIDA', 'candidate', 'svc:qapaq-soc-learning', '{}', '{}', 5, 5, 3, 2, 0,
   'P4', '{}', now(), now(), 0, 1);
 SQL
 if psql "$prior_url" -v ON_ERROR_STOP=1 -v confirm=rollback-soc-learning-engine -f "$root/scripts/soc-learning/rollback-learning-engine.sql" 2>"$root/.rollback-refusal.log"; then

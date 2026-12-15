@@ -2,7 +2,7 @@
 # Asistente de instalación de RabbitDLP para Linux (lo lanza el instalador .run).
 #
 # Corre como la persona que abrió el instalador y solo pide datos: carpetas aprobadas, URL de la
-# consola B89 y clave de inscripción de un solo uso. La parte que modifica el equipo
+# consola QAPAQ y clave de inscripción de un solo uso. La parte que modifica el equipo
 # (rabbitdlp-setup-root.sh) se eleva con pkexec (diálogo gráfico de contraseña) o sudo, y recibe
 # la clave por la entrada estándar: nunca en la línea de órdenes ni en un archivo del usuario.
 #
@@ -119,23 +119,23 @@ if [ ! -d /var/ossec ]; then
 fi
 
 MODE=install
-if [ -f /etc/systemd/system/b89-ferrispector.service ]; then
+if [ -f /etc/systemd/system/qapaq-ferrispector.service ]; then
   if ask_yes 'RabbitDLP ya está instalado' \
     "RabbitDLP ya está instalado en este equipo.
 
-Puedes actualizarlo a la versión $VERSION. Se conservan las carpetas aprobadas, la inscripción en B89, los eventos y la cuarentena." \
+Puedes actualizarlo a la versión $VERSION. Se conservan las carpetas aprobadas, la inscripción en QAPAQ, los eventos y la cuarentena." \
     'Actualizar' 'Cancelar'; then
     MODE=upgrade
   else
     exit 0
   fi
 else
-  info 'Bienvenida' "Este asistente instala RabbitDLP $VERSION, la protección de datos de B89 para endpoints.
+  info 'Bienvenida' "Este asistente instala RabbitDLP $VERSION, la protección de datos de QAPAQ para endpoints.
 
 Necesitarás:
 • El agente Wazuh de este equipo conectado (ya detectado).
 • Una o más carpetas locales aprobadas para vigilar.
-• La URL de la consola B89 y una clave de inscripción de un solo uso creada en «DLP de endpoints → Conectar un equipo».
+• La URL de la consola QAPAQ y una clave de inscripción de un solo uso creada en «DLP de endpoints → Conectar un equipo».
 
 RabbitDLP detecta contenido según la política asignada. Solo inspecciona las carpetas que elijas."
 fi
@@ -175,20 +175,20 @@ $(sed 's/^/• /' "$ROOTS_FILE")
   done
 
   while :; do
-    CONTROL_URL="$(ask_text 'Conectar con B89' 'URL HTTPS de la consola B89, sin ruta (por ejemplo https://security.b89.io)' "$CONTROL_URL")" || exit 0
+    CONTROL_URL="$(ask_text 'Conectar con QAPAQ' 'URL HTTPS de la consola QAPAQ, sin ruta (por ejemplo https://app.jappi.net.pe)' "$CONTROL_URL")" || exit 0
     CONTROL_URL="$(printf '%s' "$CONTROL_URL" | tr -d '[:space:]')"
     CONTROL_URL="${CONTROL_URL%/}"
     case "$CONTROL_URL" in
       https://?*) case "$CONTROL_URL" in *@*|*\?*|*\#*) ;; *) break ;; esac ;;
     esac
-    info 'Conectar con B89' 'La URL debe empezar con https:// y no llevar usuario, parámetros ni fragmentos.'
+    info 'Conectar con QAPAQ' 'La URL debe empezar con https:// y no llevar usuario, parámetros ni fragmentos.'
   done
 
   while :; do
-    TOKEN="$(ask_secret 'Conectar con B89' 'Clave de inscripción de un solo uso')" || exit 0
+    TOKEN="$(ask_secret 'Conectar con QAPAQ' 'Clave de inscripción de un solo uso')" || exit 0
     TOKEN="$(printf '%s' "$TOKEN" | tr -d '[:space:]')"
     [ -n "$TOKEN" ] && break
-    info 'Conectar con B89' 'Pega la clave de inscripción creada en DLP de endpoints.'
+    info 'Conectar con QAPAQ' 'Pega la clave de inscripción creada en DLP de endpoints.'
   done
 
   ask_yes 'Resumen' "Se instalará RabbitDLP $VERSION.
@@ -196,7 +196,7 @@ $(sed 's/^/• /' "$ROOTS_FILE")
 Carpetas aprobadas:
 $(sed 's/^/• /' "$ROOTS_FILE")
 
-Consola B89: $CONTROL_URL
+Consola QAPAQ: $CONTROL_URL
 Clave de inscripción: se usa una vez y no se guarda.
 
 A continuación el sistema pedirá la contraseña de administrador." 'Instalar' 'Cancelar' || exit 0
@@ -254,11 +254,11 @@ TOKEN=''
 
 if [ "$status" -eq 0 ]; then
   if [ "$MODE" = upgrade ]; then
-    info 'Listo' "RabbitDLP se actualizó a la versión $VERSION. El servicio b89-ferrispector ya está en marcha."
+    info 'Listo' "RabbitDLP se actualizó a la versión $VERSION. El servicio qapaq-ferrispector ya está en marcha."
   else
-    info 'Listo' "RabbitDLP $VERSION quedó instalado e inscrito en B89.
+    info 'Listo' "RabbitDLP $VERSION quedó instalado e inscrito en QAPAQ.
 
-Comprueba el equipo en «DLP de endpoints» de la consola. Para quitarlo: sudo /opt/b89/ferrispector/uninstall.sh"
+Comprueba el equipo en «DLP de endpoints» de la consola. Para quitarlo: sudo /opt/qapaq/ferrispector/uninstall.sh"
   fi
   exit 0
 fi
@@ -269,4 +269,4 @@ fail "RabbitDLP no pudo completar la instalación (código $status).
 
 $(tail -n 12 "$OUTPUT")
 
-Registro completo (solo administrador): /var/log/b89-rabbitdlp-setup.log"
+Registro completo (solo administrador): /var/log/qapaq-rabbitdlp-setup.log"

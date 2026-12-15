@@ -11,7 +11,7 @@ import {
   type WorkerConfig,
 } from './configuration.types.js';
 import { selectProfile } from './profiles/index.js';
-import { rejectUnknownB89Variables } from './schema/environment.schema.js';
+import { rejectUnknownQapaqVariables } from './schema/environment.schema.js';
 import { validateAssistantEnvironment } from './schema/assistant.schema.js';
 import { parseAccess, type AccessConfig } from './schema/access.schema.js';
 import { parseDetectionContext, type DetectionContextConfig } from './schema/detection.schema.js';
@@ -57,8 +57,8 @@ function deepFreeze<T>(value: T, seen = new WeakSet<object>()): T {
 }
 
 function profileFrom(environment: EnvironmentInput) {
-  rejectUnknownB89Variables(environment);
-  const profile = selectProfile(environment['B89_PROFILE']);
+  rejectUnknownQapaqVariables(environment);
+  const profile = selectProfile(environment['QAPAQ_PROFILE']);
   validateAssistantEnvironment(environment, profile);
   return profile;
 }
@@ -134,11 +134,11 @@ export function loadSocPersistenceConfig(environment: EnvironmentInput): SocPers
   const profile = profileFrom(environment);
   const parsed = parseSocPersistence(environment, profile);
   if (parsed.mode === 'memory' || !parsed.postgres) return deepFreeze({ mode: 'memory' });
-  const password = environment['B89_POSTGRES_PASSWORD'];
+  const password = environment['QAPAQ_POSTGRES_PASSWORD'];
   if (password === undefined || password === '') {
     throw configurationError(
       'CONFIG_REQUIRED_VALUE_MISSING',
-      'B89_POSTGRES_PASSWORD',
+      'QAPAQ_POSTGRES_PASSWORD',
       profile.name,
     );
   }
@@ -156,23 +156,23 @@ const ENTITY_REF_KEY_MINIMUM_LENGTH = 32;
  * como secreto; desarrollo y test usan un valor conocido del perfil. Rotarla invalida las
  * referencias guardadas, por eso no hay rotación automática.
  *
- * Con `B89_SOC_PERSISTENCE=postgres` es obligatoria (D-13): las alertas durables guardan
+ * Con `QAPAQ_SOC_PERSISTENCE=postgres` es obligatoria (D-13): las alertas durables guardan
  * sus referencias y emitirlas sin clave, o con otra, rompería el pivote de forma
  * irreversible. En `memory` (primer despliegue, antes de `bootstrap-roles`) puede faltar y
  * el API arranca sin pivote por entidad. Presente pero corta, siempre falla.
  */
 export function loadEntityRefKey(environment: EnvironmentInput): SecretValue | undefined {
   const profile = profileFrom(environment);
-  const value = environment['B89_ENTITY_REF_KEY'] ?? profile.defaults['B89_ENTITY_REF_KEY'];
-  const persistence = environment['B89_SOC_PERSISTENCE'] ?? profile.defaults['B89_SOC_PERSISTENCE'];
+  const value = environment['QAPAQ_ENTITY_REF_KEY'] ?? profile.defaults['QAPAQ_ENTITY_REF_KEY'];
+  const persistence = environment['QAPAQ_SOC_PERSISTENCE'] ?? profile.defaults['QAPAQ_SOC_PERSISTENCE'];
   if (value === undefined || value === '') {
     if (persistence === 'postgres') {
-      throw configurationError('CONFIG_REQUIRED_VALUE_MISSING', 'B89_ENTITY_REF_KEY', profile.name);
+      throw configurationError('CONFIG_REQUIRED_VALUE_MISSING', 'QAPAQ_ENTITY_REF_KEY', profile.name);
     }
     return undefined;
   }
   if (value.length < ENTITY_REF_KEY_MINIMUM_LENGTH) {
-    throw configurationError('CONFIG_VALUE_INVALID', 'B89_ENTITY_REF_KEY', profile.name);
+    throw configurationError('CONFIG_VALUE_INVALID', 'QAPAQ_ENTITY_REF_KEY', profile.name);
   }
   return new SecretValue(value);
 }
@@ -233,8 +233,8 @@ export function loadTeamsWorkflowUrl(environment: EnvironmentInput): string | un
 }
 
 /**
- * Política de ruido de los avisos (`B89_NOTIFY_*`, minutos enteros). Todas opcionales: sin ellas
- * rigen los valores por defecto de `@b89/soar` (P1 30 min, P2 120 min, atraso 60 min, 12/h,
+ * Política de ruido de los avisos (`QAPAQ_NOTIFY_*`, minutos enteros). Todas opcionales: sin ellas
+ * rigen los valores por defecto de `@qapaq/soar` (P1 30 min, P2 120 min, atraso 60 min, 12/h,
  * resumen P3/P4 cada 360 min). Un valor fuera de rango detiene el arranque con su ruta.
  */
 export interface NotificationPolicyEnvironment {
@@ -252,11 +252,11 @@ const NOTIFY_INTEGERS: readonly (readonly [
   number,
   number,
 ])[] = [
-  ['quietP1Minutes', 'B89_NOTIFY_QUIET_P1_MINUTES', 1, 1_440],
-  ['quietP2Minutes', 'B89_NOTIFY_QUIET_P2_MINUTES', 1, 1_440],
-  ['staleMinutes', 'B89_NOTIFY_STALE_MINUTES', 5, 10_080],
-  ['maxPerHour', 'B89_NOTIFY_MAX_PER_HOUR', 1, 120],
-  ['digestMinutes', 'B89_NOTIFY_DIGEST_MINUTES', 0, 10_080],
+  ['quietP1Minutes', 'QAPAQ_NOTIFY_QUIET_P1_MINUTES', 1, 1_440],
+  ['quietP2Minutes', 'QAPAQ_NOTIFY_QUIET_P2_MINUTES', 1, 1_440],
+  ['staleMinutes', 'QAPAQ_NOTIFY_STALE_MINUTES', 5, 10_080],
+  ['maxPerHour', 'QAPAQ_NOTIFY_MAX_PER_HOUR', 1, 120],
+  ['digestMinutes', 'QAPAQ_NOTIFY_DIGEST_MINUTES', 0, 10_080],
 ];
 
 export function loadNotificationPolicy(
@@ -273,7 +273,7 @@ export function loadNotificationPolicy(
     }
     result[field] = value;
   }
-  const timeZone = environment['B89_NOTIFY_TIME_ZONE'];
+  const timeZone = environment['QAPAQ_NOTIFY_TIME_ZONE'];
   if (timeZone !== undefined && timeZone !== '') {
     let valid = /^[A-Za-z_]+(?:\/[A-Za-z_+-]+){0,2}$/u.test(timeZone);
     try {
@@ -282,7 +282,7 @@ export function loadNotificationPolicy(
       valid = false;
     }
     if (!valid)
-      throw configurationError('CONFIG_VALUE_INVALID', 'B89_NOTIFY_TIME_ZONE', profile.name);
+      throw configurationError('CONFIG_VALUE_INVALID', 'QAPAQ_NOTIFY_TIME_ZONE', profile.name);
     result['timeZone'] = timeZone;
   }
   return deepFreeze(result) as NotificationPolicyEnvironment;
@@ -294,15 +294,15 @@ export function loadAlertMailSender(environment: EnvironmentInput): string | und
 }
 
 /**
- * Sprint 5 — clave privada VAPID para Web Push (`B89_VAPID_PRIVATE_KEY`, PKCS#8 en base64,
+ * Sprint 5 — clave privada VAPID para Web Push (`QAPAQ_VAPID_PRIVATE_KEY`, PKCS#8 en base64,
  * desde Secrets Manager). `undefined` si el ambiente no la declara: el push queda deshabilitado.
  */
 export function loadVapidPrivateKey(environment: EnvironmentInput): SecretValue | undefined {
   const profile = profileFrom(environment);
-  const value = environment['B89_VAPID_PRIVATE_KEY'];
+  const value = environment['QAPAQ_VAPID_PRIVATE_KEY'];
   if (value === undefined || value === '') return undefined;
   if (!/^[A-Za-z0-9+/=]{100,400}$/u.test(value)) {
-    throw configurationError('CONFIG_VALUE_INVALID', 'B89_VAPID_PRIVATE_KEY', profile.name);
+    throw configurationError('CONFIG_VALUE_INVALID', 'QAPAQ_VAPID_PRIVATE_KEY', profile.name);
   }
   return new SecretValue(value);
 }

@@ -5,18 +5,18 @@
 # Step Functions audite). El CI sube el código real con UpdateFunctionCode; Terraform ignora
 # esos cambios (managed_by_ci = true en el módulo).
 #
-# Cabecera secreta de origen: CloudFront inyecta X-B89-Origin-Verify con un valor aleatorio
+# Cabecera secreta de origen: CloudFront inyecta X-Qapaq-Origin-Verify con un valor aleatorio
 # guardado en Secrets Manager. El execute-api queda habilitado (es el origen de CloudFront),
 # así que LA APP DEBE verificar esa cabecera y rechazar con 403 las peticiones sin ella.
 
 locals {
-  origin_verify_header = "X-B89-Origin-Verify"
+  origin_verify_header = "X-Qapaq-Origin-Verify"
 
   placeholder_api = <<-JS
     exports.handler = async () => ({
       statusCode: 503,
       headers: { "content-type": "application/json", "cache-control": "no-store" },
-      body: JSON.stringify({ error: "not_deployed", message: "B89 API aun no desplegada" }),
+      body: JSON.stringify({ error: "not_deployed", message: "QAPAQ API aun no desplegada" }),
     });
   JS
 
@@ -30,7 +30,7 @@ locals {
 
   placeholder_respond = <<-JS
     exports.handler = async () => {
-      const err = new Error("B89 Respond aun no desplegado");
+      const err = new Error("Ankay Qapaq aun no desplegado");
       err.name = "NotDeployed";
       throw err;
     };
@@ -44,8 +44,8 @@ locals {
   config_param_arn = "arn:${local.partition}:ssm:${local.region}:${local.account_id}:parameter${local.ssm_prefix}/*"
 
   common_lambda_env = {
-    B89_ENVIRONMENT     = var.environment
-    B89_CONFIG_SSM_PATH = "${local.ssm_prefix}/"
+    QAPAQ_ENVIRONMENT     = var.environment
+    QAPAQ_CONFIG_SSM_PATH = "${local.ssm_prefix}/"
   }
 
   common_lambda_statements = [
@@ -79,7 +79,7 @@ locals {
     },
   ]
 
-  db_connect_arn = "arn:${local.partition}:rds-db:${local.region}:${local.account_id}:dbuser:${aws_rds_cluster.main.cluster_resource_id}/b89_app"
+  db_connect_arn = "arn:${local.partition}:rds-db:${local.region}:${local.account_id}:dbuser:${aws_rds_cluster.main.cluster_resource_id}/qapaq_app"
 }
 
 # ---------------------------------------------------------------------------
@@ -89,7 +89,7 @@ module "lambda_api" {
   source = "./modules/lambda_function"
 
   function_name        = "${local.name}-api"
-  description          = "B89 API (BFF + dominio)"
+  description          = "QAPAQ API (BFF + dominio)"
   memory_size          = local.lambda_memory.api
   timeout              = local.lambda_timeout.api
   kms_key_arn          = aws_kms_key.data.arn
@@ -99,9 +99,9 @@ module "lambda_api" {
   inline_source        = { filename = "index.js", content = local.placeholder_api }
   s3_artifact          = var.api_artifact == null ? null : { bucket = var.api_artifact.bucket, key = "${trimsuffix(var.api_artifact.key, ".zip")}-api.zip" }
 
-  environment = merge(local.common_lambda_env, local.bunny_env)
+  environment = merge(local.common_lambda_env, local.qapaqzito_env)
 
-  policy_statements = concat(local.common_lambda_statements, local.bunny_statements, [
+  policy_statements = concat(local.common_lambda_statements, local.qapaqzito_statements, [
     {
       sid     = "Secrets"
       effect  = "Allow"
@@ -168,7 +168,7 @@ module "lambda_worker" {
   source = "./modules/lambda_function"
 
   function_name      = "${local.name}-worker"
-  description        = "B89 worker: ingesta SQS y reconciliación"
+  description        = "QAPAQ worker: ingesta SQS y reconciliación"
   memory_size        = local.lambda_memory.worker
   timeout            = local.lambda_timeout.worker
   kms_key_arn        = aws_kms_key.data.arn
@@ -214,13 +214,13 @@ module "lambda_worker" {
 }
 
 # ---------------------------------------------------------------------------
-# Lambda respond (pasos de la máquina de estados B89 Respond)
+# Lambda respond (pasos de la máquina de estados Ankay Qapaq)
 # ---------------------------------------------------------------------------
 module "lambda_respond" {
   source = "./modules/lambda_function"
 
   function_name      = "${local.name}-respond"
-  description        = "B89 Respond: validar, solicitar aprobación, ejecutar y auditar"
+  description        = "Ankay Qapaq: validar, solicitar aprobación, ejecutar y auditar"
   memory_size        = local.lambda_memory.respond
   timeout            = local.lambda_timeout.respond
   kms_key_arn        = aws_kms_key.data.arn
@@ -283,7 +283,7 @@ resource "aws_cloudwatch_log_group" "api_access" {
 resource "aws_apigatewayv2_api" "http" {
   name                         = "${local.name}-http"
   protocol_type                = "HTTP"
-  description                  = "B89 API (origen de CloudFront)"
+  description                  = "QAPAQ API (origen de CloudFront)"
   disable_execute_api_endpoint = false
 }
 

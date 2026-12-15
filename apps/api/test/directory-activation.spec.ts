@@ -1,12 +1,12 @@
 /**
  * Activación diferida del padrón: el grupo Accesos_SOC se resuelve por nombre cuando Entra
  * concede el permiso, con reintentos exponenciales y sin reiniciar el API. Los dueños leídos de
- * Graph pasan a `b89.platform.admin` por la misma fuente perezosa.
+ * Graph pasan a `qapaq.platform.admin` por la misma fuente perezosa.
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { DirectoryError, InMemoryDirectoryStore } from '@b89/access';
+import { DirectoryError, InMemoryDirectoryStore } from '@qapaq/access';
 
 import { DirectoryGroupActivation } from '../src/runtime/directory-activation.js';
 import { directoryOwnerSource, lazyOwnerSource } from '../src/runtime/directory-sync.js';
@@ -126,7 +126,7 @@ describe('DirectoryGroupActivation', () => {
   });
 });
 
-describe('dueños de Accesos_SOC leídos de Graph: b89.platform.admin', () => {
+describe('dueños de Accesos_SOC leídos de Graph: qapaq.platform.admin', () => {
   async function storeWithOwner() {
     const store = new InMemoryDirectoryStore();
     const at = new Date();
@@ -165,7 +165,7 @@ describe('dueños de Accesos_SOC leídos de Graph: b89.platform.admin', () => {
     expect(owners.groupId).toBeUndefined();
     groupId = GROUP;
     expect(owners.groupId).toBe(GROUP);
-    expect(await resolveRoles(OWNER, undefined)).toEqual(['b89.platform.admin']);
+    expect(await resolveRoles(OWNER, undefined)).toEqual(['qapaq.platform.admin']);
     // Un miembro que no es dueño no recibe ningún rol automático: queda pendiente de asignación.
     expect(await resolveRoles(MEMBER, undefined)).toEqual([]);
   });

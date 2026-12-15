@@ -156,7 +156,7 @@ jobs:
       - name: Install locked dependencies without lifecycle scripts
         run: pnpm install --frozen-lockfile --ignore-scripts
       - name: Generate the Prisma client for clean checkout checks
-        run: pnpm --filter @b89/database generate
+        run: pnpm --filter @qapaq/database generate
       - name: C-24 lifecycle contract and security specs
         run: >-
           pnpm exec vitest run --config vitest.config.ts
@@ -204,15 +204,15 @@ jobs:
       - run: corepack enable
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - name: Generate the Prisma client for clean checkout checks
-        run: pnpm --filter @b89/database generate
+        run: pnpm --filter @qapaq/database generate
       - name: C-02 checks without external services
         run: |
           pnpm run typecheck
           pnpm run lint
           pnpm run test:unit
-          pnpm --dir wazuh/dashboard/plugins/b89_ops test
+          pnpm --dir wazuh/dashboard/plugins/qapaq_ops test
           pnpm run boundaries
-          pnpm --filter @b89/api... --filter @b89/worker... build
+          pnpm --filter @qapaq/api... --filter @qapaq/worker... build
           pnpm run smoke:built
 
   c04-postgres:
@@ -258,9 +258,9 @@ jobs:
       - run: corepack enable
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - name: Generate Prisma client for integration tests
-        run: pnpm --filter @b89/database generate
+        run: pnpm --filter @qapaq/database generate
       - name: Typecheck integration environment
-        run: pnpm --filter @b89/testing typecheck
+        run: pnpm --filter @qapaq/testing typecheck
       - name: Record Docker runner capacity
         run: docker info --format 'Docker {{.ServerVersion}} · {{.NCPU}} CPU · {{.MemTotal}} bytes RAM'
       - name: Run two isolated PostgreSQL, Redis and MinIO environments
@@ -287,18 +287,18 @@ jobs:
         # Mismo digest que platform/testing/integration-environment.lock.json (postgres 18.6).
         image: docker.io/library/postgres@sha256:86c951e05bf56c93d95d397747fb8820ac76cc3bedb78f43abd83eedbe3666ae
         env:
-          POSTGRES_USER: b89
+          POSTGRES_USER: qapaq
           POSTGRES_PASSWORD: ci-only-not-a-secret
           POSTGRES_DB: postgres
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U b89"
+          --health-cmd "pg_isready -U qapaq"
           --health-interval 2s
           --health-timeout 5s
           --health-retries 30
     env:
-      ADMIN_DATABASE_URL: postgresql://b89:ci-only-not-a-secret@localhost:5432/postgres
+      ADMIN_DATABASE_URL: postgresql://qapaq:ci-only-not-a-secret@localhost:5432/postgres
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -309,7 +309,7 @@ jobs:
       - run: corepack enable
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - name: Generate the Prisma client
-        run: pnpm --filter @b89/database generate
+        run: pnpm --filter @qapaq/database generate
       - name: Install the PostgreSQL client
         run: command -v psql || (sudo apt-get update && sudo apt-get install -y postgresql-client)
       - name: Migrations, backfill, guarded rollback, re-apply and integration specs
@@ -337,7 +337,7 @@ jobs:
         run: |
           set -euo pipefail
           docker build --file platform/gateway/krakend/Dockerfile \
-            --tag b89-ci:krakend platform/gateway/krakend
+            --tag qapaq-ci:krakend platform/gateway/krakend
           docker run --rm --entrypoint /usr/bin/krakend \
             --env GATEWAY_ENDPOINT_TIMEOUT=4s \
             --env GATEWAY_METRICS_PORT=9091 \
@@ -347,12 +347,12 @@ jobs:
             --env OIDC_DISABLE_JWK_SECURITY=false \
             --env OIDC_ISSUER=https://login.microsoftonline.com/00000000-0000-0000-0000-000000000001/v2.0 \
             --env OIDC_AUDIENCE=api://00000000-0000-0000-0000-000000000002 \
-            --env B89_CORE_CLIENT_ID=00000000-0000-0000-0000-000000000003 \
+            --env QAPAQ_CORE_CLIENT_ID=00000000-0000-0000-0000-000000000003 \
             --env WAZUH_INDEXER_URL=https://10.80.0.4:9200 \
             --env WAZUH_INDEXER_CA_FILE=/etc/ssl/certs/ca-certificates.crt \
             --env WAZUH_BASIC_AUTH_B64=dGVzdDp0ZXN0 \
             --env WAZUH_INDEX_PATTERN=wazuh-alerts-* \
-            b89-ci:krakend check -t -n -c /etc/krakend/krakend-azure-ingestion.tmpl
+            qapaq-ci:krakend check -t -n -c /etc/krakend/krakend-azure-ingestion.tmpl
       - name: Validate Compose input
         run: docker compose --env-file platform/gateway/krakend/.env.example -f platform/gateway/krakend/compose.yaml config --quiet
       - name: Runtime integration with controlled JWKS and Wazuh backend

@@ -5,7 +5,7 @@
 > real**: la lógica de `modules/access` (OIDC PKCE, sesión, roles, Graph delta) está hecha y probada
 > con tests; Cognito federado con Entra y el borde CloudFront son el diseño objetivo, no desplegado.
 > Los requisitos de la SBS (autenticación fuerte, separación de funciones, trazabilidad) se
-> confirman con B89.
+> confirman con QAPAQ.
 
 ## Cómo funciona hoy en AWS
 
@@ -13,21 +13,21 @@
 
 ```
 navegador ─TLS─▶ ALB + WAF ─▶ edge nginx (172.30.89.11)
-                                ├─ auth_request /_b89/introspect ─▶ API /api/auth/introspect (caché ≤ 5 s)
+                                ├─ auth_request /_qapaq/introspect ─▶ API /api/auth/introspect (caché ≤ 5 s)
                                 ├─ /            ─▶ dashboard (x-proxy-user, x-proxy-roles fijados por el edge)
-                                ├─ /api/...     ─▶ API B89 (allowlist de rutas)
-                                ├─ /b89-respond ─▶ B89 Respond (misma sesión; SSO por el puente)
+                                ├─ /api/...     ─▶ API QAPAQ (allowlist de rutas)
+                                ├─ /ankay ─▶ Ankay Qapaq (misma sesión; SSO por el puente)
                                 └─ /hooks/aws-sns ─▶ receptor aws-events (sin sesión; firma SNS)
 ```
 
-- **Un solo login:** `/b89/login` (plugin `b89_ops`); `/app/login` y el formulario del Security
+- **Un solo login:** `/qapaq/login` (plugin `qapaq_ops`); `/app/login` y el formulario del Security
   plugin redirigen o no son accesibles. Sin sesión válida, el edge manda a iniciar sesión; sin el rol
   necesario, a «prohibido».
 - **Proxy auth del indexer:** `opensearch_security.auth.type: proxy`; el indexer solo acepta
   `x-proxy-user`/`x-proxy-roles` desde la IP fija del dashboard `172.30.89.10`
   (`xff.internalProxies`, `apply-indexer-security.sh`). Ningún otro contenedor puede afirmar
   identidad. El edge borra lo que envíe el navegador y escribe lo que devuelve el introspect.
-- **Cabeceras:** HSTS, `nosniff`, `Referrer-Policy`; CSP propia en el login y en B89 Respond
+- **Cabeceras:** HSTS, `nosniff`, `Referrer-Policy`; CSP propia en el login y en Ankay Qapaq
   (`frame-ancestors 'self'`). Plantilla: `infra/aws-poweruser/host/edge.conf.template`.
 - **Callback OIDC:** con redirect URI HTTPS se solicita `response_mode=form_post`; el código y el
   `state` llegan en el cuerpo `application/x-www-form-urlencoded`, no en la URL. La cookie de
@@ -36,26 +36,26 @@ navegador ─TLS─▶ ALB + WAF ─▶ edge nginx (172.30.89.11)
   HTTP conserva `response_mode=query` y `SameSite=Lax`. El nginx del nodo AWS desactiva los access
   logs de callback/password/logout para no registrar parámetros de autenticación de clientes
   antiguos; el proxy local hace lo mismo para la allowlist de rutas de autenticación.
-- **Identidades de servicio:** `b89-bootstrap` (scripts de arranque, rol `b89.platform.admin`, solo
-  desde dentro del contenedor del dashboard), `b89_reader` (ingesta, solo lectura), `wazuh-wui` (app de
+- **Identidades de servicio:** `qapaq-bootstrap` (scripts de arranque, rol `qapaq.platform.admin`, solo
+  desde dentro del contenedor del dashboard), `qapaq_reader` (ingesta, solo lectura), `wazuh-wui` (app de
   Wazuh hacia la API del manager, sin `run_as`), `kibanaserver` y el `admin` del indexer como
   **break-glass solo por SSH**.
 
 ### Cuentas demo y sus límites
 
-Desde el 2026-11-10 `dev.security.b89.io` usa **Entra real** (tenant y app de B89, redirect
-`https://dev.security.b89.io/api/auth/callback`) **junto a** las cuentas demo de contraseña, por el
-opt-in explícito `B89_DEMO_LOGIN_WITH_ENTRA=true` (`infra/aws-poweruser/host/api.env.template`). Sin
+Desde el 2026-11-10 `dev.security.qapaq.pe` usa **Entra real** (tenant y app de QAPAQ, redirect
+`https://dev.security.qapaq.pe/api/auth/callback`) **junto a** las cuentas demo de contraseña, por el
+opt-in explícito `QAPAQ_DEMO_LOGIN_WITH_ENTRA=true` (`infra/aws-poweruser/host/api.env.template`). Sin
 ese opt-in, la única combinación de `production` que admite la excepción de contraseña sigue siendo
 la **identidad fija de demo** (`DEMO_DEPLOYMENT_IDENTITY`).
 
 | Cuenta | Rol | Origen |
 | --- | --- | --- |
-| Administradora (`admin@b89.io`) | `b89.platform.admin` | `B89_DEMO_ADMIN_*`; contraseña en `/opt/b89/secrets/demo-admin-password.txt` |
-| Hasta 8 cuentas por rol | Exactamente uno de `b89.soc.analyst`, `b89.soc.lead`, `b89.auditor`, `b89.platform.admin` | `B89_DEMO_ACCOUNTS` (hashes scrypt), generado por `deploy-host.sh` desde `/opt/b89/secrets/demo-accounts.txt` |
+| Administradora (`admin@qapaq.pe`) | `qapaq.platform.admin` | `QAPAQ_DEMO_ADMIN_*`; contraseña en `/opt/qapaq/secrets/demo-admin-password.txt` |
+| Hasta 8 cuentas por rol | Exactamente uno de `qapaq.soc.analyst`, `qapaq.soc.lead`, `qapaq.auditor`, `qapaq.platform.admin` | `QAPAQ_DEMO_ACCOUNTS` (hashes scrypt), generado por `deploy-host.sh` desde `/opt/qapaq/secrets/demo-accounts.txt` |
 
 Las contraseñas no se documentan; las entrega el administrador de plataforma por canal seguro. La
-excepción vence a los 29 días de cada despliegue (`B89_DEMO_ADMIN_LOGIN_UNTIL`, máximo 30). Cada
+excepción vence a los 29 días de cada despliegue (`QAPAQ_DEMO_ADMIN_LOGIN_UNTIL`, máximo 30). Cada
 cuenta tiene su propio `sub`: la sesión única es **por cuenta**, de modo que usar cuentas distintas
 evita que una persona o un agente expulse a otro. Detalle de la excepción en
 [Excepción demo](#excepción-demo-contraseña-del-administrador).
@@ -66,31 +66,31 @@ evita que una persona o un agente expulse a otro. Detalle de la excepción en
   [20](20-guia-de-usuario.md#qué-puede-hacer-cada-rol)): el analista no cierra incidentes ni lee
   auditoría; el auditor lee y verifica la auditoría pero no ve la cola de alertas ni modifica nada; solo
   el administrador gestiona usuarios y sesiones.
-- Cambiar un rol exige solicitante, objetivo y aprobador distintos; `b89.platform.admin` exige dos
-  aprobaciones. Los roles aprobadores (`b89.access.approver`, `b89.security.approver`) **no** se
+- Cambiar un rol exige solicitante, objetivo y aprobador distintos; `qapaq.platform.admin` exige dos
+  aprobaciones. Los roles aprobadores (`qapaq.access.approver`, `qapaq.security.approver`) **no** se
   pueden asignar a cuentas demo: en la demo nadie aprueba cambios de rol.
-- En el SIEM, cada rol B89 se mapea a un rol del indexer (ver [Mapeo de roles](#mapeo-de-roles)).
-- En B89 Respond: admin → admin, líder y analista → usuario, auditor → solo lectura ([14 §8.1](14-b89-respond-conexion-b89.md#81-sso-desde-b89-soc-decisión-b11)).
+- En el SIEM, cada rol QAPAQ se mapea a un rol del indexer (ver [Mapeo de roles](#mapeo-de-roles)).
+- En Ankay Qapaq: admin → admin, líder y analista → usuario, auditor → solo lectura ([14 §8.1](14-ankay-conexion-qapaq.md#81-sso-desde-qapaq-soc-decisión-b11)).
 
 ## Modelo
 
 - **Entra ID decide quién es la persona y si puede entrar** (grupo SOC, app roles y MFA).
-  **B89 decide qué puede hacer**: capacidades, scope, SoD y auditoría.
-- **Cognito (user pool) es el único emisor de tokens de B89** y se federa con Entra por OIDC. La
-  API B89 (Lambda) valida los tokens de Cognito y mantiene la sesión opaca. Las personas no
+  **QAPAQ decide qué puede hacer**: capacidades, scope, SoD y auditoría.
+- **Cognito (user pool) es el único emisor de tokens de QAPAQ** y se federa con Entra por OIDC. La
+  API QAPAQ (Lambda) valida los tokens de Cognito y mantiene la sesión opaca. Las personas no
   tienen contraseña local en Cognito: se autentican en Entra.
 - **Un solo login para todo.** El mismo login protege la consola de casos **y** el dashboard de
   Wazuh. No hay usuarios locales de Wazuh para personas. Los usuarios internos quedan solo para
-  servicios (`b89_reader` y `wazuh-wui`) y para el break-glass.
+  servicios (`qapaq_reader` y `wazuh-wui`) y para el break-glass.
 - **MFA obligatorio, aplicado en Entra** (Conditional Access). La regla "passkey fuera de la red"
   vive en la API (`network.ts`) y exige que el claim `amr` de Entra llegue hasta ella a través de
   Cognito (mapeo de atributos o Lambda `pre-token-generation`): **por validar en la integración**.
 
 ## Excepción temporal de MFA/passkey de la demo anterior
 
-`B89_DEMO_MFA_EXCEPTION_UNTIL` (en `apps/api/src/main.ts` y el esquema de configuración) permitía
+`QAPAQ_DEMO_MFA_EXCEPTION_UNTIL` (en `apps/api/src/main.ts` y el esquema de configuración) permitía
 completar el login sin prueba de MFA/passkey con vencimiento acotado. La fecha de la demo anterior
-(2026-10-17) **ya venció**. En B89 SOC no se propaga: no se define la variable en ningún entorno
+(2026-10-17) **ya venció**. En QAPAQ SOC no se propaga: no se define la variable en ningún entorno
 nuevo y se evalúa retirar el código en la fase 1 ([09](09-plan-de-lanzamiento.md)).
 
 ## Flujo
@@ -99,25 +99,25 @@ nuevo y se evalúa retirar el código en la fase 1 ([09](09-plan-de-lanzamiento.
 sequenceDiagram
   participant B as Navegador
   participant N as nginx edge (nodo Wazuh)
-  participant Q as B89 API (Lambda)
+  participant Q as QAPAQ API (Lambda)
   participant C as Cognito
   participant E as Entra ID
   participant D as Wazuh Dashboard
   participant I as Wazuh Indexer
   B->>N: GET /app/wz-home
-  N->>Q: auth_request /api/auth/introspect (cookie b89_session)
+  N->>Q: auth_request /api/auth/introspect (cookie qapaq_session)
   Q-->>N: 401
-  N-->>B: 302 /b89/login?nextUrl=/app/wz-home (plugin b89_ops)
+  N-->>B: 302 /qapaq/login?nextUrl=/app/wz-home (plugin qapaq_ops)
   B->>Q: GET /api/auth/start?returnTo=/app/wz-home
   B->>C: Authorization Code + PKCE
   C->>E: federación OIDC (MFA en Entra)
   E-->>C: id_token
   C-->>B: POST /api/auth/callback (code/state en formulario)
   B->>Q: callback → valida token de Cognito, amr/passkey, grupo, roles
-  Q-->>B: Set-Cookie b89_session (HttpOnly) → 302 return
+  Q-->>B: Set-Cookie qapaq_session (HttpOnly) → 302 return
   B->>N: GET /app/wz-home
   N->>Q: introspect
-  Q-->>N: 204 x-b89-user, x-b89-roles
+  Q-->>N: 204 x-qapaq-user, x-qapaq-roles
   N->>D: x-proxy-user / x-proxy-roles (los del cliente se descartan)
   D->>I: misma identidad (proxy auth, noop backend)
 ```
@@ -132,16 +132,16 @@ OIDC, lockout, CSRF) y la sesión van a Aurora y Secrets Manager**, no a memoria
 | --- | --- | --- |
 | OIDC PKCE, `state`/`nonce`, validación RS256, `amr` y passkey fuera de la red | Hecho, 79 tests | `modules/access/src/{oidc-handshake,id-token,sign-in,network}.ts` |
 | Sesión opaca (30 min de inactividad, 8 h absolutas, hash en Postgres) | Hecho (Postgres = Aurora, propuesto) | `modules/access/src/session.ts` |
-| `GET /api/auth/introspect` → 204 con `x-b89-user` y `x-b89-roles` | Trabajo en curso **sin commitear en `main`** | `apps/api/src/soc/auth.controller.ts` |
+| `GET /api/auth/introspect` → 204 con `x-qapaq-user` y `x-qapaq-roles` | Trabajo en curso **sin commitear en `main`** | `apps/api/src/soc/auth.controller.ts` |
 | User pool de Cognito, proveedor OIDC de Entra y app client | Propuesto (sin Terraform aún) |
-| nginx `auth_request` | Propuesto en esta rama | `wazuh/edge/b89-edge.conf` |
-| Security plugin `proxy` (Indexer y Dashboard) | Propuesto en esta rama | `wazuh/indexer/security/`, `wazuh/dashboard/opensearch_dashboards.b89.yml` |
+| nginx `auth_request` | Propuesto en esta rama | `wazuh/edge/qapaq-edge.conf` |
+| Security plugin `proxy` (Indexer y Dashboard) | Propuesto en esta rama | `wazuh/indexer/security/`, `wazuh/dashboard/opensearch_dashboards.qapaq.yml` |
 | Revocación al salir del grupo (Graph delta) | Hecho. Se ejecuta con EventBridge Scheduler + Lambda y además llama a `AdminUserGlobalSignOut` de Cognito (propuesto) | `apps/api/src/runtime/directory-sync.ts` |
 
 ## Acceso con usuario y contraseña
 
-La pantalla de acceso (`/b89/login`, plugin `b89_ops`) ofrece dos entradas: **Continuar con
-Microsoft Entra** y un formulario de **usuario y contraseña** (`b89_ops.login.passwordEnabled`).
+La pantalla de acceso (`/qapaq/login`, plugin `qapaq_ops`) ofrece dos entradas: **Continuar con
+Microsoft Entra** y un formulario de **usuario y contraseña** (`qapaq_ops.login.passwordEnabled`).
 El formulario envía `POST /api/auth/password` y, tras comprobar la credencial, entra por el mismo
 `completeSignIn` que Entra. No es un camino paralelo: límite de tasa, Smart Lockout por (cuenta,
 origen), política de red, roles, sesión única y auditoría son idénticos.
@@ -161,7 +161,7 @@ Estado:
   solo existe fuera del perfil de producción.
 - **Propuesto, no implementado:** el verificador de producción. Con identidad de producción no hay
   verificador configurado y el endpoint rechaza todo con `AUTH_FAILED`, por lo que conviene
-  **`b89_ops.login.passwordEnabled: false`** hasta tenerlo. La opción prevista es Cognito (usuarios
+  **`qapaq_ops.login.passwordEnabled: false`** hasta tenerlo. La opción prevista es Cognito (usuarios
   nativos con MFA obligatorio) detrás del mismo puerto, lo que exige además un segundo paso de
   código MFA en la pantalla y que Cognito emita `amr`. Alta de usuarios, política de contraseñas y
   recuperación quedan por diseñar.
@@ -181,10 +181,10 @@ Pruebas: `apps/api/test/demo-admin-login.spec.ts`.
 
 | Variable | Contenido |
 | --- | --- |
-| `B89_DEMO_ADMIN_LOGIN_ENABLED` | `true` para activarla; ausente o `false` = no existe |
-| `B89_DEMO_ADMIN_LOGIN_UNTIL` | Vencimiento obligatorio, ISO 8601 UTC (`…Z`), como máximo 30 días desde el arranque |
-| `B89_DEMO_ADMIN_USERNAME` | Usuario en minúsculas (`[a-z0-9._@+-]`, 3–64) |
-| `B89_DEMO_ADMIN_PASSWORD_HASH` | Hash scrypt; en el nodo AWS, en `/opt/b89/secrets/api.env` (0600), generado por `deploy-host.sh` |
+| `QAPAQ_DEMO_ADMIN_LOGIN_ENABLED` | `true` para activarla; ausente o `false` = no existe |
+| `QAPAQ_DEMO_ADMIN_LOGIN_UNTIL` | Vencimiento obligatorio, ISO 8601 UTC (`…Z`), como máximo 30 días desde el arranque |
+| `QAPAQ_DEMO_ADMIN_USERNAME` | Usuario en minúsculas (`[a-z0-9._@+-]`, 3–64) |
+| `QAPAQ_DEMO_ADMIN_PASSWORD_HASH` | Hash scrypt; en el nodo AWS, en `/opt/qapaq/secrets/api.env` (0600), generado por `deploy-host.sh` |
 
 El hash se genera con `node scripts/dev/hash-demo-admin-password.mjs` (pide la contraseña dos
 veces sin eco, o la lee por stdin; exige ≥ 14 caracteres e imprime solo el hash
@@ -197,37 +197,37 @@ sus parámetros son débiles (N < 2^15, r < 8, sal < 16 bytes, clave < 32 bytes)
 admite. Al arrancar con la excepción activa, el log emite
 `auth.demo_admin_password.active` con «excepción demo de contraseña ACTIVA hasta …».
 
-**Perfil.** `development` y `test` la admiten. **La demo de AWS corre con `B89_PROFILE=production`**
+**Perfil.** `development` y `test` la admiten. **La demo de AWS corre con `QAPAQ_PROFILE=production`**
 (`infra/aws-poweruser/host/api.env.template`); el código solo tiene tres perfiles. Por eso, en
 `production` la excepción se admite **solo** si la identidad configurada es exactamente la del
 despliegue demo (tenant, client y redirect de `DEMO_DEPLOYMENT_IDENTITY` en `demo-admin-login.schema.ts`, la misma
 atadura que la antigua excepción de MFA). Cualquier otro despliegue de producción no arranca
-(`CONFIG_VALUE_INVALID` en `B89_DEMO_ADMIN_LOGIN_ENABLED`, `reason: DEMO_ADMIN_LOGIN_NOT_ALLOWED_IN_PROFILE`).
+(`CONFIG_VALUE_INVALID` en `QAPAQ_DEMO_ADMIN_LOGIN_ENABLED`, `reason: DEMO_ADMIN_LOGIN_NOT_ALLOWED_IN_PROFILE`).
 
-**Convivencia con Entra real (opt-in).** `B89_DEMO_LOGIN_WITH_ENTRA=true` admite la excepción en
+**Convivencia con Entra real (opt-in).** `QAPAQ_DEMO_LOGIN_WITH_ENTRA=true` admite la excepción en
 `production` con una identidad de Entra real (`deployment: 'entra'`, visible en el log
-`auth.demo_admin_password.active`). No relaja nada más: exige `B89_DEMO_ADMIN_LOGIN_ENABLED=true`
-(si no, `CONFIG_VALUE_INVALID` en `B89_DEMO_LOGIN_WITH_ENTRA`,
+`auth.demo_admin_password.active`). No relaja nada más: exige `QAPAQ_DEMO_ADMIN_LOGIN_ENABLED=true`
+(si no, `CONFIG_VALUE_INVALID` en `QAPAQ_DEMO_LOGIN_WITH_ENTRA`,
 `reason: DEMO_LOGIN_WITH_ENTRA_REQUIRES_DEMO_ADMIN_LOGIN`), mantiene el vencimiento ≤ 30 días, el
 tope de 8 cuentas, los roles runtime sin aprobadores, la auditoría, la cookie estricta y la sesión
-única por cuenta. Las sesiones demo llevan el emisor propio `urn:b89:demo-admin-password` y el
+única por cuenta. Las sesiones demo llevan el emisor propio `urn:qapaq:demo-admin-password` y el
 prefijo `demo-admin:`: un token de Entra nunca abre una sesión demo ni al revés. Cualquier valor
 distinto de `true`/`false` impide arrancar. Pruebas: `platform/configuration/test/demo-accounts-config.spec.ts`.
 
 ### Cuentas demo adicionales por rol (opcional)
 
 Para probar separación de funciones y dar a agentes SOC y QA cuentas no administrativas (sin
-expulsar la sesión del administrador), `B89_DEMO_ACCOUNTS` (o `B89_DEMO_ACCOUNTS_REF` en Key
+expulsar la sesión del administrador), `QAPAQ_DEMO_ACCOUNTS` (o `QAPAQ_DEMO_ACCOUNTS_REF` en Key
 Vault) admite un arreglo JSON secreto `[{"username","role","passwordHash"}]`:
 
 - Solo existe con la excepción del administrador habilitada (mismo interruptor, mismo
-  `B89_DEMO_ADMIN_LOGIN_UNTIL` ≤ 30 días, mismos perfiles: en `production` solo con
+  `QAPAQ_DEMO_ADMIN_LOGIN_UNTIL` ≤ 30 días, mismos perfiles: en `production` solo con
   `DEMO_DEPLOYMENT_IDENTITY`). Definida con la excepción apagada, el arranque falla
   (`reason: DEMO_ACCOUNTS_REQUIRE_DEMO_ADMIN_LOGIN`).
 - Como máximo 8 cuentas; usuarios con el mismo formato que el admin, únicos y distintos del admin;
-  cada cuenta con **exactamente uno** de los cuatro roles runtime (`b89.soc.analyst`,
-  `b89.soc.lead`, `b89.auditor`, `b89.platform.admin`). Los roles aprobadores
-  (`b89.access.approver`, `b89.security.approver`) se rechazan: ninguna cuenta demo resuelve
+  cada cuenta con **exactamente uno** de los cuatro roles runtime (`qapaq.soc.analyst`,
+  `qapaq.soc.lead`, `qapaq.auditor`, `qapaq.platform.admin`). Los roles aprobadores
+  (`qapaq.access.approver`, `qapaq.security.approver`) se rechazan: ninguna cuenta demo resuelve
   solicitudes de rol.
 - Mismo hash scrypt (mismo script), mismo tope de intentos por origen, verificación en tiempo
   constante (un único scrypt por intento, exista o no el usuario), misma auditoría
@@ -242,7 +242,7 @@ Pruebas: `apps/api/test/demo-accounts.spec.ts`, `platform/configuration/test/dem
 
 - **Una persona sintética fija:** `sub = demo-admin:<16 hex de sha256(usuario)>`, sin `oid` (no
   cruza con el padrón de Entra ni hereda grants ni asignaciones del deploy), rol
-  `b89.platform.admin` y nada más, `amr: ['pwd']` (no se inventa MFA). No crea cuentas ni abre
+  `qapaq.platform.admin` y nada más, `amr: ['pwd']` (no se inventa MFA). No crea cuentas ni abre
   sesión como ninguna otra persona: el emisor demo solo firma ese `sub`, y un token de Entra o
   del emisor local con prefijo `demo-admin:` se rechaza.
 - **Decisión separada:** `decideSignIn` sigue rechazando por `MFA_REQUIRED`; la excepción solo
@@ -261,14 +261,14 @@ Pruebas: `apps/api/test/demo-accounts.spec.ts`, `platform/configuration/test/dem
 
 Tras comprobar la contraseña, el runtime abre un handshake normal (`state`, `nonce`, PKCE,
 vínculo con el navegador), el emisor demo entrega un código de un solo uso (60 s, ligado a
-`nonce` y `code_verifier`) y su canje devuelve un **JWT RS256** (`iss=urn:b89:demo-admin-password`,
+`nonce` y `code_verifier`) y su canje devuelve un **JWT RS256** (`iss=urn:qapaq:demo-admin-password`,
 `aud`, `tid`, `sub`, `iat`, `nbf`, `exp` ≤ 5 min y ≤ `UNTIL`, `jti`, `nonce`, `amr`, `roles`)
 firmado con una clave RSA generada en memoria en cada arranque. Ese JWT lo valida **el mismo
 `validateIdToken`** que el `id_token` de Entra (firma, emisor, audiencia, tenant, ventana, `nonce`)
 contra el JWKS propio del emisor demo; el emisor esperado y las claves nunca se mezclan con los de
 Entra. Así no existe un camino de autenticación paralelo menos estricto.
 
-El JWT **no sale del proceso**: la persona recibe solo `b89_session` (id opaco) con
+El JWT **no sale del proceso**: la persona recibe solo `qapaq_session` (id opaco) con
 `HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age ≤ 8 h`, siempre `Secure` aunque el perfil no
 lo sea. La API no acepta el JWT como bearer ni como cookie (probado): la autoridad sigue siendo la
 sesión servidor-side, que se revoca en el acto. Un JWT autocontenido entregado al navegador sería
@@ -294,7 +294,7 @@ usuario.
 
 - **Es un factor único.** Quien obtenga la contraseña (phishing, reutilización, hombro) es
   administrador de la plataforma hasta el vencimiento, desde cualquier IP de
-  `B89_ACCESS_ALLOWED_CIDRS` (en la demo de AWS, `0.0.0.0/0`). Mitigaciones: contraseña larga y
+  `QAPAQ_ACCESS_ALLOWED_CIDRS` (en la demo de AWS, `0.0.0.0/0`). Mitigaciones: contraseña larga y
   única, vencimiento corto, tope de intentos, bloqueo, auditoría y revocación. No hay MFA.
 - **Fuerza bruta distribuida:** el tope y el bloqueo son por origen; muchas IPs suman intentos.
   scrypt (N = 2^16) encarece cada uno, y el tope global de concurrencia protege la CPU, pero
@@ -307,9 +307,9 @@ usuario.
 
 ### Cómo se apaga
 
-1. Inmediato y sin reinicio: llega `B89_DEMO_ADMIN_LOGIN_UNTIL` (o se revoca la sesión en
+1. Inmediato y sin reinicio: llega `QAPAQ_DEMO_ADMIN_LOGIN_UNTIL` (o se revoca la sesión en
    `/api/admin/sessions`).
-2. Definitivo: quitar `B89_DEMO_ADMIN_*` del entorno y el secreto del hash, y redesplegar. Las
+2. Definitivo: quitar `QAPAQ_DEMO_ADMIN_*` del entorno y el secreto del hash, y redesplegar. Las
    sesiones `demo-admin:*` que quedaran en PostgreSQL se revocan en su siguiente uso.
 3. Antes de producción: retirar el código (gate de [N13](10-decisiones.md)).
 
@@ -327,23 +327,23 @@ Pruebas: `platform/configuration/test/ingestion-config.spec.ts`,
 
 | Variable (API) | Contenido |
 | --- | --- |
-| `B89_INGESTION_SOURCE` | `wazuh` |
-| `B89_WAZUH_GATEWAY_AUTH` | `static-token`. Ausente = `entra` (comportamiento anterior, exige `B89_INGESTION_GATEWAY_SCOPE` y el client secret) |
-| `B89_WAZUH_GATEWAY_BASE_URL` | `https://<gateway>:8443` (raíz, sin ruta ni credenciales). HTTP solo hacia loopback, en cualquier perfil |
-| `B89_WAZUH_GATEWAY_ACCESS_TOKEN` | Secreto (archivo 0600 / secreto del orquestador). Alternativa: `B89_WAZUH_GATEWAY_ACCESS_TOKEN_REF=secret://environment/<VARIABLE>`; no ambos |
+| `QAPAQ_INGESTION_SOURCE` | `wazuh` |
+| `QAPAQ_WAZUH_GATEWAY_AUTH` | `static-token`. Ausente = `entra` (comportamiento anterior, exige `QAPAQ_INGESTION_GATEWAY_SCOPE` y el client secret) |
+| `QAPAQ_WAZUH_GATEWAY_BASE_URL` | `https://<gateway>:8443` (raíz, sin ruta ni credenciales). HTTP solo hacia loopback, en cualquier perfil |
+| `QAPAQ_WAZUH_GATEWAY_ACCESS_TOKEN` | Secreto (archivo 0600 / secreto del orquestador). Alternativa: `QAPAQ_WAZUH_GATEWAY_ACCESS_TOKEN_REF=secret://environment/<VARIABLE>`; no ambos |
 
 Generar el token: `openssl rand -base64 48 | tr -d '\n'` (64 caracteres). El arranque **falla**
 si el modo tiene otro valor, falta el token, el token mide menos de 32 o más de 512 caracteres,
 tiene menos de 16 caracteres distintos o sale del alfabeto b64token (`A-Za-z0-9._~+/-`, `=` solo
 al final), si la URL es HTTP fuera de loopback, o si se declaran a la vez el token y su `_REF`.
 El valor vive en un `SecretValue` (se serializa como `[REDACTED]`), no aparece en errores ni logs
-y con este modo el cliente pierde la excepción de HTTP hacia `*.b89.internal`.
+y con este modo el cliente pierde la excepción de HTTP hacia `*.qapaq.internal`.
 
 **Gateway.** `platform/gateway/static-token/wazuh-gateway.conf.template` es una plantilla para la
 imagen oficial de nginx: compara el bearer de forma exacta y sensible a mayúsculas (401 si no
 coincide), acepta solo los dos métodos y rutas (403 otro método, 404 otra ruta, 400 con query
-string), fija el índice `wazuh-alerts-*`, inyecta Basic del usuario `b89_reader` (rol
-`b89_alerts_read`: `read` sobre `wazuh-alerts-*` y `cluster_monitor`, de
+string), fija el índice `wazuh-alerts-*`, inyecta Basic del usuario `qapaq_reader` (rol
+`qapaq_alerts_read`: `read` sobre `wazuh-alerts-*` y `cluster_monitor`, de
 `wazuh/access/apply-access.sh`), verifica el Indexer contra su CA y tiene `access_log off`. Su
 puerto no se publica: solo la red interna de Docker del API.
 
@@ -354,25 +354,25 @@ en el API y en el gateway y reiniciar ambos. Antes de producción real se vuelve
 
 ## Por qué proxy auth y no OIDC nativo de OSD
 
-| Criterio | OIDC nativo de OSD | B89 como proxy de identidad |
+| Criterio | OIDC nativo de OSD | QAPAQ como proxy de identidad |
 | --- | --- | --- |
 | Passkey obligatoria fuera de la red | No | Sí (`network.ts`) |
 | Revocación al salir del grupo SOC | Solo al expirar el token | Rápida (≤ 5 s por la caché del edge): cada request pasa por `introspect` |
 | Revocación administrativa de sesión | No | Sí, en `/api/admin/sessions` |
-| Auditoría del acceso | Logs de OSD | Cadena hash B89 |
+| Auditoría del acceso | Logs de OSD | Cadena hash QAPAQ |
 | Esfuerzo | Solo configuración | Configuración más el endpoint, que ya existe |
 
 La configuración OIDC nativa queda como **fallback** documentado en
-`wazuh/dashboard/opensearch_dashboards.b89.yml` (comentada).
+`wazuh/dashboard/opensearch_dashboards.qapaq.yml` (comentada).
 
 ## Mapeo de roles
 
 | Rol Entra (`x-proxy-roles`) | Rol OpenSearch (`roles_mapping.yml`) | Rol Wazuh API (`run_as`) |
 | --- | --- | --- |
-| `b89.platform.admin` | `all_access` | `administrator` |
-| `b89.soc.lead` | `b89_soc_lead` (lectura de `wazuh-*` y AD) | `readonly` + `active-response` (vía B89, no directo) |
-| `b89.soc.analyst` | `b89_soc_analyst` (lectura de `wazuh-alerts-*`) | `readonly` |
-| `b89.auditor` | `b89_auditor` (lectura sin export) | `readonly` |
+| `qapaq.platform.admin` | `all_access` | `administrator` |
+| `qapaq.soc.lead` | `qapaq_soc_lead` (lectura de `wazuh-*` y AD) | `readonly` + `active-response` (vía QAPAQ, no directo) |
+| `qapaq.soc.analyst` | `qapaq_soc_analyst` (lectura de `wazuh-alerts-*`) | `readonly` |
+| `qapaq.auditor` | `qapaq_auditor` (lectura sin export) | `readonly` |
 
 ## Administración de usuarios: estado, cambio de rol y revocación inmediata
 
@@ -386,23 +386,23 @@ sesión al instante, en la consola y en el dashboard.**
 | Padrón del grupo SOC: membresía, `accountEnabled`, rol efectivo **y su origen**, última actividad, sesiones activas y si la sincronización está vieja | `GET /api/admin/users`, `GET /api/admin/users/:oid` | `apps/api/src/soc/admin-users.controller.ts` |
 | Sesiones recientes y revocación manual | `GET /api/admin/sessions`, `POST /api/admin/sessions/:ref/revoke` | `apps/api/src/soc/admin-sessions.controller.ts` |
 | **Salida del grupo en Entra → revocación automática** | Graph delta → `removedMembers` → `revokeSessionsByOid` (auditado) | `apps/api/src/runtime/directory-sync.ts` |
-| Origen del rol: dueño del grupo, grupo admin, binding de deploy, app role de Entra o asignación aprobada por B89 | `explainRole` | `apps/api/src/runtime/role-grants.ts` |
+| Origen del rol: dueño del grupo, grupo admin, binding de deploy, app role de Entra o asignación aprobada por QAPAQ | `explainRole` | `apps/api/src/runtime/role-grants.ts` |
 
 En un arranque nuevo, el rol de dueño no debe depender de que termine primero el delta completo del padrón. Antes de la primera sincronización confirmada, el resolvedor puede consultar directamente en Graph la relación de dueños del grupo para permitir el acceso inicial. La auditoría encontró que una caché local de 60 segundos podía conservar un rol tras una baja confirmada en el roster PostgreSQL. `directoryOwnerSource` ya no mantiene esa caché: tras el primer sync confirmado, cada autenticación consulta el roster durable; Graph solo funciona como bootstrap mientras no exista esa confirmación. El agente reportó API build aprobado y 18/18 pruebas de `directory-sync` y `directory-activation`. Es validación local; falta validar permisos efectivos, revocación con PostgreSQL/replicas en el entorno y despliegue antes de cerrar el acceso operativo.
 
 #### Diagnóstico de acceso del owner (auditoría local, 2026-11-11)
 
-El callback OIDC no exige que el OID aparezca en el claim `groups` si B89 puede resolverlo por otra fuente. `completeSignInWith` pasa `oid` y `groups` al resolvedor; este suma `b89.platform.admin` cuando el OID está en `B89_GROUP_OWNER_OIDS`, en el owner list de Graph/roster durable, o cuando pertenece a un grupo declarado expresamente en `B89_ADMIN_GROUP_IDS`. Ser owner del grupo de admisión es una fuente válida de rol, aun si no aparece como miembro; la mera pertenencia a `Accesos_SOC` no convierte por sí sola a la persona en admin salvo que su ID también esté declarado en `B89_ADMIN_GROUP_IDS`. El rol admin contiene `users.read`, `roles.request` y los scopes de dashboard usados por la API.
+El callback OIDC no exige que el OID aparezca en el claim `groups` si QAPAQ puede resolverlo por otra fuente. `completeSignInWith` pasa `oid` y `groups` al resolvedor; este suma `qapaq.platform.admin` cuando el OID está en `QAPAQ_GROUP_OWNER_OIDS`, en el owner list de Graph/roster durable, o cuando pertenece a un grupo declarado expresamente en `QAPAQ_ADMIN_GROUP_IDS`. Ser owner del grupo de admisión es una fuente válida de rol, aun si no aparece como miembro; la mera pertenencia a `Accesos_SOC` no convierte por sí sola a la persona en admin salvo que su ID también esté declarado en `QAPAQ_ADMIN_GROUP_IDS`. El rol admin contiene `users.read`, `roles.request` y los scopes de dashboard usados por la API.
 
-El cliente Graph solicita `https://graph.microsoft.com/.default` con el client secret de la app. Para activar el directorio requiere el secreto `B89_ENTRA_CLIENT_SECRET`, `B89_DIRECTORY_SYNC=graph` y un `B89_DIRECTORY_GROUP_ID` válido o un `B89_DIRECTORY_GROUP_NAME` que resuelva exactamente a un grupo. Para listar miembros y dueños, el mínimo aplicable es `GroupMember.Read.All`; `Group.Read.All` es una alternativa más amplia. El permiso debe estar concedido a la aplicación y tener admin consent. El enriquecimiento de cada miembro vía `GET /users/{id}` es una lectura de perfil separada y puede requerir `User.Read.All`: si Graph la deniega, el sincronizador conserva la membresía por OID y deja nombre, UPN y estado de cuenta como desconocidos. Esto permite resolver admisión/roles por OID, pero no demuestra por sí mismo que el token del entorno tenga el permiso de grupo o que el roster se haya sincronizado. Referencias: [listar dueños](https://learn.microsoft.com/graph/api/group-list-owners?tabs=http&view=graph-rest-1.0), [obtener usuario](https://learn.microsoft.com/en-us/graph/api/user-get?source=recommendations&tabs=http&view=graph-rest-1.0) y [listar miembros](https://learn.microsoft.com/en-us/graph/api/group-list-members?view=graph-rest-1.0). Con el grupo por nombre, la resolución ocurre al inicio y se reintenta con backoff sin reiniciar; el primer ciclo de roster arranca tras la resolución.
+El cliente Graph solicita `https://graph.microsoft.com/.default` con el client secret de la app. Para activar el directorio requiere el secreto `QAPAQ_ENTRA_CLIENT_SECRET`, `QAPAQ_DIRECTORY_SYNC=graph` y un `QAPAQ_DIRECTORY_GROUP_ID` válido o un `QAPAQ_DIRECTORY_GROUP_NAME` que resuelva exactamente a un grupo. Para listar miembros y dueños, el mínimo aplicable es `GroupMember.Read.All`; `Group.Read.All` es una alternativa más amplia. El permiso debe estar concedido a la aplicación y tener admin consent. El enriquecimiento de cada miembro vía `GET /users/{id}` es una lectura de perfil separada y puede requerir `User.Read.All`: si Graph la deniega, el sincronizador conserva la membresía por OID y deja nombre, UPN y estado de cuenta como desconocidos. Esto permite resolver admisión/roles por OID, pero no demuestra por sí mismo que el token del entorno tenga el permiso de grupo o que el roster se haya sincronizado. Referencias: [listar dueños](https://learn.microsoft.com/graph/api/group-list-owners?tabs=http&view=graph-rest-1.0), [obtener usuario](https://learn.microsoft.com/en-us/graph/api/user-get?source=recommendations&tabs=http&view=graph-rest-1.0) y [listar miembros](https://learn.microsoft.com/en-us/graph/api/group-list-members?view=graph-rest-1.0). Con el grupo por nombre, la resolución ocurre al inicio y se reintenta con backoff sin reiniciar; el primer ciclo de roster arranca tras la resolución.
 
 La ruta de usuarios `GET /api/admin/users` requiere `users.read` y puede mostrar el estado `pending` del directorio. Las rutas para editar grants requieren un grupo resuelto, padrón y que la persona objetivo sea miembro vigente; el dueño que no sea miembro no es un objetivo editable por esas rutas. El owner recibe `roles.request`, no las capacidades de aprobarse a sí mismo; las aprobaciones siguen sujetas a OIDs de aprobador y separación de funciones.
 
-La auditoría sí reprodujo un defecto local: `createRoleGrantResolver` capturaba el ID del grupo en construcción, cuando `lazyOwnerSource.groupId` aún era `undefined`; después de activarse por resolución diferida, la pertenencia por roster a un ID listado en `B89_ADMIN_GROUP_IDS` seguía sin otorgar el rol durante ese proceso. El resolver ahora lee el ID actual en cada login y un test cubre transición `undefined` → ID resuelto. Este caso es distinto del owner directo, que deriva del owner list. El contrato local y tests también comprueban la formación de la URL Graph de owners, su paginación, traducción del 403, resolución estricta del grupo por nombre, fallback antes del primer sync y lectura durable posterior. El sondeo read-only del 2026-11-12 mostró que el token del client ID configurado no incluye los app roles revisados; no acredita el estado de admin consent en el registro que el administrador cree haber actualizado. Siguen sin verificarse el valor real del secreto, grupo resuelto, OID owner, commit del roster, estado PostgreSQL del entorno ni diagnóstico de un login desplegado. Por ello, `Group.Read.All` declarado en Entra no basta por sí solo para afirmar que el proceso desplegado obtiene ese rol: revisar de forma correlacionada el estado de activación/sync (`DIRECTORY_PERMISSION_MISSING` solo para `Authorization_RequestDenied`; `DIRECTORY_FORBIDDEN` para los demás 401/403; `DIRECTORY_RESPONSE_INVALID` o estado pendiente), existencia del grupo configurado, owner list/roster y la denegación del callback (`NO_ROLE_ASSIGNED` frente a MFA/token/red). No se modificó tenant ni secretos; el sondeo descrito abajo fue de solo lectura.
+La auditoría sí reprodujo un defecto local: `createRoleGrantResolver` capturaba el ID del grupo en construcción, cuando `lazyOwnerSource.groupId` aún era `undefined`; después de activarse por resolución diferida, la pertenencia por roster a un ID listado en `QAPAQ_ADMIN_GROUP_IDS` seguía sin otorgar el rol durante ese proceso. El resolver ahora lee el ID actual en cada login y un test cubre transición `undefined` → ID resuelto. Este caso es distinto del owner directo, que deriva del owner list. El contrato local y tests también comprueban la formación de la URL Graph de owners, su paginación, traducción del 403, resolución estricta del grupo por nombre, fallback antes del primer sync y lectura durable posterior. El sondeo read-only del 2026-11-12 mostró que el token del client ID configurado no incluye los app roles revisados; no acredita el estado de admin consent en el registro que el administrador cree haber actualizado. Siguen sin verificarse el valor real del secreto, grupo resuelto, OID owner, commit del roster, estado PostgreSQL del entorno ni diagnóstico de un login desplegado. Por ello, `Group.Read.All` declarado en Entra no basta por sí solo para afirmar que el proceso desplegado obtiene ese rol: revisar de forma correlacionada el estado de activación/sync (`DIRECTORY_PERMISSION_MISSING` solo para `Authorization_RequestDenied`; `DIRECTORY_FORBIDDEN` para los demás 401/403; `DIRECTORY_RESPONSE_INVALID` o estado pendiente), existencia del grupo configurado, owner list/roster y la denegación del callback (`NO_ROLE_ASSIGNED` frente a MFA/token/red). No se modificó tenant ni secretos; el sondeo descrito abajo fue de solo lectura.
 
 ### Cambios de rol con aprobación y auditoría
 
-La implementación está en la rama `codex/b89-admin-roles-main`; todavía no cuenta como parte de
+La implementación está en la rama `codex/qapaq-admin-roles-main`; todavía no cuenta como parte de
 `main` ni del despliegue hasta que su PR y CI se completen. El panel del plugin Wazuh usa solicitudes
 de cambio, no escribe grants directamente ni modifica miembros/estado de cuenta en Entra.
 
@@ -418,9 +418,9 @@ de cambio, no escribe grants directamente ni modifica miembros/estado de cuenta 
   historial íntegro se registra en la cadena de auditoría.
 - Cada decisión exige que solicitante, objetivo y aprobador sean personas distintas y continúen
   habilitados en el grupo sincronizado. Sin Graph reciente o sin aprobadores declarados, se falla
-  cerrado. `B89_ACCESS_APPROVER_OIDS` y `B89_SECURITY_APPROVER_OIDS` se configuran por entorno;
+  cerrado. `QAPAQ_ACCESS_APPROVER_OIDS` y `QAPAQ_SECURITY_APPROVER_OIDS` se configuran por entorno;
   no se publican OIDs de usuarios en el repositorio.
-- El rol `b89.platform.admin` exige dos aprobaciones (Acceso y Seguridad). La etapa de Seguridad
+- El rol `qapaq.platform.admin` exige dos aprobaciones (Acceso y Seguridad). La etapa de Seguridad
   además exige autenticación fuerte y reciente. El login actual no entrega evidencia step-up; por
   eso hoy esa aprobación está bloqueada intencionalmente. No se relaja ni se simula desde el panel.
 - Tras aprobar el cambio final, el backend confirma grant y auditoría y luego revoca las sesiones
@@ -428,7 +428,7 @@ de cambio, no escribe grants directamente ni modifica miembros/estado de cuenta 
   y registra el fallo. No es una transacción atómica entre grant y sesión: cerrar este hueco y
   verificar la propagación del corte al Dashboard sigue siendo un gate antes de producción.
 - La sincronización del padrón cancela solicitudes abiertas cuando sus participantes dejan de ser
-  miembros. Deshabilitar o dar de baja una cuenta sigue siendo responsabilidad de Entra; B89 solo
+  miembros. Deshabilitar o dar de baja una cuenta sigue siendo responsabilidad de Entra; QAPAQ solo
   refleja ese estado y aplica la denegación/revocación correspondiente.
 
 ### Una sola sesión por persona (ya existe)
@@ -437,7 +437,7 @@ de cambio, no escribe grants directamente ni modifica miembros/estado de cuenta 
   `subjectId` y tenant) pasan a `superseded` (`modules/access/src/session.ts:119`,
   `secops-runtime.ts:855`). El login redirige con `sessionNotice=superseded` para avisar.
 - **En la plataforma unificada se extiende sola al dashboard.** El dashboard no tiene sesión
-  propia y usa la de B89 por proxy auth. Si alguien entra desde otro navegador, la primera
+  propia y usa la de QAPAQ por proxy auth. Si alguien entra desde otro navegador, la primera
   sesión pierde la consola **y** el dashboard (≤ 5 s por la caché del edge). El estado
   `superseded` se ve en «Sesiones» y queda auditado.
 - **Riesgo a cerrar (fase 1):** el reemplazo se hace en un bucle después de crear la sesión nueva,
@@ -452,7 +452,7 @@ de cambio, no escribe grants directamente ni modifica miembros/estado de cuenta 
 | **En línea** | Sesión activa con `lastSeenAt` dentro del idle de 30 min |
 | **Inactiva** | Sesión activa pero sin actividad reciente |
 | **Sin sesión** | Ninguna sesión activa |
-| **Sin rol** | Origen `none`. Entra al grupo, pero B89 la deniega con `NO_ROLE_ASSIGNED` |
+| **Sin rol** | Origen `none`. Entra al grupo, pero QAPAQ la deniega con `NO_ROLE_ASSIGNED` |
 | **Deshabilitada en Entra** | `accountEnabled = false` |
 | **Fuera del grupo** | `membership = removed`. Sesiones ya revocadas |
 
@@ -474,7 +474,7 @@ de cambio, no escribe grants directamente ni modifica miembros/estado de cuenta 
    segundos de latencia: en producción conviene un mínimo de ACU mayor a cero (ver [06](06-operacion.md)).
 3. **Cabeceras de confianza.** nginx **borra** las `x-proxy-*` que manda el cliente. El Indexer
    solo acepta proxy auth desde `internalProxies` (127.0.0.1).
-4. **Redirect URI.** La app de Entra registra el endpoint de Cognito (`https://<dominio-cognito>/oauth2/idpresponse`) y el app client de Cognito registra `https://<dominio-soc>/api/auth/callback`. Dominio placeholder: `b89.example`.
+4. **Redirect URI.** La app de Entra registra el endpoint de Cognito (`https://<dominio-cognito>/oauth2/idpresponse`) y el app client de Cognito registra `https://<dominio-soc>/api/auth/callback`. Dominio placeholder: `qapaq.pe`.
 5. **Sin step-up.** No hay reautenticación para acciones sensibles (aprobar SOAR, conceder roles).
    Hay que añadir `max_age`/`prompt=login` en la fase 3.
 
@@ -487,7 +487,7 @@ limita a HTTP status, código Graph, `request-id` y etiqueta de operación (`res
 `memberDelta`, `owners` o `userProfile`); no incluye token, cuerpo de Graph, URL ni datos de usuario.
 Ante el permiso faltante, revisar que `GroupMember.Read.All` o `Group.Read.All` sea un permiso de
 aplicación de Microsoft Graph con admin consent en el mismo registro de aplicación que usa el API.
-El token de aplicación `.default` se renueva automáticamente. El sondeo read-only del runtime del 2026-11-12 confirmó que el token del client ID configurado por B89 no contenía ninguno de esos app roles y que `GET /groups` respondía 403 `Authorization_RequestDenied`; por tanto, todavía no se pudo validar el nombre del grupo. Esto no demuestra que el consentimiento no se haya concedido a otro registro. La consola ahora expone el código Graph y el `request-id` sin incluir cuerpo, URL ni token; este diagnóstico requiere desplegar la versión local.
+El token de aplicación `.default` se renueva automáticamente. El sondeo read-only del runtime del 2026-11-12 confirmó que el token del client ID configurado por QAPAQ no contenía ninguno de esos app roles y que `GET /groups` respondía 403 `Authorization_RequestDenied`; por tanto, todavía no se pudo validar el nombre del grupo. Esto no demuestra que el consentimiento no se haya concedido a otro registro. La consola ahora expone el código Graph y el `request-id` sin incluir cuerpo, URL ni token; este diagnóstico requiere desplegar la versión local.
 
 ### Diagnóstico seguro de errores OIDC (2026-11-13)
 

@@ -1,5 +1,5 @@
 {
-  "name": "@b89/assistant",
+  "name": "@qapaq/assistant",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -31,7 +31,7 @@
     "test": "pnpm --dir ../.. exec vitest run --config vitest.config.ts modules/assistant/test"
   },
   "dependencies": {
-    "@b89/database": "workspace:*"
+    "@qapaq/database": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "24.13.6",

@@ -13,7 +13,7 @@ root = Path(__file__).resolve().parents[3]
 catalog_path = root / "docs/security/launch-detection-catalog-2026-10-20.json"
 catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
 detections = catalog["detections"]
-playbook_path = Path(__file__).resolve().parent / "b89-respond/playbooks.json"
+playbook_path = Path(__file__).resolve().parent / "ankay/playbooks.json"
 playbook_catalog = json.loads(playbook_path.read_text(encoding="utf-8"))
 package = Path(__file__).resolve().parent
 
@@ -34,13 +34,13 @@ for rule_root in rule_roots:
         try:
             # Wazuh rule files may hold several top-level <group>/<var> elements: wrap before parsing.
             text = re.sub(r"^﻿?\s*<\?xml[^>]*\?>", "", path.read_text(encoding="utf-8"))
-            ET.fromstring("<b89-ruleset>" + text + "</b89-ruleset>")
+            ET.fromstring("<qapaq-ruleset>" + text + "</qapaq-ruleset>")
         except ET.ParseError as exc:
             errors.append(f"XML inválido en {path.relative_to(root)}: {exc}")
             continue
         known_rules.update(re.findall(r'<rule\s+id="(\d+)"', path.read_text(encoding="utf-8")))
 
-local_rules = ET.parse(package / "rules/b89_launch_provider_rules.xml").getroot()
+local_rules = ET.parse(package / "rules/qapaq_launch_provider_rules.xml").getroot()
 local_ids = [rule.attrib.get("id") for rule in local_rules.findall(".//rule")]
 if len(local_ids) != len(set(local_ids)):
     errors.append("IDs duplicados en las reglas de lanzamiento")

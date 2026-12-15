@@ -1,6 +1,6 @@
 # Runbook · DLP de endpoints (RabbitDLP)
 
-Reglas 101110–101122 (`infra/wazuh/endpoint/rules/b89_endpoint_rules.xml`). Las coincidencias de reglas de
+Reglas 101110–101122 (`infra/wazuh/endpoint/rules/qapaq_endpoint_rules.xml`). Las coincidencias de reglas de
 contenido generan alertas y no cambian el archivo. La política puede poner en cuarentena una coincidencia
 SHA-256 exacta de la lista aprobada. En Windows también puede dejar el almacenamiento USB en solo lectura o
 bloquearlo con la directiva local de Windows, sin Active Directory ni licencias de Defender. El control USB
@@ -77,7 +77,7 @@ Causas encontradas en campo, de la más frecuente a la menos:
    Windows (no arranca ni sigue con batería) y solo al iniciar. La versión actual permite batería, reinicia
    la tarea si se detiene y la revisa cada 5 minutos.
 2. **Agente de una versión anterior**: el instalador de 32 bits dejaba el agente en `Program Files (x86)`
-   y una versión no arrancaba en .NET Framework. La versión actual instala en `Program Files\B89\RabbitDLP`
+   y una versión no arrancaba en .NET Framework. La versión actual instala en `Program Files\QAPAQ\RabbitDLP`
    y limpia las rutas antiguas.
 3. **Servidor inaccesible o credencial rechazada**: DNS, proxy, TLS o un equipo revocado.
 
@@ -88,7 +88,7 @@ como correcta, aviso o problema y explica cómo resolverla; pide permisos de adm
 | --- | --- | --- |
 | Windows | **Inicio → Diagnosticar RabbitDLP** (o `diagnose-windows-endpoint.ps1 -Gui`; sin `-Gui`, texto) | `%PUBLIC%\Documents\RabbitDLP-diagnostico.txt` |
 | macOS | **Aplicaciones → Diagnóstico de RabbitDLP** | `/var/tmp/RabbitDLP-diagnostico.txt` |
-| Linux | Menú de aplicaciones → **Diagnóstico de RabbitDLP** (zenity o kdialog); sin escritorio, `sudo python3 /opt/b89/ferrispector/diagnose-unix-endpoint.py` | `/var/tmp/RabbitDLP-diagnostico.txt` |
+| Linux | Menú de aplicaciones → **Diagnóstico de RabbitDLP** (zenity o kdialog); sin escritorio, `sudo python3 /opt/qapaq/ferrispector/diagnose-unix-endpoint.py` | `/var/tmp/RabbitDLP-diagnostico.txt` |
 
 Revisa el servicio o la tarea, si el agente corre, la configuración (sin mostrar la credencial), carpetas
 vigiladas, motor y reglas, versión, una **prueba de arranque** (la misma validación que hace el agente antes de
@@ -137,11 +137,11 @@ incluyen ni envían el contenido.
 2. El agente Wazuh los lleva al manager; las reglas locales 101110–101112 clasifican hallazgos,
    101113–101118 detectan errores de sincronización, escaneo y latido, 101119–101121 cubren el USB y
    101122 las carpetas vigiladas no disponibles.
-3. Wazuh Indexer conserva la alerta; la ingesta B89 la normaliza y la convierte en alerta de la cola
-   del SOC. La prioridad de B89 y el nivel SIEM de Wazuh son campos distintos. Desde la priorización
+3. Wazuh Indexer conserva la alerta; la ingesta QAPAQ la normaliza y la convierte en alerta de la cola
+   del SOC. La prioridad de QAPAQ y el nivel SIEM de Wazuh son campos distintos. Desde la priorización
    1.3.0, cada hallazgo (101110–101112) suma el motivo «exposición de datos» y siempre abre alerta:
    dato sensible como P3; credencial o copia exacta como P2, con aviso inmediato y análisis con modelo
-   del Analista IA. En Bunny o por MCP, `find_alerts` con `provider=dlp` las lista.
+   del Analista IA. En Qapaqzito o por MCP, `find_alerts` con `provider=dlp` las lista.
 4. El analista revisa el detalle, decide si es real y registra conclusión, evidencia y acciones. La
    contención de una credencial o archivo se ejecuta en el servicio o equipo de origen y se registra
    en el expediente; Ferrispector no bloquea archivos (solo la cuarentena opcional de huellas exactas).
@@ -151,5 +151,5 @@ incluyen ni envían el contenido.
 El latido del control plane se envía aparte cada 30 segundos, incluso mientras el motor revisa un
 archivo grande. La consola considera conectado al agente si lo recibió en los últimos 120 segundos.
 Un error puntual queda como señal de nivel 3 (101117) en el SIEM; diez errores en diez minutos del
-mismo agente producen la alerta de nivel 7 (101118), que B89 promueve a la cola del SOC.
+mismo agente producen la alerta de nivel 7 (101118), que QAPAQ promueve a la cola del SOC.
 

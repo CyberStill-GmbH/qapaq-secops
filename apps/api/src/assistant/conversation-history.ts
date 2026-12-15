@@ -1,10 +1,10 @@
 /**
- * Historial de conversaciones de Bunny en la API: almacén (memoria o PostgreSQL), retención y
+ * Historial de conversaciones de Qapaqzito en la API: almacén (memoria o PostgreSQL), retención y
  * auditoría de borrados.
  *
  * - El almacén durable se usa cuando la persistencia SOC es `postgres`; en memoria en desarrollo
  *   y pruebas. Se importa de forma diferida para que el runtime en memoria no cargue Prisma.
- * - Retención (`B89_BUNNY_RETENTION_DAYS`): purga perezosa del tenant al listar y al guardar,
+ * - Retención (`QAPAQ_QAPAQZITO_RETENTION_DAYS`): purga perezosa del tenant al listar y al guardar,
  *   como mucho una vez por minuto y proceso. Es borrado real.
  * - Auditoría: `assistant.conversation.delete` y `assistant.conversation.purge` registran solo
  *   identificadores y conteos; el contenido nunca va a auditoría ni a logs.
@@ -12,8 +12,8 @@
 
 import { randomUUID } from 'node:crypto';
 
-import { recordAudit, type AuditStore } from '@b89/audit';
-import { InMemoryConversationStore, type ConversationStore } from '@b89/assistant';
+import { recordAudit, type AuditStore } from '@qapaq/audit';
+import { InMemoryConversationStore, type ConversationStore } from '@qapaq/assistant';
 
 import { loadAssistantConfig, loadAssistantHistoryConfig } from './assistant-config.js';
 
@@ -113,7 +113,7 @@ export async function auditConversationRemoval(
 }
 
 /**
- * Almacén del historial según configuración. `undefined` si Bunny o su historial están
+ * Almacén del historial según configuración. `undefined` si Qapaqzito o su historial están
  * apagados; en memoria sin conexión; PostgreSQL con ella.
  */
 export async function assistantConversationStoreFor(
@@ -123,6 +123,6 @@ export async function assistantConversationStoreFor(
   if (!loadAssistantConfig(environment).enabled) return undefined;
   if (!loadAssistantHistoryConfig(environment).enabled) return undefined;
   if (!connection) return new InMemoryConversationStore();
-  const { PostgresConversationStore } = await import('@b89/assistant/postgres');
+  const { PostgresConversationStore } = await import('@qapaq/assistant/postgres');
   return PostgresConversationStore.connect(connection);
 }

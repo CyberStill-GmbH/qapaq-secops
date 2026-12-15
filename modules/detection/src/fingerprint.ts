@@ -21,7 +21,7 @@ import {
   OBSERVABLES_NORMALIZER_VERSION,
   readObservables,
   type SecurityEvent,
-} from '@b89/contracts';
+} from '@qapaq/contracts';
 
 import { ruleKeyOf } from './rule-key.js';
 

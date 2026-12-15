@@ -1,4 +1,4 @@
-// B89 frontend identity: immutable OSD asset URLs must change with their contents.
+// QAPAQ frontend identity: immutable OSD asset URLs must change with their contents.
 // Usage: node set-ui-build.cjs <package.json> <assets-dir> <plugins-dir>
 'use strict';
 const { createHash } = require('node:crypto');
@@ -26,7 +26,7 @@ function hashDirectory(hash, directory, prefix, onlyZips = false) {
 }
 
 function uiBuildNumber(assetsDir, pluginsDir) {
-  const hash = createHash('sha256').update('b89-ui-build-v1\0');
+  const hash = createHash('sha256').update('qapaq-ui-build-v1\0');
   hashDirectory(hash, assetsDir, 'assets');
   hashDirectory(hash, pluginsDir, 'plugins', true);
   // 48 bits fit exactly within JavaScript's safe-integer range.
@@ -47,6 +47,6 @@ function setUiBuild(packagePath, assetsDir, pluginsDir) {
 if (require.main === module) {
   if (process.argv.length !== 5)
     throw new Error('Usage: set-ui-build.cjs <package.json> <assets-dir> <plugins-dir>');
-  console.log('B89 UI build.number=' + setUiBuild(...process.argv.slice(2)));
+  console.log('QAPAQ UI build.number=' + setUiBuild(...process.argv.slice(2)));
 }
 module.exports = { uiBuildNumber, setUiBuild };

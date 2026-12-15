@@ -51,13 +51,13 @@ const IMAGES = [
   'C:\\Windows\\System32\\schtasks.exe',
 ];
 const PARENTS = ['C:\\Windows\\explorer.exe', 'C:\\Windows\\System32\\services.exe'];
-const DOMAINS = ['backup.b89.example', 'updates.vendor.example', 'api.b89.example'];
+const DOMAINS = ['backup.qapaq.pe', 'updates.vendor.example', 'api.qapaq.pe'];
 
 export function randomBehavior(rng: Rng): Behavior {
   return {
     ruleId: String(101140 + Math.floor(rng.next() * 50)),
-    ruleName: `B89 Windows: caso ${Math.floor(rng.next() * 1000)}`,
-    user: `svc_${hex(rng, 4)}@b89.example`,
+    ruleName: `QAPAQ Windows: caso ${Math.floor(rng.next() * 1000)}`,
+    user: `svc_${hex(rng, 4)}@qapaq.pe`,
     agentId: String(100 + Math.floor(rng.next() * 800)),
     image: pick(rng, IMAGES),
     parent: pick(rng, PARENTS),
@@ -137,7 +137,7 @@ export function eventFor(behavior: Behavior, rng: Rng): SecurityEvent {
       timestampQuality: 'source',
       ingestionPath: [
         { kind: 'collector', vendor: 'Lab', product: 'Wazuh' },
-        { kind: 'adapter', vendor: 'B89', product: 'B89 SecOps' },
+        { kind: 'adapter', vendor: 'QAPAQ', product: 'QAPAQ SecOps' },
       ],
     },
     ...(extension ? { extensions: { [OBSERVABLES_EXTENSION_NAMESPACE]: extension } } : {}),
@@ -210,7 +210,7 @@ function variant(
     case 'otro puerto':
       return { behavior: { ...behavior, port: behavior.port === 443 ? 8443 : 443 }, context };
     case 'otro usuario':
-      return { behavior: { ...behavior, user: `admin_${hex(rng, 4)}@b89.example` }, context };
+      return { behavior: { ...behavior, user: `admin_${hex(rng, 4)}@qapaq.pe` }, context };
     case 'otro equipo':
       return {
         behavior: { ...behavior, agentId: String(900 + Math.floor(rng.next() * 99)) },

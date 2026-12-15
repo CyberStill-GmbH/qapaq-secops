@@ -1,15 +1,15 @@
 /**
- * Herramientas de Bunny: lecturas del SOC que se hacen **por la propia API de la persona**.
+ * Herramientas de Qapaqzito: lecturas del SOC que se hacen **por la propia API de la persona**.
  *
  * Cada herramienta compone una URL `GET` de una lista cerrada y la ejecuta con la cookie de sesión
  * de quien pregunta (ver `internal-client.ts`). Las búsquedas compuestas están en
- * `investigation-tools.ts` y el conocimiento de runbooks/MITRE en `knowledge-tools.ts`. Así Bunny hereda sin excepciones la autorización,
+ * `investigation-tools.ts` y el conocimiento de runbooks/MITRE en `knowledge-tools.ts`. Así Qapaqzito hereda sin excepciones la autorización,
  * la proyección de campos y las redacciones de la API: si la persona no puede ver algo en la
- * consola, Bunny tampoco. No hay herramientas con métodos distintos de `GET`.
+ * consola, Qapaqzito tampoco. No hay herramientas con métodos distintos de `GET`.
  */
 
-import type { AssistantTool, Citation, ToolInput, ToolOutcome } from '@b89/assistant';
-import { INCIDENT_STATUSES } from '@b89/soc';
+import type { AssistantTool, Citation, ToolInput, ToolOutcome } from '@qapaq/assistant';
+import { INCIDENT_STATUSES } from '@qapaq/soc';
 
 import { AbuseIpdbError, publicIp, type IpReputationLookup } from '../runtime/abuseipdb.js';
 import { buildInvestigationTools, limaLabel } from './investigation-tools.js';
@@ -485,7 +485,7 @@ export function buildSocTools(
       name: 'dlp_policy',
       label: 'Revisando la política DLP',
       description:
-        'Política DLP vigente: revisión, reglas activas (IDs B89_CRED_*, B89_SECRET_*, B89_PII_*) y cantidad de huellas SHA-256 de documentos protegidos. La huella exacta de documento (B89_DLP_EXACT_FILE_FINGERPRINT) siempre está activa. No incluye el contenido de ningún archivo.',
+        'Política DLP vigente: revisión, reglas activas (IDs QAPAQ_CRED_*, QAPAQ_SECRET_*, QAPAQ_PII_*) y cantidad de huellas SHA-256 de documentos protegidos. La huella exacta de documento (QAPAQ_DLP_EXACT_FILE_FINGERPRINT) siempre está activa. No incluye el contenido de ningún archivo.',
       anyOf: ['dlp.read'],
       properties: {},
       build: () => '/api/dlp/policy',

@@ -1,1 +1,1 @@
-export { scrubCredentials, scrubCredentialsJson } from '@b89/assistant';
+export { scrubCredentials, scrubCredentialsJson } from '@qapaq/assistant';

@@ -8,7 +8,7 @@
  * Ante cualquier duda (sin registro, dato faltante, sincronización vieja) se alerta.
  */
 
-import type { SecurityEvent } from '@b89/contracts';
+import type { SecurityEvent } from '@qapaq/contracts';
 
 /** Tenant dueño de las aplicaciones de primera parte de Microsoft. */
 export const MICROSOFT_OWNER_TENANT = 'f8cdef31-a31e-4b4a-93e4-5f571e91255a';

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""B89 · qué partes del monitoreo de SharePoint/OneDrive puede servir la app de Entra (solo lectura).
+"""QAPAQ · qué partes del monitoreo de SharePoint/OneDrive puede servir la app de Entra (solo lectura).
 
 Hace únicamente llamadas GET (más la emisión de tokens) e imprime **código HTTP y conteos**: nunca
 secretos, tokens, nombres de sitios, usuarios ni cuerpos de respuesta.
 
-    python3 check_sharepoint_access.py                       # secretos en /opt/b89/secrets/collectors
+    python3 check_sharepoint_access.py                       # secretos en /opt/qapaq/secrets/collectors
     python3 check_sharepoint_access.py --env-file .env        # TENANT_ID/CLIENT_ID/CLIENT_SECRET (desarrollo)
     python3 check_sharepoint_access.py --json                 # salida para máquinas
 
@@ -119,7 +119,7 @@ def render(report: dict) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
-    parser.add_argument("--secrets", type=pathlib.Path, default=pathlib.Path("/opt/b89/secrets/collectors"))
+    parser.add_argument("--secrets", type=pathlib.Path, default=pathlib.Path("/opt/qapaq/secrets/collectors"))
     parser.add_argument("--env-file", type=pathlib.Path)
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()

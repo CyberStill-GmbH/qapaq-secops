@@ -46,7 +46,7 @@ consentimiento de administrador. Son de solo lectura:
 - `Application.Read.All`: aplicaciones y sus permisos de aplicación.
 - `DelegatedPermissionGrant.Read.All`: permisos delegados que aceptaron los usuarios.
 
-`B89_M365_REGISTRY_SYNC=graph` (plantilla `infra/aws-poweruser/host/api.env.template`) lee el tenant cada 6
+`QAPAQ_M365_REGISTRY_SYNC=graph` (plantilla `infra/aws-poweruser/host/api.env.template`) lee el tenant cada 6
 horas. Sin el consentimiento, el API arranca igual, la pantalla dice qué permiso falta y reintenta cada 30
 minutos. Con `off` solo hay archivos y auditoría.
 
@@ -105,4 +105,4 @@ Los archivos contienen direcciones reales: no se suben al repositorio y se borra
 - Código: `apps/api/src/m365-registry/`.
 
 Para apagar todo el silenciamiento sin desplegar: marca «No autorizar» en las aplicaciones y revoca los accesos.
-Con `B89_M365_REGISTRY_SYNC=off`, las aplicaciones vuelven a alertar a las 48 horas.
+Con `QAPAQ_M365_REGISTRY_SYNC=off`, las aplicaciones vuelven a alertar a las 48 horas.

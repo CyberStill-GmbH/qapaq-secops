@@ -1,8 +1,8 @@
 import { Body, Controller, Get, Header, HttpCode, Inject, Param, Post, Req } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import type { Actor } from '@b89/access';
-import { isInvestigationId } from '@b89/assistant';
-import { recordAudit } from '@b89/audit';
+import type { Actor } from '@qapaq/access';
+import { isInvestigationId } from '@qapaq/assistant';
+import { recordAudit } from '@qapaq/audit';
 import { ApiError } from '../http/api-error.js';
 import type { IncomingRequest } from '../http/http-contracts.js';
 import type { SecOpsRuntime } from '../runtime/secops-runtime.js';

@@ -1,4 +1,4 @@
-# Auditoría integral del SOC B89 y plan de mejora
+# Auditoría integral del SOC QAPAQ y plan de mejora
 
 Fecha: 2026-11-17. Alcance: lectura de arquitectura, ingesta, correlación, analista IA,
 notificaciones y componentes frontend; revisión local del código y documentación. No es una
@@ -134,7 +134,7 @@ seguimiento de compromisos, sin calcular puntuaciones opacas.
 **Mejoras para analistas.** Cola persistible en URL, filtros guardados, triage masivo seguro,
 timeline unificada, asignación/ownership y acciones rápidas. Las cartas del resumen deben exponer
 las críticas directamente; el caso completo debe enlazar entidades, eventos, alertas relacionadas,
-avisos, evidencias faltantes y próximos pasos. El PDF B89 debe poder descargarse directamente y
+avisos, evidencias faltantes y próximos pasos. El PDF QAPAQ debe poder descargarse directamente y
 preservar fuentes, filtros, zona horaria, referencias, límites y auditoría; browser-print no es
 equivalente a un PDF generado por el servidor.
 
@@ -175,5 +175,5 @@ sintético. Revisión humana de textos en español y exportaciones golden.
 `docs/09-plan-de-lanzamiento.md`, `docs/10-decisiones.md`,
 `docs/25-programa-confiabilidad-e-investigacion.md`,
 `docs/27-aisoc-mcp-evaluacion-y-plan.md`, `apps/api/src/assistant/analyst-evidence.ts`,
-`modules/assistant/src/investigations/`, `services/b89-correlator/internal/risk/engine.go`,
-`wazuh/provider-ingestion/` y las vistas del plugin `b89_ops`.
+`modules/assistant/src/investigations/`, `services/qapaq-correlator/internal/risk/engine.go`,
+`wazuh/provider-ingestion/` y las vistas del plugin `qapaq_ops`.

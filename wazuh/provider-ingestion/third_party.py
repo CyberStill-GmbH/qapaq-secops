@@ -11,8 +11,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-OUTPUT = pathlib.Path(os.environ.get("B89_PROVIDER_OUTPUT_DIR", "/opt/b89/provider-ingestion/logs"))
-STATE = pathlib.Path(os.environ.get("B89_PROVIDER_STATE_DIR", "/opt/b89/provider-ingestion/state"))
+OUTPUT = pathlib.Path(os.environ.get("QAPAQ_PROVIDER_OUTPUT_DIR", "/opt/qapaq/provider-ingestion/logs"))
+STATE = pathlib.Path(os.environ.get("QAPAQ_PROVIDER_STATE_DIR", "/opt/qapaq/provider-ingestion/state"))
 M365_API = "https://manage.office.com/api/v1.0"
 
 
@@ -60,21 +60,21 @@ def save_state(vendor: str, state: dict) -> None:
 def health(vendor: str, event_type: str, status: int | None = None) -> None:
     event = {
         "timestamp": iso(now_utc()),
-        "integration": "b89-provider",
-        "b89_vendor": vendor,
-        "b89_event_type": event_type,
-        "b89_severity": "low",
-        "b89_status": "degraded" if event_type != "provider_recovered" else "healthy",
+        "integration": "qapaq-provider",
+        "qapaq_vendor": vendor,
+        "qapaq_event_type": event_type,
+        "qapaq_severity": "low",
+        "qapaq_status": "degraded" if event_type != "provider_recovered" else "healthy",
     }
     if status is not None:
-        event["b89_http_status"] = str(status)
+        event["qapaq_http_status"] = str(status)
     append_json(OUTPUT / "health.jsonl", event)
 
 
 def secret(name: str) -> str:
     value = os.environ.get(name, "").strip()
     if not value:
-        path = pathlib.Path(os.environ.get("B89_PROVIDER_SECRET_DIR", "/opt/b89/secrets/provider-services")) / name
+        path = pathlib.Path(os.environ.get("QAPAQ_PROVIDER_SECRET_DIR", "/opt/qapaq/secrets/provider-services")) / name
         try:
             if path.is_symlink():
                 raise ProviderError(None, "secret_missing_or_malformed")
@@ -215,7 +215,7 @@ def m365_coverage(tenant: str, access_token: str, now: dt.datetime, fetch=reques
 
 def m365_heartbeat(started: dt.datetime, finished: dt.datetime, outcome: str, auth: str,
                    status: int | None, content: dict | None, error_code: str | None) -> dict:
-    """Same schema as ``common/b89_collector.heartbeat_event`` plus ``content`` coverage."""
+    """Same schema as ``common/qapaq_collector.heartbeat_event`` plus ``content`` coverage."""
     heartbeat = {
         "schema": 1,
         "source_id": "m365",
@@ -237,7 +237,7 @@ def m365_heartbeat(started: dt.datetime, finished: dt.datetime, outcome: str, au
             heartbeat["provider_lag_seconds"] = max(0, int((finished - max(blobs)).total_seconds()))
     if error_code:
         heartbeat["error_code"] = error_code
-    return {"b89": {"vendor": "m365", "source": "management_activity", "event_type": "source_heartbeat",
+    return {"qapaq": {"vendor": "m365", "source": "management_activity", "event_type": "source_heartbeat",
                     "collected_at": iso(finished), "heartbeat": heartbeat}}
 
 
@@ -261,7 +261,7 @@ def m365_error_code(error: ProviderError) -> tuple[str, str]:
 
 
 def m365_health() -> int:
-    """Read-only M365 probe run by ``b89-provider-m365-health.timer``. The Wazuh office365 wodle
+    """Read-only M365 probe run by ``qapaq-provider-m365-health.timer``. The Wazuh office365 wodle
     collects the data; this run proves the credential, the subscriptions and blob freshness, and
     emits one heartbeat into ``health.jsonl`` (rules 101980/101981)."""
     vendor = "m365"

@@ -4,7 +4,7 @@ import pathlib
 import unittest
 from unittest.mock import patch
 
-PATH = pathlib.Path(__file__).resolve().parents[1] / "common" / "b89_collector.py"
+PATH = pathlib.Path(__file__).resolve().parents[1] / "common" / "qapaq_collector.py"
 spec = importlib.util.spec_from_file_location("recovery_runtime", PATH)
 runtime = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(runtime)

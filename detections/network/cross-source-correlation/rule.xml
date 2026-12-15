@@ -1,34 +1,34 @@
 <!--
-  B89 SecOps · detección como código · detections/network/cross-source-correlation (metadata.yaml).
+  QAPAQ SecOps · detección como código · detections/network/cross-source-correlation (metadata.yaml).
   La misma IP atacante en el edge del SOC y SSH (correlación en tiempo real: srcip en ambos;
-  if_matched_group + same_source_ip). 101870-101872 (cruce con la lista b89-cf-waf-attackers del WAF
+  if_matched_group + same_source_ip). 101870-101872 (cruce con la lista qapaq-cf-waf-attackers del WAF
   de Cloudflare) se retiraron en 2026-12 junto con la integración de Cloudflare: no reutilizar.
-  Se instala como b89_soc_network_cross_source_correlation.xml.
+  Se instala como qapaq_soc_network_cross_source_correlation.xml.
 -->
-<group name="b89_network,b89_correlation,">
+<group name="qapaq_network,qapaq_correlation,">
 
   <rule id="101873" level="10" timeframe="3600">
     <if_group>authentication_failed</if_group>
-    <if_matched_group>b89_edge_attack</if_matched_group>
+    <if_matched_group>qapaq_edge_attack</if_matched_group>
     <same_source_ip />
-    <description>B89 Red: $(srcip) atacó la consola web del SOC y ahora intenta SSH al mismo nodo (1 h).</description>
+    <description>QAPAQ Red: $(srcip) atacó la consola web del SOC y ahora intenta SSH al mismo nodo (1 h).</description>
     <mitre>
       <id>T1110</id>
       <id>T1190</id>
     </mitre>
-    <group>b89_attack_chain,</group>
+    <group>qapaq_attack_chain,</group>
   </rule>
 
   <rule id="101874" level="14" timeframe="3600">
     <if_sid>5715, 101750, 101761, 101762, 101763, 101820, 101821</if_sid>
-    <if_matched_group>b89_edge_attack</if_matched_group>
+    <if_matched_group>qapaq_edge_attack</if_matched_group>
     <same_source_ip />
-    <description>B89 Red: acceso SSH exitoso de $(dstuser) desde $(srcip), que atacó la consola web del SOC en la última hora.</description>
+    <description>QAPAQ Red: acceso SSH exitoso de $(dstuser) desde $(srcip), que atacó la consola web del SOC en la última hora.</description>
     <mitre>
       <id>T1078.003</id>
       <id>T1190</id>
     </mitre>
-    <group>b89_attack_chain,</group>
+    <group>qapaq_attack_chain,</group>
   </rule>
 
   <!-- 101875/101876: if_matched_group authentication_failed no correlaciona aquí (probado en wazuh-logtest
@@ -38,24 +38,24 @@
     <if_sid>101843</if_sid>
     <if_matched_sid>5710</if_matched_sid>
     <same_source_ip />
-    <description>B89 Red: inicio de sesión en la consola del SOC desde $(srcip), que intentó SSH con usuarios inexistentes en la última hora.</description>
+    <description>QAPAQ Red: inicio de sesión en la consola del SOC desde $(srcip), que intentó SSH con usuarios inexistentes en la última hora.</description>
     <mitre>
       <id>T1110</id>
       <id>T1078</id>
     </mitre>
-    <group>b89_attack_chain,</group>
+    <group>qapaq_attack_chain,</group>
   </rule>
 
   <rule id="101876" level="12" timeframe="3600">
     <if_sid>101843</if_sid>
     <if_matched_sid>5760</if_matched_sid>
     <same_source_ip />
-    <description>B89 Red: inicio de sesión en la consola del SOC desde $(srcip), que falló contraseñas SSH de una cuenta real en la última hora.</description>
+    <description>QAPAQ Red: inicio de sesión en la consola del SOC desde $(srcip), que falló contraseñas SSH de una cuenta real en la última hora.</description>
     <mitre>
       <id>T1110</id>
       <id>T1078</id>
     </mitre>
-    <group>b89_attack_chain,</group>
+    <group>qapaq_attack_chain,</group>
   </rule>
 
 </group>

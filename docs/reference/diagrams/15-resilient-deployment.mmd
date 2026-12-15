@@ -4,16 +4,16 @@ flowchart TB
   WAZ[Wazuh Manager / agentes / Indexer]
   SHUFFLE[Shuffle · SOAR no-code post-MVP]
 
-  subgraph EDGE[Zona de acceso B89]
+  subgraph EDGE[Zona de acceso QAPAQ]
     WAF[Control perimetral del ambiente]
     LB[Balanceador de acceso]
   end
 
-  subgraph APP[Pool de aplicación B89 · réplicas stateless]
+  subgraph APP[Pool de aplicación QAPAQ · réplicas stateless]
     WEB1[Consola web A]
     WEB2[Consola web B]
-    API1[B89 SecOps Core API A]
-    API2[B89 SecOps Core API B]
+    API1[QAPAQ SecOps Core API A]
+    API2[QAPAQ SecOps Core API B]
   end
 
   subgraph INT[Integraciones · on-premises o red privada aprobada]
@@ -27,14 +27,14 @@ flowchart TB
     PG[(PostgreSQL HA objetivo<br/>estado, checkpoint, outbox, audit)]
     REDIS[(Redis HA objetivo<br/>BullMQ · jobs con referencias)]
     WORKERS[Workers escalables<br/>ingesta · detección · indexación]
-    OS[(OpenSearch B89<br/>índices versionados y alias)]
+    OS[(OpenSearch QAPAQ<br/>índices versionados y alias)]
     OBJ[(Object storage cifrado<br/>HOT/WARM/COLD según política)]
   end
 
   subgraph CORE[Capacidades de producto]
-    QCORE[Alertas y priorización<br/>B89 SecOps Core]
-    B89_CASES[B89 Cases<br/>investigación, tareas, evidencia, timeline]
-    SOARCTL[Autorización y ledger SOAR<br/>en B89]
+    QCORE[Alertas y priorización<br/>QAPAQ SecOps Core]
+    AYNI[Ayni Qapaq<br/>investigación, tareas, evidencia, timeline]
+    SOARCTL[Autorización y ledger SOAR<br/>en QAPAQ]
   end
 
   SOC -->|HTTPS| WAF --> LB
@@ -48,8 +48,8 @@ flowchart TB
   API2 --> PG
   API1 --> OS
   API2 --> OS
-  API1 --> B89_CASES
-  API2 --> B89_CASES
+  API1 --> AYNI
+  API2 --> AYNI
 
   EXT --> ILB
   WAZ -->|consulta mínima, read-only| POLL
@@ -64,7 +64,7 @@ flowchart TB
   WORKERS --> PG
   WORKERS --> OS
   WORKERS --> QCORE
-  QCORE --> B89_CASES
+  QCORE --> AYNI
   QCORE --> SOARCTL
   SOARCTL -->|solicitud autenticada y aprobada| SHUFFLE
   SHUFFLE -->|callback/resultado correlacionado| SOARCTL

@@ -1,8 +1,8 @@
-# Runbooks de triage e investigación B89
+# Runbooks de triage e investigación QAPAQ
 
 Parte de [17 · Ingeniería de detección](../../17-ingenieria-de-deteccion.md). Cada runbook sigue el mismo
-esquema: **alcance** (reglas), **triage en 10 minutos**, **investigación**, **contención** (siempre por B89
-Respond con aprobación del Líder SOC), **recuperación**, **cierre y evidencia** y **consultas** (KQL para
+esquema: **alcance** (reglas), **triage en 10 minutos**, **investigación**, **contención** (siempre por Ankay
+Qapaq con aprobación del Líder SOC), **recuperación**, **cierre y evidencia** y **consultas** (KQL para
 Discover sobre `wazuh-alerts-*`).
 
 | Runbook | Casos de uso | Prioridad típica |
@@ -18,9 +18,9 @@ Discover sobre `wazuh-alerts-*`).
 
 Reglas comunes a todos:
 
-- **Evidencia primero:** antes de contener, exportar la alerta B89 (id, prioridad, razones) y los documentos
-  Wazuh (`_id`, índice). La auditoría B89 con cadena hash registra cada transición.
-- **Sin datos personales en canales abiertos:** en Teams/correo solo referencias; el detalle vive en B89 (N2).
+- **Evidencia primero:** antes de contener, exportar la alerta QAPAQ (id, prioridad, razones) y los documentos
+  Wazuh (`_id`, índice). La auditoría QAPAQ con cadena hash registra cada transición.
+- **Sin datos personales en canales abiertos:** en Teams/correo solo referencias; el detalle vive en QAPAQ (N2).
 - **Nada se suprime sin registro:** un falso positivo se documenta en el incidente y se convierte en afinamiento
-  (lista CDB, ventana de mantenimiento en B89 o PR de la regla).
+  (lista CDB, ventana de mantenimiento en QAPAQ o PR de la regla).
 - **Cierre:** clasificación VP/FP/benigno, causa raíz, acciones y lección para el backlog de detección.

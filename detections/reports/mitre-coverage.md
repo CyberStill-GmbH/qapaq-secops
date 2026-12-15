@@ -1,12 +1,12 @@
-# B89 SOC · Cobertura MITRE ATT&CK
+# QAPAQ SOC · Cobertura MITRE ATT&CK
 
-> Generado por `python3 detections/tools/b89_detections.py coverage`. No editar a mano. Fuente: el XML de las reglas B89 (`<mitre><id>`), no las intenciones.
+> Generado por `python3 detections/tools/qapaq_detections.py coverage`. No editar a mano. Fuente: el XML de las reglas QAPAQ (`<mitre><id>`), no las intenciones.
 
 ## Resumen
 
 | Métrica | Antes del programa | Con el programa |
 | --- | ---: | ---: |
-| Reglas B89 | 137 | 287 |
+| Reglas QAPAQ | 137 | 287 |
 | Reglas con técnica MITRE | 78 | 190 |
 | Técnicas y subtécnicas cubiertas | 47 | 77 |
 | Técnicas padre cubiertas | 30 | 46 |
@@ -16,7 +16,7 @@ Técnicas nuevas con el programa: `T1021.004`, `T1040`, `T1046`, `T1053.003`, `T
 
 ## Matriz por táctica
 
-| Táctica | Técnicas | Detalle (técnica → reglas B89) |
+| Táctica | Técnicas | Detalle (técnica → reglas QAPAQ) |
 | --- | ---: | --- |
 | Reconocimiento (TA0043) | 3 | `T1595` Active Scanning → 101837, 101862, 101884, 101888<br>`T1595.002` Active Scanning: Vulnerability Scanning → 101835<br>`T1595.003` Active Scanning: Wordlist Scanning → 101836, 101840 |
 | Desarrollo de recursos (TA0042) | 0 | — |
@@ -33,7 +33,7 @@ Técnicas nuevas con el programa: `T1021.004`, `T1040`, `T1046`, `T1053.003`, `T
 | Exfiltración (TA0010) | 3 | `T1052.001` Exfiltration Over Physical Medium: Exfiltration over USB → 101119, 101120<br>`T1537` Transfer Data to Cloud Account → 101645, 101927, 101928, 101930, 101965, 101968<br>`T1567` Exfiltration Over Web Service → 100515, 101926, 101948, 101965, 101966, 101967, 101972 |
 | Impacto (TA0040) | 4 | `T1485` Data Destruction → 101656, 101657, 101917, 101918, 101920<br>`T1490` Inhibit System Recovery → 101920<br>`T1496` Resource Hijacking → 101612<br>`T1499` Endpoint Denial of Service → 101841 |
 
-## Brechas priorizadas para el entorno B89
+## Brechas priorizadas para el entorno QAPAQ
 
 Prioridad según el entorno (M365/Entra, AWS, Linux, Windows/AD, SaaS). «Parcial» = solo la técnica padre o
 una subtécnica hermana. «Bloqueo» dice qué hace falta para cerrarla (ver backlog en docs/17).
@@ -44,7 +44,7 @@ una subtécnica hermana. «Bloqueo» dice qué hace falta para cerrarla (ver bac
 | Media | 18 | 0 | 7 |
 | Baja | 2 | 0 | 5 |
 
-| Prio. | Técnica | Estado | Entorno | Reglas B89 | Bloqueo | Datos necesarios |
+| Prio. | Técnica | Estado | Entorno | Reglas QAPAQ | Bloqueo | Datos necesarios |
 | --- | --- | --- | --- | --- | --- | --- |
 | Alta | `T1003.001` OS Credential Dumping: LSASS Memory | brecha | windows | — | Agentes en endpoints | Sysmon 10 sobre lsass |
 | Alta | `T1003.006` OS Credential Dumping: DCSync | cubierta | ad | 101306 | Agentes en endpoints | 4662 en DC |
@@ -109,7 +109,7 @@ una subtécnica hermana. «Bloqueo» dice qué hace falta para cerrarla (ver bac
 
 ## Reglas por técnica
 
-| Técnica | Reglas B89 (nivel) |
+| Técnica | Reglas QAPAQ (nivel) |
 | --- | --- |
 | `T1003.006` OS Credential Dumping: DCSync | 101306 (6) |
 | `T1021.004` Remote Services: SSH | 101750 (13), 101760 (10), 101761 (8), 101762 (11), 101763 (11), 101820 (10), 101821 (12), 101865 (13), 101868 (13) |

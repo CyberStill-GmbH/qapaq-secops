@@ -4,12 +4,12 @@
     python infra/wazuh/endpoint/tests/run-dlp-corpus.py [--out DIR] [--engine auto|yr|python] [--yr RUTA]
                                                         [--require-engine]
 
-Motor: el binario `yr` de YARA-X (`--yr`, variable B89_YR o PATH); si no está, el módulo de Python
+Motor: el binario `yr` de YARA-X (`--yr`, variable QAPAQ_YR o PATH); si no está, el módulo de Python
 `yara_x` (misma biblioteca). Sin motor, termina con código 0 y un aviso «SKIP» (código 2 con
 --require-engine). La comprobación de valores por defecto de la política (DNI/RUC apagados) y la del
 propio corpus no necesitan motor.
 
-Salidas en --out (por defecto <tmp>/b89-dlp-corpus): matrix.json y matrix.md. El corpus se materializa
+Salidas en --out (por defecto <tmp>/qapaq-dlp-corpus): matrix.json y matrix.md. El corpus se materializa
 en un directorio temporal que se borra al terminar. Las cadenas con forma de credencial se arman aquí
 a partir de partes, para que el repositorio nunca contenga un valor literal (secret scanning).
 """
@@ -34,11 +34,11 @@ ENDPOINT = HERE.parent
 REPO = ENDPOINT.parents[2]
 CORPUS = HERE / "dlp-corpus" / "corpus.json"
 RULES = ENDPOINT / "ferrispector" / "policy" / "starter-credentials.yar"
-XML = ENDPOINT / "rules" / "b89_endpoint_rules.xml"
-FINGERPRINT = "B89_DLP_EXACT_FILE_FINGERPRINT"
-PII_RULES = {"B89_PII_PERU_DNI_CONTEXTUAL", "B89_PII_PERU_RUC_CONTEXTUAL"}
+XML = ENDPOINT / "rules" / "qapaq_endpoint_rules.xml"
+FINGERPRINT = "QAPAQ_DLP_EXACT_FILE_FINGERPRINT"
+PII_RULES = {"QAPAQ_PII_PERU_DNI_CONTEXTUAL", "QAPAQ_PII_PERU_RUC_CONTEXTUAL"}
 # Reglas de formato de alta confianza: el corpus guardado en git no debe coincidir con ninguna.
-LITERAL_GUARD = re.compile(r"^B89_(CRED_|SECRET_DATABASE_CONNECTION$)")
+LITERAL_GUARD = re.compile(r"^QAPAQ_(CRED_|SECRET_DATABASE_CONNECTION$)")
 RUC_WEIGHTS = (5, 4, 3, 2, 7, 6, 5, 4, 3, 2)
 
 
@@ -205,7 +205,7 @@ class PythonEngine(Engine):
 
 def find_engine(kind: str, yr_path: str | None) -> Engine | None:
     if kind in ("auto", "yr"):
-        binary = yr_path or os.environ.get("B89_YR") or shutil.which("yr") or shutil.which("yr.exe")
+        binary = yr_path or os.environ.get("QAPAQ_YR") or shutil.which("yr") or shutil.which("yr.exe")
         if binary and (Path(binary).is_file() or shutil.which(binary)):
             return YrEngine(binary)
         if kind == "yr":
@@ -346,9 +346,9 @@ def run(args) -> int:
     engine = find_engine(args.engine, args.yr)
     if engine is None:
         print("SKIP  motor YARA-X no disponible: instala `yr` (https://virustotal.github.io/yara-x/) y pásalo con "
-              "--yr o B89_YR, o `pip install yara-x`. No se generó la matriz.")
+              "--yr o QAPAQ_YR, o `pip install yara-x`. No se generó la matriz.")
         return 2 if args.require_engine else 0
-    work = Path(tempfile.mkdtemp(prefix="b89-dlp-corpus-"))
+    work = Path(tempfile.mkdtemp(prefix="qapaq-dlp-corpus-"))
     try:
         files = {}
         for case in corpus["cases"]:
@@ -367,7 +367,7 @@ def run(args) -> int:
     finally:
         shutil.rmtree(work, ignore_errors=True)
     matrix = matrix_of(corpus, observed, catalog_rules, engine, defaults, guard, corpus_bytes)
-    out = Path(args.out) if args.out else Path(tempfile.gettempdir()) / "b89-dlp-corpus"
+    out = Path(args.out) if args.out else Path(tempfile.gettempdir()) / "qapaq-dlp-corpus"
     out.mkdir(parents=True, exist_ok=True)
     (out / "matrix.json").write_text(json.dumps(matrix, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
     (out / "matrix.md").write_text(markdown(matrix), encoding="utf-8", newline="\n")

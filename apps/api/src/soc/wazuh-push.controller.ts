@@ -5,7 +5,7 @@
  */
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { Body, Controller, HttpCode, HttpException, Inject, Post, Req } from '@nestjs/common';
-import type { WazuhPushHint } from '@b89/soc';
+import type { WazuhPushHint } from '@qapaq/soc';
 import type { IncomingRequest } from '../http/http-contracts.js';
 import { SECOPS_RUNTIME } from './tokens.js';
 import type { SecOpsRuntime } from '../runtime/secops-runtime.js';
@@ -67,7 +67,7 @@ function validTimestamp(value: string): boolean {
 function canonicalHint(
   hint: Pick<WazuhPushHint, 'alertId' | 'managerName' | 'occurredAt'>,
 ): string {
-  // Fixed, shallow property order matches custom-b89.py's insertion-ordered JSON serialization.
+  // Fixed, shallow property order matches custom-qapaq.py's insertion-ordered JSON serialization.
   return JSON.stringify({
     alertId: hint.alertId,
     managerName: hint.managerName,
@@ -107,8 +107,8 @@ export class WazuhPushController {
     if (contentLength && /^\d+$/u.test(contentLength) && Number(contentLength) > MAX_BODY_BYTES) {
       throw new HttpException('Payload too large', 413);
     }
-    const timestamp = header(request, 'x-b89-timestamp');
-    const supplied = header(request, 'x-b89-signature');
+    const timestamp = header(request, 'x-qapaq-timestamp');
+    const supplied = header(request, 'x-qapaq-signature');
     if (
       !timestamp ||
       !/^\d{10}$/u.test(timestamp) ||

@@ -22,17 +22,17 @@ COPY platform/configuration/package.json platform/configuration/package.json
 COPY platform/database/package.json platform/database/package.json
 COPY platform/testing/package.json platform/testing/package.json
 
-RUN pnpm install --filter @b89/worker... --frozen-lockfile
+RUN pnpm install --filter @qapaq/worker... --frozen-lockfile
 
 COPY . .
-RUN pnpm --filter '@b89/worker...' run build \
-    && pnpm --filter @b89/worker deploy --prod --legacy /runtime \
+RUN pnpm --filter '@qapaq/worker...' run build \
+    && pnpm --filter @qapaq/worker deploy --prod --legacy /runtime \
     && node scripts/docker/prune-deploy.mjs /runtime
 
 FROM --platform=linux/amd64 gcr.io/distroless/nodejs24-debian13:nonroot@sha256:088a01637f22908632ba09018be2e0b516f2fa6f7869c191d29491139db43c78 AS runtime
 
 ENV NODE_ENV=production \
-    B89_PROFILE=production
+    QAPAQ_PROFILE=production
 WORKDIR /app
 
 COPY --from=build --chown=1000:1000 /runtime/ ./

@@ -8,7 +8,7 @@ import {
   type SecretReconciliationRecord,
   type SecretReference,
   type SecretVersionMetadata,
-} from '@b89/configuration';
+} from '@qapaq/configuration';
 import { Prisma, type PrismaClient } from '../generated/client/client.js';
 import { runDatabaseTransaction } from './transaction.js';
 

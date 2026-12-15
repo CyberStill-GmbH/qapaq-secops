@@ -1,5 +1,5 @@
 /**
- * Historial de conversaciones de Bunny (dominio, sin frameworks).
+ * Historial de conversaciones de Qapaqzito (dominio, sin frameworks).
  *
  * Reglas que cualquier adaptador debe cumplir:
  * - **Aislamiento absoluto por dueño** (`tenantId` + `ownerId`): todas las operaciones reciben al
@@ -30,7 +30,7 @@ export const CONVERSATION_LIMITS = Object.freeze({
 });
 
 export type MessageTone = 'error' | 'notice';
-/** Valoración de la persona sobre una respuesta de Bunny (👍/👎). */
+/** Valoración de la persona sobre una respuesta de Qapaqzito (👍/👎). */
 export type MessageFeedback = 'up' | 'down';
 export const MESSAGE_FEEDBACK: readonly MessageFeedback[] = ['up', 'down'];
 export const FEEDBACK_REASONS = ['citation', 'verdict', 'omission', 'clarity', 'other'] as const;
@@ -63,7 +63,7 @@ export interface StoredMessage {
   /** Archivos generados en este mensaje (informes); pueden haber vencido al releer. */
   readonly artifacts?: readonly ArtifactRef[];
   readonly tone?: MessageTone;
-  /** Valoración de la respuesta (solo mensajes de Bunny). */
+  /** Valoración de la respuesta (solo mensajes de Qapaqzito). */
   readonly feedback?: MessageFeedback;
   readonly feedbackReason?: FeedbackReason;
   readonly createdAt: Date;
@@ -144,8 +144,8 @@ export interface ConversationStore {
   /** Cambia el título sin alterar el orden. `false` si no existe o es ajena. */
   rename?(owner: ConversationOwner, id: string, title: string): Promise<boolean>;
   /**
-   * Guarda (o quita, con `null`) la valoración de una respuesta de Bunny sin alterar el orden.
-   * `false` si la conversación o el mensaje no existen, son ajenos o el mensaje no es de Bunny.
+   * Guarda (o quita, con `null`) la valoración de una respuesta de Qapaqzito sin alterar el orden.
+   * `false` si la conversación o el mensaje no existen, son ajenos o el mensaje no es de Qapaqzito.
    */
   setFeedback?(
     owner: ConversationOwner,
@@ -241,7 +241,7 @@ function summaryOf(conversation: StoredConversation): ConversationSummary {
 }
 
 /** Adaptador en memoria (desarrollo y pruebas). Mismas reglas que el durable. */
-/** Mensajes con la valoración aplicada, o `undefined` si el mensaje no existe o no es de Bunny. */
+/** Mensajes con la valoración aplicada, o `undefined` si el mensaje no existe o no es de Qapaqzito. */
 export function withFeedback(
   messages: readonly StoredMessage[],
   messageId: string,

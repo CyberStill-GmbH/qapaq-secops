@@ -50,9 +50,9 @@ import {
   type SessionStore,
   type SignInDenialReason,
   type TokenExchange,
-} from '@b89/access';
-import { recordAudit, type AuditEventDraft, type AuditStore } from '@b89/audit';
-import type { AccessConfig } from '@b89/configuration';
+} from '@qapaq/access';
+import { recordAudit, type AuditEventDraft, type AuditStore } from '@qapaq/audit';
+import type { AccessConfig } from '@qapaq/configuration';
 import {
   correlate,
   correlationHorizon,
@@ -67,8 +67,8 @@ import {
   type DetectionCandidate,
   type PrioritizationContext,
   type SignalCatalog,
-} from '@b89/detection';
-import { OBSERVABLES_NORMALIZER_VERSION } from '@b89/contracts';
+} from '@qapaq/detection';
+import { OBSERVABLES_NORMALIZER_VERSION } from '@qapaq/contracts';
 import {
   capForEngineState,
   liveContextFrom,
@@ -93,7 +93,7 @@ import {
   type SocPersistence,
   type WazuhPushHint,
   type WazuhPushInboxStore,
-} from '@b89/soc';
+} from '@qapaq/soc';
 import {
   ConsoleFallbackChannel,
   drainOutbox,
@@ -104,8 +104,8 @@ import {
   type DispatchDependencies,
   type NotificationTransport,
   type OutboxReader,
-} from '@b89/soar';
-import type { SecurityEvent } from '@b89/contracts';
+} from '@qapaq/soar';
+import type { SecurityEvent } from '@qapaq/contracts';
 
 import {
   EntraJwksProvider,
@@ -134,15 +134,15 @@ import type { EventsReader } from './events-reader.js';
 import { evaluateMonitor, type SourceHealthMonitor } from './source-health.js';
 import type { DlpPolicyStore } from './dlp-policy-store.js';
 import type { SourceSignalsService } from './source-signals.js';
-import type { RoleGrantsConfig } from '@b89/configuration';
-import type { DirectoryDiagnostic, DirectoryStore, RoleAdministration } from '@b89/access';
+import type { RoleGrantsConfig } from '@qapaq/configuration';
+import type { DirectoryDiagnostic, DirectoryStore, RoleAdministration } from '@qapaq/access';
 import {
   notifyDevices,
   type FallbackChannel,
   type PushSender,
   type PushSubscriptionStore,
   type RecipientDirectory,
-} from '@b89/soar';
+} from '@qapaq/soar';
 
 /** Padrón disponible para la administración. */
 export type RuntimeDirectory =
@@ -175,7 +175,7 @@ import {
   type MailChannel,
   type NotificationEnricher,
   type NotificationPolicyConfig,
-} from '@b89/soar';
+} from '@qapaq/soar';
 import { CONNECTED_SOURCE_SIGNAL_CATALOG } from './signal-catalog.js';
 import { ANOMALY_DETECTION_PROVIDER } from './opensearch-anomaly-ingestion.js';
 import type { IpReputationLookup } from './abuseipdb.js';
@@ -206,12 +206,12 @@ export interface SignInDiagnostic {
 }
 
 /**
- * Despliegues donde rige la excepción temporal de MFA (B89_DEMO_MFA_EXCEPTION_UNTIL, tope 30 días):
+ * Despliegues donde rige la excepción temporal de MFA (QAPAQ_DEMO_MFA_EXCEPTION_UNTIL, tope 30 días):
  * el de pruebas y el SOC en AWS (app.jappi.net.pe), cuyo id_token v2 de Entra no trae `amr`.
  */
 const DEMO_MFA_EXCEPTION_DEPLOYMENTS = [
   {
-    redirectUri: 'https://app.b89.example/api/auth/callback',
+    redirectUri: 'https://app.qapaq.pe/api/auth/callback',
     tenantId: '11111111-1111-4111-8111-111111111111',
     clientId: '22222222-2222-4222-8222-222222222222',
   },
@@ -224,7 +224,7 @@ const DEMO_MFA_EXCEPTION_DEPLOYMENTS = [
 
 const DIAGNOSTIC_CODE = /^[A-Za-z0-9_.,-]{1,80}$/u;
 
-/** Tope de vigencia de `B89_ENTRA_MFA_RELAXED_UNTIL`: no puede volverse permanente. */
+/** Tope de vigencia de `QAPAQ_ENTRA_MFA_RELAXED_UNTIL`: no puede volverse permanente. */
 export const MFA_RELAXED_MAX_DAYS = 90;
 
 /**
@@ -287,7 +287,7 @@ export interface LearningRuntimeOptions {
   readonly samplingKeyIssuedAt?: Date | null;
   readonly changeCalendarAckUntil: Date | null;
   readonly refreshMs: number;
-  /** Aprobadores designados (`B89_SOC_LEARNING_APPROVERS`). */
+  /** Aprobadores designados (`QAPAQ_SOC_LEARNING_APPROVERS`). */
   readonly approvers: readonly string[];
   /** Worker de la cola del motor (fase 2); por defecto `DEFAULT_LEARNING_WORKER_POLICY`. */
   readonly worker?: LearningWorkerPolicy;
@@ -320,7 +320,7 @@ export interface RuntimeOptions {
    * capacidad) entra aunque el `id_token` no traiga `amr` de MFA. Entra no emite `amr` en el
    * id_token v2; el MFA queda a cargo del Acceso condicional del tenant. Token, red, bloqueo y
    * rol se siguen exigiendo; no se inventa evidencia de AMR. Configuración:
-   * `B89_ENTRA_MFA_RELAXED_UNTIL` (ISO 8601, como máximo 90 días). Cada admisión se audita.
+   * `QAPAQ_ENTRA_MFA_RELAXED_UNTIL` (ISO 8601, como máximo 90 días). Cada admisión se audita.
    */
   readonly mfaRelaxedUntil?: Date;
   /**
@@ -376,7 +376,7 @@ export interface RuntimeOptions {
   /** Métricas del proceso; las inyecta el entrypoint, único que puede leer `process`. */
   readonly processInfo?: () => ProcessInfo;
   /**
-   * Roles concedidos por B89 (asignaciones del deploy y dueños del grupo). Se suman a los
+   * Roles concedidos por QAPAQ (asignaciones del deploy y dueños del grupo). Se suman a los
    * app roles del token; sin resolvedor, solo cuentan el token y la asignación temporal.
    */
   readonly roleGrants?: (
@@ -394,7 +394,7 @@ export interface RuntimeOptions {
   /** Salud multiseñal por fuente (latido, autenticación, volumen y retraso). */
   readonly sourceSignals?: SourceSignalsService;
   readonly dlpPolicyStore?: DlpPolicyStore;
-  /** Despliegue gradual del agente DLP (`B89_DLP_AUTO_UPDATE*`), leído en el arranque. */
+  /** Despliegue gradual del agente DLP (`QAPAQ_DLP_AUTO_UPDATE*`), leído en el arranque. */
   readonly dlpAgentUpdate?: AgentUpdateSettings;
   /** Padrón del grupo de admisión (fase 3); sin él, la sincronización está deshabilitada. */
   /** Una función si el padrón puede activarse después del arranque (grupo resuelto tarde). */
@@ -518,16 +518,16 @@ export class SecOpsRuntime {
 
   #fallback: FallbackChannel | undefined;
   public readonly localIssuer: LocalDevelopmentIssuer | undefined;
-  /** Bunny (asistente de IA); `undefined` si `B89_BUNNY_ENABLED` no está activo. */
+  /** Qapaqzito (asistente de IA); `undefined` si `QAPAQ_QAPAQZITO_ENABLED` no está activo. */
   public assistant: AssistantService | undefined;
   /**
    * Analista IA (docs/27): lista, ajustes y presupuesto siempre; bucle solo con
-   * `B89_ANALYST_ENABLED=true`. `undefined` si su almacén no está disponible.
+   * `QAPAQ_ANALYST_ENABLED=true`. `undefined` si su almacén no está disponible.
    */
   public analyst: AnalystHost | undefined;
   /** Accesos a buzones y aplicaciones de Microsoft 365 conocidos (docs/34). */
   public m365Registry: M365Registry | undefined;
-  /** Servidor HTTP para las lecturas internas de Bunny (lo asigna el arranque; ver bootstrap). */
+  /** Servidor HTTP para las lecturas internas de Qapaqzito (lo asigna el arranque; ver bootstrap). */
   public internalServer: InjectingServer | undefined;
   public readonly networkPolicy: NetworkPolicy;
   private readonly jwks: JwksProvider;
@@ -540,7 +540,7 @@ export class SecOpsRuntime {
   /** Clave estable entre réplicas cuando el BFF usa persistencia compartida. */
   private readonly csrfKey: Buffer;
   /**
-   * Contexto de priorización de C-16. Viene de configuración (`B89_DETECTION_*`); sin
+   * Contexto de priorización de C-16. Viene de configuración (`QAPAQ_DETECTION_*`); sin
    * ella, listas vacías y la prioridad depende solo de severidad y correlación.
    */
   public detectionContext: PrioritizationContext;
@@ -1760,7 +1760,7 @@ export class SecOpsRuntime {
       roles,
       capabilities: capabilities as ReadonlySet<string>,
     });
-    // Excepción temporal, solo para el demo: una identidad que B89 ya autorizó (tiene al
+    // Excepción temporal, solo para el demo: una identidad que QAPAQ ya autorizó (tiene al
     // menos una capacidad: dueño o miembro del grupo de admisión, o asignación del deploy)
     // entra aunque el `amr` del token no pruebe MFA/passkey. Nunca inventa evidencia de AMR
     // ni salta las comprobaciones de token, red, bloqueo o rol: la pertenencia a Accesos_SOC
@@ -1976,7 +1976,7 @@ export class SecOpsRuntime {
     });
   }
 
-  /** Auditoría de una pregunta a Bunny: quién, resultado y herramientas usadas; sin el texto. */
+  /** Auditoría de una pregunta a Qapaqzito: quién, resultado y herramientas usadas; sin el texto. */
   public async auditAssistant(
     subjectId: string,
     correlationId: string,

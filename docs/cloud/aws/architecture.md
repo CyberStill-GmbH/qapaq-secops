@@ -2,7 +2,7 @@
 
 > Estado: la topología serverless está implementada en Terraform en
 > [`infra/aws-serverless/`](../../../infra/aws-serverless/README.md) (red sin NAT, Cognito/Entra,
-> Lambda + HTTP API, Aurora Serverless v2, SQS/EventBridge, Step Functions Standard de B89 Respond,
+> Lambda + HTTP API, Aurora Serverless v2, SQS/EventBridge, Step Functions Standard de Ankay Qapaq,
 > CloudFront/WAF, nodo Wazuh y agentes dinámicos). Solo pasó `fmt`, `validate` y pruebas con
 > proveedores simulados: **no hubo plan ni apply contra AWS**. `infra/aws/` es el stack legado
 > ECS/Fargate, RDS, Valkey y KrakenD. Siguen sin Terraform: el endpoint Client VPN y la Step Function
@@ -23,7 +23,7 @@ robustez, estabilidad y costo.
 | Datos | Aurora Serverless v2 PostgreSQL | Conserva Prisma, el trigger de auditoría y las transacciones; escala a 0 ACU en inactividad |
 | Evidencia | S3 Object Lock (compliance) + KMS + réplica | Inmutabilidad exigible a una fintech |
 | Núcleo de detección | EC2 Graviton + EBS, un nodo con auto-recovery (alarmas `ec2:recover`/`ec2:reboot`) y snapshots DLM | Único componente sin versión serverless ([02](../../02-arquitectura.md#el-núcleo-wazuh-por-qué-no-es-serverless-y-cómo-se-hace-robusto)) |
-| Agentes Wazuh | SSM (documento + asociación por tag) + Lambda de onboarding | Toda instancia con `b89-agent=enabled` (o todas, en modo `all`) instala y registra su agente sola; nodos on-premises por activación híbrida de SSM |
+| Agentes Wazuh | SSM (documento + asociación por tag) + Lambda de onboarding | Toda instancia con `qapaq-agent=enabled` (o todas, en modo `all`) instala y registra su agente sola; nodos on-premises por activación híbrida de SSM |
 | Fuentes AWS | CloudTrail, GuardDuty, Security Hub, WAF logs | Entran por EventBridge a SQS y se normalizan a `SecurityEvent` |
 | Secretos | Secrets Manager + KMS | Solo por referencia (`secretRef`) |
 | Observabilidad | CloudWatch Logs, métricas y alarmas | Los logs de seguridad van a Wazuh; los de infraestructura a CloudWatch |
@@ -37,7 +37,7 @@ robustez, estabilidad y costo.
   reconfiguran); ante falla del SO, `StatusCheckFailed_Instance` lo reinicia. Se prefirió a un ASG
   `min=max=1` por simplicidad y porque conserva disco e IP. Si se pierde el volumen, se restaura del
   último snapshot diario (DLM) o de los snapshots del Indexer en S3. Mientras tanto, la ingesta
-  cloud-native sigue (EventBridge → SQS retiene hasta 14 días) y B89 Cases sigue operando; solo se
+  cloud-native sigue (EventBridge → SQS retiene hasta 14 días) y Ayni Qapaq sigue operando; solo se
   pierde la UI de Wazuh y la detección de agentes.
   RTO/RPO objetivo: **por definir y medir** en el gate de recuperación ([09](../../09-plan-de-lanzamiento.md)).
 - **Agentes dinámicos**: EventBridge (instancia `running`) y un barrido diario invocan una Lambda que
@@ -49,7 +49,7 @@ robustez, estabilidad y costo.
 - **Contrapresión**: concurrencia reservada en las Lambdas que escriben en Aurora, para no agotar
   conexiones (usar RDS Proxy si la medición lo exige).
 - **Inmutabilidad**: Object Lock en modo compliance con retención fijada por Legal (U-004); réplica
-  a `b89-log-archive` con cuenta y claves KMS distintas.
+  a `qapaq-log-archive` con cuenta y claves KMS distintas.
 
 ## Decisiones de costo
 
@@ -84,11 +84,11 @@ retención caliente o el tamaño de la instancia, no cambiar de servicio.
 
 ## Orden de migración desde el Terraform heredado
 
-1. Cuentas y landing zone (Organizations, SCPs, CloudTrail organizacional, `b89-log-archive`).
+1. Cuentas y landing zone (Organizations, SCPs, CloudTrail organizacional, `qapaq-log-archive`).
 2. Núcleo Wazuh en el nodo único, con backups y prueba de restauración.
-3. Plano B89: Cognito, API Gateway + Lambda (adaptador sobre `apps/api`), Aurora y SQS. Retirar
+3. Plano QAPAQ: Cognito, API Gateway + Lambda (adaptador sobre `apps/api`), Aurora y SQS. Retirar
    ECS, RDS fijo y ElastiCache cuando haya paridad.
-4. B89 Respond sobre Step Functions con los playbooks aprobados.
+4. Ankay Qapaq sobre Step Functions con los playbooks aprobados.
 5. Endurecimiento: Object Lock, réplica, pruebas de recuperación y evidencia para el auditor.
 
 Cada paso exige evidencia verificable antes del siguiente; el criterio de aceptación de cada fase
@@ -96,8 +96,8 @@ vive en [09](../../09-plan-de-lanzamiento.md).
 
 ## Qué no está resuelto
 
-- Región AWS y residencia de datos exigida por el regulador de B89.
-- Marco regulatorio aplicable a B89 (SBS 504-2021, Ley 29733, PCI-DSS) a confirmar con Legal y
-  Cumplimiento de B89; el diseño solo asume que se exige auditoría inmutable y trazabilidad.
+- Región AWS y residencia de datos exigida por el regulador de QAPAQ.
+- Marco regulatorio aplicable a QAPAQ (SBS 504-2021, Ley 29733, PCI-DSS) a confirmar con Legal y
+  Cumplimiento de QAPAQ; el diseño solo asume que se exige auditoría inmutable y trazabilidad.
 - Volumen real de eventos por segundo, que define el tamaño del nodo Wazuh.
 - Si el tamaño del Indexer justifica pasar a tres nodos.

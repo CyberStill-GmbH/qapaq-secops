@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import type { HeartbeatSample, SourceSignalReading } from '@b89/connectors';
+import type { HeartbeatSample, SourceSignalReading } from '@qapaq/connectors';
 
 import {
   evaluateSourceVerdict,

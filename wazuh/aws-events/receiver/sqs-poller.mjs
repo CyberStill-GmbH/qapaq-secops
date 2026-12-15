@@ -1,14 +1,14 @@
 #!/usr/bin/env node
-// B89 SecOps · poller SQS → JSONL para Wazuh (monitoreo de la cuenta AWS).
+// QAPAQ SecOps · poller SQS → JSONL para Wazuh (monitoreo de la cuenta AWS).
 //
 // CloudTrail → EventBridge (reglas por categoría en la región principal + reenvío de las demás regiones
 // al bus default de la principal) → cola SQS (SSE-SQS, DLQ) → este servicio, que hace long polling
 // SALIENTE (sin puerto, dominio ni certificado públicos) con el rol de instancia del nodo (IMDSv2).
 // Cada evento queda como UNA línea JSON en el volumen de logs del manager
-// (/var/ossec/logs/b89-collectors/aws/aws-events.jsonl), declarado como <localfile log_format="json">.
+// (/var/ossec/logs/qapaq-collectors/aws/aws-events.jsonl), declarado como <localfile log_format="json">.
 //
 // Controles:
-//   - B89_AWS_SQS_QUEUE_URL debe ser https://sqs.<región>.amazonaws.com/<cuenta>/<nombre>.
+//   - QAPAQ_AWS_SQS_QUEUE_URL debe ser https://sqs.<región>.amazonaws.com/<cuenta>/<nombre>.
 //   - Credenciales: variables AWS_* si existen (pruebas locales); si no, rol de instancia por IMDSv2
 //     (token PUT; renovadas 5 min antes de expirar). Firma SigV4 propia: sin dependencias npm.
 //   - ReceiveMessage con WaitTimeSeconds=20 y MaxNumberOfMessages=10; MD5OfBody verificado.
@@ -26,7 +26,7 @@ const IMDS = 'http://169.254.169.254';
 
 export function parseQueueUrl(raw) {
   const m = QUEUE_URL_RE.exec(String(raw ?? '').trim());
-  if (!m) throw new Error('B89_AWS_SQS_QUEUE_URL inválida (https://sqs.<región>.amazonaws.com/<cuenta>/<cola>)');
+  if (!m) throw new Error('QAPAQ_AWS_SQS_QUEUE_URL inválida (https://sqs.<región>.amazonaws.com/<cuenta>/<cola>)');
   return { url: m[0], region: m[1], account: m[2], name: m[3], endpoint: `https://sqs.${m[1]}.amazonaws.com/` };
 }
 
@@ -246,16 +246,16 @@ export async function run({ sqs, sink, dedupe, queue, heartbeat, signal }) {
 }
 
 function main() {
-  const queue = parseQueueUrl(process.env.B89_AWS_SQS_QUEUE_URL);
+  const queue = parseQueueUrl(process.env.QAPAQ_AWS_SQS_QUEUE_URL);
   const sink = new JsonlSink(
-    process.env.B89_AWS_EVENTS_FILE ?? '/out/aws-events.jsonl',
-    Number(process.env.B89_AWS_EVENTS_MAX_BYTES ?? 100 * 1024 * 1024),
+    process.env.QAPAQ_AWS_EVENTS_FILE ?? '/out/aws-events.jsonl',
+    Number(process.env.QAPAQ_AWS_EVENTS_MAX_BYTES ?? 100 * 1024 * 1024),
   );
   const sqs = makeSqsClient({ queue, credentials: makeCredentialProvider() });
   const ctrl = new AbortController();
   for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => ctrl.abort());
   log('info', 'iniciando long polling', { queue: queue.name, region: queue.region });
-  run({ sqs, sink, dedupe: new Dedupe(), queue, heartbeat: process.env.B89_HEARTBEAT_FILE ?? '/tmp/aws-events.heartbeat', signal: ctrl.signal })
+  run({ sqs, sink, dedupe: new Dedupe(), queue, heartbeat: process.env.QAPAQ_HEARTBEAT_FILE ?? '/tmp/aws-events.heartbeat', signal: ctrl.signal })
     .then(() => process.exit(0))
     .catch((err) => {
       log('error', 'fin inesperado', { error: err.message });

@@ -1,5 +1,5 @@
 {
-  "generated_by": "detections/tools/b89_detections.py coverage",
+  "generated_by": "detections/tools/qapaq_detections.py coverage",
   "attack_version": "Enterprise v16",
   "official_ruleset": false,
   "before_program": {
@@ -836,7 +836,7 @@
       "data": "Sysmon 10 sobre lsass",
       "name": "OS Credential Dumping: LSASS Memory",
       "state": "brecha",
-      "b89_rules": [],
+      "qapaq_rules": [],
       "official_rules": null
     },
     {
@@ -849,7 +849,7 @@
       "data": "4662 en DC",
       "name": "OS Credential Dumping: DCSync",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         101306
       ],
       "official_rules": null
@@ -864,7 +864,7 @@
       "data": "PowerShell 4104 (opt-in con gate de privacidad)",
       "name": "Command and Scripting Interpreter: PowerShell",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         101210
       ],
       "official_rules": null
@@ -881,7 +881,7 @@
       "data": "Sign-ins de Entra/O365 y ConsoleLogin de AWS",
       "name": "Valid Accounts: Cloud Accounts",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         100505,
         100530,
         101205,
@@ -913,7 +913,7 @@
       "data": "Credenciales en app/SP (O365) y CreateAccessKey (AWS)",
       "name": "Account Manipulation: Additional Cloud Credentials",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         100523
       ],
       "official_rules": null
@@ -929,7 +929,7 @@
       "data": "Add member to role (O365) y IAM/Identity Center (AWS)",
       "name": "Account Manipulation: Additional Cloud Roles",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         100520,
         100521,
         101206,
@@ -951,7 +951,7 @@
       "data": "FIM realtime /root/.ssh",
       "name": "Account Manipulation: SSH Authorized Keys",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         101755
       ],
       "official_rules": null
@@ -968,7 +968,7 @@
       "data": "sshd del agente 001; ConsoleLogin AWS",
       "name": "Brute Force: Password Guessing",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         100503,
         101213,
         101608,
@@ -990,7 +990,7 @@
       "data": "UserLoginFailed (Audit.AzureActiveDirectory); hoy bloqueado por ActivityFeed.Read",
       "name": "Brute Force: Password Spraying",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         100504,
         101307,
         101703,
@@ -1008,7 +1008,7 @@
       "data": "Reglas de bandeja/transporte",
       "name": "Email Collection: Email Forwarding Rule",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         100510,
         100512,
         100514,
@@ -1027,7 +1027,7 @@
       "data": "CreateUser IAM; Add user (Entra)",
       "name": "Create Account: Cloud Account",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         101631
       ],
       "official_rules": null
@@ -1043,7 +1043,7 @@
       "data": "Logs del edge nginx y red; sin WAF de terceros",
       "name": "Exploit Public-Facing Application",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         101831,
         101832,
         101833,
@@ -1064,7 +1064,7 @@
       "data": "Sysmon 1 en estaciones (grupo windows-telemetry-extended, gate de privacidad)",
       "name": "User Execution: Malicious File",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         101100
       ],
       "official_rules": null
@@ -1079,7 +1079,7 @@
       "data": "Federación de dominio",
       "name": "Domain or Tenant Policy Modification: Trust Modification",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         100524
       ],
       "official_rules": null
@@ -1095,7 +1095,7 @@
       "data": "EDR (Sophos) + FIM de alto volumen",
       "name": "Data Encrypted for Impact",
       "state": "brecha",
-      "b89_rules": [],
+      "qapaq_rules": [],
       "official_rules": null
     },
     {
@@ -1109,7 +1109,7 @@
       "data": "vssadmin/wbadmin (Sysmon 1); DeleteSnapshot/DeleteBackupVault en AWS",
       "name": "Inhibit System Recovery",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         101920
       ],
       "official_rules": null
@@ -1124,7 +1124,7 @@
       "data": "Consent to application (O365)",
       "name": "Steal Application Access Token",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         100522
       ],
       "official_rules": null
@@ -1139,7 +1139,7 @@
       "data": "Reuso de token/sesión: Identity Protection (anomalousToken)",
       "name": "Steal Web Session Cookie",
       "state": "brecha",
-      "b89_rules": [],
+      "qapaq_rules": [],
       "official_rules": null
     },
     {
@@ -1152,7 +1152,7 @@
       "data": "sudo y FIM de sudoers.d",
       "name": "Abuse Elevation Control Mechanism: Sudo and Sudo Caching",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         101214,
         101758
       ],
@@ -1168,7 +1168,7 @@
       "data": "User registered security info",
       "name": "Modify Authentication Process: Multi-Factor Authentication",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         100526,
         101701
       ],
@@ -1184,7 +1184,7 @@
       "data": "Cambios de Conditional Access",
       "name": "Modify Authentication Process: Conditional Access Policies",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         100525
       ],
       "official_rules": null
@@ -1199,7 +1199,7 @@
       "data": "Riesgo de sign-in (Identity Protection, P2) y token issuer anómalo",
       "name": "Adversary-in-the-Middle",
       "state": "brecha",
-      "b89_rules": [],
+      "qapaq_rules": [],
       "official_rules": null
     },
     {
@@ -1213,7 +1213,7 @@
       "data": "GuardDuty/Config/SecurityHub; Sophos",
       "name": "Impair Defenses: Disable or Modify Tools",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         101209,
         101622,
         101623,
@@ -1234,7 +1234,7 @@
       "data": "StopLogging/DeleteTrail; Set-AdminAuditLogConfig",
       "name": "Impair Defenses: Disable or Modify Cloud Logs",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         100527,
         100528,
         101615,
@@ -1258,7 +1258,7 @@
       "data": "Reglas de ocultación",
       "name": "Hide Artifacts: Email Hiding Rules",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         100510,
         100511,
         100536,
@@ -1276,7 +1276,7 @@
       "data": "Defender for Office 365 P2",
       "name": "Phishing: Spearphishing Attachment",
       "state": "brecha",
-      "b89_rules": [],
+      "qapaq_rules": [],
       "official_rules": null
     },
     {
@@ -1289,7 +1289,7 @@
       "data": "Defender for Office 365 (AlertInfo/ClickEvents) requiere licencia P2",
       "name": "Phishing: Spearphishing Link",
       "state": "brecha",
-      "b89_rules": [],
+      "qapaq_rules": [],
       "official_rules": null
     },
     {
@@ -1302,7 +1302,7 @@
       "data": "Logs de sign-in de Entra (Graph AuditLog.Read.All); el feed de O365 no trae la denegación MFA",
       "name": "Multi-Factor Authentication Request Generation",
       "state": "brecha",
-      "b89_rules": [],
+      "qapaq_rules": [],
       "official_rules": null
     },
     {
@@ -1315,7 +1315,7 @@
       "data": "4624 tipo 10",
       "name": "Remote Services: Remote Desktop Protocol",
       "state": "brecha",
-      "b89_rules": [],
+      "qapaq_rules": [],
       "official_rules": null
     },
     {
@@ -1328,7 +1328,7 @@
       "data": "sshd",
       "name": "Remote Services: SSH",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         101750,
         101760,
         101761,
@@ -1351,7 +1351,7 @@
       "data": "FIM realtime de cron",
       "name": "Scheduled Task/Job: Cron",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         101757
       ],
       "official_rules": null
@@ -1367,7 +1367,7 @@
       "data": "1102",
       "name": "Indicator Removal: Clear Windows Event Logs",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         101208,
         101302
       ],
@@ -1384,7 +1384,7 @@
       "data": "Lecturas masivas de Graph/IAM (read-only)",
       "name": "Account Discovery: Cloud Account",
       "state": "brecha",
-      "b89_rules": [],
+      "qapaq_rules": [],
       "official_rules": null
     },
     {
@@ -1398,7 +1398,7 @@
       "data": "gpasswd y 4728/4732/4756",
       "name": "Account Manipulation: Additional Local or Domain Groups",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         101207,
         101300,
         101752
@@ -1415,7 +1415,7 @@
       "data": "Sin fuente de análisis de dependencias",
       "name": "Supply Chain Compromise: Compromise Software Dependencies and Development Tools",
       "state": "brecha",
-      "b89_rules": [],
+      "qapaq_rules": [],
       "official_rules": null
     },
     {
@@ -1428,7 +1428,7 @@
       "data": "Audit.SharePoint (FileAccessed masivo)",
       "name": "Data from Information Repositories: Sharepoint",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         101902,
         101903,
         101908,
@@ -1448,7 +1448,7 @@
       "data": "Inventario de software (syscollector) + Sysmon 3",
       "name": "Remote Access Software",
       "state": "brecha",
-      "b89_rules": [],
+      "qapaq_rules": [],
       "official_rules": null
     },
     {
@@ -1461,7 +1461,7 @@
       "data": "5136 GPO",
       "name": "Domain or Tenant Policy Modification: Group Policy Modification",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         101303
       ],
       "official_rules": null
@@ -1476,7 +1476,7 @@
       "data": "RunInstances en región no habitual, GuardDuty CryptoCurrency",
       "name": "Resource Hijacking",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         101612
       ],
       "official_rules": null
@@ -1491,7 +1491,7 @@
       "data": "FIM de raíces web (no hay servidores web con agente aún)",
       "name": "Server Software Component: Web Shell",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         101816
       ],
       "official_rules": null
@@ -1507,7 +1507,7 @@
       "data": "S3 data events (costo CloudTrail) y FileDownloaded de SharePoint",
       "name": "Data from Cloud Storage",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         101650,
         101651,
         101652,
@@ -1532,7 +1532,7 @@
       "data": "Región no habitual",
       "name": "Unused/Unsupported Cloud Regions",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         101611,
         101612
       ],
@@ -1548,7 +1548,7 @@
       "data": "ModifySnapshotAttribute/PutBucketPolicy",
       "name": "Transfer Data to Cloud Account",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         101645,
         101927,
         101928,
@@ -1568,7 +1568,7 @@
       "data": "FIM realtime de systemd/system",
       "name": "Create or Modify System Process: Systemd Service",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         101756
       ],
       "official_rules": null
@@ -1583,7 +1583,7 @@
       "data": "GuardDuty InstanceCredentialExfiltration",
       "name": "Unsecured Credentials: Cloud Instance Metadata API",
       "state": "brecha",
-      "b89_rules": [],
+      "qapaq_rules": [],
       "official_rules": null
     },
     {
@@ -1596,7 +1596,7 @@
       "data": "FIM realtime de pam.d",
       "name": "Modify Authentication Process: Pluggable Authentication Modules",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         101759
       ],
       "official_rules": null
@@ -1611,7 +1611,7 @@
       "data": "4769 RC4 en DC",
       "name": "Steal or Forge Kerberos Tickets: Kerberoasting",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         101304
       ],
       "official_rules": null
@@ -1627,7 +1627,7 @@
       "data": "Security groups",
       "name": "Impair Defenses: Disable or Modify Cloud Firewall",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         101640,
         101641,
         101642
@@ -1644,7 +1644,7 @@
       "data": "AnonymousLinkCreated",
       "name": "Exfiltration Over Web Service",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         100515,
         101926,
         101948,
@@ -1665,7 +1665,7 @@
       "data": "Volumen de Describe*/List* (eventos read-only en CloudTrail: costo)",
       "name": "Cloud Infrastructure Discovery",
       "state": "brecha",
-      "b89_rules": [],
+      "qapaq_rules": [],
       "official_rules": null
     },
     {
@@ -1678,7 +1678,7 @@
       "data": "Auditoría de docker exec (auditd en el nodo)",
       "name": "Container Administration Command",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         101850,
         101851
       ],
@@ -1694,7 +1694,7 @@
       "data": "Eventos del daemon de Docker",
       "name": "Deploy Container",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         101852
       ],
       "official_rules": null
@@ -1709,7 +1709,7 @@
       "data": "auditd + Falco/Tetragon (presupuesto de tiempo)",
       "name": "Escape to Host",
       "state": "brecha",
-      "b89_rules": [],
+      "qapaq_rules": [],
       "official_rules": null
     },
     {
@@ -1723,7 +1723,7 @@
       "data": "DeleteBucket/DeleteZone",
       "name": "Data Destruction",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         101656,
         101657,
         101917,
@@ -1742,7 +1742,7 @@
       "data": "Sin analítica DDoS contratada",
       "name": "Network Denial of Service",
       "state": "brecha",
-      "b89_rules": [],
+      "qapaq_rules": [],
       "official_rules": null
     },
     {
@@ -1756,7 +1756,7 @@
       "data": "Borrado de usuarios",
       "name": "Account Access Removal",
       "state": "brecha",
-      "b89_rules": [],
+      "qapaq_rules": [],
       "official_rules": null
     },
     {
@@ -1769,7 +1769,7 @@
       "data": "Cambios de Route 53 en CloudTrail",
       "name": "Compromise Infrastructure: DNS Server",
       "state": "brecha",
-      "b89_rules": [],
+      "qapaq_rules": [],
       "official_rules": null
     },
     {
@@ -1782,7 +1782,7 @@
       "data": "Logs del edge nginx",
       "name": "Active Scanning: Vulnerability Scanning",
       "state": "cubierta",
-      "b89_rules": [
+      "qapaq_rules": [
         101835
       ],
       "official_rules": null
@@ -1797,7 +1797,7 @@
       "data": "CreateFunction/UpdateFunctionCode",
       "name": "Serverless Execution",
       "state": "brecha",
-      "b89_rules": [],
+      "qapaq_rules": [],
       "official_rules": null
     },
     {
@@ -1810,7 +1810,7 @@
       "data": "ssm:SendCommand",
       "name": "Cloud Administration Command",
       "state": "brecha",
-      "b89_rules": [],
+      "qapaq_rules": [],
       "official_rules": null
     }
   ]

@@ -1,5 +1,5 @@
 # Ingesta cloud-native: EventBridge → SQS (+DLQ) → Lambda worker.
-# - Bus propio <name>-security para eventos b89.wazuh (los publica el nodo Wazuh / overlay).
+# - Bus propio <name>-security para eventos qapaq.wazuh (los publica el nodo Wazuh / overlay).
 # - GuardDuty y Security Hub publican en el bus por defecto; las reglas los enrutan a la cola.
 # - EventBridge Scheduler dispara la reconciliación cada 5 minutos.
 
@@ -51,7 +51,7 @@ locals {
     }
     wazuh = {
       bus     = aws_cloudwatch_event_bus.security.name
-      pattern = { source = ["b89.wazuh"] }
+      pattern = { source = ["qapaq.wazuh"] }
     }
   }
 }
@@ -187,7 +187,7 @@ resource "aws_scheduler_schedule" "reconcile" {
   target {
     arn      = module.lambda_worker.arn
     role_arn = aws_iam_role.scheduler.arn
-    input    = jsonencode({ source = "b89.scheduler", task = "reconcile" })
+    input    = jsonencode({ source = "qapaq.scheduler", task = "reconcile" })
 
     retry_policy {
       maximum_retry_attempts       = 2

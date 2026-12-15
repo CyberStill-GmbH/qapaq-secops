@@ -1,4 +1,4 @@
-# detections/ · Detección como código de B89 SOC
+# detections/ · Detección como código de QAPAQ SOC
 
 Programa: [docs/17-ingenieria-de-deteccion.md](../docs/17-ingenieria-de-deteccion.md) · Ciclo y estándar:
 [docs/detection-engineering/01](../docs/detection-engineering/01-ciclo-de-vida.md).
@@ -6,15 +6,15 @@ Programa: [docs/17-ingenieria-de-deteccion.md](../docs/17-ingenieria-de-deteccio
 ```text
 detections/
 ├── catalog.yaml                  rangos de IDs, fuentes, archivos canónicos, suites, listas y refinamientos
-├── mitre/attack-b89.json         técnicas ATT&CK usadas + prioridades del entorno B89 (análisis de brechas)
-├── reports/mitre-coverage.{md,json}   generado por `b89_detections.py coverage` (no editar)
+├── mitre/attack-qapaq.json         técnicas ATT&CK usadas + prioridades del entorno QAPAQ (análisis de brechas)
+├── reports/mitre-coverage.{md,json}   generado por `qapaq_detections.py coverage` (no editar)
 ├── tools/
-│   ├── b89_detections.py         lint · coverage · check-logtest · bundle · cases
+│   ├── qapaq_detections.py         lint · coverage · check-logtest · bundle · cases
 │   ├── test-in-container.sh      todas las suites en un Wazuh 4.14.8 desechable (CI y host)
 │   └── deploy-detections.sh      instalación en el manager con respaldo, analysisd -t, reinicio y rollback
 └── <fuente>/<caso-de-uso>/
     ├── metadata.yaml             estándar de metadatos (siempre)
-    ├── rule.xml                  solo reglas nuevas del programa → etc/rules/b89_soc_<fuente>_<caso>.xml
+    ├── rule.xml                  solo reglas nuevas del programa → etc/rules/qapaq_soc_<fuente>_<caso>.xml
     ├── fixtures.jsonl            eventos sintéticos (RFC 5737, dominios .example) para wazuh-logtest
     ├── expected.txt              regla esperada por línea (`!id` = no debe ser; `0`/`none` = sin alerta)
     └── lists/                    ejemplo de lista CDB si la regla la usa
@@ -35,7 +35,7 @@ de casos de uso sin romper despliegues.
 En negrita, lo nuevo del programa existente.
 
 ```bash
-python3 detections/tools/b89_detections.py lint
+python3 detections/tools/qapaq_detections.py lint
 bash detections/tools/test-in-container.sh            # requiere docker
 sudo bash detections/tools/deploy-detections.sh --check   # en el host, solo muestra cambios
 ```

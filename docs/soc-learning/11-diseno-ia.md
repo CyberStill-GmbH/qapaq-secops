@@ -1,4 +1,4 @@
-# Diseño del Analista IA y de Bunny
+# Diseño del Analista IA y de Qapaqzito
 
 **Contrato de diseño · 24 de noviembre de 2026.** Los campos y capacidades descritos como nuevos son propuestas para implementación local. La base es el puerto de modelo, el paquete de evidencia, el validador y el libro de invocaciones existentes. Referencias: `modules/assistant/src/ports.ts:104`, `modules/assistant/src/investigations/evidence-pack.ts:107`, `modules/assistant/src/investigations/analyst-output.ts:199`, `platform/database/src/ai-investigation-store.ts:7`. Aplican la [auditoría](10-auditoria-asistente.md) y el [ADR 001](adr/001-gobierno-y-evaluacion.md).
 

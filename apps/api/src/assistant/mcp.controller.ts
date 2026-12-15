@@ -1,8 +1,8 @@
 import { Body, Controller, HttpCode, Inject, Post, Req, Res } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 
-import { recordAudit } from '@b89/audit';
-import { ARTIFACT_URL_PREFIX, type AssistantTool } from '@b89/assistant';
+import { recordAudit } from '@qapaq/audit';
+import { ARTIFACT_URL_PREFIX, type AssistantTool } from '@qapaq/assistant';
 
 import { ApiError } from '../http/api-error.js';
 import type { IncomingRequest, OutgoingReply } from '../http/http-contracts.js';
@@ -60,7 +60,7 @@ const READ_CAPABILITIES = [
 export class AssistantMcpController {
   public constructor(@Inject(SECOPS_RUNTIME) private readonly runtime: SecOpsRuntime) {}
 
-  /** MCP Streamable HTTP stateless endpoint. B89 session, CSRF and per-request capabilities apply. */
+  /** MCP Streamable HTTP stateless endpoint. QAPAQ session, CSRF and per-request capabilities apply. */
   @Post('mcp')
   @HttpCode(200)
   public async handle(

@@ -1,4 +1,4 @@
-import type { AssistantTool, ToolInput } from '@b89/assistant';
+import type { AssistantTool, ToolInput } from '@qapaq/assistant';
 
 // El catálogo se revisa explícitamente cuando cambia la superficie de investigación.
 const READS = new Set(['get_rule_mitre', 'lookup_runbook', 'whoami', 'get_alert_context',

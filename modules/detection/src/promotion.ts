@@ -14,7 +14,7 @@
 
 import { createHash } from 'node:crypto';
 
-import type { SecurityEvent } from '@b89/contracts';
+import type { SecurityEvent } from '@qapaq/contracts';
 
 import { entityKeysOf, signalOf, type SignalClass } from './correlation.js';
 import { computeFingerprint, type AlertFingerprint } from './fingerprint.js';
@@ -39,7 +39,7 @@ export interface GuardSignals {
   readonly severity: string;
   /** Grupos de la regla normalizados (`lateral_movement` → `lateral-movement`): tácticas MITRE. */
   readonly mitreTactics: readonly string[];
-  /** La regla pertenece a un grupo de inteligencia de amenazas (`b89-ti-*`). */
+  /** La regla pertenece a un grupo de inteligencia de amenazas (`qapaq-ti-*`). */
   readonly threatIntelHit: boolean;
 }
 
@@ -54,7 +54,7 @@ export function guardSignalsOf(event: SecurityEvent): GuardSignals {
   return {
     severity: event.severity.normalized,
     mitreTactics: groups,
-    threatIntelHit: groups.some((group) => group.startsWith('b89-ti')),
+    threatIntelHit: groups.some((group) => group.startsWith('qapaq-ti')),
   };
 }
 

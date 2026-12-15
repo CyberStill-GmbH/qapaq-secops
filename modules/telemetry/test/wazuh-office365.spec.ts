@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { validateSecurityEvent } from '@b89/contracts';
+import { validateSecurityEvent } from '@qapaq/contracts';
 
 import {
   normalizeWazuhAlert,
@@ -23,9 +23,9 @@ import {
  */
 
 const context: WazuhNormalizationContext = {
-  tenantId: 'tenant-b89-001',
-  instanceId: 'siem-b89-lab',
-  connector: 'b89-wazuh-indexer',
+  tenantId: 'tenant-qapaq-001',
+  instanceId: 'siem-qapaq-lab',
+  connector: 'qapaq-wazuh-indexer',
   connectorVersion: '1.0.0',
   receivedAt: new Date('2026-10-11T12:00:00.000Z'),
 };
@@ -45,7 +45,7 @@ function office365Alert(
           id: 100510,
           level: 12,
           description: 'Office 365: regla de bandeja que reenvía correo',
-          groups: ['office365', 'b89_m365'],
+          groups: ['office365', 'qapaq_m365'],
           ...rule,
         },
         agent: { id: '000', name: 'wazuh-manager' },
@@ -53,7 +53,7 @@ function office365Alert(
       },
     },
     raw: {
-      ref: 'raw:tenant-b89-001/2026/10/11/o365-01',
+      ref: 'raw:tenant-qapaq-001/2026/10/11/o365-01',
       sha256: 'ab'.repeat(32),
       mediaType: 'application/json',
       sizeBytes: 4096,
@@ -67,7 +67,7 @@ const inboxRule = {
   Workload: 'Exchange',
   RecordType: 1,
   ResultStatus: 'True',
-  UserId: 'Usuario.Sintetico@b89-lab.example',
+  UserId: 'Usuario.Sintetico@qapaq-lab.example',
   UserKey: '10032000A1B2C3D4',
   UserType: 0,
   OrganizationId: '00000000-0000-4000-8000-000000000001',
@@ -116,9 +116,9 @@ describe('C-12 · Office 365: lo que el analista necesita para triar', () => {
     expect(event.entities.identities).toEqual([
       {
         kind: 'user',
-        principal: 'Usuario.Sintetico@b89-lab.example',
+        principal: 'Usuario.Sintetico@qapaq-lab.example',
         id: '10032000A1B2C3D4',
-        domain: 'b89-lab.example',
+        domain: 'qapaq-lab.example',
       },
     ]);
   });
@@ -158,17 +158,17 @@ describe('C-12 · Office 365: lo que el analista necesita para triar', () => {
 
   it('proyecta metadata de correo opcional con destinatarios limitados y normalizados', () => {
     const recipients = Array.from({ length: 60 }, (_, index) => ({
-      Address: `worker${index}@b89-lab.example`,
+      Address: `worker${index}@qapaq-lab.example`,
       Name: `Worker ${index}`,
     }));
-    recipients.push({ Address: 'WORKER0@B89-LAB.EXAMPLE', Name: 'duplicado' });
+    recipients.push({ Address: 'WORKER0@QAPAQ-LAB.EXAMPLE', Name: 'duplicado' });
     const event = normalized(
       office365Alert({
         Operation: 'Send',
         Workload: 'Exchange',
-        UserId: 'sender@b89-lab.example',
-        MailboxOwnerUPN: 'MailboxOwner@B89-Lab.example',
-        InternetMessageId: '<synthetic-123@b89-lab.example>',
+        UserId: 'sender@qapaq-lab.example',
+        MailboxOwnerUPN: 'MailboxOwner@QAPAQ-Lab.example',
+        InternetMessageId: '<synthetic-123@qapaq-lab.example>',
         NetworkMessageId: 'ABCDEF01-2345-6789-ABCD-EF0123456789',
         recipientCount: 61,
         recipientList: recipients,
@@ -178,11 +178,11 @@ describe('C-12 · Office 365: lo que el analista necesita para triar', () => {
 
     expect(event.extensions?.[OFFICE365_EXTENSION_NAMESPACE]).toMatchObject({
       operation: 'Send',
-      mailboxOwnerUpn: 'mailboxowner@b89-lab.example',
-      internetMessageId: '<synthetic-123@b89-lab.example>',
+      mailboxOwnerUpn: 'mailboxowner@qapaq-lab.example',
+      internetMessageId: '<synthetic-123@qapaq-lab.example>',
       networkMessageId: 'abcdef01-2345-6789-abcd-ef0123456789',
       recipientCount: 61,
-      recipients: Array.from({ length: 50 }, (_, index) => `worker${index}@b89-lab.example`),
+      recipients: Array.from({ length: 50 }, (_, index) => `worker${index}@qapaq-lab.example`),
       recipientsTruncated: true,
     });
     const serialized = JSON.stringify(event);
@@ -220,7 +220,7 @@ describe('C-12 · Office 365: resultado y autenticación', () => {
         Operation: 'UserLoginFailed',
         Workload: 'AzureActiveDirectory',
         RecordType: 15,
-        UserId: 'usuario.sintetico@b89-lab.example',
+        UserId: 'usuario.sintetico@qapaq-lab.example',
         ClientIP: '198.51.100.7',
       }),
     );
@@ -234,7 +234,7 @@ describe('C-12 · Office 365: resultado y autenticación', () => {
       office365Alert({
         Operation: 'UserLoggedIn',
         Workload: 'AzureActiveDirectory',
-        UserId: 'usuario.sintetico@b89-lab.example',
+        UserId: 'usuario.sintetico@qapaq-lab.example',
       }),
     );
 
@@ -304,7 +304,7 @@ describe('C-12 · Office 365: entradas hostiles o incompletas', () => {
     const event = normalized(
       office365Alert({
         Operation: 'X'.repeat(500),
-        UserId: `${'u'.repeat(400)}@b89-lab.example`,
+        UserId: `${'u'.repeat(400)}@qapaq-lab.example`,
         ObjectId: 'o'.repeat(1000),
       }),
     );

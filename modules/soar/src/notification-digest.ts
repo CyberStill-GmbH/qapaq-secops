@@ -12,7 +12,7 @@
 
 import { randomUUID } from 'node:crypto';
 
-import { recordAudit, type AuditStore } from '@b89/audit';
+import { recordAudit, type AuditStore } from '@qapaq/audit';
 
 import { RETRY_POLICY } from './delivery-policy.js';
 import {
@@ -70,7 +70,7 @@ async function send(
   dependencies: DigestDependencies,
   digest: NotificationAttempt,
   input: DigestInput,
-  roles: readonly ('b89.soc.lead' | 'b89.soc.analyst')[],
+  roles: readonly ('qapaq.soc.lead' | 'qapaq.soc.analyst')[],
 ): Promise<NotificationAttempt> {
   const at = dependencies.clock.now();
   const outcome = await dependencies.transport.send(
@@ -228,7 +228,7 @@ export async function runSuppressedDigest(
         lastSeen: seen.at(-1) ?? items.at(-1)!.createdAt.toISOString(),
         url: latest?.alertId
           ? investigationLink(dependencies.consoleBaseUrl, latest.alertId)
-          : `${dependencies.consoleBaseUrl.replace(/\/+$/u, '')}/app/b89-alerts`,
+          : `${dependencies.consoleBaseUrl.replace(/\/+$/u, '')}/app/qapaq-alerts`,
         reason: [...reasons].map((reason) => DIGEST_REASON_LABELS[reason] ?? reason).join(', '),
       };
     })
@@ -255,7 +255,7 @@ export async function runSuppressedDigest(
     consoleBaseUrl: dependencies.consoleBaseUrl,
     timeZone: policy.timeZone,
   };
-  const saved = await send(dependencies, digest, input, ['b89.soc.analyst', 'b89.soc.lead']);
+  const saved = await send(dependencies, digest, input, ['qapaq.soc.analyst', 'qapaq.soc.lead']);
   if (saved.status === 'pending') {
     await dependencies.attempts.save({
       ...saved,
@@ -347,7 +347,7 @@ export async function runLowPriorityDigest(
       consoleBaseUrl: dependencies.consoleBaseUrl,
       timeZone: policy.timeZone,
     },
-    ['b89.soc.lead'],
+    ['qapaq.soc.lead'],
   );
   if (saved.status === 'pending') {
     await dependencies.attempts.save({
@@ -413,7 +413,7 @@ export async function runAnalystDigest(
       consoleBaseUrl: dependencies.consoleBaseUrl,
       timeZone: policy.timeZone,
     },
-    ['b89.soc.lead'],
+    ['qapaq.soc.lead'],
   );
   if (saved.status === 'pending') {
     await dependencies.attempts.save({

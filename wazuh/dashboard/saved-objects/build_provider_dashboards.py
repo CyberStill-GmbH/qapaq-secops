@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Genera b89-provider-dashboards.ndjson: un dashboard de OSD por proveedor integrado.
+"""Genera qapaq-provider-dashboards.ndjson: un dashboard de OSD por proveedor integrado.
 
 Cato Networks y Sophos Central no tienen módulo nativo en la app de Wazuh; sus alertas llegan a
-wazuh-alerts-* por los collectors B89 (wazuh/provider-ingestion) normalizados al contrato
-`b89-provider` y se filtran por grupo de regla. Active Directory reúne las reglas de los
-controladores de dominio (agentes Wazuh) y las señales de identidad de Entra ID/AD. El de AWS vive aparte (b89-aws.ndjson, receptor EventBridge → SNS). Microsoft 365 sí tiene módulo (Cloud security → Office 365); su dashboard B89 lo
-complementa con las reglas B89 100502–100530.
+wazuh-alerts-* por los collectors QAPAQ (wazuh/provider-ingestion) normalizados al contrato
+`qapaq-provider` y se filtran por grupo de regla. Active Directory reúne las reglas de los
+controladores de dominio (agentes Wazuh) y las señales de identidad de Entra ID/AD. El de AWS vive aparte (qapaq-aws.ndjson, receptor EventBridge → SNS). Microsoft 365 sí tiene módulo (Cloud security → Office 365); su dashboard QAPAQ lo
+complementa con las reglas QAPAQ 100502–100530.
 
 Cada dashboard: nota de la integración, eventos, severidad en el tiempo, top de entidades, top de
-reglas y tabla de los últimos eventos. IDs estables (`b89-*`): importar con overwrite es
+reglas y tabla de los últimos eventos. IDs estables (`qapaq-*`): importar con overwrite es
 idempotente. Uso:
 
     python3 wazuh/dashboard/saved-objects/build_provider_dashboards.py
@@ -31,7 +31,7 @@ OSD_VERSION = "2.19.6"
 # Logotipo del proveedor en la nota de cada panel (uso nominativo; fuentes y titulares en
 # wazuh/dashboard/assets/svg/vendors/NOTICE.md). El tema del dashboard es oscuro: Cato y Sophos usan
 # la variante clara de su marca textual neutra (no son logotipos del titular).
-LOGO_PATH = "/ui/b89/vendors"
+LOGO_PATH = "/ui/qapaq/vendors"
 LOGOS = {
     "active-directory": "microsoft-entra-id.svg",
     "cato": "cato-on-dark.svg",
@@ -50,12 +50,12 @@ LOGO_ALT = {
 PROVIDERS = [
     {
         "id": "active-directory",
-        "title": "B89 · Active Directory",
-        "query": "rule.groups:(b89_ad or b89_identity)",
+        "title": "QAPAQ · Active Directory",
+        "query": "rule.groups:(qapaq_ad or qapaq_identity)",
         "rules": "101300–101307 (+ identidad 101205–101207)",
         "about": "Directorio e identidad: cambios en grupos privilegiados, auditoría y Kerberos en los "
         "controladores de dominio (agentes Wazuh del grupo domain-controllers) y señales de identidad "
-        "de Entra ID/AD (inicios de sesión de riesgo, escalada de privilegios). Monitor-only: B89 no "
+        "de Entra ID/AD (inicios de sesión de riesgo, escalada de privilegios). Monitor-only: QAPAQ no "
         "modifica el directorio.",
         "entity": ("agent.name", "Controlador / equipo"),
         "unique": ("data.win.eventdata.targetUserName", "Cuentas afectadas"),
@@ -65,12 +65,12 @@ PROVIDERS = [
     },
     {
         "id": "cato",
-        "title": "B89 · Cato Networks",
-        "query": "rule.groups:(cato or b89_cato)",
+        "title": "QAPAQ · Cato Networks",
+        "query": "rule.groups:(cato or qapaq_cato)",
         "rules": "101570–101574 (+ 101203–101204)",
         "about": "Eventos de red y seguridad del SASE (API eventsFeed de Cato, marcador secuencial cada "
         "1 min): detecciones permitidas (nivel 10) y bloqueadas (nivel 6, para correlación). Monitor-only: "
-        "B89 no cambia políticas en Cato.",
+        "QAPAQ no cambia políticas en Cato.",
         "entity": ("data.cato.fields.src_ip", "IP de origen"),
         "unique": ("data.cato.fields.dest_ip", "Destinos distintos"),
         "extra": ("data.cato.fields.action", "Acción"),
@@ -79,12 +79,12 @@ PROVIDERS = [
     },
     {
         "id": "sophos",
-        "title": "B89 · Sophos Central",
-        "query": "rule.groups:(sophos or b89_sophos)",
+        "title": "QAPAQ · Sophos Central",
+        "query": "rule.groups:(sophos or qapaq_sophos)",
         "rules": "101550–101558 (+ 101201–101202)",
         "about": "Eventos y alertas de endpoints (API SIEM de Sophos Central, cursor cada 1 min; la API "
         "conserva 24 h). Alerta alta nivel 13, media 11; evento crítico 12, alto 10. "
-        "Monitor-only: B89 no ejecuta acciones en Sophos Central.",
+        "Monitor-only: QAPAQ no ejecuta acciones en Sophos Central.",
         "entity": ("data.dhost", "Equipo"),
         "unique": ("data.endpoint_id", "Equipos con hallazgos"),
         "extra": ("data.type", "Tipo de evento"),
@@ -93,7 +93,7 @@ PROVIDERS = [
     },
     {
         "id": "microsoft-365",
-        "title": "B89 · Microsoft 365",
+        "title": "QAPAQ · Microsoft 365",
         "query": "rule.groups:office365",
         "rules": "100502–100530",
         "about": "Auditoría unificada de Entra ID, Exchange, SharePoint y General mediante el módulo "
@@ -107,24 +107,24 @@ PROVIDERS = [
     },
     {
         "id": "sharepoint",
-        "dashboard_id": "b89-dashboard-sharepoint-onedrive",
-        "title": "B89 · SharePoint y OneDrive",
-        "query": "rule.groups:b89_sharepoint",
+        "dashboard_id": "qapaq-dashboard-sharepoint-onedrive",
+        "title": "QAPAQ · SharePoint y OneDrive",
+        "query": "rule.groups:qapaq_sharepoint",
         "rules": "101900–101979",
         "about": "Auditoría de actividad de archivos y postura de uso compartido. La auditoría usa "
         "el módulo office365 o Purview Audit Search; el collector queda apagado hasta validar permisos.",
         "entity": ("data.office365.UserId", "Usuario"),
         "unique": ("data.office365.UserId", "Usuarios distintos"),
-        "extra": ("data.b89.event_type", "Tipo de evento"),
+        "extra": ("data.qapaq.event_type", "Tipo de evento"),
         "columns": ["rule.level", "rule.description", "data.office365.UserId",
-                    "data.office365.Operation", "data.sharepoint.site.url", "data.b89.event_type"],
+                    "data.office365.Operation", "data.sharepoint.site.url", "data.qapaq.event_type"],
     },
 ]
 
 
 def short_title(title: str) -> str:
-    """Nombre del proveedor sin el prefijo de producto («B89 · »)."""
-    return title.removeprefix("B89 · ")
+    """Nombre del proveedor sin el prefijo de producto («QAPAQ · »)."""
+    return title.removeprefix("QAPAQ · ")
 
 
 def search_source(query: str) -> str:
@@ -380,7 +380,7 @@ def dashboard(provider: dict, panels: list[tuple[dict, dict]]):
         })
         references.append({"name": f"panel_{index}", "type": obj["type"], "id": obj["id"]})
     return {
-        "id": provider.get("dashboard_id", f"b89-dashboard-{provider['id']}"),
+        "id": provider.get("dashboard_id", f"qapaq-dashboard-{provider['id']}"),
         "type": "dashboard",
         "attributes": {
             "title": provider["title"],
@@ -406,7 +406,7 @@ def build() -> list[dict]:
     objects: list[dict] = []
     for provider in PROVIDERS:
         pid, query, name = provider["id"], provider["query"], provider["title"]
-        prefix = f"b89-{pid}"
+        prefix = f"qapaq-{pid}"
         entity_field, entity_label = provider["entity"]
         unique_field, unique_label = provider["unique"]
         note = markdown(
@@ -414,7 +414,7 @@ def build() -> list[dict]:
             f"{name} · integración",
             f"### ![{LOGO_ALT[pid]}]({LOGO_PATH}/{LOGOS[pid]}) {short_title(name)}\n\n{provider['about']}\n\n"
             f"**Reglas Wazuh:** {provider['rules']} · **Filtro:** `{query}` · "
-            f"Estado y permisos en **B89 SecOps → Integraciones**.",
+            f"Estado y permisos en **QAPAQ SecOps → Integraciones**.",
             description="Contexto de la fuente, cobertura de eventos y referencia de reglas.",
         )
         events = metric(
@@ -482,7 +482,7 @@ def build() -> list[dict]:
 
 
 def main() -> None:
-    target = pathlib.Path(__file__).with_name("b89-provider-dashboards.ndjson")
+    target = pathlib.Path(__file__).with_name("qapaq-provider-dashboards.ndjson")
     lines = [json.dumps(obj, ensure_ascii=False, sort_keys=True) for obj in build()]
     target.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
     print(f"{target.name}: {len(lines)} objetos")

@@ -6,7 +6,7 @@ param(
   [Parameter(ParameterSetName = 'List')]
   [switch] $List,
 
-  [string] $DataRoot = (Join-Path $env:ProgramData 'B89\Ferrispector')
+  [string] $DataRoot = (Join-Path $env:ProgramData 'QAPAQ\Ferrispector')
 )
 
 $ErrorActionPreference = 'Stop'

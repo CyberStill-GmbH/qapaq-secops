@@ -276,14 +276,14 @@ describe('triagePolicy · tabla de decisiones', () => {
 describe('buildEvidencePack', () => {
   it('seudonimiza correos e IPv4 y no deja pasar campos fuera de la allowlist', () => {
     const raw = {
-      ...alert({ title: 'Acceso de ana@b89.example desde 10.1.2.3' }),
+      ...alert({ title: 'Acceso de ana@qapaq.pe desde 10.1.2.3' }),
       full_log: 'CUERPO CRUDO SECRETO',
-      entityKeys: ['user:ana@b89.example'],
+      entityKeys: ['user:ana@qapaq.pe'],
     } as unknown as ReturnType<typeof alert>;
     const pack = buildEvidencePack(bundle({ alerts: [raw] }), {
       pseudonymizer: new Pseudonymizer(true),
     });
-    expect(pack.text).not.toContain('ana@b89.example');
+    expect(pack.text).not.toContain('ana@qapaq.pe');
     expect(pack.text).not.toContain('10.1.2.3');
     expect(pack.text).toContain('<usuario_1>');
     expect(pack.text).not.toContain('CUERPO CRUDO');
@@ -330,7 +330,7 @@ describe('buildEvidencePack', () => {
       incidents: [
         {
           id: 'inc-1',
-          title: 'Fuerza bruta contra ana@b89.example',
+          title: 'Fuerza bruta contra ana@qapaq.pe',
           status: 'open',
           severity: 'high',
           alertCount: 3,
@@ -371,7 +371,7 @@ describe('buildEvidencePack', () => {
     expect(parsed.context.entityRisk).toMatchObject({ score: 71, entity: 'ent_aaa' });
     expect(parsed.context.activity).toMatchObject({ alerts7d: 4, events24h: 37 });
     expect(pack.text).not.toContain('TEXTO DE NOTA');
-    expect(pack.text).not.toContain('ana@b89.example');
+    expect(pack.text).not.toContain('ana@qapaq.pe');
     expect(pack.citations.get('inc-1')).toMatchObject({ kind: 'incident', id: 'inc-1' });
     const tight = buildEvidencePack(bundle({ context }), { config: { maxInputTokens: 350 } });
     expect(tight.truncated).toBe(true);

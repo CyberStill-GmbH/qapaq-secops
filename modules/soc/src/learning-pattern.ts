@@ -9,7 +9,7 @@
  * Además, un patrón activo no tiene efecto hasta que exista el motor (etapa E).
  */
 
-import type { FingerprintComponents, Priority } from '@b89/detection';
+import type { FingerprintComponents, Priority } from '@qapaq/detection';
 
 import type { ClosureReason } from './closure.js';
 import { LEARNABLE_CLOSURE_REASONS } from './closure.js';
@@ -282,7 +282,7 @@ export type ReadinessBlocker = (typeof READINESS_BLOCKERS)[number];
 
 /** Estado del entorno: lo aporta un puerto en cada evaluación (nada se guarda en caché). */
 export interface ReadinessSnapshot {
-  /** Precondición 3: `B89_SOC_CLOSURE_REASON_REQUIRED=true`. */
+  /** Precondición 3: `QAPAQ_SOC_CLOSURE_REASON_REQUIRED=true`. */
   readonly closureReasonRequired: boolean;
   /** Precondición 7: aprobadores designados por persona. */
   readonly designatedApprovers: number;

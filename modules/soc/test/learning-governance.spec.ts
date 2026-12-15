@@ -4,7 +4,7 @@
 
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { capabilitiesForRoles, type Actor } from '@b89/access';
+import { capabilitiesForRoles, type Actor } from '@qapaq/access';
 
 import { DEFAULT_ENGINE_SETTINGS, effectiveMode } from '../src/learning-engine.js';
 import {
@@ -30,8 +30,8 @@ function lead(subjectId: string): Actor {
     subjectId,
     tenantId: TENANT,
     sessionId: 's',
-    roles: ['b89.soc.lead'],
-    capabilities: capabilitiesForRoles(['b89.soc.lead']),
+    roles: ['qapaq.soc.lead'],
+    capabilities: capabilitiesForRoles(['qapaq.soc.lead']),
   };
 }
 
@@ -180,14 +180,14 @@ describe('fase 3 · contexto en base', () => {
         reason: 'Inventario revisado con infraestructura.',
         expiresInDays: days,
       });
-    expect((await add('critical_asset', 'DC01.b89.local', 90)).ok).toBe(true);
+    expect((await add('critical_asset', 'DC01.qapaq.local', 90)).ok).toBe(true);
     expect(await add('change_calendar_ack', 'calendario-cab', 31)).toMatchObject({
       ok: false,
       reason: 'CONTEXT_INVALID',
     });
     expect((await add('change_calendar_ack', 'calendario-cab', 30)).ok).toBe(true);
     const live = liveContextFrom(await soc.listContextEntries(TENANT), NOW);
-    expect([...live.criticalAssets]).toEqual(['dc01.b89.local']);
+    expect([...live.criticalAssets]).toEqual(['dc01.qapaq.local']);
     expect(live.changeCalendarAckUntil?.getTime()).toBe(NOW.getTime() + 30 * DAY);
     // Vencidas, no cuentan (fail-closed: el motor escalará por contexto incompleto).
     const later = liveContextFrom(
@@ -204,7 +204,7 @@ describe('fase 3 · contexto en base', () => {
       designatedApprovers: APPROVERS,
       correlationId: 'c',
       kind: 'privileged_identity',
-      value: 'admin.global@b89.example',
+      value: 'admin.global@qapaq.pe',
       reason: 'Cuenta de administración global de Entra.',
       expiresInDays: 60,
     });
@@ -213,6 +213,6 @@ describe('fase 3 · contexto en base', () => {
       typeof value === 'bigint' ? value.toString() : value,
     );
     expect(text).toContain('privileged_identity');
-    expect(text).not.toContain('admin.global@b89.example');
+    expect(text).not.toContain('admin.global@qapaq.pe');
   });
 });

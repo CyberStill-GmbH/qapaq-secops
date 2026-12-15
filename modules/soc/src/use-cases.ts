@@ -10,9 +10,9 @@
  * auditor necesita ver.
  */
 
-import { authorize, type Actor } from '@b89/access';
-import { recordAudit, type AuditEventDraft } from '@b89/audit';
-import type { DetectionCandidate } from '@b89/detection';
+import { authorize, type Actor } from '@qapaq/access';
+import { recordAudit, type AuditEventDraft } from '@qapaq/audit';
+import type { DetectionCandidate } from '@qapaq/detection';
 
 import {
   applyAlertCommand,
@@ -137,7 +137,7 @@ export interface SocDependencies {
   /** Sin factory, la alerta no tiene referencias y no se puede pivotar por entidad. */
   readonly entityRefs?: EntityRefFactory;
   /**
-   * Aprendizaje SOC · etapa A (`B89_SOC_CLOSURE_REASON_REQUIRED`). Sin política, el cierre sin
+   * Aprendizaje SOC · etapa A (`QAPAQ_SOC_CLOSURE_REASON_REQUIRED`). Sin política, el cierre sin
    * motivo se acepta como heredado: es el comportamiento anterior.
    */
   readonly closurePolicy?: { readonly reasonRequired: boolean };

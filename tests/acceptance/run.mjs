@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * Suite de aceptación B89 SOC (edge, login, dashboard, Wazuh, motor, SOAR e integraciones).
+ * Suite de aceptación QAPAQ SOC (edge, login, dashboard, Wazuh, motor, SOAR e integraciones).
  *
  * Solo lectura salvo: inicio/cierre de sesión con las cuentas demo (lo que aplica la regla de
- * sesión única y expulsa otras sesiones de esa misma cuenta) y, si Bunny está habilitado, un
+ * sesión única y expulsa otras sesiones de esa misma cuenta) y, si Qapaqzito está habilitado, un
  * «ping» al asistente. Crear incidentes requiere `--mutate` (no se hace por defecto).
  *
  *   node tests/acceptance/run.mjs --creds <creds.json> --out <dir> [--target aws|local|all]
@@ -13,7 +13,7 @@
  * creds.json (fuera del repo; nunca se imprime):
  *   { "aws":   { "admin": {"username": "...", "password": "..."} },
  *     "local": { "admin": {...}, "analyst": {...} } }
- * También vale B89_QA_<TARGET>_<ROLE>_USER / _PASS en el entorno (p. ej. B89_QA_AWS_ADMIN_USER).
+ * También vale QAPAQ_QA_<TARGET>_<ROLE>_USER / _PASS en el entorno (p. ej. QAPAQ_QA_AWS_ADMIN_USER).
  *
  * Salida: tabla PASS/FAIL/SKIP por check y destino, `<out>/results-<stamp>.json`,
  * `<out>/latest.json` y capturas `<out>/shots/<stamp>/*.png`. Código de salida 0 solo si no
@@ -65,24 +65,24 @@ const alwaysExtra = flag('always-extra');
 const TARGETS = [
   {
     name: 'aws',
-    base: process.env.B89_QA_AWS_BASE ?? 'https://dev.security.b89.io',
+    base: process.env.QAPAQ_QA_AWS_BASE ?? 'https://dev.security.qapaq.pe',
     insecure: false,
     publicInternet: true,
   },
   {
     name: 'local',
-    base: process.env.B89_QA_LOCAL_BASE ?? 'https://localhost',
+    base: process.env.QAPAQ_QA_LOCAL_BASE ?? 'https://localhost',
     insecure: true,
     publicInternet: false,
   },
 ].filter((target) => targetFilter === 'all' || targetFilter === target.name);
 
 function loadCreds() {
-  const file = option('creds', process.env.B89_QA_CREDS);
+  const file = option('creds', process.env.QAPAQ_QA_CREDS);
   const creds = file && existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
   for (const target of ['aws', 'local']) {
     for (const role of ['admin', 'analyst']) {
-      const prefix = `B89_QA_${target.toUpperCase()}_${role.toUpperCase()}`;
+      const prefix = `QAPAQ_QA_${target.toUpperCase()}_${role.toUpperCase()}`;
       if (process.env[`${prefix}_USER`] && process.env[`${prefix}_PASS`]) {
         creds[target] ??= {};
         creds[target][role] = {
@@ -169,8 +169,8 @@ function makeClient(target) {
 }
 
 async function readLoginForm(call) {
-  const page = await call('/b89/login', { headers: { accept: 'text/html' } });
-  const formTag = page.text.match(/<form[^>]*id="b89-password-form"[^>]*>/)?.[0];
+  const page = await call('/qapaq/login', { headers: { accept: 'text/html' } });
+  const formTag = page.text.match(/<form[^>]*id="qapaq-password-form"[^>]*>/)?.[0];
   if (!formTag) return { page, form: null };
   const formBody = page.text.slice(page.text.indexOf(formTag)).split('</form>')[0];
   const action = formTag.match(/action="([^"]*)"/)?.[1] ?? '';
@@ -186,7 +186,7 @@ async function readLoginForm(call) {
 /** Envía el formulario tal como lo renderiza la página, con las cabeceras de un navegador. */
 async function passwordLogin(target, call, creds, overrides = {}) {
   const { form } = await readLoginForm(call);
-  if (!form) return { error: 'password form not found on /b89/login' };
+  if (!form) return { error: 'password form not found on /qapaq/login' };
   const params = new URLSearchParams();
   for (const input of form.inputs) {
     if (!input.name) continue;
@@ -200,7 +200,7 @@ async function passwordLogin(target, call, creds, overrides = {}) {
       'content-type': 'application/x-www-form-urlencoded',
       accept: 'text/html,application/xhtml+xml',
       origin: target.base,
-      referer: `${target.base}/b89/login`,
+      referer: `${target.base}/qapaq/login`,
       'sec-fetch-site': 'same-origin',
       'sec-fetch-mode': 'navigate',
       'sec-fetch-dest': 'document',
@@ -208,13 +208,13 @@ async function passwordLogin(target, call, creds, overrides = {}) {
     },
     body: params.toString(),
   });
-  const cookie = cookieInfo(response, 'b89_session');
+  const cookie = cookieInfo(response, 'qapaq_session');
   return {
     response,
     form,
     cookie,
     location: response.headers.location ?? '',
-    sessionCookie: cookie?.value ? `b89_session=${cookie.value}` : null,
+    sessionCookie: cookie?.value ? `qapaq_session=${cookie.value}` : null,
   };
 }
 
@@ -246,9 +246,9 @@ async function edgeChecks(target, call, rec) {
   rec.check(
     'edge',
     'root-redirects-to-login',
-    root.status === 302 && /\/b89\/login/.test(root.headers.location ?? ''),
+    root.status === 302 && /\/qapaq\/login/.test(root.headers.location ?? ''),
     `302 → ${root.headers.location}`,
-    `expected 302 → /b89/login, got ${root.status} ${root.headers.location ?? ''}`,
+    `expected 302 → /qapaq/login, got ${root.status} ${root.headers.location ?? ''}`,
     ev(root, { location: root.headers.location }),
   );
 
@@ -257,9 +257,9 @@ async function edgeChecks(target, call, rec) {
     'edge',
     'app-login-redirects',
     [301, 302, 303, 307, 308].includes(appLogin.status) &&
-      /\/b89\/login/.test(appLogin.headers.location ?? ''),
+      /\/qapaq\/login/.test(appLogin.headers.location ?? ''),
     `${appLogin.status} → ${appLogin.headers.location}`,
-    `expected redirect to /b89/login, got ${appLogin.status} ${appLogin.headers.location ?? ''}`,
+    `expected redirect to /qapaq/login, got ${appLogin.status} ${appLogin.headers.location ?? ''}`,
     ev(appLogin, { location: appLogin.headers.location, snippet: snippet(appLogin.text) }),
   );
 
@@ -282,7 +282,7 @@ async function edgeChecks(target, call, rec) {
     ev(osdLogin, { snippet: snippet(osdLogin.text) }),
   );
 
-  for (const path of ['/api/alerts', '/app/b89-alerts', '/api/status']) {
+  for (const path of ['/api/alerts', '/app/qapaq-alerts', '/api/status']) {
     const response = await call(path, { headers: { accept: 'application/json' } });
     rec.check(
       'edge',
@@ -294,7 +294,7 @@ async function edgeChecks(target, call, rec) {
     );
   }
 
-  const login = await call('/b89/login', { headers: { accept: 'text/html' } });
+  const login = await call('/qapaq/login', { headers: { accept: 'text/html' } });
   const hsts = headerValues(login, 'strict-transport-security');
   rec.check(
     'edge',
@@ -365,7 +365,7 @@ async function edgeChecks(target, call, rec) {
     rec.skip('edge', 'tls-valid', 'self-signed certificate by design on local');
   }
 
-  const plain = await request(`${target.base.replace('https:', 'http:')}/b89/login`, {
+  const plain = await request(`${target.base.replace('https:', 'http:')}/qapaq/login`, {
     timeoutMs: 6000,
   });
   if (!plain.ok && !target.publicInternet) {
@@ -390,14 +390,14 @@ async function loginChecks(target, call, rec, creds) {
     'login-page-renders',
     page.status === 200 && Boolean(form),
     `200, form ${form?.method} ${form?.action} fields=[${form?.inputs.map((i) => i.name).join(',')}]`,
-    `GET /b89/login → ${page.status}, password form ${form ? 'found' : 'missing'}`,
+    `GET /qapaq/login → ${page.status}, password form ${form ? 'found' : 'missing'}`,
     ev(page, { snippet: page.status === 200 ? undefined : snippet(page.text) }),
   );
 
   const heroPath =
-    page.text.match(/url\((\/[^)]*hero[^)]*)\)/)?.[1] ?? '/ui/b89/b89_login_hero.webp';
+    page.text.match(/url\((\/[^)]*hero[^)]*)\)/)?.[1] ?? '/ui/qapaq/qapaq_login_hero.webp';
   const hero = await call(heroPath);
-  const heroLocal = join(assetsDir, 'images', 'b89_login_hero.webp');
+  const heroLocal = join(assetsDir, 'images', 'qapaq_login_hero.webp');
   const heroRepo = existsSync(heroLocal) ? sha256(readFileSync(heroLocal)) : null;
   const heroServed = hero.status === 200 ? sha256(hero.buffer) : null;
   rec.check(
@@ -413,7 +413,7 @@ async function loginChecks(target, call, rec, creds) {
       'login',
       'hero-image-matches-repo',
       heroServed === heroRepo,
-      'sha256 matches wazuh/dashboard/assets/images/b89_login_hero.webp',
+      'sha256 matches wazuh/dashboard/assets/images/qapaq_login_hero.webp',
       'served hero differs from repo asset (stale build?)',
       { served: heroServed, repo: heroRepo },
     );
@@ -422,9 +422,9 @@ async function loginChecks(target, call, rec, creds) {
   rec.check(
     'login',
     'cookie-notice-present',
-    /id="b89-cookie-notice"/.test(page.text) && /Cookies necesarias/.test(page.text),
-    'b89-cookie-notice markup present',
-    'cookie notice markup missing in /b89/login',
+    /id="qapaq-cookie-notice"/.test(page.text) && /Cookies necesarias/.test(page.text),
+    'qapaq-cookie-notice markup present',
+    'cookie notice markup missing in /qapaq/login',
     ev(page),
     'plugin',
   );
@@ -455,7 +455,7 @@ async function loginChecks(target, call, rec, creds) {
   const bogus = !extraLoginChecks
     ? null
     : await passwordLogin(target, call, {
-        username: 'qa-nonexistent@b89.invalid',
+        username: 'qa-nonexistent@qapaq.invalid',
         password: 'not-a-real-password',
       });
   if (bogus)
@@ -544,24 +544,24 @@ async function loginChecks(target, call, rec, creds) {
 
 async function dashboardChecks(target, call, rec, role, session) {
   const cookie = session.cookie;
-  const app = await call('/app/b89-alerts', { headers: { cookie, accept: 'text/html' } });
+  const app = await call('/app/qapaq-alerts', { headers: { cookie, accept: 'text/html' } });
   rec.check(
     'dashboard',
-    `app-b89-alerts ${role}`,
-    app.status === 200 && /<title>B89/.test(app.text),
+    `app-qapaq-alerts ${role}`,
+    app.status === 200 && /<title>QAPAQ/.test(app.text),
     `200 ${snippet(app.text.match(/<title>[^<]*<\/title>/)?.[0], 60)}`,
-    `/app/b89-alerts → ${app.status} ${app.headers.location ?? ''}`,
+    `/app/qapaq-alerts → ${app.status} ${app.headers.location ?? ''}`,
     ev(app, { snippet: app.status === 200 ? undefined : snippet(app.text) }),
   );
 
-  const overlay = app.text.match(/\.b89SplashOverlay\s*\{([\s\S]*?)\}/)?.[1] ?? '';
+  const overlay = app.text.match(/\.qapaqSplashOverlay\s*\{([\s\S]*?)\}/)?.[1] ?? '';
   const background = overlay.match(/background(?:-color)?:\s*([^;]+);/)?.[1]?.trim();
   rec.check(
     'dashboard',
     `splash-overlay ${role}`,
     Boolean(overlay) && /^(#fff|#ffffff|white|rgb\(255,\s*255,\s*255\))$/i.test(background ?? ''),
-    `.b89SplashOverlay background ${background}`,
-    overlay ? `overlay background is ${background}` : '.b89SplashOverlay not in /app HTML',
+    `.qapaqSplashOverlay background ${background}`,
+    overlay ? `overlay background is ${background}` : '.qapaqSplashOverlay not in /app HTML',
     ev(app),
     'plugin',
   );
@@ -598,11 +598,11 @@ const FAVICON_PAIRS = [
   ['/ui/favicons/favicon-32x32.png', 'favicons/favicon-32x32.png'],
   ['/ui/favicons/favicon-16x16.png', 'favicons/favicon-16x16.png'],
   ['/ui/favicons/apple-touch-icon.png', 'favicons/apple-touch-icon.png'],
-  ['/ui/logos/wazuh_mark.svg', 'svg/b89_mark_on_dark.svg'],
-  ['/ui/logos/wazuh_mark_on_light.svg', 'svg/b89_mark_on_light.svg'],
-  ['/ui/b89/b89-bunny.webp', 'images/b89-bunny.webp'],
-  ['/ui/b89/b89-mark-gradient.png', 'images/b89-mark-gradient-256.png'],
-  ['/ui/b89/rabbitdlp.png', 'images/rabbitdlp-mark.png'],
+  ['/ui/logos/wazuh_mark.svg', 'svg/qapaq_mark_on_dark.svg'],
+  ['/ui/logos/wazuh_mark_on_light.svg', 'svg/qapaq_mark_on_light.svg'],
+  ['/ui/qapaq/qapaq-qapaqzito.webp', 'images/qapaq-qapaqzito.webp'],
+  ['/ui/qapaq/qapaq-mark-gradient.png', 'images/qapaq-mark-gradient-256.png'],
+  ['/ui/qapaq/rabbitdlp.png', 'images/rabbitdlp-mark.png'],
 ];
 
 async function assetChecks(target, call, rec, cookie) {
@@ -738,7 +738,7 @@ async function wazuhChecks(target, call, rec, role, cookie) {
 
 async function spoofingChecks(target, call, rec, adminSession) {
   const spoof = { 'x-proxy-user': 'qa-attacker', 'x-proxy-roles': 'all_access,admin' };
-  for (const path of ['/api/status', '/api/v1/auth/authinfo', '/app/b89-alerts']) {
+  for (const path of ['/api/status', '/api/v1/auth/authinfo', '/app/qapaq-alerts']) {
     const response = await call(path, { headers: { ...spoof, accept: 'application/json' } });
     rec.check(
       'spoofing',
@@ -749,9 +749,9 @@ async function spoofingChecks(target, call, rec, adminSession) {
       ev(response, { snippet: snippet(response.text, 140) }),
     );
   }
-  // /b89/ y /ui/ llegan a OSD sin auth_request: deben vaciar las cabeceras de proxy.
-  const viaPublic = await call('/b89/login', {
-    rawPath: '/b89/../api/v1/auth/authinfo',
+  // /qapaq/ y /ui/ llegan a OSD sin auth_request: deben vaciar las cabeceras de proxy.
+  const viaPublic = await call('/qapaq/login', {
+    rawPath: '/qapaq/../api/v1/auth/authinfo',
     headers: { ...spoof, accept: 'application/json' },
   });
   rec.check(
@@ -759,7 +759,7 @@ async function spoofingChecks(target, call, rec, adminSession) {
     'public-route-traversal',
     !/qa-attacker/.test(viaPublic.text),
     `${viaPublic.status} (identity not accepted)`,
-    `traversal via /b89/ accepted spoofed identity: ${snippet(viaPublic.text, 140)}`,
+    `traversal via /qapaq/ accepted spoofed identity: ${snippet(viaPublic.text, 140)}`,
     ev(viaPublic, { snippet: snippet(viaPublic.text, 140) }),
   );
 
@@ -927,20 +927,20 @@ async function engineChecks(target, call, rec, role, session) {
 }
 
 async function soarChecks(target, call, rec, session) {
-  const anonymous = await call('/b89-respond/', { headers: { accept: 'text/html' } });
+  const anonymous = await call('/ankay/', { headers: { accept: 'text/html' } });
   rec.check(
     'soar',
     'respond-requires-session',
-    anonymous.status === 302 && /\/b89\/login/.test(anonymous.headers.location ?? ''),
+    anonymous.status === 302 && /\/qapaq\/login/.test(anonymous.headers.location ?? ''),
     `302 → ${anonymous.headers.location}`,
-    `/b89-respond/ without session → ${anonymous.status} ${anonymous.headers.location ?? ''}`,
+    `/ankay/ without session → ${anonymous.status} ${anonymous.headers.location ?? ''}`,
     ev(anonymous, { location: anonymous.headers.location }),
   );
   if (!session) {
     rec.skip('soar', 'respond-with-session', 'no session');
     return;
   }
-  const respond = await call('/b89-respond/', {
+  const respond = await call('/ankay/', {
     headers: { cookie: session.cookie, accept: 'text/html' },
   });
   rec.check(
@@ -948,7 +948,7 @@ async function soarChecks(target, call, rec, session) {
     'respond-with-session',
     respond.status === 200 && /<html/i.test(respond.text),
     `200 ${snippet(respond.text.match(/<title>[^<]*<\/title>/)?.[0], 60)}`,
-    `/b89-respond/ with session → ${respond.status} ${snippet(respond.text, 140)}`,
+    `/ankay/ with session → ${respond.status} ${snippet(respond.text, 140)}`,
     ev(respond, { snippet: snippet(respond.text, 140) }),
   );
   const csp = headerValues(respond, 'content-security-policy').join(' ; ');
@@ -976,7 +976,7 @@ const INTEGRATIONS = {
 
 async function integrationChecks(target, call, rec, session) {
   if (!session) {
-    for (const name of [...Object.keys(INTEGRATIONS), 'mail', 'bunny']) {
+    for (const name of [...Object.keys(INTEGRATIONS), 'mail', 'qapaqzito']) {
       rec.skip('integrations', name, 'no admin session');
     }
     return;
@@ -1021,7 +1021,7 @@ async function integrationChecks(target, call, rec, session) {
   if (config.status !== 200 || !configBody?.enabled) {
     rec.skip(
       'integrations',
-      'bunny',
+      'qapaqzito',
       `assistant not enabled (config → ${config.status} enabled=${configBody?.enabled})`,
     );
     return;
@@ -1040,7 +1040,7 @@ async function integrationChecks(target, call, rec, session) {
   });
   rec.check(
     'integrations',
-    'bunny',
+    'qapaqzito',
     chat.status === 200,
     `chat 200 in ${chat.ms}ms (redactsPersonalData=${configBody.redactsPersonalData})`,
     `/api/assistant/chat → ${chat.status} ${snippet(chat.text, 160)}`,
@@ -1053,9 +1053,9 @@ async function browserChecks(target, rec, browser, session, shotsDir) {
   const tag = target.name;
   const page = await browser.newPage();
   try {
-    await page.goto(`${target.base}/b89/login`, { waitMs: 2500 });
+    await page.goto(`${target.base}/qapaq/login`, { waitMs: 2500 });
     const notice = await page.evaluate(
-      `(() => { const el = document.getElementById('b89-cookie-notice');
+      `(() => { const el = document.getElementById('qapaq-cookie-notice');
         if (!el) return null; const r = el.getBoundingClientRect();
         return { hidden: el.hidden, visible: el.classList.contains('is-visible'), h: r.height }; })()`,
     );
@@ -1072,15 +1072,15 @@ async function browserChecks(target, rec, browser, session, shotsDir) {
     if (!session) return;
 
     const value = session.cookie.split('=').slice(1).join('=');
-    await page.setCookie(target.base, 'b89_session', value);
+    await page.setCookie(target.base, 'qapaq_session', value);
     // Splash: se mira el overlay mientras carga (antes del load) y se captura.
-    await page.send('Page.navigate', { url: `${target.base}/app/b89-alerts` });
+    await page.send('Page.navigate', { url: `${target.base}/app/qapaq-alerts` });
     let splash = null;
     for (let i = 0; i < 40 && !splash; i += 1) {
       await page.sleep(100);
       splash = await page
         .evaluate(
-          `(() => { const el = document.querySelector('.b89SplashOverlay');
+          `(() => { const el = document.querySelector('.qapaqSplashOverlay');
             return el ? getComputedStyle(el).backgroundColor : null; })()`,
         )
         .catch(() => null);
@@ -1096,22 +1096,22 @@ async function browserChecks(target, rec, browser, session, shotsDir) {
       'plugin',
     );
     await page.sleep(12_000);
-    const alertsShot = await page.screenshot(join(shotsDir, `${tag}-b89-alerts.png`));
+    const alertsShot = await page.screenshot(join(shotsDir, `${tag}-qapaq-alerts.png`));
     const finalUrl = await page.evaluate('location.href');
     rec.check(
       'dashboard',
-      'b89-alerts-renders (browser)',
-      new URL(finalUrl).pathname.startsWith('/app/b89-alerts'),
+      'qapaq-alerts-renders (browser)',
+      new URL(finalUrl).pathname.startsWith('/app/qapaq-alerts'),
       `stayed on ${finalUrl}`,
       `redirected to ${finalUrl}`,
       { screenshot: alertsShot },
     );
 
-    // El app embebido debe quedarse en /app/b89-respond con un iframe de /b89-respond/. Si la
-    // página de arriba acaba en /b89-respond/*, el contenido rompió el marco (frame-busting).
-    await page.goto(`${target.base}/app/b89-respond`, { waitMs: 1000 });
-    const probe = `(() => { const f = document.querySelector('iframe[src*="b89-respond"]');
-        const nav = [...document.querySelectorAll('a,button,span')].some(e => /B89 Respond/.test(e.textContent || ''));
+    // El app embebido debe quedarse en /app/ankay con un iframe de /ankay/. Si la
+    // página de arriba acaba en /ankay/*, el contenido rompió el marco (frame-busting).
+    await page.goto(`${target.base}/app/ankay`, { waitMs: 1000 });
+    const probe = `(() => { const f = document.querySelector('iframe[src*="ankay"]');
+        const nav = [...document.querySelectorAll('a,button,span')].some(e => /Ankay Qapaq/.test(e.textContent || ''));
         return { iframe: f ? f.getAttribute('src') : null, nav, url: location.href }; })()`;
     let embed = null;
     let firstIframe = null;
@@ -1120,17 +1120,17 @@ async function browserChecks(target, rec, browser, session, shotsDir) {
       if (embed?.iframe && !firstIframe) firstIframe = embed.iframe;
       await page.sleep(500);
     }
-    const respondShot = await page.screenshot(join(shotsDir, `${tag}-b89-respond.png`));
+    const respondShot = await page.screenshot(join(shotsDir, `${tag}-ankay.png`));
     const topPath = embed?.url ? new URL(embed.url).pathname : '';
-    const bustedOut = topPath.startsWith('/b89-respond');
+    const bustedOut = topPath.startsWith('/ankay');
     rec.check(
       'soar',
       'respond-embedded-in-dashboard (browser)',
       Boolean(embed?.iframe) && !bustedOut,
       `iframe src=${embed?.iframe}; nav entry=${embed?.nav}; top=${topPath}`,
       bustedOut
-        ? `top-level page left the dashboard: ${embed.url} (iframe ${firstIframe ? `appeared (${firstIframe}) then ` : 'never appeared; '}B89 Respond navigated the top window — frame-busting / own login)`
-        : `no B89 Respond iframe at /app/b89-respond (nav entry=${embed?.nav}, url=${embed?.url})`,
+        ? `top-level page left the dashboard: ${embed.url} (iframe ${firstIframe ? `appeared (${firstIframe}) then ` : 'never appeared; '}Ankay Qapaq navigated the top window — frame-busting / own login)`
+        : `no Ankay Qapaq iframe at /app/ankay (nav entry=${embed?.nav}, url=${embed?.url})`,
       { screenshot: respondShot, finalUrl: embed?.url, firstIframe },
       'plugin',
     );
@@ -1185,7 +1185,7 @@ async function ensureSession(target, call, rec, sessions, role, stage) {
 async function runTarget(target, creds, browser, shotsDir) {
   const rec = new Recorder(target);
   const call = makeClient(target);
-  const reach = await call('/b89/login', { timeoutMs: 10_000 });
+  const reach = await call('/qapaq/login', { timeoutMs: 10_000 });
   if (!reach.ok) {
     rec.fail('edge', 'reachable', `edge unreachable: ${reach.error}`, ev(reach));
     return rec.results;
@@ -1239,7 +1239,7 @@ async function runTarget(target, creds, browser, shotsDir) {
   for (const [role, session] of Object.entries(sessions)) {
     const out = await logout(target, call, session.cookie);
     const after = await sessionInfo(call, session.cookie);
-    const cleared = cookieInfo(out, 'b89_session');
+    const cleared = cookieInfo(out, 'qapaq_session');
     rec.check(
       'login',
       `logout ${role}`,
@@ -1312,7 +1312,7 @@ async function runOnce(creds) {
   const report = { startedAt: stamp, targets: TARGETS.map((t) => t.base), results };
   writeFileSync(join(outDir, `results-${stamp}.json`), JSON.stringify(report, null, 2));
   writeFileSync(join(outDir, 'latest.json'), JSON.stringify(report, null, 2));
-  console.log(`\n=== B89 acceptance ${stamp} ===`);
+  console.log(`\n=== QAPAQ acceptance ${stamp} ===`);
   printTable(results);
   console.log(`results: ${join(outDir, `results-${stamp}.json`)}\nscreenshots: ${shotsDir}`);
   return results;

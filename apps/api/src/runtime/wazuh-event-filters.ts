@@ -12,18 +12,18 @@
  *   `undefined` y el proveedor rechaza la consulta.
  */
 
-import { EVENT_ENTITY_FILTER_LIMITS, type EventFilters, type JsonObject } from '@b89/connectors';
+import { EVENT_ENTITY_FILTER_LIMITS, type EventFilters, type JsonObject } from '@qapaq/connectors';
 import {
   NORMALIZED_SEVERITIES,
   SECURITY_EVENT_CATEGORIES,
   type SecurityEvent,
   type SecurityEventCategory,
-} from '@b89/contracts';
+} from '@qapaq/contracts';
 import {
   wazuhGroupsForCategories,
   wazuhGroupsForOutcome,
   wazuhLevelRangesFor,
-} from '@b89/telemetry/wazuh';
+} from '@qapaq/telemetry/wazuh';
 
 type Severity = SecurityEvent['severity']['normalized'];
 
@@ -76,7 +76,7 @@ export function compileWazuhEventFilters(filters: EventFilters): readonly JsonOb
 }
 
 /**
- * Campos de los que la normalización (`@b89/telemetry/wazuh`) toma usuario e IP, más los de
+ * Campos de los que la normalización (`@qapaq/telemetry/wazuh`) toma usuario e IP, más los de
  * Windows. `full_log` (texto analizado) es el respaldo para formatos que no los separan.
  */
 export const WAZUH_ENTITY_FIELDS = Object.freeze({

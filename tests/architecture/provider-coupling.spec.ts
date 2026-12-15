@@ -43,7 +43,7 @@ const PROVIDER_AWARE: Readonly<Record<string, string>> = {
   'modules/telemetry/src/wazuh-normalization.ts': 'Mapping versionado hacia el contrato.',
   'modules/telemetry/src/wazuh-office365.ts': 'Sub-mapping Office 365 del mapping versionado.',
   'modules/telemetry/src/wazuh-observables.ts':
-    'Sub-mapping de observables (b89.observables) del mapping versionado.',
+    'Sub-mapping de observables (qapaq.observables) del mapping versionado.',
   'modules/telemetry/src/index.ts': 'Reexporta el mapping versionado.',
   'modules/telemetry/src/quarantine-reprocess.ts': 'Linaje de cuarentena del mapping.',
   'modules/telemetry/src/event-projection.ts': 'Proyección al índice de consulta elegido.',
@@ -190,8 +190,8 @@ describe('C-23 · acoplamiento a proveedor', () => {
       '\n',
     );
 
-    expect(imports).not.toMatch(/from '@b89\/connectors/u);
-    expect(imports).toMatch(/from '@b89\/detection/u);
+    expect(imports).not.toMatch(/from '@qapaq\/connectors/u);
+    expect(imports).toMatch(/from '@qapaq\/detection/u);
   });
 });
 

@@ -2,4 +2,4 @@
 services:
   wazuh.manager:
     volumes:
-      - /opt/b89/provider-ingestion/logs:/var/ossec/logs/b89-providers:ro
+      - /opt/qapaq/provider-ingestion/logs:/var/ossec/logs/qapaq-providers:ro

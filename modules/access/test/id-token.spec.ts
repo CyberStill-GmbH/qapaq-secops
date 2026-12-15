@@ -100,7 +100,7 @@ describe('C-18 · validación del id_token', () => {
     const malformed = {
       ...baseClaims(NOW),
       aud: 7,
-      roles: 'b89.platform.admin',
+      roles: 'qapaq.platform.admin',
     } as unknown as Partial<ReturnType<typeof baseClaims>>;
 
     expect(validate(identity.sign(malformed))).toMatchObject({

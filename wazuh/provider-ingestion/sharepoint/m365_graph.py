@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Microsoft identity + Graph helpers shared by the B89 SharePoint/OneDrive collectors. Stdlib only.
+"""Microsoft identity + Graph helpers shared by the QAPAQ SharePoint/OneDrive collectors. Stdlib only.
 
 Never prints or logs secrets, tokens or provider response bodies: errors carry at most the HTTP
-status (``b89_collector.ProviderError``).
+status (``qapaq_collector.ProviderError``).
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ import urllib.parse
 import urllib.request
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "common"))
-from b89_collector import USER_AGENT, ProviderError, http_json, read_secret  # noqa: E402
+from qapaq_collector import USER_AGENT, ProviderError, http_json, read_secret  # noqa: E402
 
 LOGIN = "https://login.microsoftonline.com"
 GRAPH = "https://graph.microsoft.com"

@@ -49,7 +49,7 @@ const PLATFORM_GUIDE: Readonly<Record<string, { why: string; actions: readonly s
   host_disk: {
     why: 'Si el disco se llena, el Indexer deja de escribir (bloqueo por watermark) y se pierden alertas y eventos nuevos.',
     actions: [
-      'Liberar espacio: borrar imágenes y capas de Docker sin uso (docker image prune) y releases antiguos de /opt/b89/releases.',
+      'Liberar espacio: borrar imágenes y capas de Docker sin uso (docker image prune) y releases antiguos de /opt/qapaq/releases.',
       'Revisar los índices de alertas más antiguos y aplicar o acortar la retención.',
       'Si el crecimiento es sostenido, ampliar el volumen EBS.',
     ],
@@ -76,11 +76,11 @@ const PLATFORM_GUIDE: Readonly<Record<string, { why: string; actions: readonly s
     ],
   },
   ingestion_delayed: {
-    why: 'B89 va detrás de la fuente de alertas: las alertas nuevas llegan tarde y los avisos se retrasan.',
+    why: 'QAPAQ va detrás de la fuente de alertas: las alertas nuevas llegan tarde y los avisos se retrasan.',
     actions: ['Revisar el cursor y los errores de la ingesta en la salud de operaciones; comprobar la carga del Indexer.'],
   },
   ingestion_stalled: {
-    why: 'La ingesta está detenida: nada nuevo llega a B89 y no salen avisos.',
+    why: 'La ingesta está detenida: nada nuevo llega a QAPAQ y no salen avisos.',
     actions: ['Revisar la API (ingesta) y el Indexer; reiniciar la ingesta y vigilar que el cursor avance.'],
   },
   canary_missing: {
@@ -102,7 +102,7 @@ const PLATFORM_GUIDE: Readonly<Record<string, { why: string; actions: readonly s
 };
 
 const SENSITIVE_PATH = /(^|\/)(etc\/(ssh|sudoers|passwd|shadow|group|gshadow|crontab|cron\.|pam\.d|systemd|audit)|root\/\.ssh|home\/[^/]+\/\.ssh|authorized_keys|usr\/(s?bin)|^\/(s?bin)\/|boot\/)/u;
-const EXPECTED_PATH = /^\/(opt\/b89\/releases|var\/lib\/(docker|containerd)|var\/cache|var\/log|tmp)\//u;
+const EXPECTED_PATH = /^\/(opt\/qapaq\/releases|var\/lib\/(docker|containerd)|var\/cache|var\/log|tmp)\//u;
 
 function vulnerability(details: Details): Omit<DomainExplanation, 'domain' | 'label'> {
   const risk: AssessmentSignal[] = [];
@@ -167,7 +167,7 @@ function platform(details: Details): Omit<DomainExplanation, 'domain' | 'label'>
       : `Problema de plataforma${check ? ` «${check}»` : ''}${component ? ` en ${component}` : ''}.`,
     whyItMatters:
       guide?.why ??
-      'Es un problema operativo de la plataforma B89 (no un ataque): puede dejar al SOC sin visibilidad o sin avisos.',
+      'Es un problema operativo de la plataforma QAPAQ (no un ataque): puede dejar al SOC sin visibilidad o sin avisos.',
     actions: recovered
       ? ['El chequeo ya informa recuperación: confirmar que se mantiene estable y cerrar.']
       : (guide?.actions ?? ['Revisar el componente afectado en la salud de operaciones y corregir la causa.']),

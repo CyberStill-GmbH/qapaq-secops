@@ -60,7 +60,7 @@ function event(behavior: number, style: Style): SecurityEvent {
       agentId: String(100 + behavior),
       processImage: image,
       commandLine: `${image} ${linux ? '' : '-File '}${tempPath(style)} --job ${behavior}`,
-      destinationDomain: `svc${behavior}.b89.example`,
+      destinationDomain: `svc${behavior}.qapaq.pe`,
       destinationPort: 443,
     },
     sha,

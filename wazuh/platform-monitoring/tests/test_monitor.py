@@ -9,8 +9,8 @@ from datetime import timedelta
 
 import pytest
 
-import b89_platform_monitor as mon
-from b89_platform_common import ProviderError, iso
+import qapaq_platform_monitor as mon
+from qapaq_platform_common import ProviderError, iso
 from conftest import NOW
 
 
@@ -22,7 +22,7 @@ def collector_config(tmp_path, last_success):
     state = tmp_path / "sophos.json"
     if last_success is not None:
         state.write_text(json.dumps({"last_success": iso(last_success)}))
-    return {"collectors": {"sophos": {"unit": "b89-collector-sophos", "state_file": str(state), "interval_minutes": 15,
+    return {"collectors": {"sophos": {"unit": "qapaq-collector-sophos", "state_file": str(state), "interval_minutes": 15,
                                     "fail_after_intervals": 3}}}
 
 
@@ -35,8 +35,8 @@ def test_collector_ok_and_heartbeat(tmp_path):
 def test_collector_stale_failed_and_timer_off(tmp_path):
     config = collector_config(tmp_path, NOW - timedelta(minutes=50))
     findings, _ = mon.check_collectors(config, NOW, units({
-        "b89-collector-sophos.service": {"LoadState": "loaded", "Result": "exit-code", "ExecMainStatus": "1"},
-        "b89-collector-sophos.timer": {"ActiveState": "inactive"},
+        "qapaq-collector-sophos.service": {"LoadState": "loaded", "Result": "exit-code", "ExecMainStatus": "1"},
+        "qapaq-collector-sophos.timer": {"ActiveState": "inactive"},
     }))
     (finding,) = findings
     assert finding.problem and finding.check == "collector_failing" and finding.severity == "warning"
@@ -50,7 +50,7 @@ def test_collector_never_succeeded_is_critical(tmp_path):
 
 def test_collector_not_installed(tmp_path):
     (finding,), _ = mon.check_collectors(collector_config(tmp_path, NOW), NOW,
-                                         units({"b89-collector-sophos.service": {"LoadState": "not-found"}}))
+                                         units({"qapaq-collector-sophos.service": {"LoadState": "not-found"}}))
     assert finding.problem and "no está instalado" in finding.summary
 
 
@@ -58,7 +58,7 @@ SOURCES = {"sources": {
     "cato": {"mode": "events", "max_silence_minutes": 30, "query": {"term": {"rule.groups": "cato"}}},
     "sophos": {"mode": "heartbeat", "heartbeat": {"collector": "sophos"}, "max_silence_minutes": 45, "event_window_hours": 168,
              "query": {"term": {"rule.groups": "sophos"}}},
-    "aws": {"mode": "heartbeat", "heartbeat": {"container": "b89-aws-events-1"}, "max_silence_minutes": 15,
+    "aws": {"mode": "heartbeat", "heartbeat": {"container": "qapaq-aws-events-1"}, "max_silence_minutes": 15,
             "event_window_hours": 72, "query": {}},
     "office365": {"enabled": False, "query": {}},
 }}
@@ -67,7 +67,7 @@ SOURCES = {"sources": {
 def test_sources_events_and_heartbeat_logic():
     last = {"cato": NOW - timedelta(minutes=45), "sophos": NOW - timedelta(days=3), "aws": None}
     beats = {"sophos": NOW - timedelta(minutes=5)}
-    containers = {"b89-aws-events-1": {"running": True, "health": "healthy"}}
+    containers = {"qapaq-aws-events-1": {"running": True, "health": "healthy"}}
     found = {f.source: f for f in mon.check_sources(SOURCES, NOW, last, beats, containers)}
     assert found["cato"].problem and "silenciosa" in found["cato"].summary
     assert not found["sophos"].problem          # quiet for 3 days but the collector beats; window is 7 d
@@ -97,7 +97,7 @@ def test_collector_heartbeat_quiet_beyond_window_is_no_activity_not_alarm():
 
 def test_heartbeat_dead_is_critical():
     found = {f.source: f for f in mon.check_sources(SOURCES, NOW, {"sophos": NOW}, {"sophos": NOW - timedelta(hours=2)},
-                                                     {"b89-aws-events-1": {"running": False, "health": "unhealthy"}})}
+                                                     {"qapaq-aws-events-1": {"running": False, "health": "unhealthy"}})}
     assert found["sophos"].problem and found["sophos"].severity == "critical"
     assert found["aws"].problem and "sin latido" in found["aws"].summary
 
@@ -106,7 +106,7 @@ def test_wazuh_agent_alert_quiet_is_not_source_silence_when_manager_is_alive():
     config = {"sources": {
         "wazuh-agents": {
             "mode": "heartbeat",
-            "heartbeat": {"container": "b89-wazuh.manager-1"},
+            "heartbeat": {"container": "qapaq-wazuh.manager-1"},
             "max_silence_minutes": 15,
             "event_window_hours": 0,
         },
@@ -116,7 +116,7 @@ def test_wazuh_agent_alert_quiet_is_not_source_silence_when_manager_is_alive():
         NOW,
         {"wazuh-agents": NOW - timedelta(minutes=114)},
         {},
-        {"b89-wazuh.manager-1": {"running": True, "health": "healthy"}},
+        {"qapaq-wazuh.manager-1": {"running": True, "health": "healthy"}},
     )
     assert not found.problem
     assert "con latido" in found.summary
@@ -132,7 +132,7 @@ def test_wazuh_agent_alert_quiet_is_not_source_silence_when_manager_is_alive():
     }}}
     events, reconciled = mon.reconcile([found], stale_state, NOW, 6)
     assert len(events) == 1
-    assert events[0]["b89"]["health"]["status"] == "ok"
+    assert events[0]["qapaq"]["health"]["status"] == "ok"
     assert stale_key not in reconciled["problems"]
 
 
@@ -144,17 +144,17 @@ def test_event_query_has_one_filter_per_source():
 def test_reconcile_transitions_renotify_and_recovery():
     problem = mon.Finding("source_silent", "sophos", True, "silencio", "warning")
     events, state = mon.reconcile([problem], {}, NOW, 6)
-    assert len(events) == 1 and events[0]["b89"]["health"]["status"] == "problem"
+    assert len(events) == 1 and events[0]["qapaq"]["health"]["status"] == "problem"
     events, state = mon.reconcile([problem], state, NOW + timedelta(hours=1), 6)
     assert events == []
     worse = mon.Finding("source_silent", "sophos", True, "silencio largo", "critical")
     events, state = mon.reconcile([worse], state, NOW + timedelta(hours=2), 6)
-    assert events[0]["b89"]["health"]["renotify"] == "true" and events[0]["b89"]["health"]["severity"] == "critical"
+    assert events[0]["qapaq"]["health"]["renotify"] == "true" and events[0]["qapaq"]["health"]["severity"] == "critical"
     events, state = mon.reconcile([worse], state, NOW + timedelta(hours=9), 6)
     assert len(events) == 1
     ok = mon.Finding("source_silent", "sophos", False, "con eventos")
     events, state = mon.reconcile([ok], state, NOW + timedelta(hours=10), 6)
-    assert events[0]["b89"]["health"]["status"] == "ok" and events[0]["b89"]["health"]["summary"].startswith("Recuperado")
+    assert events[0]["qapaq"]["health"]["status"] == "ok" and events[0]["qapaq"]["health"]["summary"].startswith("Recuperado")
     assert state["problems"] == {}
 
 
@@ -169,9 +169,9 @@ def test_reconcile_keeps_problems_of_checks_that_did_not_run():
 def test_health_event_contract():
     event = mon.health_event(mon.Finding("host_disk", "host", True, "Disco / al 90%", "warning", "/", value=90.0, unit="%"),
                              NOW, "problem")
-    b89 = event["b89"]
-    assert b89["vendor"] == "b89-platform" and b89["event_type"] == "health"
-    assert b89["health"] == {"check": "host_disk", "status": "problem", "severity": "warning", "source": "host",
+    qapaq = event["qapaq"]
+    assert qapaq["vendor"] == "qapaq-platform" and qapaq["event_type"] == "health"
+    assert qapaq["health"] == {"check": "host_disk", "status": "problem", "severity": "warning", "source": "host",
                              "key": "host_disk:host:/", "summary": "Disco / al 90%", "component": "/", "value": 90.0, "unit": "%"}
 
 
@@ -179,7 +179,7 @@ def test_snapshots_hourly_per_source():
     findings = [mon.Finding("source_silent", "sophos", False, "ok", last_seen="2026-11-09T10:00:00Z"),
                 mon.Finding("collector_failing", "cato", True, "falla")]
     events, state = mon.source_snapshots(findings, SOURCES, {}, NOW)
-    by = {e["b89"]["health"]["source"]: e["b89"]["health"] for e in events}
+    by = {e["qapaq"]["health"]["source"]: e["qapaq"]["health"] for e in events}
     assert by["sophos"]["source_state"] == "ok" and by["sophos"]["last_seen"] == "2026-11-09T10:00:00Z"
     assert by["cato"]["source_state"] == "failing" and by["office365"]["source_state"] == "disabled"
     assert all(h["check"] == "source_status" for h in by.values())
@@ -189,19 +189,19 @@ def test_snapshots_hourly_per_source():
 
 def test_containers():
     containers = {
-        "b89-wazuh.manager-1": {"state": "running", "running": True, "health": "none", "status": "Up 5 days"},
-        "b89-api-1": {"state": "running", "running": True, "health": "unhealthy", "status": "Up (unhealthy)"},
-        "b89-migrator-run-1": {"state": "exited", "running": False, "health": "none", "status": "Exited (0)"},
-        "b89-shuffle-orborus-1": {"state": "restarting", "running": False, "health": "none", "status": "Restarting (1)"},
+        "qapaq-wazuh.manager-1": {"state": "running", "running": True, "health": "none", "status": "Up 5 days"},
+        "qapaq-api-1": {"state": "running", "running": True, "health": "unhealthy", "status": "Up (unhealthy)"},
+        "qapaq-migrator-run-1": {"state": "exited", "running": False, "health": "none", "status": "Exited (0)"},
+        "qapaq-shuffle-orborus-1": {"state": "restarting", "running": False, "health": "none", "status": "Restarting (1)"},
     }
-    config = {"containers": {"required": ["b89-wazuh.manager-1", "b89-api-1", "b89-edge-1"],
-                             "optional": ["b89-shuffle-orborus-1"]}}
+    config = {"containers": {"required": ["qapaq-wazuh.manager-1", "qapaq-api-1", "qapaq-edge-1"],
+                             "optional": ["qapaq-shuffle-orborus-1"]}}
     found = {f.component: f for f in mon.check_containers(config, containers)}
-    assert not found["b89-wazuh.manager-1"].problem
-    assert found["b89-api-1"].problem and found["b89-api-1"].severity == "critical"
-    assert found["b89-edge-1"].problem and "no existe" in found["b89-edge-1"].summary
-    assert "b89-migrator-run-1" not in found
-    assert found["b89-shuffle-orborus-1"].problem and found["b89-shuffle-orborus-1"].severity == "warning"
+    assert not found["qapaq-wazuh.manager-1"].problem
+    assert found["qapaq-api-1"].problem and found["qapaq-api-1"].severity == "critical"
+    assert found["qapaq-edge-1"].problem and "no existe" in found["qapaq-edge-1"].summary
+    assert "qapaq-migrator-run-1" not in found
+    assert found["qapaq-shuffle-orborus-1"].problem and found["qapaq-shuffle-orborus-1"].severity == "warning"
 
 
 class FakeApi:
@@ -209,7 +209,7 @@ class FakeApi:
         assert path.startswith("/agents")
         return {"data": {"affected_items": [
             {"id": "000", "name": "manager", "status": "active"},
-            {"id": "001", "name": "b89-soc-dev-node", "status": "active", "lastKeepAlive": iso(NOW)},
+            {"id": "001", "name": "qapaq-soc-dev-node", "status": "active", "lastKeepAlive": iso(NOW)},
             {"id": "002", "name": "srv02", "status": "disconnected", "lastKeepAlive": iso(NOW - timedelta(hours=1))},
             {"id": "003", "name": "srv03", "status": "never_connected"},
         ]}}
@@ -322,7 +322,7 @@ def test_run_once_dry_run_survives_failing_checks(tmp_path, monkeypatch):
     real = mon.run_once(config, NOW, indexer=FakeIndexer("green", "50"), api=BrokenApi())
     lines = (tmp_path / "out.jsonl").read_text(encoding="utf-8").splitlines()
     assert real["events"] == len(lines) > 0
-    assert all(json.loads(l)["b89"]["vendor"] == "b89-platform" for l in lines)
+    assert all(json.loads(l)["qapaq"]["vendor"] == "qapaq-platform" for l in lines)
 
 
 def test_learning_engine_dead_mans_switch():

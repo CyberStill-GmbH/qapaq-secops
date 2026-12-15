@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# B89 SecOps · medición de ruido por regla (solo lectura). Doc: docs/detection-engineering/07-ajuste-falsos-positivos.md.
+# QAPAQ SecOps · medición de ruido por regla (solo lectura). Doc: docs/detection-engineering/07-ajuste-falsos-positivos.md.
 #
 #   bash detections/tools/measure-noise.sh [días]        # por defecto 7
 #
@@ -8,21 +8,21 @@
 # Salida: JSON por sección en stdout, para guardar como evidencia "antes" y "después" de un ajuste:
 #   1. Top 40 reglas por volumen (rule.id, nivel, descripción) en la ventana.
 #   2. MailItemsAccessed (91578 y overlay 100531-100535): por LogonType, top ClientAppId del dueño (para
-#      completar detections/lists/b89-m365-mail-apps) y top buzones ajenos (b89-m365-shared-mailboxes).
+#      completar detections/lists/qapaq-m365-mail-apps) y top buzones ajenos (qapaq-m365-shared-mailboxes).
 set -Eeuo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"
 # shellcheck source=../../wazuh/manager/policy/lib.sh
 source "$repo/wazuh/manager/policy/lib.sh"
 days="${1:-7}"
-[[ "$days" =~ ^[0-9]{1,2}$ ]] || b89_die "uso: $0 [días 1-99]"
+[[ "$days" =~ ^[0-9]{1,2}$ ]] || qapaq_die "uso: $0 [días 1-99]"
 
 query() {
-  local name="$1" body="$B89_WORK/$1.json"
+  local name="$1" body="$QAPAQ_WORK/$1.json"
   cat >"$body"
-  b89_indexer POST '/wazuh-alerts-*/_search' "$body"
-  [[ "$INDEXER_STATUS" == 200 ]] || b89_die "consulta $name: el indexer devolvió $INDEXER_STATUS"
-  b89_python - "$name" "$INDEXER_BODY" <<'PY'
+  qapaq_indexer POST '/wazuh-alerts-*/_search' "$body"
+  [[ "$INDEXER_STATUS" == 200 ]] || qapaq_die "consulta $name: el indexer devolvió $INDEXER_STATUS"
+  qapaq_python - "$name" "$INDEXER_BODY" <<'PY'
 import json, sys
 name, path = sys.argv[1:3]
 data = json.load(open(path, encoding="utf-8"))

@@ -21,7 +21,7 @@ reunir datos suficientes.
 
 1. El repo tiene nueve detectores versionados (cuatro Cloudflare Logpush y cinco Wazuh/M365);
    los cuatro Logpush usan `window_delay=15m` y casi todos agregan cada 10–15 minutos. El instalador no actualiza los
-   existentes salvo `B89_AD_UPDATE=true`.
+   existentes salvo `QAPAQ_AD_UPDATE=true`.
 2. `detections/tools/apply-anomaly-monitors.sh` corría cada diez minutos, consultaba solo tres
    detectores, exigía grado/confianza mayores a 0.7 y creaba triggers sin acciones.
 3. La API actual no importa resultados de AD; `docs/07` describe esa integración como propuesta.
@@ -44,7 +44,7 @@ reunir datos suficientes.
    en 5 minutos hasta medir el percentil alto de llegada; los cuatro detectores Logpush reducen
    su delay anterior de 15 a 5 minutos. No se fija en cero ni por debajo de una demora medida.
 8. OpenSearch Alerting no será el segundo sistema de notificación SOC: actualmente no hay acción
-   configurada. B89 será el camino único de promoción, deduplicación, auditoría y envío por los
+   configurada. QAPAQ será el camino único de promoción, deduplicación, auditoría y envío por los
    canales habilitados (Teams, correo, push). OpenSearch conserva la evaluación y el historial ML.
 
 ## Arquitectura objetivo
@@ -59,7 +59,7 @@ flowchart LR
     edr[Bitdefender]
     vuln[Snyk]
   end
-  cf --> traffic[(b89-cloudflare-traffic-*)]
+  cf --> traffic[(qapaq-cloudflare-traffic-*)]
   wazuh --> alerts[(wazuh-alerts-*)]
   m365 --> alerts
   aws --> alerts
@@ -71,7 +71,7 @@ flowchart LR
   results --> gateway[Gateway interno: endpoint fijo, solo lectura]
   gateway --> poller[API: poll cada 5 s, ventana solapada]
   poller --> qualify[Validación, umbrales, entidad y deduplicación]
-  qualify --> promote[Correlación y prioridad B89]
+  qualify --> promote[Correlación y prioridad QAPAQ]
   promote --> soc[(Alertas + auditoría + outbox)]
   soc --> notify[Teams / correo / push configurados]
   results --> analysis[Vista de análisis ML existente]
@@ -85,8 +85,8 @@ sequenceDiagram
   participant I as Indexer
   participant AD as OpenSearch AD
   participant G as Gateway de solo lectura
-  participant P as Poller B89
-  participant D as Detección y correlación B89
+  participant P as Poller QAPAQ
+  participant D as Detección y correlación QAPAQ
   participant N as Outbox de notificaciones
   S->>I: Indexa evento con hora original
   AD->>I: Lee ventana completa y genera resultado RCF
@@ -106,7 +106,7 @@ sequenceDiagram
 
 | Integración ya conectada | Datos/índice observados en repo | Señal ML inicial | Granularidad propuesta | Guarda de calidad |
 | --- | --- | --- | --- | --- |
-| Cloudflare Logpush | `b89-cloudflare-traffic-*` | Errores/rutas de pagos, exportaciones y actividad por IP del backoffice | 1 min para errores de pagos; 5 min para detectores por IP y actividad | Solo hosts/rutas allowlist; requiere datos continuos y entidad IP/host; grado ≥ 0.80 y confianza ≥ 0.90 |
+| Cloudflare Logpush | `qapaq-cloudflare-traffic-*` | Errores/rutas de pagos, exportaciones y actividad por IP del backoffice | 1 min para errores de pagos; 5 min para detectores por IP y actividad | Solo hosts/rutas allowlist; requiere datos continuos y entidad IP/host; grado ≥ 0.80 y confianza ≥ 0.90 |
 | Microsoft 365 | `wazuh-alerts-*`, grupos `office365`, `data.office365.Subscription` | Fallos de login y descargas SharePoint por usuario | 5 min | Excluir eventos ajenos a esas operaciones; separar suscripciones y usuario |
 | AWS | `wazuh-alerts-*`, grupo `aws` | Volumen de hallazgos/eventos AWS por familia | 5 min al reunir densidad | No mezclar con otros proveedores; mantener detecciones Wazuh de cambios críticos |
 | Bitdefender | `wazuh-alerts-*`, grupo `bitdefender` | Actividad de endpoint/hallazgos | 5 min al reunir densidad | Las reglas de malware deterministas siguen siendo primarias |
@@ -122,7 +122,7 @@ sin datos se marca «sin muestra suficiente», no como healthy ni como incidenci
 ## Metas operativas iniciales
 
 - Poll de resultados: cada 5 s, con timeout de 3 s, página máxima 200 y overlap de 2 min.
-- Latencia de entrega B89 tras `execution_end_time`: P95 ≤ 15 s; deduplicación efectiva = 100%.
+- Latencia de entrega QAPAQ tras `execution_end_time`: P95 ≤ 15 s; deduplicación efectiva = 100%.
 - Latencia evento→alerta ML: medir por separado (estimación inicial P95 ≤ 7 min para los errores
   por host Cloudflare y ≤ 11 min para streams con bucket de 5 min); depende de ingestión y
   calentamiento del modelo.
@@ -141,7 +141,7 @@ sin datos se marca «sin muestra suficiente», no como healthy ni como incidenci
 4. Reducir intervalo/delay de detectores continuos y añadir detección por proveedor solo con
    campos reales y densidad suficiente; cambiar en forma versionada e idempotente.
 5. Eliminar la brecha del monitor Alerting (sin acciones y cobertura parcial): dejarlo como
-   monitor técnico de salud o documentar que B89 es el único notificador operativo.
+   monitor técnico de salud o documentar que QAPAQ es el único notificador operativo.
 6. Documentar runbook, política anti-ruido y capacidad/rollback. Tras publicar, comprobar roles
    efectivos, estado de detectores y llegada de un resultado al SOC antes de declarar medidos los
    objetivos de latencia; hasta entonces son metas, no mediciones.
@@ -152,7 +152,7 @@ sin datos se marca «sin muestra suficiente», no como healthy ni como incidenci
   `20261123T024915-1e35` completado en `i-042136f7d23a8ccf2`.
 - La compilación de producción de API/dashboard/migrador/correlador/informes terminó correctamente.
   Las migraciones no tenían pendientes. API, PostgreSQL, Indexer, gateway y correlador quedaron
-  saludables al terminar el despliegue; la comprobación del usuario `b89_reader` dio búsqueda
+  saludables al terminar el despliegue; la comprobación del usuario `qapaq_reader` dio búsqueda
   `200` y escritura `403`.
 - Los 12 detectores pasaron validación antes de modificar los existentes; 8 se crearon y 4 se
   actualizaron. Todos aceptaron `_start`. Se crearon 12 monitores técnicos de Alerting sin acciones.
@@ -162,7 +162,7 @@ sin datos se marca «sin muestra suficiente», no como healthy ni como incidenci
   positivos. Esos resultados quedan pendientes de observación con tráfico real.
 - El canal Teams está configurado en el host; el respaldo por correo no está configurado. Las
   notificaciones externas siguen las reglas de prioridad del canal; toda alerta ML cualificada
-  se persiste primero en la bandeja SOC/outbox B89.
+  se persiste primero en la bandeja SOC/outbox QAPAQ.
 
 ## Evidencia y fuentes técnicas
 

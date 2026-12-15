@@ -27,7 +27,7 @@ import {
   type DirectoryReader,
   type MemberChange,
   type MemberDeltaPage,
-} from '@b89/access';
+} from '@qapaq/access';
 
 const GRAPH = 'https://graph.microsoft.com';
 const MAXIMUM_RESPONSE_BYTES = 2 * 1024 * 1024;
@@ -200,7 +200,7 @@ export class GraphDirectoryReader implements DirectoryReader {
       }
       // Reading group membership/owners does not imply permission to read each user's profile.
       // The member delta already proves the relationship and supplies the stable OID needed by
-      // B89's admission check, so a profile-only 403 degrades optional labels instead of failing
+      // QAPAQ's admission check, so a profile-only 403 degrades optional labels instead of failing
       // the complete directory sync. Authentication never depends on displayName or UPN.
       if (
         error instanceof DirectoryError &&

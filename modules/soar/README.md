@@ -1,7 +1,7 @@
-# SOAR (B89 Respond)
+# SOAR (Ankay Qapaq)
 
 Ownership MVP: outbox y notificación CRITICAL a Microsoft Teams con reintentos,
-fallback y acuse en B89. El consumer se compone en el runtime; el dominio no se
+fallback y acuse en QAPAQ. El consumer se compone en el runtime; el dominio no se
 duplica allí.
 
 Implementado en C-20:
@@ -16,7 +16,7 @@ Implementado en C-20:
   de una tanda ya reclamada, tanto con un consumidor como con varios. Al terminar
   se propaga el primer error; el mensaje fallido conserva su lease para recuperarse;
 - carga mínima para el canal: sin crudo, identidades ni material sensible;
-- `SENT` no es acuse: el acuse humano es un estado aparte registrado en B89.
+- `SENT` no es acuse: el acuse humano es un estado aparte registrado en QAPAQ.
 
 Specs: `modules/soar/test`, incluido transporte HTTP real contra un servidor local.
 Las pruebas de dispatcher cubren fallos parciales de tanda y respuestas lentas;

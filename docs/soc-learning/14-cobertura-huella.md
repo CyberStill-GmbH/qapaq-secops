@@ -7,7 +7,7 @@ sistemática (98 %). Red llega al 11 %. AWS, M365, SharePoint, Bitdefender, Snyk
 serie de Wazuh están en **0 %**. Con la huella actual, la etapa D solo podría proponer
 autocierres para Cloudflare y para una parte de red. Hay dos causas, y ninguna es un fallo de la
 huella:
-- el extractor no lee campos que los decoders ya traen (Windows 5156, `b89-netconn`, Docker);
+- el extractor no lee campos que los decoders ya traen (Windows 5156, `qapaq-netconn`, Docker);
 - en las fuentes de nube el «comportamiento» es la operación y el objeto, que la huella v1 no
   considera.
 
@@ -29,10 +29,10 @@ El script es de solo lectura y usa el normalizador (`modules/telemetry/src/wazuh
 y la huella (`modules/detection/src/fingerprint.ts`) **reales**; no reimplementa la lógica.
 
 Sin volcado usa:
-- las 67 alertas sintéticas del correlador (`services/b89-correlator/testdata/wazuh-alerts.jsonl`);
+- las 67 alertas sintéticas del correlador (`services/qapaq-correlator/testdata/wazuh-alerts.jsonl`);
 - las fixtures JSON de `detections/*/*/fixtures.jsonl`, convertidas en alerta con la primera regla
   de su `metadata.yaml`;
-- las líneas de `b89-netconn`, decodificadas con una réplica del regex de su decoder.
+- las líneas de `qapaq-netconn`, decodificadas con una réplica del regex de su decoder.
 
 Las demás líneas de texto exigen `wazuh-logtest` y se cuentan aparte.
 
@@ -67,7 +67,7 @@ Reglas gruesas con más alertas:
 | `network:101842` | 28 | 0 % | comportamiento | `data.host`, `data.url` |
 | `sharepoint:101925` | 22 | 0 % | comportamiento | — |
 | `wazuh:510` | 20 | 0 % | comportamiento | — |
-| `network:101860` | 8 | 38 % | comportamiento | `data.host`, `data.url`, `data.b89.net.process` |
+| `network:101860` | 8 | 38 % | comportamiento | `data.host`, `data.url`, `data.qapaq.net.process` |
 | `network:101850` | 6 | 0 % | comportamiento | `data.docker.Actor.Attributes.image` |
 
 La tabla completa (25 reglas) la imprime el script.
@@ -90,10 +90,10 @@ La tabla completa (25 reglas) la imprime el script.
 | # | Cambio | Dónde | Efecto esperado | Riesgo |
 |---|---|---|---|---|
 | 1 | Leer Windows 5156 (Filtering Platform): `application` → imagen, `destAddress`/`destPort` → destino | `modules/telemetry/src/wazuh-observables.ts` | `network:101880` pasa de 17 % a casi 100 % fina | Bajo: aditivo; sube el normalizador (las huellas existentes no se mezclan) |
-| 2 | Leer `data.b89.net.process` (`b89-netconn`) como imagen de proceso | idem | Conexiones Linux con proceso | Bajo |
+| 2 | Leer `data.qapaq.net.process` (`qapaq-netconn`) como imagen de proceso | idem | Conexiones Linux con proceso | Bajo |
 | 3 | Leer `data.url`/`data.host` del edge como destino (dominio y ruta sin query) | idem | `network:1018xx` edge y `wazuh:31xxx` web | Medio: la ruta varía; normalizar ids y quitar query |
 | 4 | Leer `data.docker.Actor.Attributes.image` como imagen | idem | Docker runtime | Bajo |
-| 5 | Huella v2 con «comportamiento de nube»: operación + tipo de objeto (M365 `Operation`/`Workload`, AWS `eventName`/`eventSource`, SharePoint operación + sitio) | `@b89/contracts` (observables v2) + `fingerprint.ts` (v2) | Habilita patrones finos en las fuentes de nube, hoy en 0 % | **Alto**: decide qué cuenta como «mismo comportamiento» en nube; necesita diseño y aprobación (cambia la huella) |
+| 5 | Huella v2 con «comportamiento de nube»: operación + tipo de objeto (M365 `Operation`/`Workload`, AWS `eventName`/`eventSource`, SharePoint operación + sitio) | `@qapaq/contracts` (observables v2) + `fingerprint.ts` (v2) | Habilita patrones finos en las fuentes de nube, hoy en 0 % | **Alto**: decide qué cuenta como «mismo comportamiento» en nube; necesita diseño y aprobación (cambia la huella) |
 | 6 | Correr el script sobre el volcado anonimizado | — | Cifras reales por regla | — |
 
 Los puntos 1–4 son ampliaciones del extractor que caben en la versión del mapping (1.5.0) y en el

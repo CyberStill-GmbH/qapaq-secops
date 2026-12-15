@@ -37,15 +37,15 @@ trap cleanup EXIT
 
 log "Entorno: $(git rev-parse --short HEAD) · $(node --version) · pnpm $(pnpm --version)"
 pnpm install --frozen-lockfile --ignore-scripts > "$OUT/install.log" 2>&1
-pnpm --filter @b89/database generate > "$OUT/generate.log" 2>&1
+pnpm --filter @qapaq/database generate > "$OUT/generate.log" 2>&1
 
 if [ -z "${ADMIN_DATABASE_URL:-}" ] && [[ " $STEPS " == *" postgres "* || " $STEPS " == *" suites "* || " $STEPS " == *" load "* ]]; then
   log "PostgreSQL 18.6 desechable"
-  container="b89-verify-pg-$$"
-  docker run -d --rm --name "$container" -e POSTGRES_USER=b89 -e POSTGRES_PASSWORD=verify-only-not-a-secret \
+  container="qapaq-verify-pg-$$"
+  docker run -d --rm --name "$container" -e POSTGRES_USER=qapaq -e POSTGRES_PASSWORD=verify-only-not-a-secret \
     -e POSTGRES_DB=postgres -p 55432:5432 postgres:18.6 -c max_connections=200 >/dev/null
-  for _ in $(seq 1 60); do docker exec "$container" pg_isready -U b89 >/dev/null 2>&1 && break; sleep 1; done
-  export ADMIN_DATABASE_URL="postgresql://b89:verify-only-not-a-secret@localhost:55432/postgres"
+  for _ in $(seq 1 60); do docker exec "$container" pg_isready -U qapaq >/dev/null 2>&1 && break; sleep 1; done
+  export ADMIN_DATABASE_URL="postgresql://qapaq:verify-only-not-a-secret@localhost:55432/postgres"
 fi
 
 for step in $STEPS; do
@@ -59,7 +59,7 @@ for step in $STEPS; do
       ;;
     commits)
       log "2. Cada commit de $BASE..HEAD compila y pasa sus pruebas por separado"
-      commit_wt="$(mktemp -d)/b89-commits"
+      commit_wt="$(mktemp -d)/qapaq-commits"
       git worktree add --detach "$commit_wt" HEAD >/dev/null
       (
         cd "$commit_wt"
@@ -69,7 +69,7 @@ for step in $STEPS; do
         pnpm install --frozen-lockfile --ignore-scripts --prefer-offline >/dev/null
         # --force-rebase: reaplica cada commit aunque la base no cambie, para que corra --exec en todos.
         GIT_SEQUENCE_EDITOR=: git rebase --force-rebase --exec \
-          "pnpm --filter @b89/database generate >/dev/null && pnpm typecheck && pnpm exec vitest run --config vitest.config.ts" \
+          "pnpm --filter @qapaq/database generate >/dev/null && pnpm typecheck && pnpm exec vitest run --config vitest.config.ts" \
           "$BASE"
       ) 2>&1 | tee "$OUT/commits.log"
       ;;
@@ -84,7 +84,7 @@ for step in $STEPS; do
       ;;
     load)
       log "4. Prueba de carga a 10× del volumen esperado"
-      DATABASE_URL="$ADMIN_DATABASE_URL" pnpm --filter @b89/soc exec tsx --conditions=development         scripts/learning-load-test.ts --expected-per-day "${EXPECTED_PER_DAY:-2000}" --factor 10 --minutes 5         2>&1 | tee "$OUT/load.md"
+      DATABASE_URL="$ADMIN_DATABASE_URL" pnpm --filter @qapaq/soc exec tsx --conditions=development         scripts/learning-load-test.ts --expected-per-day "${EXPECTED_PER_DAY:-2000}" --factor 10 --minutes 5         2>&1 | tee "$OUT/load.md"
       ;;
     *) echo "Paso desconocido: $step" >&2; exit 2 ;;
   esac

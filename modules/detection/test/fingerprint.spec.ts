@@ -8,7 +8,7 @@ import {
   OBSERVABLES_NORMALIZER_VERSION,
   type ObservablesInput,
   type SecurityEvent,
-} from '@b89/contracts';
+} from '@qapaq/contracts';
 
 import { canonicalJson, computeFingerprint, differingComponents } from '../src/fingerprint.js';
 import { RULE_SOURCE_RANGES, ruleKeyOf } from '../src/rule-key.js';
@@ -23,7 +23,7 @@ const BASE_OBSERVED: ObservablesInput = {
   commandLine:
     'powershell.exe -File C:\\Users\\svc_backup\\AppData\\Local\\Temp\\tmp4F2A.ps1 -Job {3F2504E0-4F89-11D3-9A0C-0305E82C3301} -At 2026-11-24T02:00:00Z',
   processSha256: `SHA256=${'c'.repeat(64)}`,
-  destinationDomain: 'backup.b89.example',
+  destinationDomain: 'backup.qapaq.pe',
   destinationPort: 443,
 };
 
@@ -36,7 +36,7 @@ function withObservables(
     detection: {
       rule: {
         id: '101150',
-        name: 'B89 Windows: PowerShell con script temporal',
+        name: 'QAPAQ Windows: PowerShell con script temporal',
         provider: 'wazuh',
         groups: ['windows', 'sysmon'],
       },
@@ -55,9 +55,9 @@ describe('Aprendizaje SOC · etapa B · huella', () => {
     expect(first.level).toBe('fine');
     expect(first.ruleKey).toBe('windows:101150');
     expect(first.components).toMatchObject({
-      user: 'jperez@b89.example',
+      user: 'jperez@qapaq.pe',
       host: '017',
-      destination: 'backup.b89.example',
+      destination: 'backup.qapaq.pe',
       destinationPort: '443',
       sha256: 'c'.repeat(64),
     });
@@ -72,7 +72,7 @@ describe('Aprendizaje SOC · etapa B · huella', () => {
       },
       {
         recordId: '01890f47-7abc-7def-8abc-0123456789ff',
-        eventUid: 'siem-b89-lab:alerts:evt-9999',
+        eventUid: 'siem-qapaq-lab:alerts:evt-9999',
         occurredAt: '2026-11-25T02:00:07.000Z',
       },
     );
@@ -87,7 +87,7 @@ describe('Aprendizaje SOC · etapa B · huella', () => {
       {},
       {
         entities: {
-          identities: [{ kind: 'user', principal: 'otra.persona@b89.example' }],
+          identities: [{ kind: 'user', principal: 'otra.persona@qapaq.pe' }],
           resources: [{ kind: 'host', id: 'host-1', type: 'endpoint' }],
         },
       },
@@ -119,7 +119,7 @@ describe('Aprendizaje SOC · etapa B · huella', () => {
       withObservables({
         ...BASE_OBSERVED,
         processSha256: 'e'.repeat(64),
-        destinationDomain: 'backup-b89.example.net',
+        destinationDomain: 'backup-qapaq.pe.net',
       }),
     );
     expect(mimic.fingerprint).not.toBe(legit.fingerprint);
@@ -186,11 +186,11 @@ describe('Aprendizaje SOC · etapa B · clave de regla', () => {
       ruleKeyOf(
         securityEvent({
           detection: {
-            rule: { id: 'b89-correlator:edge-to-ssh', name: 'x', provider: 'wazuh', groups: [] },
+            rule: { id: 'qapaq-correlator:edge-to-ssh', name: 'x', provider: 'wazuh', groups: [] },
           },
         }),
       ),
-    ).toBe('b89-correlator:edge-to-ssh');
+    ).toBe('qapaq-correlator:edge-to-ssh');
     expect(
       ruleKeyOf(
         securityEvent({

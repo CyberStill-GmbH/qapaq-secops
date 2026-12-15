@@ -1,21 +1,21 @@
-# 22 · Registro de cambios del despliegue B89 SOC
+# 22 · Registro de cambios del despliegue QAPAQ SOC
 
-> Esfuerzo de despliegue del 2026-11-02 al 2026-11-08 en la rama `b89/rebrand-serverless`. Agrupado
-> por tema; cada línea cita el commit. Lo que otros agentes tienen en curso figura al final.
+> Esfuerzo de despliegue del 2026-11-02 al 2026-11-08 en la rama `qapaq/rebrand-serverless`. Agrupado
+> por tema; cada línea cita el commit. Lo que otros agentes tienen en curso va al final. Las entradas que no están en `12da6f44` proceden del producto hermano cuyo código adoptó `6afebbff`: los nombres se adaptaron a QAPAQ, pero los despliegues, hosts, cuentas y PR que citan son los de aquel producto.
 
-## 2026-11-02 · Marca B89 y nueva base
+## 2026-11-02 · Marca QAPAQ y nueva base
 
-- Rebrand de la base de código original a **B89 SecOps** y reparación de identificadores en CI
-  (`d32c76b`, `7cb8198`); identidad visual oficial B89 (`4f0b582`).
-- Perfil Azure archivado: B89 opera solo en AWS (`8870d20`); documentación reescrita (`25bfcf5`).
-- Login B89 con usuario y contraseña junto a Entra (`7d14a5b`), ilustración optimizada a WebP
+- Rebrand de la base de código original a **QAPAQ SecOps** y reparación de identificadores en CI
+  (`d32c76b`, `7cb8198`); identidad visual oficial QAPAQ (`4f0b582`).
+- Perfil Azure archivado: QAPAQ opera solo en AWS (`8870d20`); documentación reescrita (`25bfcf5`).
+- Login QAPAQ con usuario y contraseña junto a Entra (`7d14a5b`), ilustración optimizada a WebP
   (`a4fbee8`), pantalla de carga animada (`10ed341`).
-- Frontend de B89 Respond con la identidad B89 (`e3d0fa4`).
+- Frontend de Ankay Qapaq con la identidad QAPAQ (`e3d0fa4`).
 
 ## 2026-11-03 · Del diseño serverless al nodo PowerUser
 
-- API: Bunny con historial y login de contraseña de la cuenta demo administradora (`c6692c6`);
-  panel de Bunny en `b89_ops` y Terraform serverless (`6ec149d`); verificación con PostgreSQL
+- API: Qapaqzito con historial y login de contraseña de la cuenta demo administradora (`c6692c6`);
+  panel de Qapaqzito en `qapaq_ops` y Terraform serverless (`6ec149d`); verificación con PostgreSQL
   (`d043aa4`, `c01ed00`).
 - Terraform serverless con plan/apply por OIDC, ACM y Route 53 (`be42458`, `f4cf77d`, `cb34a36`).
   No se pudo aplicar: la cuenta no permite IAM ni `iam:PassRole`.
@@ -27,13 +27,13 @@
   (`fd59e12`, `42b14fd`, `cfa7ca8`); aviso de cookies (`27a0b56`).
 - Marca: activos visuales (`ff7acbc`), conejo como logo y favicon (`4a7210e`), splash (`3439217`,
   `7213ec1`, `5733a77`).
-- B89 Respond embebido en el SIEM en local (`1012ae6`).
-- Bunny: variables `B89_BUNNY_*` aceptadas, Anthropic con `claude-sonnet-5-5` por defecto
+- Ankay Qapaq embebido en el SIEM en local (`1012ae6`).
+- Qapaqzito: variables `QAPAQ_QAPAQZITO_*` aceptadas, Anthropic con `claude-sonnet-5-5` por defecto
   (`5eeaa5a`, `5c2ba99`).
 
 ## 2026-11-04 · Fuentes, políticas, Respond y vistas
 
-- Bunny: el panel sobrevive a los re-render de `<body>` de OSD (`596001a`).
+- Qapaqzito: el panel sobrevive a los re-render de `<body>` de OSD (`596001a`).
 - **Collectors** de solo lectura para Bitdefender GravityZone, Snyk y Cloudflare con reglas Wazuh
   (`82c39b1`); instalador en el host y Office 365 sobre el manager en Docker (`fab88f2`); JSONL
   precreado para no perder el primer lote (`dea6a4f`).
@@ -41,7 +41,7 @@
   (`9542103`). Bloqueado hasta conceder `Mail.Send`.
 - **Políticas como código:** grupos de agentes (`4698a51`), `ossec.conf` del manager e instalación de
   reglas con control de colisión de IDs (`eaf7207`), retención ISM sin S3 y verificación (`46598d5`).
-- **B89 Respond:** SSO desde la sesión B89, «Volver al SIEM» y capa en español (`ea09db6`); marca de
+- **Ankay Qapaq:** SSO desde la sesión QAPAQ, «Volver al SIEM» y capa en español (`ea09db6`); marca de
   Respond (`b45eadc`); textos, marketing del upstream oculto y cookies heredadas (`a85f1af`);
   playbooks exportables con puerta de aprobación (`b84562e`).
 - Ingesta: cursor de Wazuh desatascado y alertas de proveedores como alertas de primera clase
@@ -90,17 +90,17 @@
   vez los hits por ventana. La prueba de coherencia de evidencia y `go test ./...` pasaron en
   `golang:1.23.12-bookworm`; se aplicó `gofmt`. La mejora no cambia las prioridades ni acredita una
   reducción medida de falsos positivos. Detalle: [17](17-ingenieria-de-deteccion.md).
-- **Bunny con progreso SSE:** el código local añade `POST /api/assistant/chat/stream` con eventos
+- **Qapaqzito con progreso SSE:** el código local añade `POST /api/assistant/chat/stream` con eventos
   `started`, `progress` (`model_started`, `tool_started`, `tool_finished`), y `complete` o `error`; el
   panel muestra el progreso operativo a medida que llega. `complete` contiene la respuesta final tras
   scrub, validación de citas, auditoría e intento de guardado; no expone razonamiento ni deltas de texto.
   `/api/assistant/chat` sigue como fallback JSON. El soporte objetivo es EC2/nginx con `proxy_buffering off`;
   no se asume compatibilidad de buffering en API Gateway/Lambda ni se verificó `messages.stream` para
-  Anthropic o Bedrock. Los builds de `@b89/assistant` y `@b89/api`, el typecheck aislado del cliente SSE
+  Anthropic o Bedrock. Los builds de `@qapaq/assistant` y `@qapaq/api`, el typecheck aislado del cliente SSE
   y la suite Vitest integrada (94 archivos, 1.148 pruebas) pasaron según la ejecución local. El
-  en esa corrida el typecheck completo del plugin no corrió por falta de `B89_TOOLS_DIR`. Sin despliegue ni validación
+  en esa corrida el typecheck completo del plugin no corrió por falta de `QAPAQ_TOOLS_DIR`. Sin despliegue ni validación
   visual publicada. Detalle:
-  [15](15-bunny-asistente.md).
+  [15](15-qapaqzito-asistente.md).
 - **Notificaciones:** no se encontró una falla determinista de cursor u outbox en la revisión local. La
   política predeterminada agrupa las repeticiones, retiene P3/P4 para el digest y manda P2 con más de una
   hora al resumen; Teams requiere una URL de Workflow configurada. Para diagnóstico del host se necesitan
@@ -127,12 +127,12 @@
   consulta el documento original por el conector Indexer y comparte normalización/promoción con pull.
   El `202` queda después del commit. Se añadieron pruebas unitarias del controller y worker,
   contrato y adapter PostgreSQL, lookup del conector y emisor Python.
-- **Validado localmente:** `pnpm.cmd --filter @b89/api... build`, `pnpm.cmd --filter @b89/database
-  validate`, build/typecheck de `@b89/database` y build de `@b89/soc` (resultados del agente de adapter),
+- **Validado localmente:** `pnpm.cmd --filter @qapaq/api... build`, `pnpm.cmd --filter @qapaq/database
+  validate`, build/typecheck de `@qapaq/database` y build de `@qapaq/soc` (resultados del agente de adapter),
   typecheck estricto de los tests API/configuración/DB; Vitest unitario pasó 77 pruebas en 5 archivos;
   17 pruebas Python pasaron con `python -m unittest discover -s wazuh/manager/integrations/tests -p 'test_*.py'`;
-  el receptor Node pasó 11 pruebas y omitió 1 que requiere OpenSSL. `custom-b89` ahora se filtra desde
-  nivel 3 para los grupos B89/M365. El despliegue prepara el localfile y el receptor AWS en ese orden;
+  el receptor Node pasó 11 pruebas y omitió 1 que requiere OpenSSL. `custom-qapaq` ahora se filtra desde
+  nivel 3 para los grupos QAPAQ/M365. El despliegue prepara el localfile y el receptor AWS en ese orden;
   la activación push está en un script separado, con gate explícito, comparación local de HMAC y
   validación/rollback, y no se invoca desde el deploy.
 - **Validación PostgreSQL local:** Docker 29.8.1 inició un contenedor PostgreSQL 18.6 aislado. La
@@ -148,7 +148,7 @@
 ## 2026-11-11 · Puntos 2 y 3: frescura y notificaciones (validación local; canario pendiente)
 
 - **Semántica de tiempo:** `occurredAt` conserva el timestamp fuente; `observedAt` refleja el
-  `collectedAt` del documento leído desde Indexer; `receivedAt` usa la hora del runtime B89 al
+  `collectedAt` del documento leído desde Indexer; `receivedAt` usa la hora del runtime QAPAQ al
   normalizar. La inbox guarda `received_at` al confirmar el receipt durable. Se añadió una prueba
   que verifica la semántica y que replay con tiempos de recepción distintos conserva `recordId`.
 - **Frescura:** `GET /api/sources/health` calcula lag `newestEventAt → completedAt` y entrega
@@ -186,7 +186,7 @@
   hilo, dirección de correo ni causalidad.
 - **M365:** algunos esquemas de eventos del Activity Feed admiten metadatos opcionales como
   `MailboxOwnerUPN`, `recipientList` o `InternetMessageId`/`NetworkMessageId`; no son universales.
-  La proyección B89 ahora conserva una lista allowlisted de metadatos, con destinatarios acotados;
+  La proyección QAPAQ ahora conserva una lista allowlisted de metadatos, con destinatarios acotados;
   el agrupado por ID exacto se mantiene separado de los grupos temporales. Falta fixture
   aprobado/redactado y validación autorizada; no implica lectura/cobertura de buzones ni análisis
   M365 real. Contrato y permiso: [25](25-programa-confiabilidad-e-investigacion.md).
@@ -199,8 +199,8 @@
 ## Pendientes del roadmap (corte 2026-11-11)
 
 - Detección de conexiones de red y más capacidades nativas de Wazuh.
-- Monitoreo de proveedores con timers `b89-provider-*` y salud de M365.
-- Medición real de latencia y calidad de Bunny antes de ajustar presupuestos o declarar ahorro.
+- Monitoreo de proveedores con timers `qapaq-provider-*` y salud de M365.
+- Medición real de latencia y calidad de Qapaqzito antes de ajustar presupuestos o declarar ahorro.
 - Validación de precisión/recall y ajuste de reglas de correlación con corpus SOC adjudicado; el
   evaluador offline ya está disponible, pero no hay corpus incluido y no se atribuye reducción de FP.
 - Silencio de fuentes y priorización KEV/EPSS siguen como propuestas: [19](19-brechas-y-roadmap.md).
@@ -231,7 +231,7 @@
   94 archivos y 1.161 pruebas. El primer intento en sandbox no pudo crear procesos hijos; la repetición
   con permisos de ejecución y la configuración de un solo worker terminó verde.
 - Con PostgreSQL 18.6 efímero y `DATABASE_URL`, `pnpm.cmd run test:integration --configLoader native --pool=threads --maxWorkers=1 --testTimeout=30000` pasó 19/19 archivos y 102/102 pruebas. El contenedor temporal se retiró; se dejaron intactos los servicios Wazuh existentes.
-- `python apps/api/scripts/generate-bunny-knowledge.py --check` y API build reportados PASS.
+- `python apps/api/scripts/generate-qapaqzito-knowledge.py --check` y API build reportados PASS.
   Typechecks de database/SOAR reportados PASS; suite Wazuh Python 17/17, receptor AWS Node 11 PASS
   y 1 omitida por OpenSSL.
 - Esto no cambia los gates: la suite PostgreSQL completa tras el fix pasó 19/19 archivos y 102/102
@@ -272,15 +272,15 @@
 ## 2026-11-11 · Serialización de despliegues a Wazuh
 
 - Los workflows mutadores del nodo demo, Terraform demo y control de costos comparten
-  `b89-secops-demo-wazuh-host-mutations` y no cancelan una ejecución activa. El lock S3 de Terraform
+  `qapaq-secops-demo-wazuh-host-mutations` y no cancelan una ejecución activa. El lock S3 de Terraform
   sigue limitado a su backend y no se presenta como lock para SSH/SSM. GitHub conserva como máximo
   una ejecución pendiente por grupo y puede reemplazar una pendiente anterior; la garantía es que
   no se solapan ejecuciones activas de este grupo, no que cada despacho quede en cola.
-- `ship.sh` ahora sube a un directorio de release único; no borra `/opt/b89/src`. Un lock `flock`
+- `ship.sh` ahora sube a un directorio de release único; no borra `/opt/qapaq/src`. Un lock `flock`
   de host cubre la activación del symlink y `deploy-host.sh`; una ejecución concurrente falla antes
   de sustituir el árbol activo. Si el despliegue falla, el symlink de código vuelve a la release
   anterior. Los datos de releases se conservan para análisis/rollback. En la primera activación,
-  cuando `/opt/b89/src` aún es un directorio real, se mueve a `releases/legacy-*` antes de poner
+  cuando `/opt/qapaq/src` aún es un directorio real, se mueve a `releases/legacy-*` antes de poner
   el symlink; ese cambio inicial puede dejar una breve ausencia de la ruta, aunque el lock impide
   que otro despliegue la cambie a la vez.
 - Se mantiene explícita la cuenta PowerUser `061098277310` y el destino demo de workflows
@@ -295,12 +295,12 @@
   y corrigió con prueba de paridad.
 - Validación focalizada de informes/exportaciones: 10/10 pruebas; suite unitaria completa: 94/94
   archivos y 1.161/1.161; PostgreSQL 18.6 temporal: 19/19 archivos y 102/102. El build/typecheck
-  completo de OSD seguía pendiente en esta corrida porque faltaba `B89_TOOLS_DIR` con la versión exacta de OUI/TypeScript.
+  completo de OSD seguía pendiente en esta corrida porque faltaba `QAPAQ_TOOLS_DIR` con la versión exacta de OUI/TypeScript.
   No se ha validado visualmente en el Dashboard desplegado.
 
 ## 2026-11-12 · Inspección AWS de solo lectura; despliegue sin confirmar
 
-- STS confirmó la cuenta PowerUser `061098277310` en `us-east-1`. La instancia `b89-soc-dev-node`
+- STS confirmó la cuenta PowerUser `061098277310` en `us-east-1`. La instancia `qapaq-soc-dev-node`
   (`i-042136f7d23a8ccf2`) está `running`; no aparecieron operaciones CloudFormation activas ni
   comandos SSM recientes.
 - La instancia no aparece registrada como nodo administrado por SSM. Por eso esta inspección no
@@ -364,18 +364,18 @@
   desde `main`, OIDC con cuenta permitida `061098277310`, raíz `infra/aws-poweruser`, backend
   `aws-poweruser/dev/terraform.tfstate` y concurrencia no cancelable. El flujo aplica solo el plan
   recién creado en esa ejecución. El administrador aún debe provisionar el rol OIDC y configurar la
-  variable de repositorio `B89_AWS_POWERUSER_TERRAFORM_ROLE_ARN`; si falta la variable, la ejecución
+  variable de repositorio `QAPAQ_AWS_POWERUSER_TERRAFORM_ROLE_ARN`; si falta la variable, la ejecución
   se detiene antes de pedir credenciales y, si falta la confianza del rol, falla la asunción OIDC.
   El workflow no crea ni cambia IAM.
 - Apply Terraform completado en la cuenta PowerUser: exactamente **5 creates, 0 changes y 0
   destroys**. Incluye el endpoint EC2 Instance Connect `eice-0eaf1a225d0c59616` y sus recursos de SG;
   no reemplazó recursos declarados existentes. No se ejecutó `ship.sh` ni se publicó/desplegó código
   de API, Dashboard o aplicación. Terraform actualizó infraestructura únicamente.
-- **Bunny:** mantiene límites locales de 4 rondas, 8 consultas de herramientas, 4096 tokens de salida
+- **Qapaqzito:** mantiene límites locales de 4 rondas, 8 consultas de herramientas, 4096 tokens de salida
   por llamada y 8192 acumulados, además de topes de contexto/historial; pruebas reportadas: módulo
-  `@b89/assistant` 32/32 y API assistant/historial 34/34, con typechecks aprobados. Sin canario de
+  `@qapaq/assistant` 32/32 y API assistant/historial 34/34, con typechecks aprobados. Sin canario de
   proveedor ni medición real de consumo/calidad: no se cuantifica ahorro ni se declara calidad
-  preservada. Detalle: [15](15-bunny-asistente.md).
+  preservada. Detalle: [15](15-qapaqzito-asistente.md).
 - **Evaluador del correlador:** `evaluate-corpus` escribe el informe y devuelve código 4 si el corpus
   no alcanza evidencia suficiente; código 3 sigue reservado para violaciones de guardrails. El
   agregado `overallCandidate` deduplica IDs estables compartidos entre familias; IDs con anotaciones
@@ -388,20 +388,20 @@
   de la página siguiente. La prueba de interacción verifica que ambos handlers se ejecuten. Además,
   `readOwners()` ahora consulta solo el OID del propietario, evitando depender de lectura de perfil
   para resolver las concesiones del grupo SOC.
-- Se corrigió una fuga de Bunny: `thinking` se desenmascaraba y podía llegar por POST e historial.
-  Ninguna ruta guarda ni devuelve ese bloque; la migración `20261112120000_remove_bunny_thinking`
+- Se corrigió una fuga de Qapaqzito: `thinking` se desenmascaraba y podía llegar por POST e historial.
+  Ninguna ruta guarda ni devuelve ese bloque; la migración `20261112120000_remove_qapaqzito_thinking`
   elimina el campo legado. El progreso de usuario usa `steps` y eventos SSE curados.
-- Revalidación: suite unitaria 94 archivos/1.170 pruebas; PostgreSQL temporal `@b89/database` 13
-  archivos/86 pruebas con cleanup PASS; conversación/migración Bunny PostgreSQL 6/6; API build,
+- Revalidación: suite unitaria 94 archivos/1.170 pruebas; PostgreSQL temporal `@qapaq/database` 13
+  archivos/86 pruebas con cleanup PASS; conversación/migración Qapaqzito PostgreSQL 6/6; API build,
   assistant typecheck, Prisma validate, evaluación Go en contenedor Go 1.23.12 y workflow checks 12/12
   PASS. La suite de integración general registró 27 PASS y 77 omitidas; estas últimas no cuentan como
   pruebas de servicio real.
-- Plugins `b89_ops` y `b89_i18n` compilados para OSD 2.19.6. `b89Ops-2.19.6.zip` SHA-256
-  `9eb3805e5fa40e14410e1e61dd79120a977cbed59be24c31a5d26680f0fe444`; `b89I18n-2.19.6.zip`
+- Plugins `qapaq_ops` y `qapaq_i18n` compilados para OSD 2.19.6. `qapaqOps-2.19.6.zip` SHA-256
+  `9eb3805e5fa40e14410e1e61dd79120a977cbed59be24c31a5d26680f0fe444`; `qapaqI18n-2.19.6.zip`
   SHA-256 `e28ca99c79f0a3da63d0785ae6c8dc67969040efe2ac9bdf0f33a6863fb3f5a9`. No hubo prueba de
   navegador contra la instancia publicada.
 - **Estado AWS:** Terraform ya aplicó cinco recursos y no destruyó ni cambió recursos existentes. El
-  envío de aplicación sigue pendiente: el perfil `b89` local está vencido, `default` no firma y el
+  envío de aplicación sigue pendiente: el perfil `qapaq` local está vencido, `default` no firma y el
   único perfil autenticado probado es de otra cuenta. No se usó esa identidad ni se desplegó el código.
   No se requiere OIDC para `ship.sh`; hace falta que la sesión local obtenga credenciales válidas de
   `061098277310` y el lock remoto permitirá abortar si ya hay otro deploy activo.
@@ -416,19 +416,19 @@
   host y reportó migraciones al día, servicios saludables y finalización de release. Se retuvo la
   release previa para rollback.
 - AWS consultado después del deploy: STS confirmó la cuenta `061098277310`; la instancia seguía
-  `running`, el ALB `b89-soc-dev-alb` `active` y su target EC2 en puerto 443 `healthy`. Terraform
+  `running`, el ALB `qapaq-soc-dev-alb` `active` y su target EC2 en puerto 443 `healthy`. Terraform
   plan indicó que la infraestructura coincidía con el estado declarado (sin cambios). Esto prueba
   salud del host y target, no renderización de la aplicación en un navegador.
-- Route 53 resuelve `dev.security.b89.io` como alias del ALB esperado y su listener HTTPS reenvía al
+- Route 53 resuelve `dev.security.qapaq.pe` como alias del ALB esperado y su listener HTTPS reenvía al
   target group del edge. AWS CLI 2.38.0 en Windows falló al abrir EIC; el CLI Linux 2.40.1 de la
-  imagen local `b89-ship-toolbox:awscli2` sí abrió el túnel. No se cambió infraestructura.
-- Inspección remota de solo lectura: `/opt/b89/src` resuelve a
-  `/opt/b89/releases/20261112T154837-f241`; dashboard, API y edge están `running`. El bundle
-  instalado en `b89Ops/target/public` contiene `Canales`, `Sin prueba reciente` y `fallback_email`
-  (`BUNDLE_MARKERS=OK`). Desde el propio host, `/b89/login` y `/health/live` respondieron HTTP 200.
+  imagen local `qapaq-ship-toolbox:awscli2` sí abrió el túnel. No se cambió infraestructura.
+- Inspección remota de solo lectura: `/opt/qapaq/src` resuelve a
+  `/opt/qapaq/releases/20261112T154837-f241`; dashboard, API y edge están `running`. El bundle
+  instalado en `qapaqOps/target/public` contiene `Canales`, `Sin prueba reciente` y `fallback_email`
+  (`BUNDLE_MARKERS=OK`). Desde el propio host, `/qapaq/login` y `/health/live` respondieron HTTP 200.
   El navegador aún requiere smoke autenticado para confirmar render e interacción tras iniciar
   sesión; el endpoint de login anónimo solo prueba que el edge entrega la página.
-- El ZIP local `infra/local/wazuh-dashboard/plugins-dist/b89Ops-2.19.6.zip` (539.568 bytes,
+- El ZIP local `infra/local/wazuh-dashboard/plugins-dist/qapaqOps-2.19.6.zip` (539.568 bytes,
   generado 2026-11-12 10:45 hora de Lima; SHA-256
   `c9de50d52c1411c3c4c52fa66dfcc684d93bb1a434cb786a94a74b2348be885d`) contiene en el bundle
   público los strings `Canales`, `Sin prueba reciente` y `fallback_email` de los cambios actuales.
@@ -442,7 +442,7 @@
   rama remota y el checkout de GitHub aún no representan esta release.
 - Validación repetida del worktree después de la release: suite unitaria `95 archivos / 1.172
   pruebas` PASS; `scripts/ci/c04-evidence.ts` con PostgreSQL aislado `13 archivos / 86 pruebas`
-  PASS; runner del plugin `b89_ops` `16 archivos / 137 pruebas` PASS; `go test ./...` en Go 1.23.12
+  PASS; runner del plugin `qapaq_ops` `16 archivos / 137 pruebas` PASS; `go test ./...` en Go 1.23.12
   PASS; workflow checks `12/12` y `git diff --check` PASS. Estas pruebas no sustituyen un smoke
   visual ni los canarios externos enumerados abajo.
 - Permanecen abiertos los gates de canario Wazuh end-to-end, aceptación real de Teams, tenant M365
@@ -455,7 +455,7 @@
 - Los carriles comparten outbox durable, pero cada fila se reclama una sola vez con `SKIP LOCKED`, lease y fencing token; se mantiene la clave idempotente del intento. Los `kick` existentes despiertan tambien el carril urgente, incluso si la pasada normal esta bloqueada en una llamada de transporte.
 - Se agregaron pruebas de orden/filtrado en memoria, regresion de API con P2 lento y claim PostgreSQL de P1/criticos frente a P2. La prueba PostgreSQL requiere `DATABASE_URL`; no se ejecuto un despliegue con este cambio.
 
-## 2026-11-12 · Typecheck oficial y build del plugin b89_ops
+## 2026-11-12 · Typecheck oficial y build del plugin qapaq_ops
 
 - Se reescribieron los modificadores de tipo dentro de imports con `import type` separado y se
   reemplazó `satisfies` por un objeto anotado `RelatedCursor`, sintaxis compatible con TypeScript
@@ -464,11 +464,11 @@
 - `tools/typecheck.mjs` ahora toma OUI desde el path real del volumen: `@elastic/eui/oui.d.ts` y lo
   aliasa como `@opensearch-project/oui`. En OSD 2.19.6 el paquete instalado bajo `@elastic/eui`
   declara nombre OUI y versión 1.19.0.
-- Typecheck PASS con Node 18.19.0, volumen Docker `b89-osd-build:/work`,
-  `B89_TOOLS_DIR=/work/osd`: `typecheck b89_ops: OK (TypeScript 4.0.2, OUI 1.19.0, React 16.14)`.
+- Typecheck PASS con Node 18.19.0, volumen Docker `qapaq-osd-build:/work`,
+  `QAPAQ_TOOLS_DIR=/work/osd`: `typecheck qapaq_ops: OK (TypeScript 4.0.2, OUI 1.19.0, React 16.14)`.
   Runner `plugin_helpers` OSD 2.19.6 PASS (1 bundle compilado); tests del plugin: 16 archivos,
   137/137 PASS; `git diff --check` PASS.
-- ZIP local recién generado `b89Ops-2.19.6.zip`: 539.645 bytes, SHA-256
+- ZIP local recién generado `qapaqOps-2.19.6.zip`: 539.645 bytes, SHA-256
   `29dab14b6930bda67c27f078c3ac6cb512333ee3b59aecfbb389b4b67bb09b7c`. Es evidencia de build
   local posterior; no fue desplegado ni sustituye el smoke autenticado de navegador pendiente.
 - Para que la latencia urgente no dependa del volumen de mensajes P2/P3/P4, se agrega un indice parcial por disponibilidad/ID con el predicado P1/critico idéntico al SQL. El claim urgente usa una consulta literal separada para que PostgreSQL pueda reconocer el indice parcial; se evita mantener un campo clasificador en paralelo. La spec hace `EXPLAIN ANALYZE` con 5.000 P2 y valida que el indice urgente sea elegido.
@@ -476,16 +476,16 @@
 ## 2026-11-12 · Verificación OIDC PowerUser y recuperación de paneles
 
 - AWS STS confirmó la cuenta `061098277310`, pero el rol SSO disponible no permite `iam:ListOpenIDConnectProviders` ni `iam:GetOpenIDConnectProvider`; no se pudo comprobar la existencia ni la trust policy del proveedor/rol OIDC. El conector GitHub tampoco permite leer variables del repositorio. En `main` no está el workflow `terraform-aws-poweruser.yml` y no hay ejecuciones PowerUser registradas; el workflow local está sin seguimiento. Por ello OIDC para Terraform PowerUser **no está verificado ni conectado a una ejecución en GitHub**.
-- El bootstrap no borra dashboards del usuario: importa objetos B89 por IDs estables, aunque limpia tres index patterns heredados. Los objetos `b89-det-*` no se importan durante `deploy-host.sh`; antes dependían de una ejecución manual. La lectura live por EIC confirmó 12 dashboards en Global y cinco en el tenant por defecto. Global contiene los seis `b89-det-*`, los cinco dashboards de proveedor y `b89-dashboard-aws`; el tenant por defecto contiene los cinco dashboards de proveedor. No se consultaron los objetos privados de la sesión personal.
+- El bootstrap no borra dashboards del usuario: importa objetos QAPAQ por IDs estables, aunque limpia tres index patterns heredados. Los objetos `qapaq-det-*` no se importan durante `deploy-host.sh`; antes dependían de una ejecución manual. La lectura live por EIC confirmó 12 dashboards en Global y cinco en el tenant por defecto. Global contiene los seis `qapaq-det-*`, los cinco dashboards de proveedor y `qapaq-dashboard-aws`; el tenant por defecto contiene los cinco dashboards de proveedor. No se consultaron los objetos privados de la sesión personal.
 - Corrección local preparada: fijar `securitytenant: global` en imports y verificaciones, seleccionar Global como tenant predeterminado del Indexer para nuevos inicios de sesión, ordenar Global primero en el selector e importar automáticamente las seis vistas de detección en cada release. Cambiar el tenant predeterminado no cambia la sesión ya abierta; el usuario debe elegir Global o iniciar una sesión nueva. Los saved objects existentes se conservan. Esta corrección todavía no está desplegada.
 - No se hizo `terraform apply` ni se reimportaron objetos en producción. La consulta live fue de solo lectura. `bash -n` pasó para los cinco scripts tocados; `git diff --check` pasó. El cambio local de configuración/importación aún no está desplegado.
 ## 2026-11-12 · Estado runtime live `20261112T182253-7624`: push, correlador y Cintel
 
-- En el release live, API B89 y el servicio separado `services/b89-correlator` reportaron estado
+- En el release live, API QAPAQ y el servicio separado `services/qapaq-correlator` reportaron estado
   healthy. Esto comprueba salud de proceso; no demuestra reducción de falsos positivos. La evaluación
   de calidad sigue pendiente de corpus SOC adjudicado y lectura de `/readyz`/métricas con evidencia
   del entorno.
-- La integración `custom-b89` del Manager está activada, pero la llamada HTTPS falla por CA no
+- La integración `custom-qapaq` del Manager está activada, pero la llamada HTTPS falla por CA no
   configurada para el runtime Python. No existe receipt durable de esa llamada; el fast path push no
   está entregando alertas y todavía no se ha verificado una corrección ni un canario posterior. El
   siguiente gate es configurar confianza TLS sin desactivar la verificación, probar desde Manager,
@@ -493,35 +493,35 @@
 - Cintel no está integrado ni desplegado en AWS: `services/cintel-worker` solo contiene el paquete
   CLI vendorizado, sin imagen/worker, servicio Compose, ruta API, cola ni workflow de release. La
   integración sigue sujeta a la autorización de licencia y a los gates de privacidad/aislamiento de
-  [la evaluación Cintel](security/cintel-integracion-b89.md).
+  [la evaluación Cintel](security/cintel-integracion-qapaq.md).
 - En EC2 no hay un worker BullMQ/SQS independiente: la inbox/outbox PostgreSQL y sus despachadores
   pertenecen al proceso API; `apps/worker` continúa lifecycle-only y no figura en el Compose EC2.
-  Los workers que Shuffle/Orborus crea son parte de B89 Respond, no Cintel ni procesamiento de
+  Los workers que Shuffle/Orborus crea son parte de Ankay Qapaq, no Cintel ni procesamiento de
   informes.
 
-## 2026-11-12 · Motivos de promoción, despacho Teams y exportación Bunny
+## 2026-11-12 · Motivos de promoción, despacho Teams y exportación Qapaqzito
 
-- **Promoción:** `GET /api/sources/health` y Salud de fuentes desglosan eventos por debajo del umbral B89 y suprimidos por política. El endpoint manual mantiene `outcome: not_promoted` y añade el motivo tipado. No se cambió la priorización.
+- **Promoción:** `GET /api/sources/health` y Salud de fuentes desglosan eventos por debajo del umbral QAPAQ y suprimidos por política. El endpoint manual mantiene `outcome: not_promoted` y añade el motivo tipado. No se cambió la priorización.
 - **Teams:** las pasadas automáticas de outbox usan hasta cinco envíos concurrentes con los claims/leases, idempotencia, fencing, reservas P2 y agrupación existentes. Los drains manuales y el helper mantienen concurrencia uno por defecto. La métrica de Operaciones registra `responseAt`, excluye respuestas de correo y datos históricos sin marca de respuesta.
-- **Bunny:** el prompt dirige al botón Crear informe bajo la respuesta y distingue XLSX de la vista imprimible que el navegador guarda como PDF. El documento de producto aclara permisos, requisito de evidencia para expedientes y límites del cliente.
-- **Investigación M365:** los informes PDF/XLSX agrupan por identificador de mensaje exacto y resumen buzones auditados, destinatarios allowlisted, operaciones y truncamiento. Solo las operaciones de envío explícitas clasifican salida; la auditoría actual no demuestra recepción ni identifica siempre al actor humano. Citas de [Bunny](15-bunny-asistente.md) y criterios en [confiabilidad](25-programa-confiabilidad-e-investigacion.md).
-- **Validación local:** pruebas unitarias de assistant (33), API/ingesta/SOAR/detección (152), plugin b89_ops (154), typechecks de API, database, SOAR y assistant, typecheck OSD 2.19.6, e integración PostgreSQL temporal (25) aprobados. Una primera integración detectó semántica de error distinta al paralelizar el helper; se conservó secuencial por defecto y el runtime solicita concurrencia explícita. La integración PostgreSQL se repitió tras ese ajuste (25/25) y los typechecks finales de API, database, SOAR y assistant pasaron.
-- **Estado:** cambios locales en la rama de trabajo. No se han desplegado ni se afirma aceptación real de Teams. Continúan pendientes el canario Wazuh→Indexer→B89, la recepción por Workflow y la medición p95 en el entorno.
+- **Qapaqzito:** el prompt dirige al botón Crear informe bajo la respuesta y distingue XLSX de la vista imprimible que el navegador guarda como PDF. El documento de producto aclara permisos, requisito de evidencia para expedientes y límites del cliente.
+- **Investigación M365:** los informes PDF/XLSX agrupan por identificador de mensaje exacto y resumen buzones auditados, destinatarios allowlisted, operaciones y truncamiento. Solo las operaciones de envío explícitas clasifican salida; la auditoría actual no demuestra recepción ni identifica siempre al actor humano. Citas de [Qapaqzito](15-qapaqzito-asistente.md) y criterios en [confiabilidad](25-programa-confiabilidad-e-investigacion.md).
+- **Validación local:** pruebas unitarias de assistant (33), API/ingesta/SOAR/detección (152), plugin qapaq_ops (154), typechecks de API, database, SOAR y assistant, typecheck OSD 2.19.6, e integración PostgreSQL temporal (25) aprobados. Una primera integración detectó semántica de error distinta al paralelizar el helper; se conservó secuencial por defecto y el runtime solicita concurrencia explícita. La integración PostgreSQL se repitió tras ese ajuste (25/25) y los typechecks finales de API, database, SOAR y assistant pasaron.
+- **Estado:** cambios locales en la rama de trabajo. No se han desplegado ni se afirma aceptación real de Teams. Continúan pendientes el canario Wazuh→Indexer→QAPAQ, la recepción por Workflow y la medición p95 en el entorno.
 
-## 2026-11-12 · Exportación progresiva de Bunny
+## 2026-11-12 · Exportación progresiva de Qapaqzito
 
 - XLSX: el navegador con File System Access escribe OOXML en el destino elegido, por bloques con backpressure, progreso y cancelación. La interfaz confirma el cierre exitoso; el fallback Blob se limita a 50 MiB y se identifica como generación en memoria.
-- PDF: Bunny construye la vista HTML y añade filas por lotes de 250 con progreso visible; abre el diálogo de impresión al terminar. La conversión a PDF sigue a cargo del navegador; no crea un PDF parcial ni renderer server-side. El prompt da una instrucción directa para abrir **Crear informe** y no permite responder que Bunny carece de exportación; los estados de finalización distinguen vista imprimible, XLSX y CSV.
-- Robustez: el writer deriva el número de tablas del HTML que prepara. Así acepta tanto una respuesta de Bunny sin tablas como un expediente válido sin eventos, sin asumir que ambos siempre tengan el mismo armazón.
+- PDF: Qapaqzito construye la vista HTML y añade filas por lotes de 250 con progreso visible; abre el diálogo de impresión al terminar. La conversión a PDF sigue a cargo del navegador; no crea un PDF parcial ni renderer server-side. El prompt da una instrucción directa para abrir **Crear informe** y no permite responder que Qapaqzito carece de exportación; los estados de finalización distinguen vista imprimible, XLSX y CSV.
+- Robustez: el writer deriva el número de tablas del HTML que prepara. Así acepta tanto una respuesta de Qapaqzito sin tablas como un expediente válido sin eventos, sin asumir que ambos siempre tengan el mismo armazón.
 - ZIP: pruebas inspeccionan firmas, flags, data descriptors, CRC32, tamaños, nombres UTF-8, offsets y directorio central. La cancelación debe abortar el destino.
-- Validación local: plugin `b89_ops` 20/20 archivos y 160/160 pruebas; suite assistant/Bunny 2/2 archivos y 33/33 pruebas; typecheck OSD 2.19.6 (TypeScript 4.0.2, OUI 1.19.0, React 16.14) OK; Prettier y `git diff --check` OK. No equivale a revisión visual ni despliegue.
-- Bandeja de notificaciones: el frontend consume la forma real de `GET /api/notifications` (metadatos superiores `title`, `priority`, `summary`, `whyItMatters`, `nextStep`, `source`, `entity`, `ruleId`; evidencia `delivery`; resultado `accepted`). Se preserva el contexto ya enmascarado; `accepted` significa que el canal aceptó la solicitud, no que una persona la recibió o leyó. `suppressed` y `superseded` no se presentan como enviados. El botón primario registra en B89 el acuse humano del último intento que admite esa transición.
+- Validación local: plugin `qapaq_ops` 20/20 archivos y 160/160 pruebas; suite assistant/Qapaqzito 2/2 archivos y 33/33 pruebas; typecheck OSD 2.19.6 (TypeScript 4.0.2, OUI 1.19.0, React 16.14) OK; Prettier y `git diff --check` OK. No equivale a revisión visual ni despliegue.
+- Bandeja de notificaciones: el frontend consume la forma real de `GET /api/notifications` (metadatos superiores `title`, `priority`, `summary`, `whyItMatters`, `nextStep`, `source`, `entity`, `ruleId`; evidencia `delivery`; resultado `accepted`). Se preserva el contexto ya enmascarado; `accepted` significa que el canal aceptó la solicitud, no que una persona la recibió o leyó. `suppressed` y `superseded` no se presentan como enviados. El botón primario registra en QAPAQ el acuse humano del último intento que admite esa transición.
 - Fallo de informes: la UI distingue acceso denegado, Indexer no disponible y respuesta inconsistente; informa que no se creó un archivo parcial y orienta a reintentar o revisar Salud de fuentes.
 
 ## 2026-11-12 · CA explícita para Wazuh push (sin deploy)
 
-- `custom-b89.py` exige `B89_INGEST_CA_FILE` y conserva la verificacion TLS obligatoria. Compose monta el bundle publico del host como solo lectura en Manager; `deploy-host.sh`, `deploy-respond.sh` y `deploy-provider-monitoring.sh` lo validan antes del primer uso de Compose. La URL HTTPS, Certbot/rotacion y secretos no cambian.
-- En `infra/aws-poweruser`, Terraform declara que no hay rol IAM ni lectura de Secrets Manager; los secretos locales viven en `/opt/b89/secrets`. La CA viene del trust bundle del host, sin nuevo acceso a AWS.
+- `custom-qapaq.py` exige `QAPAQ_INGEST_CA_FILE` y conserva la verificacion TLS obligatoria. Compose monta el bundle publico del host como solo lectura en Manager; `deploy-host.sh`, `deploy-respond.sh` y `deploy-provider-monitoring.sh` lo validan antes del primer uso de Compose. La URL HTTPS, Certbot/rotacion y secretos no cambian.
+- En `infra/aws-poweruser`, Terraform declara que no hay rol IAM ni lectura de Secrets Manager; los secretos locales viven en `/opt/qapaq/secrets`. La CA viene del trust bundle del host, sin nuevo acceso a AWS.
 - Las pruebas locales verifican configuracion, mount y fallo cerrado. No se hizo deploy, handshake real ni canario; siguen pendientes `202`, receipt y alerta visible.
 
 ## 2026-11-12 · Acuse de notificación con auditoría atómica
@@ -532,21 +532,21 @@
 
 ## 2026-11-12 · Reintentos acotados del emisor Wazuh (local, sin deploy)
 
-`custom-b89` reintenta fallos de red, timeout y HTTP 408/425/429/5xx hasta tres intentos de 2 s, con pausas de 250/500 ms y firma nueva para el mismo hint idempotente. No reintenta errores 4xx permanentes ni TLS/CA inválida. La suite local pasó 22 pruebas y 19 subtests; no demuestra el handshake ni receipt live. El despliegue y canario siguen pendientes.
+`custom-qapaq` reintenta fallos de red, timeout y HTTP 408/425/429/5xx hasta tres intentos de 2 s, con pausas de 250/500 ms y firma nueva para el mismo hint idempotente. No reintenta errores 4xx permanentes ni TLS/CA inválida. La suite local pasó 22 pruebas y 19 subtests; no demuestra el handshake ni receipt live. El despliegue y canario siguen pendientes.
 
 ## 2026-11-12 · Clasificación de errores al exportar informes
 
 La colección del informe ya no convierte respuestas HTTP 4xx de validación/ruta en una falsa caída del Indexer ni las reintenta tres veces. `401/403` se clasifican como falta de acceso; `400/404/422` y otros 4xx permanentes como consulta rechazada. Los fallos de transporte, `429` y respuestas transitorias de servidor conservan los reintentos acotados. Se añadió una regresión para garantizar que un `400` termina en el primer intento y no se etiqueta como indisponibilidad.
 
-Validación local: suite del plugin `b89_ops`, 21 archivos y 167 pruebas aprobadas. El texto visible «reduce la ventana» no aparece en el código actual; se observa en el bundle previo del dashboard. Este ajuste todavía no se ha desplegado, así que no cambia la pantalla servida hasta que se publique un artefacto nuevo.
+Validación local: suite del plugin `qapaq_ops`, 21 archivos y 167 pruebas aprobadas. El texto visible «reduce la ventana» no aparece en el código actual; se observa en el bundle previo del dashboard. Este ajuste todavía no se ha desplegado, así que no cambia la pantalla servida hasta que se publique un artefacto nuevo.
 
 ## 2026-11-12 · Cobertura de revisión del correlador: semántica y ventana
 
-`reviewCoverage` cuenta como revisadas las alertas con veredicto humano `true_positive`, `false_positive`, `benign` o `duplicate`; `duplicate` no se agrega a las métricas de TP/FP ni a la lógica de supresión. La ventana reportada usa el mínimo entre la ventana de política y el feed efectivamente consultado (696 h por defecto). El fixture de integración sin alertas `b89-correlator:*` ahora espera `null/NO_DATA`, como exige denominador cero. La suite completa Go pasó en `golang:1.23.12-bookworm`. El KPI mide revisión, no calidad ni reducción comprobada de falsos positivos; no hay corpus SOC adjudicado.
+`reviewCoverage` cuenta como revisadas las alertas con veredicto humano `true_positive`, `false_positive`, `benign` o `duplicate`; `duplicate` no se agrega a las métricas de TP/FP ni a la lógica de supresión. La ventana reportada usa el mínimo entre la ventana de política y el feed efectivamente consultado (696 h por defecto). El fixture de integración sin alertas `qapaq-correlator:*` ahora espera `null/NO_DATA`, como exige denominador cero. La suite completa Go pasó en `golang:1.23.12-bookworm`. El KPI mide revisión, no calidad ni reducción comprobada de falsos positivos; no hay corpus SOC adjudicado.
 
 ## 2026-11-12 · Verificación local cruzada del bloque actual
 
-Plugin `b89_ops`: 21 archivos y 167 pruebas aprobadas; typecheck OSD 2.19.6 aprobado. API BFF/SOAR: 6 archivos y 162 pruebas aprobadas; typechecks de API, SOAR, database y audit aprobados. Emisor Wazuh: 22 pruebas y 19 subtests aprobados. Las dos suites de integración PostgreSQL C-20 pasaron 12/12 contra PostgreSQL 18.0 temporal. Estos resultados son locales y no sustituyen CI, smoke autenticado ni despliegue.
+Plugin `qapaq_ops`: 21 archivos y 167 pruebas aprobadas; typecheck OSD 2.19.6 aprobado. API BFF/SOAR: 6 archivos y 162 pruebas aprobadas; typechecks de API, SOAR, database y audit aprobados. Emisor Wazuh: 22 pruebas y 19 subtests aprobados. Las dos suites de integración PostgreSQL C-20 pasaron 12/12 contra PostgreSQL 18.0 temporal. Estos resultados son locales y no sustituyen CI, smoke autenticado ni despliegue.
 
 ## 2026-11-13 · Guardado PostgreSQL del dispatcher con filtro válido
 
@@ -560,7 +560,7 @@ Se agregaron pruebas para el adapter en memoria, la respuesta HTTP/contrato y un
 
 ## 2026-11-13 · Informes M365 y métrica de revisión del correlador
 
-La investigación escribe el XLSX por bloques al archivo elegido en navegadores con File System Access; la descarga Blob en memoria queda como alternativa con tope de 50 MiB. Las filas autorizadas siguen en memoria durante la consulta. Los grupos por ID exacto conservan hasta 100 destinatarios distintos y examinan como máximo 101 para marcar exceso, sin construir una colección temporal ilimitada; el conteo se identifica como mínimo cuando hay recorte. El PDF conserva su vista HTML imprimible local. `b89_ops`: 21 archivos, 169/169 pruebas; typecheck OSD no se ejecutó porque no está disponible `B89_TOOLS_DIR`.
+La investigación escribe el XLSX por bloques al archivo elegido en navegadores con File System Access; la descarga Blob en memoria queda como alternativa con tope de 50 MiB. Las filas autorizadas siguen en memoria durante la consulta. Los grupos por ID exacto conservan hasta 100 destinatarios distintos y examinan como máximo 101 para marcar exceso, sin construir una colección temporal ilimitada; el conteo se identifica como mínimo cuando hay recorte. El PDF conserva su vista HTML imprimible local. `qapaq_ops`: 21 archivos, 169/169 pruebas; typecheck OSD no se ejecutó porque no está disponible `QAPAQ_TOOLS_DIR`.
 
 Se corrigió el HELP de Prometheus: `reviewCoverage` enumera también `duplicate`, que cuenta como revisado y no como TP/FP; `false_positive` agrupa `false_positive` y `benign`. La documentación separa cobertura de revisión de precisión, recall y tasa de FP. `gofmt -d` quedó limpio y `go test ./...` pasó en `golang:1.23.12-bookworm`; esto no demuestra reducción medida de falsos positivos ni aceptación de un corpus SOC real.
 
@@ -574,24 +574,24 @@ Se corrigió el HELP de Prometheus: `reviewCoverage` enumera también `duplicate
 
 ## 2026-11-13 · Inicialización explícita de los canales de aviso (local, sin deploy)
 
-- **Arranque:** `NotificationChannelRegistry.initialize()` crea la fila de cada canal sin fila (`system:bootstrap`, auditada como `notifications.channel.initialized`, solo con máscara). Si el despliegue trae `B89_TEAMS_WORKFLOW_URL` y hay clave, la guarda cifrada; configurado ⇒ activo, sin configurar ⇒ apagado y visible como pendiente. Una fila existente no se toca (la base manda). Antes no se escribía nada y un canal sin configurar figuraba `enabled`.
+- **Arranque:** `NotificationChannelRegistry.initialize()` crea la fila de cada canal sin fila (`system:bootstrap`, auditada como `notifications.channel.initialized`, solo con máscara). Si el despliegue trae `QAPAQ_TEAMS_WORKFLOW_URL` y hay clave, la guarda cifrada; configurado ⇒ activo, sin configurar ⇒ apagado y visible como pendiente. Una fila existente no se toca (la base manda). Antes no se escribía nada y un canal sin configurar figuraba `enabled`.
 - **Visibilidad:** una línea de arranque `notifications.channel.status` por canal (sin destino) y `notifications.channels.no_p1_delivery`; `GET /api/operations/health` añade `NOTIFICATION_TEAMS_NOT_CONFIGURED` y `NOTIFICATION_NO_P1_CHANNEL`.
 - **Concurrencia:** migración `20261113120000_notification_channel_revision` (columna `revision`, aditiva). `PUT …/channels/teams` y `enable|disable` aceptan `expectedRevision` → `STATE_CONFLICT`. La salud de los envíos se guarda aparte: ya no reescribe la fila completa ni puede pisar un cambio de la consola hecho en otra réplica.
 - **Push:** el canal `push` apagado ya no avisa a dispositivos en el despacho.
-- **Consola (`b89_ops`):** guía «Puesta en marcha de Microsoft Teams» en la pestaña Canales, `push` como «Avisos al navegador» con activar/probar, aviso cuando ni Teams ni correo pueden entregar, y distinción entre falta de permiso y API que no sirve los canales.
-- **Despliegue:** `deploy-host.sh` copia `B89_ALERT_MAIL_SENDER` de `services.env` a `api.env` como el webhook de Teams. Sin variables `B89_*` nuevas.
-- **Validación local:** specs de API/SOAR/base/configuración y del plugin en verde; typecheck de API, `@b89/soar` y `@b89/database`. **Sin desplegar:** no se aplicó la migración a ninguna base real ni se probó contra Teams/Graph reales. Procedimiento en `docs/06` §5 y `docs/18`.
+- **Consola (`qapaq_ops`):** guía «Puesta en marcha de Microsoft Teams» en la pestaña Canales, `push` como «Avisos al navegador» con activar/probar, aviso cuando ni Teams ni correo pueden entregar, y distinción entre falta de permiso y API que no sirve los canales.
+- **Despliegue:** `deploy-host.sh` copia `QAPAQ_ALERT_MAIL_SENDER` de `services.env` a `api.env` como el webhook de Teams. Sin variables `QAPAQ_*` nuevas.
+- **Validación local:** specs de API/SOAR/base/configuración y del plugin en verde; typecheck de API, `@qapaq/soar` y `@qapaq/database`. **Sin desplegar:** no se aplicó la migración a ninguna base real ni se probó contra Teams/Graph reales. Procedimiento en `docs/06` §5 y `docs/18`.
 
 ## 2026-11-14 · Analista IA conectado al API (local, sin deploy)
 
-- Bucle del Analista IA dentro del API (apagado por defecto, `B89_ANALYST_*`), adaptador de Claude
-  sin reintentos, lector de evidencia con el alcance de Bunny sin modelo, acciones con la identidad
-  `svc:b89-ai-analyst`, escalación sin duplicados (asocia a incidente abierto del grupo en 72 h),
+- Bucle del Analista IA dentro del API (apagado por defecto, `QAPAQ_ANALYST_*`), adaptador de Claude
+  sin reintentos, lector de evidencia con el alcance de Qapaqzito sin modelo, acciones con la identidad
+  `svc:qapaq-ai-analyst`, escalación sin duplicados (asocia a incidente abierto del grupo en 72 h),
   barrido de alertas e incidentes sin expediente, pedidos de revisión por el outbox
   (`soc.alert.review_requested`) y resumen diario.
 - API `/api/ai-investigations` con el contrato de la consola; capacidades `investigations.read|run`
   (analista, líder, admin) y `investigations.configure` (admin). Herramientas MCP del analista.
-- Política `b89-analyst-2026-11-14.1` (paquete con contexto ampliado). Sin commit; sin evidencia de
+- Política `qapaq-analyst-2026-11-14.1` (paquete con contexto ampliado). Sin commit; sin evidencia de
   proveedor real. Ver docs/27 «Implementación (2026-11-14)».
 
 ## 2026-11-14 · Analista IA: panel «Actividad» (local, sin deploy)
@@ -603,8 +603,8 @@ Se corrigió el HELP de Prometheus: `reviewCoverage` enumera también `duplicate
   `null`) y feed de 24 h (≤ 50, sin texto del modelo, títulos enmascarados).
 - Store: `activityCounts`, `recentJobs`, `escalationOutcomes`, `existingKeys` (memoria y PostgreSQL,
   sin migración: usan índices existentes).
-- Consola: pestaña «Actividad» (por defecto) con la mascota `b89-ai-analyst-bunny-160.webp` /
-  `b89-ai-analyst-bunny.webp` (2x), KPI del día, cola, atraso y feed con sondeo de 5 s.
+- Consola: pestaña «Actividad» (por defecto) con la mascota `qapaq-ai-analyst-qapaqzito-160.webp` /
+  `qapaq-ai-analyst-qapaqzito.webp` (2x), KPI del día, cola, atraso y feed con sondeo de 5 s.
 - Validación local: specs API/assistant/arquitectura, plugin, typecheck (incluido el del plugin con
   TS 4.0.2), lint, boundaries e integración PostgreSQL 18.6 efímera del store. Sin deploy.
 
@@ -623,7 +623,7 @@ Se corrigió el HELP de Prometheus: `reviewCoverage` enumera también `duplicate
   Nuevas métricas de duplicados, eventos tardíos, candidatos abiertos y actualizados, y ventana
   pendiente.
 - `evaluate-corpus`: cortes por fuente y prioridad, y duplicados contados aparte.
-- Corrección: `B89_CORRELATOR_PATTERNS_JSON` y `B89_CORRELATOR_MEMBERS_DIR` se agregan al allowlist
+- Corrección: `QAPAQ_CORRELATOR_PATTERNS_JSON` y `QAPAQ_CORRELATOR_MEMBERS_DIR` se agregan al allowlist
   de `config.Load`. El compose ya las definía y el correlador no habría arrancado.
 - Validación: `go vet` y `go test -race ./...` (golang:1.23.12) más `apps/api/test/correlator.spec.ts`
   y `tsc`. Sin despliegue ni datos reales.
@@ -635,12 +635,12 @@ Se corrigió el HELP de Prometheus: `reviewCoverage` enumera también `duplicate
 ## 2026-11-18 · Reputación de IP con AbuseIPDB (local, sin commit ni despliegue)
 
 - API: cliente `apps/api/src/runtime/abuseipdb.ts`. Solo consulta IP públicas, con caché de 6 h,
-  enfriamiento ante 429 y errores `ABUSEIPDB_*`. Variable secreta `B89_ABUSEIPDB_API_KEY`, que se
-  agrega a `KNOWN_B89_VARIABLES`.
+  enfriamiento ante 429 y errores `ABUSEIPDB_*`. Variable secreta `QAPAQ_ABUSEIPDB_API_KEY`, que se
+  agrega a `KNOWN_QAPAQ_VARIABLES`.
 - Analista IA: `EvidenceContext.ipReputation` y `InvestigationEvidenceSummary.ipReputation`
-  (JSONB opcional, sin migración). La política sube a `b89-analyst-2026-11-18.1` con el motivo
+  (JSONB opcional, sin migración). La política sube a `qapaq-analyst-2026-11-18.1` con el motivo
   `IP_REPUTATION_MALICIOUS`, y el prompt incluye una guía para ponderar la reputación.
-- Bunny/MCP: herramienta `ip_reputation`.
+- Qapaqzito/MCP: herramienta `ip_reputation`.
 - Consola: sección «Reputación de IP (AbuseIPDB)» en el expediente y rótulo del motivo nuevo.
 - Despliegue: `deploy-host.sh` copia `ABUSEIPDB_API_KEY` de `services.env`. Detalle en
   [18](18-integraciones.md#abuseipdb--reputación-de-ip).
@@ -649,8 +649,8 @@ Se corrigió el HELP de Prometheus: `reviewCoverage` enumera también `duplicate
 
 ## 2026-11-26 - Inventario de IPs de pagos Cloudflare y estado SOC
 
-- Bunny: consulta por IP/host/ruta, informe Cloudflare, filtros para movimientos de dinero y trafico sin coincidencia con la allowlist, con hora de evento/ingesta y advertencia de muestreo.
+- Qapaqzito: consulta por IP/host/ruta, informe Cloudflare, filtros para movimientos de dinero y trafico sin coincidencia con la allowlist, con hora de evento/ingesta y advertencia de muestreo.
 - API/DB: registro versionado por tenant para clasificar IP como legitima, en investigacion o sospechosa; motivo requerido, expiracion max. 90 dias, CAS y auditoria. No altera allowlist ni alertas.
 - Plugin: Admin y Analista SOC ven titular coincidente, actividad, estado revisable, busqueda y CSV; agregacion de IPs ampliada a 1.000 con aviso si se trunca.
 - Instantanea real de solo lectura: 88.416 registros observados y 173 IPs unicas en 31 dias; 31 coincidencias con allowlist de produccion, 142 sin coincidencia exacta/CIDR. Ultima ingesta 2026-11-26T15:55:20Z, 8 minutos antes de la captura. 90.116 registros marcados como muestreados, por lo que el total no equivale a transacciones. Archivos en output/cloudflare-payment-ip-inventory-20261126.csv y output/cloudflare-payment-ip-inventory-20261126-summary.json.
-- Verificacion local: typecheck API y assistant aprobados; falta ejecutar el typecheck/build de b89_ops dentro del entorno OSD 2.19.6. Sin cambios de estado en IPs ni alertas durante la consulta.
+- Verificacion local: typecheck API y assistant aprobados; falta ejecutar el typecheck/build de qapaq_ops dentro del entorno OSD 2.19.6. Sin cambios de estado en IPs ni alertas durante la consulta.

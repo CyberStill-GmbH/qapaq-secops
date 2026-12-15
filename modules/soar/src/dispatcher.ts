@@ -8,7 +8,7 @@
  * 2. **El reenvío conserva el `clientRequestId`**: tras un fallo ambiguo se reintenta
  *    con el mismo identificador para que el destino deduplique.
  * 3. **Agotar no es callar**: cuando se agotan los intentos se pasa a `fallback`, que
- *    sigue exigiendo acuse humano en B89.
+ *    sigue exigiendo acuse humano en QAPAQ.
  * 4. **Sin inundar el canal** (`notification-policy.ts`): agrupación por incidente,
  *    correlación o regla+entidad, re-aviso silencioso, atraso al resumen y tope por hora.
  * 5. **Evidencia por canal**: cada intento guarda el estado HTTP y el identificador que M365
@@ -17,8 +17,8 @@
 
 import { createHash } from 'node:crypto';
 
-import { recordAudit, type AuditStore } from '@b89/audit';
-import type { OutboxMessageDraft } from '@b89/soc';
+import { recordAudit, type AuditStore } from '@qapaq/audit';
+import type { OutboxMessageDraft } from '@qapaq/soc';
 
 import { nextDelayMs, shouldRetry, type DeliveryFailure } from './delivery-policy.js';
 import {

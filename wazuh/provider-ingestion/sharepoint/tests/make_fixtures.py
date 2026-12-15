@@ -4,7 +4,7 @@
     python3 wazuh/provider-ingestion/sharepoint/tests/make_fixtures.py
 
 Eventos sintéticos (RFC 5737, dominios .example) con la forma del módulo office365 de Wazuh y, cuando
-corresponde, el contexto b89.* del collector Purview. El resultado esperado de las reglas de frecuencia se
+corresponde, el contexto qapaq.* del collector Purview. El resultado esperado de las reglas de frecuencia se
 calcula con un modelo del algoritmo de Wazuh (Search_LastSids): N-1 coincidencias previas del mismo
 campo; al disparar marca la previa más nueva y la más vieja con el nivel de la regla, y una regla de nivel
 igual o menor deja de contar al encontrar una marca (reinicio); una de nivel mayor la atraviesa.
@@ -18,13 +18,13 @@ import pathlib
 ROOT = pathlib.Path(__file__).resolve().parents[4]
 DET = ROOT / "detections" / "sharepoint"
 ORG = "00000000-0000-4000-8000-000000000001"
-SITE = "https://b89lab.sharepoint.example/sites/finanzas"
-ONEDRIVE = "https://b89lab-my.sharepoint.example/personal/ana_b89-lab_example"
+SITE = "https://qapaqlab.sharepoint.example/sites/finanzas"
+ONEDRIVE = "https://qapaqlab-my.sharepoint.example/personal/ana_qapaq-lab_example"
 _counter = [0]
 
 
 def o365(op: str, rt: int, user: str, ip: str = "198.51.100.20", workload: str = "SharePoint", obj: str | None = None,
-         b89: dict | None = None, **extra) -> dict:
+         qapaq: dict | None = None, **extra) -> dict:
     _counter[0] += 1
     n = _counter[0]
     name = f"documento-{n:04d}.xlsx"
@@ -38,10 +38,10 @@ def o365(op: str, rt: int, user: str, ip: str = "198.51.100.20", workload: str =
     }
     record.update(extra)
     event = {"integration": "office365", "office365": record}
-    if b89 is not None:
-        event["b89"] = {"vendor": "m365", "source": "sharepoint_audit", "api": "graph-audit-search", "event_type": "audit",
+    if qapaq is not None:
+        event["qapaq"] = {"vendor": "m365", "source": "sharepoint_audit", "api": "graph-audit-search", "event_type": "audit",
                         "collected_at": "2026-11-09T15:40:00Z", "after_hours": "false", "ip_first_seen": "false",
-                        "user_disabled": "false", "user_guest": "false", "local_hour": "10", **b89}
+                        "user_disabled": "false", "user_guest": "false", "local_hour": "10", **qapaq}
     return event
 
 
@@ -88,8 +88,8 @@ def ip_of(e: dict) -> str:
     return e["office365"]["ClientIP"]
 
 
-def b89(e: dict, key: str) -> str:
-    return (e.get("b89") or {}).get(key, "")
+def qapaq(e: dict, key: str) -> str:
+    return (e.get("qapaq") or {}).get(key, "")
 
 
 # ---------------------------------------------------------------------------------------------- casos
@@ -98,54 +98,54 @@ def b89(e: dict, key: str) -> str:
 def exfiltration() -> list[tuple[dict, str]]:
     cases: list[tuple[dict, str]] = []
     downloads = FrequencyChain(101900, [
-        {"id": 101903, "level": 12, "n": 40, "same": user_of, "cond": lambda e: b89(e, "after_hours") == "true"},
+        {"id": 101903, "level": 12, "n": 40, "same": user_of, "cond": lambda e: qapaq(e, "after_hours") == "true"},
         {"id": 101902, "level": 10, "n": 150, "same": user_of,
-         "children": [{"id": 101904, "cond": lambda e: b89(e, "ip_first_seen") == "true"}]},
+         "children": [{"id": 101904, "cond": lambda e: qapaq(e, "ip_first_seen") == "true"}]},
     ])
     guests = FrequencyChain(101905, [{"id": 101906, "level": 10, "n": 30, "same": user_of}])
     anon = FrequencyChain(101910, [{"id": 101911, "level": 10, "n": 50, "same": ip_of}])
 
     # Contexto de origen (TP) y control benigno.
-    cases.append((o365("FileDownloaded", 6, "mario@b89-lab.example", ip="203.0.113.211"), "101908"))
-    cases.append((o365("FileAccessed", 6, "mario@b89-lab.example", ip="203.0.113.221"), "101909"))
-    cases.append((o365("FileAccessed", 6, "ex.empleado@b89-lab.example", b89={"user_disabled": "true"}), "101907"))
-    cases.append((o365("FileAccessed", 6, "mario@b89-lab.example"), "91537"))
+    cases.append((o365("FileDownloaded", 6, "mario@qapaq-lab.example", ip="203.0.113.211"), "101908"))
+    cases.append((o365("FileAccessed", 6, "mario@qapaq-lab.example", ip="203.0.113.221"), "101909"))
+    cases.append((o365("FileAccessed", 6, "ex.empleado@qapaq-lab.example", qapaq={"user_disabled": "true"}), "101907"))
+    cases.append((o365("FileAccessed", 6, "mario@qapaq-lab.example"), "91537"))
     # Invitado: 30 accesos en 10 min.
-    guest = "socio_partner.example#ext#@b89lab.onmicrosoft.example"
+    guest = "socio_partner.example#ext#@qapaqlab.onmicrosoft.example"
     for _ in range(30):
         cases.append((o365("FileAccessed", 6, guest, ip="192.0.2.40"), str(guests.process({"office365": {"UserId": guest}}))))
     # Cuenta de sincronización aprobada (FP reducido) y descarga normal.
     cases.append((o365("FileSyncDownloadedFull", 6, "app@sharepoint", workload="OneDrive"), "101901"))
-    one = o365("FileDownloaded", 6, "lucia@b89-lab.example")
+    one = o365("FileDownloaded", 6, "lucia@qapaq-lab.example")
     cases.append((one, str(downloads.process(one))))
-    # Descarga masiva en horario (vía nativa, sin b89.*): 150 en 10 min.
+    # Descarga masiva en horario (vía nativa, sin qapaq.*): 150 en 10 min.
     for i in range(150):
-        e = o365("FileDownloaded", 6, "ana@b89-lab.example", workload="OneDrive" if i % 2 else "SharePoint")
+        e = o365("FileDownloaded", 6, "ana@qapaq-lab.example", workload="OneDrive" if i % 2 else "SharePoint")
         cases.append((e, str(downloads.process(e))))
     # Sincronización (cliente OneDrive): 499 marcas y la 500 en 10 min es P3 (calibración con datos reales);
     # la misma cantidad de descargas web habría sido P2.
     sync = FrequencyChain(101912, [{"id": 101913, "level": 7, "n": 500, "same": user_of,
-                                    "children": [{"id": 101914, "cond": lambda e: b89(e, "ip_first_seen") == "true"}]}])
+                                    "children": [{"id": 101914, "cond": lambda e: qapaq(e, "ip_first_seen") == "true"}]}])
     for i in range(500):
-        e = o365("FileSyncDownloadedFull", 6, "equipo.nuevo@b89-lab.example", workload="OneDrive",
+        e = o365("FileSyncDownloadedFull", 6, "equipo.nuevo@qapaq-lab.example", workload="OneDrive",
                  ApplicationDisplayName="OneDrive SyncEngine", Platform="WinDesktop")
         cases.append((e, str(sync.process(e))))
     for i in range(500):
-        e = o365("FileSyncDownloadedFull", 6, "viajero@b89-lab.example", workload="OneDrive", ip="192.0.2.88",
-                 b89={"ip_first_seen": "true" if i == 499 else "false"})
+        e = o365("FileSyncDownloadedFull", 6, "viajero@qapaq-lab.example", workload="OneDrive", ip="192.0.2.88",
+                 qapaq={"ip_first_seen": "true" if i == 499 else "false"})
         cases.append((e, str(sync.process(e))))
     # Fuera de horario (vía Purview): 40 en 30 min.
     for _ in range(40):
-        e = o365("FileDownloaded", 6, "bruno@b89-lab.example", b89={"after_hours": "true", "local_hour": "23"})
+        e = o365("FileDownloaded", 6, "bruno@qapaq-lab.example", qapaq={"after_hours": "true", "local_hour": "23"})
         cases.append((e, str(downloads.process(e))))
     # Masiva desde una red nueva para el usuario (línea base del collector).
     for i in range(150):
-        e = o365("FileDownloaded", 6, "carla@b89-lab.example", ip="192.0.2.77",
-                 b89={"ip_first_seen": "true" if i == 149 else "false"})
+        e = o365("FileDownloaded", 6, "carla@qapaq-lab.example", ip="192.0.2.77",
+                 qapaq={"ip_first_seen": "true" if i == 149 else "false"})
         cases.append((e, str(downloads.process(e))))
     # Benigno: pocas descargas fuera de horario no alcanzan el umbral.
     for _ in range(10):
-        e = o365("FileDownloaded", 6, "diego@b89-lab.example", b89={"after_hours": "true", "local_hour": "21"})
+        e = o365("FileDownloaded", 6, "diego@qapaq-lab.example", qapaq={"after_hours": "true", "local_hour": "21"})
         cases.append((e, str(downloads.process(e))))
     # Enlaces anónimos usados: 50 desde la misma IP en 10 min; otra IP con un uso queda en la marca.
     for _ in range(50):
@@ -164,17 +164,17 @@ def mass_deletion() -> list[tuple[dict, str]]:
     ])
     purge = FrequencyChain(101919, [{"id": 101920, "level": 12, "n": 25, "same": user_of}])
     cases.append((o365("FileDeleted", 6, "app@sharepoint"), "101916"))
-    e = o365("FileRecycled", 6, "lucia@b89-lab.example")
+    e = o365("FileRecycled", 6, "lucia@qapaq-lab.example")
     cases.append((e, str(deletes.process(e))))
     for i in range(303):
         e = o365(["FileDeleted", "FileRecycled", "FolderRecycled", "FileDeletedFirstStageRecycleBin"][i % 4], 6,
-                 "saboteador@b89-lab.example", workload="OneDrive" if i % 5 == 0 else "SharePoint")
+                 "saboteador@qapaq-lab.example", workload="OneDrive" if i % 5 == 0 else "SharePoint")
         cases.append((e, str(deletes.process(e))))
     for i in range(25):
         e = o365("FileDeletedSecondStageRecycleBin" if i % 2 else "FolderDeletedSecondStageRecycleBin", 6,
-                 "saboteador@b89-lab.example")
+                 "saboteador@qapaq-lab.example")
         cases.append((e, str(purge.process(e))))
-    e = o365("FileDeletedSecondStageRecycleBin", 6, "lucia@b89-lab.example")
+    e = o365("FileDeletedSecondStageRecycleBin", 6, "lucia@qapaq-lab.example")
     cases.append((e, str(purge.process(e))))
     return cases
 
@@ -183,35 +183,35 @@ def external_sharing() -> list[tuple[dict, str]]:
     cases: list[tuple[dict, str]] = []
     anon = FrequencyChain(100515, [{"id": 101926, "level": 11, "n": 10, "same": user_of}])
     personal = FrequencyChain(101927, [{"id": 101930, "level": 12, "n": 5, "same": user_of}])
-    cases.append((o365("AnonymousLinkCreated", 14, "marketing.publico@b89-lab.example"), "101925"))
+    cases.append((o365("AnonymousLinkCreated", 14, "marketing.publico@qapaq-lab.example"), "101925"))
     for _ in range(10):
-        e = o365("AnonymousLinkCreated", 14, "rosa@b89-lab.example")
+        e = o365("AnonymousLinkCreated", 14, "rosa@qapaq-lab.example")
         cases.append((e, str(anon.process(e))))
     share = dict(TargetUserOrGroupType="Guest", EventData="<Type>Edit</Type>")
-    e = o365("SharingInvitationCreated", 14, "pablo@b89-lab.example", TargetUserOrGroupName="amigo.personal@gmail.com", **share)
+    e = o365("SharingInvitationCreated", 14, "pablo@qapaq-lab.example", TargetUserOrGroupName="amigo.personal@gmail.com", **share)
     cases.append((e, str(personal.process(e))))
-    e = o365("AddedToSecureLink", 14, "pablo@b89-lab.example",
-             TargetUserOrGroupName="amigo.personal_outlook.com#ext#@b89lab.onmicrosoft.example", **share)
+    e = o365("AddedToSecureLink", 14, "pablo@qapaq-lab.example",
+             TargetUserOrGroupName="amigo.personal_outlook.com#ext#@qapaqlab.onmicrosoft.example", **share)
     cases.append((e, str(personal.process(e))))
-    cases.append((o365("SharingInvitationCreated", 14, "pablo@b89-lab.example", TargetUserOrGroupName="contacto@socio.example",
+    cases.append((o365("SharingInvitationCreated", 14, "pablo@qapaq-lab.example", TargetUserOrGroupName="contacto@socio.example",
                        **share), "101928"))
-    cases.append((o365("SharingInvitationCreated", 14, "marketing.publico@b89-lab.example",
+    cases.append((o365("SharingInvitationCreated", 14, "marketing.publico@qapaq-lab.example",
                        TargetUserOrGroupName="prensa@medio.example", **share), "101929"))
     # Benignos: interno y un dominio que solo se parece a uno personal.
-    cases.append((o365("SharingSet", 14, "pablo@b89-lab.example", TargetUserOrGroupName="colega@b89-lab.example",
+    cases.append((o365("SharingSet", 14, "pablo@qapaq-lab.example", TargetUserOrGroupName="colega@qapaq-lab.example",
                        TargetUserOrGroupType="Member"), "91544"))
-    cases.append((o365("SharingInvitationCreated", 14, "pablo@b89-lab.example",
+    cases.append((o365("SharingInvitationCreated", 14, "pablo@qapaq-lab.example",
                        TargetUserOrGroupName="persona@gmail.com.socio.example", **share), "101928"))
     for i in range(5):
-        e = o365("SharingInvitationCreated", 14, "tomas@b89-lab.example",
+        e = o365("SharingInvitationCreated", 14, "tomas@qapaq-lab.example",
                  TargetUserOrGroupName=f"destino{i}@proton.me", **share)
         cases.append((e, str(personal.process(e))))
     return cases
 
 
 def sharing_policy() -> list[tuple[dict, str]]:
-    admin = "admin.sp@b89-lab.example"
-    tenant = "https://b89lab-admin.sharepoint.example/"
+    admin = "admin.sp@qapaq-lab.example"
+    tenant = "https://qapaqlab-admin.sharepoint.example/"
     mp = lambda old, new: [{"Name": "SharingCapability", "OldValue": old, "NewValue": new}]  # noqa: E731
     return [
         (o365("SharingPolicyChanged", 4, admin, obj=tenant, ModifiedProperties=mp("Disabled", "ExistingExternalUserSharingOnly")), "101935"),
@@ -219,11 +219,11 @@ def sharing_policy() -> list[tuple[dict, str]]:
         (o365("SharingPolicyChanged", 4, admin, obj=SITE,
               EventData="<SharingCapability><OldValue>Disabled</OldValue><NewValue>ExternalUserAndGuestSharing</NewValue></SharingCapability>"), "101937"),
         (o365("NetworkAccessPolicyChanged", 4, admin, obj=tenant), "101935"),
-        (o365("SiteCollectionAdminAdded", 4, admin, obj=SITE, TargetUserOrGroupName="lucia@b89-lab.example"), "101938"),
-        (o365("SiteCollectionAdminAdded", 4, "app@sharepoint", obj=ONEDRIVE, TargetUserOrGroupName="ana@b89-lab.example"), "101939"),
+        (o365("SiteCollectionAdminAdded", 4, admin, obj=SITE, TargetUserOrGroupName="lucia@qapaq-lab.example"), "101938"),
+        (o365("SiteCollectionAdminAdded", 4, "app@sharepoint", obj=ONEDRIVE, TargetUserOrGroupName="ana@qapaq-lab.example"), "101939"),
         (o365("SiteCollectionAdminAdded", 4, admin, obj=ONEDRIVE, TargetUserOrGroupName=admin), "101940"),
         (o365("SiteCollectionAdminAdded", 4, admin, obj=SITE,
-              TargetUserOrGroupName="externo_socio.example#ext#@b89lab.onmicrosoft.example"), "101941"),
+              TargetUserOrGroupName="externo_socio.example#ext#@qapaqlab.onmicrosoft.example"), "101941"),
     ]
 
 
@@ -231,47 +231,47 @@ def labels_and_dlp() -> list[tuple[dict, str]]:
     cases: list[tuple[dict, str]] = []
     removed = FrequencyChain(101945, [{"id": 101947, "level": 12, "n": 10, "same": user_of}])
     f1 = f"{SITE}/Documentos/plan-confidencial.docx"
-    e = o365("FileSensitivityLabelRemoved", 6, "leo@b89-lab.example", obj=f1)
+    e = o365("FileSensitivityLabelRemoved", 6, "leo@qapaq-lab.example", obj=f1)
     cases.append((e, str(removed.process(e))))
-    cases.append((o365("AnonymousLinkCreated", 14, "leo@b89-lab.example", obj=f1), "101948"))
-    cases.append((o365("AnonymousLinkCreated", 14, "maria@b89-lab.example"), "100515"))
+    cases.append((o365("AnonymousLinkCreated", 14, "leo@qapaq-lab.example", obj=f1), "101948"))
+    cases.append((o365("AnonymousLinkCreated", 14, "maria@qapaq-lab.example"), "100515"))
     f3 = f"{SITE}/Documentos/nomina.xlsx"
-    e = o365("FileSensitivityLabelRemoved", 6, "nora@b89-lab.example", obj=f3)
+    e = o365("FileSensitivityLabelRemoved", 6, "nora@qapaq-lab.example", obj=f3)
     cases.append((e, str(removed.process(e))))
-    cases.append((o365("SharingInvitationCreated", 14, "nora@b89-lab.example", obj=f3, TargetUserOrGroupType="Guest",
+    cases.append((o365("SharingInvitationCreated", 14, "nora@qapaq-lab.example", obj=f3, TargetUserOrGroupType="Guest",
                        TargetUserOrGroupName="nora.casa@gmail.com"), "101948"))
     label = lambda kind: {"SensitivityLabelEventData": {"LabelEventType": kind, "SensitivityLabelId": "11111111-0000-4000-8000-000000000002",  # noqa: E731
                                                        "OldSensitivityLabelId": "11111111-0000-4000-8000-000000000001"}}
-    cases.append((o365("SensitivityLabelUpdated", 83, "leo@b89-lab.example", workload="SharePoint", **label(2)), "101946"))
-    cases.append((o365("SensitivityLabelUpdated", 83, "leo@b89-lab.example", workload="SharePoint", **label(1)), "91608"))
+    cases.append((o365("SensitivityLabelUpdated", 83, "leo@qapaq-lab.example", workload="SharePoint", **label(2)), "101946"))
+    cases.append((o365("SensitivityLabelUpdated", 83, "leo@qapaq-lab.example", workload="SharePoint", **label(1)), "91608"))
     for i in range(10):
-        e = o365("FileSensitivityLabelRemoved", 6, "quitaetiquetas@b89-lab.example", obj=f"{SITE}/Documentos/x{i}.docx")
+        e = o365("FileSensitivityLabelRemoved", 6, "quitaetiquetas@qapaq-lab.example", obj=f"{SITE}/Documentos/x{i}.docx")
         cases.append((e, str(removed.process(e))))
     policy = lambda severity: [{"PolicyId": "p1", "PolicyName": "Datos personales", "Rules": [  # noqa: E731
         {"RuleId": "r1", "RuleName": "DNI", "Severity": severity, "Actions": ["NotifyUser"]}]}]
-    cases.append((o365("DLPRuleMatch", 11, "leo@b89-lab.example", PolicyDetails=policy("Low")), "101949"))
-    cases.append((o365("DLPRuleMatch", 11, "leo@b89-lab.example", PolicyDetails=policy("High")), "101950"))
-    cases.append((o365("DLPRuleMatch", 11, "leo@b89-lab.example", PolicyDetails=policy("Medium"),
+    cases.append((o365("DLPRuleMatch", 11, "leo@qapaq-lab.example", PolicyDetails=policy("Low")), "101949"))
+    cases.append((o365("DLPRuleMatch", 11, "leo@qapaq-lab.example", PolicyDetails=policy("High")), "101950"))
+    cases.append((o365("DLPRuleMatch", 11, "leo@qapaq-lab.example", PolicyDetails=policy("Medium"),
                        ExceptionInfo={"Reason": "Override", "Justification": "BusinessJustification"}), "101951"))
     return cases
 
 
 def posture() -> list[tuple[dict, str]]:
     def ev(event_type: str, source: str = "sharepoint_posture", **body) -> dict:
-        return {"b89": {"vendor": "m365", "source": source, "event_type": event_type, "collected_at": "2026-11-09T15:00:00Z",
-                        **body.pop("b89", {})}, **body}
+        return {"qapaq": {"vendor": "m365", "source": source, "event_type": event_type, "collected_at": "2026-11-09T15:00:00Z",
+                        **body.pop("qapaq", {})}, **body}
 
     cap = lambda feature, status, previous, changed, missing: {"capability": {  # noqa: E731
         "feature": feature, "status": status, "previous": previous, "changed": changed, "missing": missing}}
-    site = {"id": "b89lab.sharepoint.example,1,2", "url": SITE, "name": "Finanzas", "created": "2026-11-08T10:00:00Z",
+    site = {"id": "qapaqlab.sharepoint.example,1,2", "url": SITE, "name": "Finanzas", "created": "2026-11-08T10:00:00Z",
             "personal": "false", "recent": "true"}
     item = {"name": "plan.xlsx", "url": f"{SITE}/Documentos/plan.xlsx", "is_folder": "false"}
     return [
-        (ev("capability", "sharepoint_audit", b89=cap("audit_graph_sharepoint", "blocked", "unknown", "false",
+        (ev("capability", "sharepoint_audit", qapaq=cap("audit_graph_sharepoint", "blocked", "unknown", "false",
                                                       "AuditLogsQuery-SharePoint.Read.All")), "101969"),
-        (ev("capability", "sharepoint_audit", b89=cap("audit_graph_sharepoint", "blocked", "enabled", "true",
+        (ev("capability", "sharepoint_audit", qapaq=cap("audit_graph_sharepoint", "blocked", "enabled", "true",
                                                       "AuditLogsQuery-SharePoint.Read.All")), "101970"),
-        (ev("capability", b89=cap("sites", "enabled", "blocked", "true", "")), "101969"),
+        (ev("capability", qapaq=cap("sites", "enabled", "blocked", "true", "")), "101969"),
         (ev("tenant_settings_snapshot", sharepoint={"tenant": {"sharing_capability": "existingExternalUserSharingOnly",
                                                               "anyone_links_enabled": "false"}}), "101961"),
         (ev("tenant_settings_snapshot", sharepoint={"tenant": {"sharing_capability": "externalUserAndGuestSharing",
@@ -291,7 +291,7 @@ def posture() -> list[tuple[dict, str]]:
                                            "link": {"scope": "direct", "roles": "read"},
                                            "grantee": {"email": "contacto@socio.example"}}), "101968"),
         # Un registro de auditoría del collector NO es postura: sigue la cadena oficial de office365.
-        (o365("FileAccessed", 6, "lucia@b89-lab.example", b89={}), "91537"),
+        (o365("FileAccessed", 6, "lucia@qapaq-lab.example", qapaq={}), "91537"),
     ]
 
 

@@ -1,12 +1,12 @@
 /**
  * Aprendizaje SOC · etapas D/E — inmutabilidad y mínimo privilegio contra PostgreSQL real.
  *
- * Mismo orden que el rollout (roles → migración como `b89_migrator` → `post-migrate.sql`) y
+ * Mismo orden que el rollout (roles → migración como `qapaq_migrator` → `post-migrate.sql`) y
  * tres identidades con conexiones reales:
  *
- * - `b89_soc_runtime` (API y motor, que hoy corre en el mismo proceso): sin UPDATE/DELETE/TRUNCATE
+ * - `qapaq_soc_runtime` (API y motor, que hoy corre en el mismo proceso): sin UPDATE/DELETE/TRUNCATE
  *   en las tablas append-only y sin DELETE/TRUNCATE en patrones y revisiones;
- * - `b89_migrator` (dueño): los triggers rechazan igual UPDATE/DELETE/TRUNCATE en lo append-only;
+ * - `qapaq_migrator` (dueño): los triggers rechazan igual UPDATE/DELETE/TRUNCATE en lo append-only;
  * - un rol de solo lectura creado por la spec: SELECT y nada más.
  *
  * No existe todavía un rol propio del motor (ver docs/soc-learning/22-verificacion-motor.md).
@@ -28,7 +28,7 @@ const databaseRoot = fileURLToPath(new URL('../', import.meta.url));
 const migratorPassword = randomBytes(32).toString('base64url');
 const runtimePassword = randomBytes(32).toString('base64url');
 const readerPassword = randomBytes(32).toString('base64url');
-const READER = 'b89_learning_reader_test';
+const READER = 'qapaq_learning_reader_test';
 
 const T = 't-learning-roles';
 const ALERT = '0199d500-0000-7000-8000-000000000001';
@@ -62,7 +62,7 @@ async function bootstrap(url: string) {
   try {
     await client.query('BEGIN');
     await client.query(
-      "SELECT set_config('b89.migrator_password', $1, true), set_config('b89.runtime_password', $2, true)",
+      "SELECT set_config('qapaq.migrator_password', $1, true), set_config('qapaq.runtime_password', $2, true)",
       [migratorPassword, runtimePassword],
     );
     await client.query(sql);
@@ -81,7 +81,7 @@ const APPEND_ONLY = [
 ] as const;
 
 describe.skipIf(!databaseUrl)('Aprendizaje SOC D/E · roles e inmutabilidad', () => {
-  const name = `b89_learning_roles_${process.pid}_${Date.now()}`.toLowerCase();
+  const name = `qapaq_learning_roles_${process.pid}_${Date.now()}`.toLowerCase();
   let adminUrl: string;
   let migratorUrl: string;
   let runtimeUrl: string;
@@ -91,8 +91,8 @@ describe.skipIf(!databaseUrl)('Aprendizaje SOC D/E · roles e inmutabilidad', ()
     const admin = urlFor(databaseUrl!, 'postgres');
     await run(admin, `CREATE DATABASE "${name}"`);
     adminUrl = urlFor(databaseUrl!, name);
-    migratorUrl = urlFor(databaseUrl!, name, 'b89_migrator', migratorPassword);
-    runtimeUrl = urlFor(databaseUrl!, name, 'b89_soc_runtime', runtimePassword);
+    migratorUrl = urlFor(databaseUrl!, name, 'qapaq_migrator', migratorPassword);
+    runtimeUrl = urlFor(databaseUrl!, name, 'qapaq_soc_runtime', runtimePassword);
     readerUrl = urlFor(databaseUrl!, name, READER, readerPassword);
 
     await bootstrap(adminUrl);
@@ -144,7 +144,7 @@ describe.skipIf(!databaseUrl)('Aprendizaje SOC D/E · roles e inmutabilidad', ()
          closure_reason, status, proposed_by, origin_alert_ids, origin_closers, confirmations, distinct_alerts, distinct_days,
          distinct_analysts, true_positive_seen, priority_ceiling, readiness_blockers, created_at, updated_at, renewal_count, revision)
        VALUES ($1, $2, 'linux-process:100200', $3, '2', 'fine', '{}', 'auto_close', 'FP_ACTIVIDAD_LEGITIMA_CONOCIDA',
-         'candidate', 'svc:b89-soc-learning', '{}', '{}', 6, 6, 3, 3, 0, 'P4', '{}', now(), now(), 0, 1)`,
+         'candidate', 'svc:qapaq-soc-learning', '{}', '{}', 6, 6, 3, 3, 0, 'P4', '{}', now(), now(), 0, 1)`,
       [PATTERN, T, FP],
     );
     await run(
@@ -154,7 +154,7 @@ describe.skipIf(!databaseUrl)('Aprendizaje SOC D/E · roles e inmutabilidad', ()
     );
     await run(
       runtimeUrl,
-      `INSERT INTO soc_learning_pattern_events VALUES (gen_random_uuid(), $1, $2, NULL, 'candidate', 'ELIGIBLE', 'svc:b89-soc-learning', now())`,
+      `INSERT INTO soc_learning_pattern_events VALUES (gen_random_uuid(), $1, $2, NULL, 'candidate', 'ELIGIBLE', 'svc:qapaq-soc-learning', now())`,
       [T, PATTERN],
     );
     await run(
@@ -264,14 +264,14 @@ describe.skipIf(!databaseUrl)('Aprendizaje SOC D/E · roles e inmutabilidad', ()
     await expect(
       run(
         runtimeUrl,
-        `INSERT INTO soc_learning_pattern_approvals VALUES (gen_random_uuid(), $1, $2, 1, 'first', 'svc:b89-soc-learning', 'approve', 'comentario largo', now())`,
+        `INSERT INTO soc_learning_pattern_approvals VALUES (gen_random_uuid(), $1, $2, 1, 'first', 'svc:qapaq-soc-learning', 'approve', 'comentario largo', now())`,
         [T, PATTERN],
       ),
     ).rejects.toThrow(/approvals_human/iu);
     await expect(
       run(
         runtimeUrl,
-        `INSERT INTO soc_learning_reversals VALUES (gen_random_uuid(), $1, $2, $3, NULL, 'svc:b89-soc-learning', 'x', true, now())`,
+        `INSERT INTO soc_learning_reversals VALUES (gen_random_uuid(), $1, $2, $3, NULL, 'svc:qapaq-soc-learning', 'x', true, now())`,
         [T, DECISION, ALERT],
       ),
     ).rejects.toThrow(/reversals_human/iu);

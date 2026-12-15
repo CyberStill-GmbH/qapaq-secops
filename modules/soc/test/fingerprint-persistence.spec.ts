@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { AlertFingerprint, DetectionCandidate } from '@b89/detection';
+import type { AlertFingerprint, DetectionCandidate } from '@qapaq/detection';
 
 import { InMemorySoc } from '../src/memory-unit-of-work.js';
 import { ingestCandidate, type SocDependencies } from '../src/use-cases.js';
@@ -15,8 +15,8 @@ const FINGERPRINT: AlertFingerprint = {
   ruleKey: 'windows:101150',
   components: {
     ruleKey: 'windows:101150',
-    ruleName: 'b89 windows: powershell con script temporal',
-    user: 'ana@b89.example',
+    ruleName: 'qapaq windows: powershell con script temporal',
+    user: 'ana@qapaq.pe',
     host: '017',
     srcIp: null,
     processImage: 'c:\\windows\\system32\\windowspowershell\\v1.0\\powershell.exe',
@@ -39,7 +39,7 @@ function candidate(overrides: Partial<DetectionCandidate> = {}): DetectionCandid
     priority: 'P4',
     score: 35,
     reasons: [],
-    rulesetId: 'b89.detection.prioritization',
+    rulesetId: 'qapaq.detection.prioritization',
     rulesetVersion: '1.1.0',
     occurredAt: AT,
     createdAt: AT,

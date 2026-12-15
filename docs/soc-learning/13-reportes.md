@@ -1,6 +1,6 @@
 # Datos, audiencias y exportación de informes
 
-**Contrato de diseño.** Reutilizar el recolector autorizado de `apps/api/src/assistant/report-tool.ts`, el contrato validado de `services/b89-reports/app/spec.py`, sus renderizadores y el digest de `modules/soar/src/notification-digest.ts`. El archivo `services/b89-reports/app/server.py` tiene cambios del dueño y queda fuera de las ediciones. Incorporar cambios en módulos de recolección, validación y render existentes o nuevos. [Auditoría, hallazgo 8](10-auditoria-asistente.md).
+**Contrato de diseño.** Reutilizar el recolector autorizado de `apps/api/src/assistant/report-tool.ts`, el contrato validado de `services/qapaq-reports/app/spec.py`, sus renderizadores y el digest de `modules/soar/src/notification-digest.ts`. El archivo `services/qapaq-reports/app/server.py` tiene cambios del dueño y queda fuera de las ediciones. Incorporar cambios en módulos de recolección, validación y render existentes o nuevos. [Auditoría, hallazgo 8](10-auditoria-asistente.md).
 
 ## Productos y ventanas
 

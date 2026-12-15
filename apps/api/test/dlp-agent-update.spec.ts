@@ -25,7 +25,7 @@ const KIND: Record<string, string> = { windows: 'exe', macos: 'pkg', linux: 'run
 
 let directory: string;
 beforeEach(async () => {
-  directory = await mkdtemp(join(tmpdir(), 'b89-dlp-update-'));
+  directory = await mkdtemp(join(tmpdir(), 'qapaq-dlp-update-'));
 });
 afterEach(async () => {
   vi.unstubAllEnvs();
@@ -40,7 +40,7 @@ async function writeRelease(version: string, options: { corruptZip?: boolean } =
   await writeFile(join(directory, file), options.corruptZip ? Buffer.from('tampered') : zip);
   await writeFile(join(directory, setupName), setup);
   const manifest = {
-    releaseManifestSchema: 'b89.rabbitdlp.release-manifest/1',
+    releaseManifestSchema: 'qapaq.rabbitdlp.release-manifest/1',
     productVersion: version,
     releaseId: `${version}+abcdef123456`,
     packages: [
@@ -134,12 +134,12 @@ describe('autoactualización del agente RabbitDLP', () => {
   it('respeta el interruptor y el porcentaje de despliegue', async () => {
     await writeRelease('1.3.0');
     const { controller, credential, endpointId } = await enrolled();
-    vi.stubEnv('B89_DLP_AUTO_UPDATE', 'off');
+    vi.stubEnv('QAPAQ_DLP_AUTO_UPDATE', 'off');
     expect((await controller.getAgentPolicy(versioned(credential))).update).toBeNull();
-    vi.stubEnv('B89_DLP_AUTO_UPDATE', '');
-    vi.stubEnv('B89_DLP_AUTO_UPDATE_PERCENT', String(rolloutBucket(endpointId)));
+    vi.stubEnv('QAPAQ_DLP_AUTO_UPDATE', '');
+    vi.stubEnv('QAPAQ_DLP_AUTO_UPDATE_PERCENT', String(rolloutBucket(endpointId)));
     expect((await controller.getAgentPolicy(versioned(credential))).update).toBeNull();
-    vi.stubEnv('B89_DLP_AUTO_UPDATE_PERCENT', String(rolloutBucket(endpointId) + 1));
+    vi.stubEnv('QAPAQ_DLP_AUTO_UPDATE_PERCENT', String(rolloutBucket(endpointId) + 1));
     expect((await controller.getAgentPolicy(versioned(credential))).update).not.toBeNull();
   });
 
@@ -182,7 +182,7 @@ describe('autoactualización del agente RabbitDLP', () => {
     expect(compareAgentVersions('1.2', '1.2.0')).toBeNull();
     expect(agentUpdateSettings({})).toEqual({ enabled: true, rolloutPercent: 100 });
     expect(
-      agentUpdateSettings({ B89_DLP_AUTO_UPDATE: 'OFF', B89_DLP_AUTO_UPDATE_PERCENT: '250' }),
+      agentUpdateSettings({ QAPAQ_DLP_AUTO_UPDATE: 'OFF', QAPAQ_DLP_AUTO_UPDATE_PERCENT: '250' }),
     ).toEqual({ enabled: false, rolloutPercent: 100 });
   });
 });

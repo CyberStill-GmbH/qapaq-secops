@@ -1,8 +1,8 @@
-# B89 SOC · reglas estándar de Wazuh 4.14.8 que generan alertas en B89, con guía de triage B89.
+# QAPAQ SOC · reglas estándar de Wazuh 4.14.8 que generan alertas en QAPAQ, con guía de triage QAPAQ.
 #
 # No son reglas nuevas (vienen en /var/ossec/ruleset/rules del manager; aquí no se instalan):
-# este archivo solo da contexto al Analista IA y a Bunny (apps/api/scripts/generate-bunny-knowledge.py).
-# Se eligieron por volumen real en dev.security.b89.io (30 días al 2026-11-15). Al ver una regla
+# este archivo solo da contexto al Analista IA y a Qapaqzito (apps/api/scripts/generate-qapaqzito-knowledge.py).
+# Se eligieron por volumen real en dev.security.qapaq.pe (30 días al 2026-11-15). Al ver una regla
 # estándar nueva con volumen, añadirla aquí con su caso de uso y regenerar el conocimiento.
 # Runbook: docs/detection-engineering/runbooks/reglas-estandar-wazuh.md
 
@@ -38,11 +38,11 @@ rules:
   - { id: '220', level: 7, description: 'The agent could not restart due to a $(module) failure in the remote configuration', groups: [wazuh, agent_restarting, configuration_failure], mitre: [], file: 0016-wazuh_rules.xml }
 
 use_cases:
-  - id: B89-STOCK-M365-001
+  - id: QAPAQ-STOCK-M365-001
     title: Acceso a buzones de Exchange Online (MailItemsAccessed, envíos y envío con otros permisos)
     use_case: m365-mailbox-access
     rule_ids: ['91578', '91707', '91708']
-    # 91578 tiene overlay B89 desde 2026-11-25: detections/m365/mailbox-access-noise (100531-100535).
+    # 91578 tiene overlay QAPAQ desde 2026-11-25: detections/m365/mailbox-access-noise (100531-100535).
     mitre: [T1114.002, T1114.003]
     priority_hint: P4
     data_sources: ['Office 365 Management Activity API: Audit.Exchange (MailItemsAccessed, Send, SendAs, SendOnBehalf)']
@@ -57,7 +57,7 @@ use_cases:
       - 'Bind sobre muchos elementos en minutos (lectura masiva), o IsThrottled=true (más de 1000 eventos en 24 h: Microsoft deja de registrar el detalle).'
       - 'Envío con otros permisos (91708) sin delegación documentada, o justo después de una regla de bandeja o reenvío (100510).'
 
-  - id: B89-STOCK-M365-002
+  - id: QAPAQ-STOCK-M365-002
     title: Archivos y permisos de SharePoint/OneDrive (descarga y nivel de permiso)
     use_case: m365-sharepoint-files
     rule_ids: ['91702', '91703']
@@ -68,11 +68,11 @@ use_cases:
       - 'Descargas del trabajo diario y del cliente de sincronización de OneDrive.'
       - 'Niveles de permiso creados por el propietario del sitio o por TI al montar un sitio nuevo.'
     escalate_when:
-      - 'Volumen anómalo de descargas de una persona (lo cubren las reglas B89 101902/101913 de exfiltración).'
+      - 'Volumen anómalo de descargas de una persona (lo cubren las reglas QAPAQ 101902/101913 de exfiltración).'
       - 'Descarga por un usuario invitado o anónimo, o desde IP/país inusual.'
       - 'Nivel de permiso con control total añadido por alguien que no administra el sitio.'
 
-  - id: B89-STOCK-M365-003
+  - id: QAPAQ-STOCK-M365-003
     title: Cambios administrativos en Entra ID, Exchange y el centro de cumplimiento
     use_case: m365-directory-admin
     rule_ids: ['91712', '91713', '91548', '91533']
@@ -87,7 +87,7 @@ use_cases:
       - 'Quien hace el cambio no figura como administrador, o actúa fuera de horario o desde IP inusual.'
       - 'Cmdlets que cambian protección o retención (Set-/Remove-/New- de políticas de antispam, antimalware, retención o auditoría).'
 
-  - id: B89-STOCK-HOST-001
+  - id: QAPAQ-STOCK-HOST-001
     title: Integridad de archivos en servidores (FIM de Wazuh)
     use_case: host-integrity-fim
     rule_ids: ['550', '553', '554']
@@ -96,14 +96,14 @@ use_cases:
     data_sources: ['Wazuh syscheck (FIM programado cada 12 h y en tiempo real en rutas de persistencia)']
     false_positives:
       - 'Actualizaciones de paquetes: cambios en /usr/bin, /usr/sbin, /etc o /boot en la misma ventana que 2902/2904 (dpkg) o unattended-upgrades.'
-      - 'Despliegues de B89 (releases en /opt/b89) y rotación de configuración por el propio orquestador.'
+      - 'Despliegues de QAPAQ (releases en /opt/qapaq) y rotación de configuración por el propio orquestador.'
       - 'Archivos temporales o de estado que el ruido conocido aún no ignora.'
     escalate_when:
       - 'Cambio en /etc/ssh, sudoers, /etc/passwd|shadow, cron, systemd o authorized_keys sin despliegue ni actualización en la ventana.'
       - 'Binario del sistema modificado sin paquete instalado o actualizado a la misma hora.'
       - 'Borrado (553) de logs, de reglas de auditoría o de archivos de seguridad.'
 
-  - id: B89-STOCK-HOST-002
+  - id: QAPAQ-STOCK-HOST-002
     title: Instalación y configuración de paquetes Debian/Ubuntu
     use_case: host-packages
     rule_ids: ['2902', '2904']
@@ -118,7 +118,7 @@ use_cases:
       - 'Instalación manual fuera de una ventana de cambios, por una sesión SSH interactiva no esperada.'
       - '2904 repetido para el mismo paquete: actualización rota que deja el host sin parches.'
 
-  - id: B89-STOCK-HOST-003
+  - id: QAPAQ-STOCK-HOST-003
     title: Rootcheck (anomalías del host y posible rootkit de kernel)
     use_case: host-rootcheck
     rule_ids: ['510', '521']
@@ -133,7 +133,7 @@ use_cases:
       - 'Proceso oculto o puerto oculto confirmado con ps/ss en el host.'
       - 'Coincide con cambios FIM en binarios del sistema o módulos del kernel.'
 
-  - id: B89-STOCK-HOST-004
+  - id: QAPAQ-STOCK-HOST-004
     title: SSH expuesto (usuarios inexistentes y conexiones reiniciadas)
     use_case: host-ssh
     rule_ids: ['5710', '5762']
@@ -144,11 +144,11 @@ use_cases:
       - 'Escáneres de Internet contra un SSH expuesto: usuarios genéricos (admin, test, oracle) desde IPs de nube o de listas de reputación.'
       - 'Conexiones reiniciadas (5762) por clientes que cortan el handshake o por balanceadores.'
     escalate_when:
-      - 'La misma IP o rango consigue un login válido después (reglas B89 de fuerza bruta con éxito).'
+      - 'La misma IP o rango consigue un login válido después (reglas QAPAQ de fuerza bruta con éxito).'
       - 'Intentos contra usuarios reales del host o desde IPs internas.'
       - 'SSH no debería estar expuesto a Internet (allowed_admin_cidrs): revisar el security group.'
 
-  - id: B89-STOCK-HOST-005
+  - id: QAPAQ-STOCK-HOST-005
     title: Configuración segura (SCA, benchmarks CIS)
     use_case: host-hardening-sca
     rule_ids: ['19003', '19007']
@@ -156,12 +156,12 @@ use_cases:
     priority_hint: P4
     data_sources: ['Wazuh SCA (cada 12 h)']
     false_positives:
-      - 'Controles CIS que B89 acepta por diseño (por ejemplo particiones separadas en instancias de nube): no son incidentes.'
+      - 'Controles CIS que QAPAQ acepta por diseño (por ejemplo particiones separadas en instancias de nube): no son incidentes.'
     escalate_when:
       - 'Un control que antes pasaba ahora falla (regresión de hardening) en SSH, auditd, permisos de archivos sensibles o cuentas.'
       - 'Puntaje que cae de golpe tras un cambio: posible manipulación o despliegue defectuoso.'
 
-  - id: B89-STOCK-WAZUH-001
+  - id: QAPAQ-STOCK-WAZUH-001
     title: Agente Wazuh no aplica la configuración remota
     use_case: wazuh-agent-config
     rule_ids: ['220']

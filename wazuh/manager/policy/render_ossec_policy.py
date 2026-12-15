@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""Aplica la política B89 del manager sobre un ossec.conf (docs/16-politicas.md). Idempotente.
+"""Aplica la política QAPAQ del manager sobre un ossec.conf (docs/16-politicas.md). Idempotente.
 
 Uso: render_ossec_policy.py <ossec.conf> <plantilla> [--check]
 
 Cambios en su sitio (solo el primer bloque activo de cada sección):
-  <global><email_notification>no       el correo lo envía el notificador B89 (ADR-022)
-  <alerts><log_alert_level>N           B89_LOG_ALERT_LEVEL (por defecto 3)
+  <global><email_notification>no       el correo lo envía el notificador QAPAQ (ADR-022)
+  <alerts><log_alert_level>N           QAPAQ_LOG_ALERT_LEVEL (por defecto 3)
   <vulnerability-detection>            enabled=yes, index-status=yes, feed-update-interval
   <indexer><enabled>yes                exigido por la detección de vulnerabilidades
-  <ruleset><list>etc/lists/b89-break-glass  lista que referencian las reglas B89 de Office 365
-  <ruleset> sin etc/lists/b89-internet-facing-projects  lista retirada con Snyk (se quita si quedó)
-Bloque administrado B89:policy:begin/end (al final): Active Response opt-in y white_list.
+  <ruleset><list>etc/lists/qapaq-break-glass  lista que referencian las reglas QAPAQ de Office 365
+  <ruleset> sin etc/lists/qapaq-internet-facing-projects  lista retirada con Snyk (se quita si quedó)
+Bloque administrado QAPAQ:policy:begin/end (al final): Active Response opt-in y white_list.
 
-Variables: B89_LOG_ALERT_LEVEL (3), B89_VD_FEED_INTERVAL (60m), B89_AR_AUTO_BLOCK (0|1),
-           B89_AR_TIMEOUT (600, 60..86400), B89_AR_WHITELIST (IPs/CIDR separadas por coma).
+Variables: QAPAQ_LOG_ALERT_LEVEL (3), QAPAQ_VD_FEED_INTERVAL (60m), QAPAQ_AR_AUTO_BLOCK (0|1),
+           QAPAQ_AR_TIMEOUT (600, 60..86400), QAPAQ_AR_WHITELIST (IPs/CIDR separadas por coma).
 --check: no escribe; sale 0 si el archivo ya cumple la política y 3 si no.
 """
 
@@ -22,11 +22,11 @@ import os
 import re
 import sys
 
-BEGIN = "<!-- B89:policy:begin"
-END = "<!-- B89:policy:end -->"
-B89_LISTS = ("etc/lists/b89-break-glass",)
+BEGIN = "<!-- QAPAQ:policy:begin"
+END = "<!-- QAPAQ:policy:end -->"
+QAPAQ_LISTS = ("etc/lists/qapaq-break-glass",)
 # Listas de fuentes retiradas (Snyk): se quitan de <ruleset> para poder borrar su archivo.
-RETIRED_LISTS = ("etc/lists/b89-internet-facing-projects",)
+RETIRED_LISTS = ("etc/lists/qapaq-internet-facing-projects",)
 
 
 def env_int(name, default, lo, hi):
@@ -66,26 +66,26 @@ def set_child(text, tag, child, value, create=True):
 
 
 def render_block(template):
-    auto = os.environ.get("B89_AR_AUTO_BLOCK", "0").strip()
+    auto = os.environ.get("QAPAQ_AR_AUTO_BLOCK", "0").strip()
     if auto not in ("0", "1"):
-        sys.exit("B89_AR_AUTO_BLOCK debe ser 0 o 1")
-    timeout = env_int("B89_AR_TIMEOUT", 600, 60, 86400)
-    entries = [e.strip() for e in os.environ.get("B89_AR_WHITELIST", "").split(",") if e.strip()]
+        sys.exit("QAPAQ_AR_AUTO_BLOCK debe ser 0 o 1")
+    timeout = env_int("QAPAQ_AR_TIMEOUT", 600, 60, 86400)
+    entries = [e.strip() for e in os.environ.get("QAPAQ_AR_WHITELIST", "").split(",") if e.strip()]
     for e in entries:
         try:
             ipaddress.ip_network(e, strict=False)
         except ValueError:
-            sys.exit(f"B89_AR_WHITELIST: {e!r} no es IP/CIDR")
+            sys.exit(f"QAPAQ_AR_WHITELIST: {e!r} no es IP/CIDR")
     whitelist = ""
     if entries:
         whitelist = "  <global>\n" + "".join(f"    <white_list>{e}</white_list>\n" for e in entries) + "  </global>"
-    begin = "  <!-- B89:ar-auto-block:enabled -->" if auto == "1" else "  <!-- B89:ar-auto-block:disabled (B89_AR_AUTO_BLOCK=0)"
+    begin = "  <!-- QAPAQ:ar-auto-block:enabled -->" if auto == "1" else "  <!-- QAPAQ:ar-auto-block:disabled (QAPAQ_AR_AUTO_BLOCK=0)"
     end = "" if auto == "1" else "  -->"
     out = (
-        template.replace("${B89_AR_WHITELIST_BLOCK}", whitelist)
-        .replace("${B89_AR_BLOCK_BEGIN}", begin)
-        .replace("${B89_AR_BLOCK_END}", end)
-        .replace("${B89_AR_TIMEOUT}", str(timeout))
+        template.replace("${QAPAQ_AR_WHITELIST_BLOCK}", whitelist)
+        .replace("${QAPAQ_AR_BLOCK_BEGIN}", begin)
+        .replace("${QAPAQ_AR_BLOCK_END}", end)
+        .replace("${QAPAQ_AR_TIMEOUT}", str(timeout))
     )
     if "${" in out:
         sys.exit("plantilla con variables sin sustituir")
@@ -93,17 +93,17 @@ def render_block(template):
 
 
 def apply(conf, template):
-    level = env_int("B89_LOG_ALERT_LEVEL", 3, 1, 16)
-    feed = os.environ.get("B89_VD_FEED_INTERVAL", "60m").strip()
+    level = env_int("QAPAQ_LOG_ALERT_LEVEL", 3, 1, 16)
+    feed = os.environ.get("QAPAQ_VD_FEED_INTERVAL", "60m").strip()
     if not re.fullmatch(r"\d+[smhd]", feed):
-        sys.exit("B89_VD_FEED_INTERVAL inválido (p. ej. 60m)")
+        sys.exit("QAPAQ_VD_FEED_INTERVAL inválido (p. ej. 60m)")
 
     # Quitar el bloque administrado previo antes de razonar sobre el resto.
     b = conf.find(BEGIN)
     if b != -1:
         e = conf.find(END, b)
         if e == -1:
-            sys.exit("bloque B89:policy sin marcador de cierre")
+            sys.exit("bloque QAPAQ:policy sin marcador de cierre")
         conf = conf[:b].rstrip() + "\n" + conf[e + len(END):].lstrip("\n")
 
     conf, ok = set_child(conf, "global", "email_notification", "no")
@@ -129,7 +129,7 @@ def apply(conf, template):
     for lst in RETIRED_LISTS:
         conf = conf[:span[0]] + re.sub(rf"[ \t]*<list>{re.escape(lst)}</list>[ \t]*\r?\n?", "", conf[span[0]:span[1]]) + conf[span[1]:]
         span = first_block(conf, "ruleset")
-    for lst in B89_LISTS:
+    for lst in QAPAQ_LISTS:
         if f"<list>{lst}</list>" not in strip_comments(conf[span[0]:span[1]]):
             close = conf.rfind("</ruleset>", span[0], span[1])
             conf = f"{conf[:close]}  <list>{lst}</list>\n  {conf[close:]}"

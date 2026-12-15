@@ -1,12 +1,12 @@
-"""Synthetic canaries: inject per pipeline, verify Wazuh + B89 stages, deadline and monitor watchdog."""
+"""Synthetic canaries: inject per pipeline, verify Wazuh + QAPAQ stages, deadline and monitor watchdog."""
 
 from __future__ import annotations
 
 import json
 from datetime import timedelta
 
-import b89_canary as canary
-from b89_platform_common import iso
+import qapaq_canary as canary
+from qapaq_platform_common import iso
 from conftest import NOW
 
 
@@ -14,9 +14,9 @@ def config(tmp_path, **extra):
     out = tmp_path / "logs"
     out.mkdir(exist_ok=True)
     base = {
-        "state_file": str(tmp_path / "canary.json"), "deadline_minutes": 30, "check_b89": True,
+        "state_file": str(tmp_path / "canary.json"), "deadline_minutes": 30, "check_qapaq": True,
         "pipelines": {
-            "vulnprio": {"vendor": "vulnprio", "source": "vulnprio", "file": str(out / "vulnprio.jsonl"), "unit": "b89-vulnprio"},
+            "vulnprio": {"vendor": "vulnprio", "source": "vulnprio", "file": str(out / "vulnprio.jsonl"), "unit": "qapaq-vulnprio"},
             "aws": {"vendor": "aws", "source": "eventbridge", "file": str(out / "aws" / "aws-events.jsonl")},
             "agent": {"type": "journald"},
             "off": {"vendor": "x", "file": str(out / "x.jsonl"), "enabled": False},
@@ -34,12 +34,12 @@ def test_inject_writes_labelled_canaries(tmp_path):
     calls = []
     cfg = config(tmp_path)
     result = canary.inject(cfg, NOW, unit_reader=idle, runner=lambda argv: (calls.append(argv), (0, ""))[1])
-    assert result["vulnprio"].startswith("b89-canary-vulnprio-20261109T120000Z-")
+    assert result["vulnprio"].startswith("qapaq-canary-vulnprio-20261109T120000Z-")
     assert result["aws"].startswith("error:")          # aws/ directory is missing → recorded, verified as missing
-    assert calls and calls[0][:3] == ["logger", "-t", "b89-canary"] and result["agent"] in calls[0][-1]
+    assert calls and calls[0][:3] == ["logger", "-t", "qapaq-canary"] and result["agent"] in calls[0][-1]
     line = json.loads((tmp_path / "logs" / "vulnprio.jsonl").read_text(encoding="utf-8"))
-    assert line["b89"]["vendor"] == "vulnprio" and line["b89"]["event_type"] == "canary"
-    assert line["b89"]["canary"]["label"].startswith("sintético/canary")
+    assert line["qapaq"]["vendor"] == "vulnprio" and line["qapaq"]["event_type"] == "canary"
+    assert line["qapaq"]["canary"]["label"].startswith("sintético/canary")
     state = json.loads((tmp_path / "canary.json").read_text(encoding="utf-8"))
     assert set(state["inflight"]) == {"vulnprio", "aws", "agent"}
 
@@ -58,7 +58,7 @@ class Indexer:
         self.found = found
 
     def search(self, index, body):
-        canary_id = body["query"]["bool"]["should"][0]["term"]["data.b89.canary.id"]
+        canary_id = body["query"]["bool"]["should"][0]["term"]["data.qapaq.canary.id"]
         hit = self.found.get(canary_id)
         return {"hits": {"hits": [{"_source": hit}] if hit else []}}
 
@@ -78,21 +78,21 @@ def test_verify_ok_missing_and_pending(tmp_path):
     })
     found = {"c-vp": {"timestamp": iso(t0 + timedelta(seconds=40)).replace("Z", "+0000"), "rule": {"id": "102166"}},
              "c-sp": {"timestamp": iso(t0 + timedelta(seconds=20)), "rule": {"id": "102134"}}}
-    b89_newest = [[iso(t0 + timedelta(seconds=30))]]   # B89 read up to t0+30 s: vulnprio (t0+40 s) not yet
-    result = canary.verify(config(tmp_path), NOW, indexer=Indexer(found), rows_reader=lambda *a: b89_newest)
+    qapaq_newest = [[iso(t0 + timedelta(seconds=30))]]   # QAPAQ read up to t0+30 s: vulnprio (t0+40 s) not yet
+    result = canary.verify(config(tmp_path), NOW, indexer=Indexer(found), rows_reader=lambda *a: qapaq_newest)
     v = result["verdicts"]
     assert v["sharepoint"]["result"] == "ok" and "102134" in v["sharepoint"]["detail"]
-    assert v["vulnprio"]["result"] == "missing" and v["vulnprio"]["stage"] == "b89"
+    assert v["vulnprio"]["result"] == "missing" and v["vulnprio"]["stage"] == "qapaq"
     assert v["aws"]["result"] == "missing" and v["aws"]["stage"] == "wazuh"
     assert v["agent"]["stage"] == "inject"
     assert result["pending"] == ["platform"]
 
 
-def test_verify_without_b89_stage(tmp_path):
+def test_verify_without_qapaq_stage(tmp_path):
     t0 = NOW - timedelta(minutes=2)
     seed(tmp_path, {"vulnprio": {"id": "c1", "injected_at": iso(t0)}})
     found = {"c1": {"timestamp": iso(t0 + timedelta(seconds=10)), "rule": {"id": "102166"}}}
-    result = canary.verify(config(tmp_path, check_b89=False), NOW, indexer=Indexer(found), rows_reader=None)
+    result = canary.verify(config(tmp_path, check_qapaq=False), NOW, indexer=Indexer(found), rows_reader=None)
     assert result["verdicts"]["vulnprio"]["result"] == "ok" and result["verdicts"]["vulnprio"]["stage"] == "wazuh"
 
 
@@ -105,12 +105,12 @@ def test_monitor_watchdog(tmp_path):
     state.write_text(json.dumps({"last_run": iso(NOW - timedelta(hours=2))}))
     assert not canary.watch_monitor(watch, NOW)
     event = json.loads(out.read_text(encoding="utf-8"))
-    assert event["b89"]["health"]["check"] == "monitor_error" and event["b89"]["health"]["severity"] == "critical"
+    assert event["qapaq"]["health"]["check"] == "monitor_error" and event["qapaq"]["health"]["severity"] == "critical"
     assert not canary.watch_monitor(watch, NOW) and len(out.read_text(encoding="utf-8").splitlines()) == 1  # no repeat
     state.write_text(json.dumps({"last_run": iso(NOW)}))
     assert canary.watch_monitor(watch, NOW)
     recovered = json.loads(out.read_text(encoding="utf-8").splitlines()[-1])
-    assert recovered["b89"]["health"]["status"] == "ok"
+    assert recovered["qapaq"]["health"]["status"] == "ok"
 
 
 def test_linux_servers_journald_lets_only_the_canary_tag_through():
@@ -124,4 +124,4 @@ def test_linux_servers_journald_lets_only_the_canary_tag_through():
     assert comm and re.search(comm.group(1), "sshd")
     assert not re.search(comm.group(1), "logger"), "no abrir journald a cualquier logger del host"
     tag = re.search(r'<filter field="SYSLOG_IDENTIFIER">([^<]+)</filter>', text)
-    assert tag and re.fullmatch(tag.group(1).strip("^$"), "b89-canary")
+    assert tag and re.fullmatch(tag.group(1).strip("^$"), "qapaq-canary")

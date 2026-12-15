@@ -1,11 +1,11 @@
 /**
  * Arma el registro de Microsoft 365: almacén (PostgreSQL o memoria), lector de Graph y bucle.
  *
- * `B89_M365_REGISTRY_SYNC=graph` enciende la lectura periódica del tenant con el token de aplicación
+ * `QAPAQ_M365_REGISTRY_SYNC=graph` enciende la lectura periódica del tenant con el token de aplicación
  * de Entra; sin ella el registro funciona con archivos importados y con lo que enseña la auditoría.
  */
 
-import { ingestCandidate } from '@b89/soc';
+import { ingestCandidate } from '@qapaq/soc';
 
 import { NotificationDispatcher } from '../runtime/notification-dispatcher.js';
 import type { SecOpsRuntime } from '../runtime/secops-runtime.js';
@@ -36,13 +36,13 @@ export async function composeM365Registry(input: {
   };
 }): Promise<M365RegistryComposition> {
   const { environment, runtime, clientId, clientSecret, connection } = input;
-  const mode = environment['B89_M365_REGISTRY_SYNC'] ?? 'off';
+  const mode = environment['QAPAQ_M365_REGISTRY_SYNC'] ?? 'off';
   if (mode !== 'graph' && mode !== 'off') {
-    throw new Error('CONFIG_VALUE_INVALID: B89_M365_REGISTRY_SYNC');
+    throw new Error('CONFIG_VALUE_INVALID: QAPAQ_M365_REGISTRY_SYNC');
   }
   if (mode === 'graph' && !clientSecret) throw new Error('M365_REGISTRY_CLIENT_SECRET_MISSING');
   const durable = connection
-    ? (await import('@b89/database')).PrismaM365RegistryStore.connect(connection)
+    ? (await import('@qapaq/database')).PrismaM365RegistryStore.connect(connection)
     : undefined;
   try {
     await durable?.ready();
@@ -65,7 +65,7 @@ export async function composeM365Registry(input: {
   const onError = (error: unknown) =>
     console.error(
       JSON.stringify({
-        event: 'b89_m365_registry_error',
+        event: 'qapaq_m365_registry_error',
         code: error instanceof M365ReadError ? error.code : 'M365_REGISTRY_FAILED',
       }),
     );

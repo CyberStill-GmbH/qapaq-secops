@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Genera b89-aws.ndjson: dashboard OSD «B89 · AWS» del monitoreo de la cuenta AWS.
+"""Genera qapaq-aws.ndjson: dashboard OSD «QAPAQ · AWS» del monitoreo de la cuenta AWS.
 
 EventBridge → SQS → poller aws-events → JSONL → reglas Wazuh 101600–101699 (wazuh/aws-events).
-Mismo formato e IDs estables que build_provider_dashboards.py (dashboard `b89-dashboard-aws`,
-objetos `b89-aws-*`): importar con overwrite es idempotente. Uso:
+Mismo formato e IDs estables que build_provider_dashboards.py (dashboard `qapaq-dashboard-aws`,
+objetos `qapaq-aws-*`): importar con overwrite es idempotente. Uso:
 
     python3 wazuh/dashboard/saved-objects/build_aws_dashboard.py
 """
@@ -25,11 +25,11 @@ LEVEL_RANGES = [
 
 AWS = {
     "id": "aws",
-    "title": "B89 · AWS",
-    "query": "rule.groups:aws and data.b89.vendor:aws",
+    "title": "QAPAQ · AWS",
+    "query": "rule.groups:aws and data.qapaq.vendor:aws",
 }
 ABOUT = (
-    "### ![AWS](/ui/b89/vendors/aws.svg) AWS (cuenta 170817959217)\n\n"
+    "### ![AWS](/ui/qapaq/vendors/aws.svg) AWS (cuenta 170817959217)\n\n"
     "CloudTrail (trail de organización) → EventBridge (reglas por categoría en la región principal y "
     "centinelas en otras 16 regiones habilitadas que reenvían a su bus) → cola SQS (SSE, DLQ) → poller "
     "`aws-events` del nodo (long polling saliente con el rol de instancia, dedupe) → Wazuh. Sin dominio ni "
@@ -38,7 +38,7 @@ ABOUT = (
     "Organizations, security groups / NACL / rutas / flow logs, S3 (políticas, ACL, bloqueo público), KMS, "
     "CloudTrail / GuardDuty / Security Hub / Config deshabilitados, actividad en regiones no habituales y "
     "hallazgos GuardDuty / Security Hub (hoy ambos servicios apagados).\n\n"
-    "**Reglas Wazuh:** 101600–101673 · **Filtro:** `rule.groups:aws and data.b89.vendor:aws`"
+    "**Reglas Wazuh:** 101600–101673 · **Filtro:** `rule.groups:aws and data.qapaq.vendor:aws`"
 )
 COLUMNS = ["rule.level", "rule.description", "data.aws.event_name", "data.aws.principal",
            "data.aws.source_ip", "data.aws.region", "data.aws.error_code"]
@@ -217,7 +217,7 @@ def dashboard(provider: dict, panels: list[tuple[dict, dict]]):
         })
         references.append({"name": f"panel_{index}", "type": obj["type"], "id": obj["id"]})
     return {
-        "id": f"b89-dashboard-{provider['id']}",
+        "id": f"qapaq-dashboard-{provider['id']}",
         "type": "dashboard",
         "attributes": {
             "title": provider["title"],
@@ -241,7 +241,7 @@ def dashboard(provider: dict, panels: list[tuple[dict, dict]]):
 
 
 def build() -> list[dict]:
-    q, name, p = AWS["query"], AWS["title"], "b89-aws"
+    q, name, p = AWS["query"], AWS["title"], "qapaq-aws"
     note = markdown(f"{p}-about", f"{name} · integración", ABOUT)
     events = metric(f"{p}-events", f"{name} · eventos", q)
     principals = metric(
@@ -278,7 +278,7 @@ def build() -> list[dict]:
 
 
 def main() -> None:
-    target = pathlib.Path(__file__).with_name("b89-aws.ndjson")
+    target = pathlib.Path(__file__).with_name("qapaq-aws.ndjson")
     lines = [json.dumps(obj, ensure_ascii=False, sort_keys=True) for obj in build()]
     target.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
     print(f"{target.name}: {len(lines)} objetos")

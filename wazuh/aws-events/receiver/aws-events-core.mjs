@@ -1,7 +1,7 @@
-// B89 SecOps · núcleo compartido del monitoreo de la cuenta AWS → JSONL para Wazuh.
+// QAPAQ SecOps · núcleo compartido del monitoreo de la cuenta AWS → JSONL para Wazuh.
 //
-// Normaliza eventos de EventBridge a UNA línea JSON por evento (campos planos b89.* / aws.*) que
-// Wazuh lee como <localfile log_format="json"> (/var/ossec/logs/b89-collectors/aws/aws-events.jsonl)
+// Normaliza eventos de EventBridge a UNA línea JSON por evento (campos planos qapaq.* / aws.*) que
+// Wazuh lee como <localfile log_format="json"> (/var/ossec/logs/qapaq-collectors/aws/aws-events.jsonl)
 // y evalúan las reglas 101600-101699 (wazuh/aws-events/rules). Lo usa sqs-poller.mjs.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -122,7 +122,7 @@ function securityHubFinding(f) {
 // meta: { messageId (MessageId de SQS), queue (nombre de la cola), receivedAt (ISO) }.
 export function normalize(event, meta = {}) {
   const base = (eventType) => ({
-    b89: {
+    qapaq: {
       vendor: 'aws',
       source: 'eventbridge',
       event_type: eventType,

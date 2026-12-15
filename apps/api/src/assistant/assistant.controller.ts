@@ -1,13 +1,13 @@
 /**
- * Bunny, el asistente de IA de B89 SecOps: `POST /api/assistant/chat` y el historial de
+ * Qapaqzito, el asistente de IA de QAPAQ SecOps: `POST /api/assistant/chat` y el historial de
  * conversaciones (`/api/assistant/conversations`).
  *
  * Reglas:
  * - Exige sesión; las mutaciones (chat, renombrar, borrar) exigen además el token CSRF.
  * - Solo ofrece herramientas que la persona podría usar y las ejecuta **con su propia sesión**
- *   (`internal-client.ts`): la autorización y las redacciones son las de la API, no las de Bunny.
- * - Sin `B89_BUNNY_ENABLED=true` responde 404 (`RESOURCE_UNAVAILABLE`).
- * - Historial (`B89_BUNNY_HISTORY_ENABLED`, defecto `true`): cada conversación pertenece a
+ *   (`internal-client.ts`): la autorización y las redacciones son las de la API, no las de Qapaqzito.
+ * - Sin `QAPAQ_QAPAQZITO_ENABLED=true` responde 404 (`RESOURCE_UNAVAILABLE`).
+ * - Historial (`QAPAQ_QAPAQZITO_HISTORY_ENABLED`, defecto `true`): cada conversación pertenece a
  *   (tenant, `subjectId`) y solo su dueño la lista, lee, continúa, renombra o borra; ni un
  *   administrador ve las ajenas. Un id ajeno o vencido responde igual que uno inexistente.
  *   Apagado, el chat no guarda y los endpoints del historial responden 404.
@@ -22,7 +22,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 
-import { planAuditQuery, recordAudit } from '@b89/audit';
+import { planAuditQuery, recordAudit } from '@qapaq/audit';
 
 import {
   Body,
@@ -59,7 +59,7 @@ import {
   type ConversationOwner,
   type StoredConversation,
   type StoredMessage,
-} from '@b89/assistant';
+} from '@qapaq/assistant';
 
 import { ApiError } from '../http/api-error.js';
 import type { IncomingRequest, OutgoingReply } from '../http/http-contracts.js';
@@ -77,7 +77,7 @@ import { startInvestigationAction } from './analyst-tools.js';
 import { chatCaseEvidence } from './chat-case.js';
 import { governedTools } from './governed-tools.js';
 
-/** Capacidades de lectura: haber una basta para usar a Bunny (las herramientas filtran el resto). */
+/** Capacidades de lectura: haber una basta para usar a Qapaqzito (las herramientas filtran el resto). */
 const READ_CAPABILITIES = [
   'alerts.read',
   'incidents.read',
@@ -91,7 +91,7 @@ const READ_CAPABILITIES = [
 
 /**
  * Presupuesto de reloj del turno. En Lambda, API Gateway corta a los 30 s; en el nodo EC2 el
- * proxy de borde admite 65 s para `/api/assistant`, así que Bunny puede investigar más a fondo.
+ * proxy de borde admite 65 s para `/api/assistant`, así que Qapaqzito puede investigar más a fondo.
  */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 
@@ -176,7 +176,7 @@ function parseHistory(
   return history;
 }
 
-function canUseBunny(service: AssistantService | undefined, actor: Actor): boolean {
+function canUseQapaqzito(service: AssistantService | undefined, actor: Actor): boolean {
   return (
     service !== undefined &&
     READ_CAPABILITIES.some((capability) => actor.capabilities.has(capability))
@@ -230,16 +230,16 @@ function assistantMessage(
 export class AssistantController {
   public constructor(@Inject(SECOPS_RUNTIME) private readonly runtime: SecOpsRuntime) {}
 
-  /** La consola pregunta si Bunny está disponible para mostrar o no el botón. */
+  /** La consola pregunta si Qapaqzito está disponible para mostrar o no el botón. */
   @Get('config')
   public async config(@Req() request: IncomingRequest) {
     const { actor, correlationId } = await readingActor(this.runtime, request);
     const service = this.runtime.assistant;
-    const available = canUseBunny(service, actor);
+    const available = canUseQapaqzito(service, actor);
     return {
       correlationId,
       enabled: available,
-      name: 'Bunny',
+      name: 'Qapaqzito',
       ...(available && service
         ? {
             readOnly: true,
@@ -450,7 +450,7 @@ export class AssistantController {
   ) {
     const { actor, session, correlationId } = context;
     const service = this.runtime.assistant;
-    if (!service || !canUseBunny(service, actor)) {
+    if (!service || !canUseQapaqzito(service, actor)) {
       throw new ApiError('RESOURCE_UNAVAILABLE', correlationId);
     }
     if (signal?.aborted) {
@@ -507,7 +507,7 @@ export class AssistantController {
       this.runtime,
       actor,
       correlationId,
-      'bunny',
+      'qapaqzito',
     );
     const handlers = buildSocTools(
       createInternalGet(server, request, signal),
@@ -639,7 +639,7 @@ export class AssistantController {
       conversationId: saved?.id ?? null,
       title: governed && saved?.title ? pseudonymizer.mask(saved.title) : saved?.title ?? null,
       saved: saved?.saved ?? false,
-      // Id del mensaje guardado de Bunny: la consola lo usa para la valoración 👍/👎.
+      // Id del mensaje guardado de Qapaqzito: la consola lo usa para la valoración 👍/👎.
       messageId: saved?.saved ? saved.messageId : null,
     };
   }
@@ -781,7 +781,7 @@ export class AssistantController {
   }
 
   /**
-   * Valoración 👍/👎 de una respuesta de Bunny, guardada con la conversación (`rating: null` la
+   * Valoración 👍/👎 de una respuesta de Qapaqzito, guardada con la conversación (`rating: null` la
    * quita). Auditoría `assistant.feedback` con la valoración y los ids, nunca el texto.
    */
   @Put('conversations/:id/messages/:messageId/feedback')
@@ -869,10 +869,10 @@ export class AssistantController {
     return { correlationId, deleted };
   }
 
-  /** Almacén de archivos si Bunny está disponible para esta persona; si no, 404. */
+  /** Almacén de archivos si Qapaqzito está disponible para esta persona; si no, 404. */
   private artifactsFor(actor: Actor, correlationId: string) {
     const service = this.runtime.assistant;
-    if (!service?.artifacts || !canUseBunny(service, actor)) {
+    if (!service?.artifacts || !canUseQapaqzito(service, actor)) {
       throw new ApiError('RESOURCE_UNAVAILABLE', correlationId);
     }
     return service.artifacts;
@@ -917,10 +917,10 @@ export class AssistantController {
     }).catch(() => undefined);
   }
 
-  /** Historial disponible para esta persona, o 404 (Bunny o historial apagados, sin permisos). */
+  /** Historial disponible para esta persona, o 404 (Qapaqzito o historial apagados, sin permisos). */
   private historyFor(actor: Actor, correlationId: string): ConversationHistory {
     const service = this.runtime.assistant;
-    if (!service?.history || !canUseBunny(service, actor)) {
+    if (!service?.history || !canUseQapaqzito(service, actor)) {
       throw new ApiError('RESOURCE_UNAVAILABLE', correlationId);
     }
     return service.history;

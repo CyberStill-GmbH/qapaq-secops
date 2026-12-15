@@ -20,7 +20,7 @@ const QUEUE_URL = 'https://sqs.us-east-2.amazonaws.com/170817959217/qapaq-soc-de
 const queue = parseQueueUrl(QUEUE_URL);
 
 function tmpSink() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'b89-sqs-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'qapaq-sqs-'));
   return new JsonlSink(path.join(dir, 'aws-events.jsonl'));
 }
 const lines = (sink) =>
@@ -52,7 +52,7 @@ const sgEvent = (id = 'evt-1', region = 'us-east-2') => ({
     userAgent: 'aws-cli/2',
     userIdentity: {
       type: 'AssumedRole',
-      arn: 'arn:aws:sts::170817959217:assumed-role/AWSReservedSSO_SOC-PowerUser_x/soc@b89.pe',
+      arn: 'arn:aws:sts::170817959217:assumed-role/AWSReservedSSO_SOC-PowerUser_x/soc@qapaq.pe',
       accountId: '170817959217',
       sessionContext: { sessionIssuer: { userName: 'AWSReservedSSO_SOC-PowerUser_x' } },
     },
@@ -154,7 +154,7 @@ test('cliente SQS: protocolo JSON firmado y errores tipados', async () => {
   await assert.rejects(denied('ReceiveMessage'), (err) => err instanceof SqsError && err.status === 400 && /AccessDenied/.test(err.message));
 });
 
-test('mensaje SQS → una línea JSONL con el formato del receptor (b89.*, aws.*)', () => {
+test('mensaje SQS → una línea JSONL con el formato del receptor (qapaq.*, aws.*)', () => {
   const sink = tmpSink();
   const dedupe = new Dedupe();
   const msg = sqsMessage(sgEvent());
@@ -162,7 +162,7 @@ test('mensaje SQS → una línea JSONL con el formato del receptor (b89.*, aws.*
   assert.deepEqual(done, [{ Id: '0', ReceiptHandle: msg.ReceiptHandle }]);
   assert.deepEqual(stats, { written: 1, records: 1, duplicates: 0, corrupt: 0 });
   const [line] = lines(sink);
-  assert.deepEqual(line.b89, {
+  assert.deepEqual(line.qapaq, {
     vendor: 'aws',
     source: 'eventbridge',
     event_type: 'cloudtrail_api',
@@ -174,7 +174,7 @@ test('mensaje SQS → una línea JSONL con el formato del receptor (b89.*, aws.*
   assert.equal(line.aws.region, 'us-east-2');
   assert.equal(line.aws.event_id, 'evt-1');
   assert.equal(line.aws.open_to_world, 'true');
-  assert.equal(line.aws.principal, 'AWSReservedSSO_SOC-PowerUser_x/soc@b89.pe');
+  assert.equal(line.aws.principal, 'AWSReservedSSO_SOC-PowerUser_x/soc@qapaq.pe');
 });
 
 test('dedupe por MessageId y por id del evento (en el lote y entre lotes); los duplicados se borran', () => {
@@ -200,7 +200,7 @@ test('cuerpo no JSON → evento other; MD5 incorrecto o mensaje incompleto no se
   assert.deepEqual(done.map((d) => d.ReceiptHandle), [text.ReceiptHandle]);
   assert.equal(stats.corrupt, 2);
   const [line] = lines(sink);
-  assert.equal(line.b89.event_type, 'other');
+  assert.equal(line.qapaq.event_type, 'other');
   assert.equal(line.aws.raw, 'texto plano');
 });
 

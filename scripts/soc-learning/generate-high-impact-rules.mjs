@@ -3,7 +3,7 @@
 //
 // Lee cada `detections/**/metadata.yaml` (ids de regla, tácticas MITRE y `priority_hint`) y genera
 // `modules/detection/src/high-impact-rules.generated.ts`: los IDs de regla de alto impacto, que el
-// motor NUNCA puede autocerrar y que la configuración rechaza en `B89_LEARNING_ACTIVE_RULES`.
+// motor NUNCA puede autocerrar y que la configuración rechaza en `QAPAQ_LEARNING_ACTIVE_RULES`.
 //
 // Alto impacto (conservador): alguna táctica en la lista de exclusión del diseño (§6.1) o un
 // `priority_hint` que menciona P1 o P2.

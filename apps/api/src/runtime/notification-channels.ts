@@ -1,12 +1,12 @@
 /**
  * Registro vivo de los canales de aviso (Teams, correo, push) con su configuración y salud.
  *
- * - **Teams**: la URL del Workflow viene de `B89_TEAMS_WORKFLOW_URL` (arranque) y la puede
+ * - **Teams**: la URL del Workflow viene de `QAPAQ_TEAMS_WORKFLOW_URL` (arranque) y la puede
  *   reemplazar un administrador desde la consola; el valor de la base manda. Se guarda cifrada
- *   (AES-256-GCM con una clave derivada de `B89_ENTITY_REF_KEY`, AAD = tenant y canal) y el
+ *   (AES-256-GCM con una clave derivada de `QAPAQ_ENTITY_REF_KEY`, AAD = tenant y canal) y el
  *   cambio aplica en caliente: el transporte lee la URL vigente en cada envío. Otras réplicas la
  *   recogen en la siguiente relectura (60 s).
- * - **Correo** y **push**: se configuran por despliegue (`B89_ALERT_MAIL_SENDER`, VAPID); aquí
+ * - **Correo** y **push**: se configuran por despliegue (`QAPAQ_ALERT_MAIL_SENDER`, VAPID); aquí
  *   solo se encienden o apagan y se prueban.
  * - Cada envío actualiza la salud del canal (último éxito/fallo, HTTP, motivo), en memoria y
  *   en la base (sin bloquear el aviso si la base falla).
@@ -23,7 +23,7 @@
 
 import { createCipheriv, createDecipheriv, createHmac, randomBytes, randomUUID } from 'node:crypto';
 
-import { recordAudit, type AuditStore } from '@b89/audit';
+import { recordAudit, type AuditStore } from '@qapaq/audit';
 import {
   CHANNEL_IDS,
   emptyChannel,
@@ -43,12 +43,12 @@ import {
   type NotificationChannel,
   type NotificationTransport,
   type TeamsMessage,
-} from '@b89/soar';
+} from '@qapaq/soar';
 
 const REFRESH_MS = 60_000;
 
 export function deriveChannelKey(masterKey: string | Buffer): Buffer {
-  return createHmac('sha256', masterKey).update('b89.notification-channel.key.v1').digest();
+  return createHmac('sha256', masterKey).update('qapaq.notification-channel.key.v1').digest();
 }
 
 export function encryptSecret(key: Buffer, plaintext: string, aad: string): string {
@@ -573,7 +573,7 @@ export class NotificationChannelRegistry {
         channelId === 'teams'
           ? 'HTTP 202 = Microsoft aceptó el mensaje; la publicación en el canal la hace el Workflow (revisa su historial de ejecuciones si no aparece).'
           : channelId === 'email' && !configured
-            ? 'Requiere B89_ALERT_MAIL_SENDER y el permiso de aplicación Mail.Send con consentimiento.'
+            ? 'Requiere QAPAQ_ALERT_MAIL_SENDER y el permiso de aplicación Mail.Send con consentimiento.'
             : null,
     };
   }

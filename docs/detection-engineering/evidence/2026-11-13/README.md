@@ -10,7 +10,7 @@ Esto significa «no medido», no «0 %» ni una autorización para suprimir aler
 
 ## Entorno y reproducción
 
-Base: `ba212c97f6092c702875653938e69fc15aa2d290`, extraída con `git archive HEAD services/b89-correlator`.
+Base: `ba212c97f6092c702875653938e69fc15aa2d290`, extraída con `git archive HEAD services/qapaq-correlator`.
 Candidato: worktree sin commit; los hashes individuales están en `source-sha256.json`.
 Imagen: `golang:1.23.12-bookworm`, ID
 `sha256:167053a2bb901972bf2c1611f8f52c44d5fe7e762e5cab213708d82c421614db`.
