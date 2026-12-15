@@ -949,7 +949,9 @@ export const SOC_KNOWLEDGE: SocKnowledge = {
     "102022",
     "102023",
     "102024",
-    "102025"
+    "102025",
+    "102026",
+    "102027"
    ],
    "mitre": [
     "T1078",
@@ -1034,6 +1036,27 @@ export const SOC_KNOWLEDGE: SocKnowledge = {
    ]
   },
   {
+   "id": "B89-DET-DLP-005",
+   "title": "DLP de endpoints · permiso temporal (bypass) del administrador",
+   "source": "dlp",
+   "useCase": "dlp-temporary-bypass",
+   "status": "experimental",
+   "ruleIds": [
+    "101126",
+    "101127",
+    "101128"
+   ],
+   "mitre": [],
+   "priorityHint": "P3",
+   "falsePositives": [
+    "Permisos concedidos para copias de respaldo o traspasos aprobados por TI."
+   ],
+   "dataSources": [
+    "Ferrispector (bypass_started, bypass_ended y match con quarantine_status=bypassed) vía agente Wazuh",
+    "Auditoría de B89 (dlp.endpoint.bypass_granted y dlp.endpoint.bypass_ended)"
+   ]
+  },
+  {
    "id": "B89-DET-DLP-001",
    "title": "DLP de endpoints · credenciales, datos personales y documentos protegidos en archivos",
    "source": "dlp",
@@ -1101,6 +1124,27 @@ export const SOC_KNOWLEDGE: SocKnowledge = {
    ],
    "dataSources": [
     "Ferrispector (eventos scan_summary y storage_health, solo contadores) vía agente Wazuh"
+   ]
+  },
+  {
+   "id": "B89-DET-DLP-006",
+   "title": "DLP de endpoints · autoactualización del agente RabbitDLP",
+   "source": "dlp",
+   "useCase": "dlp-agent-update",
+   "status": "experimental",
+   "ruleIds": [
+    "101129",
+    "101130",
+    "101131"
+   ],
+   "mitre": [],
+   "priorityHint": "P4",
+   "falsePositives": [
+    "Fallos de descarga por red inestable o portátiles que se apagan durante la actualización."
+   ],
+   "dataSources": [
+    "Ferrispector (update_started, update_applied y update_failed) vía agente Wazuh",
+    "Auditoría de B89 (dlp.endpoint.update_downloaded)"
    ]
   },
   {
@@ -2902,6 +2946,92 @@ export const SOC_KNOWLEDGE: SocKnowledge = {
    "file": "infra/wazuh/endpoint/rules/b89_endpoint_rules.xml",
    "useCases": [
     "B89-DET-DLP-004"
+   ]
+  },
+  "101126": {
+   "id": "101126",
+   "level": 6,
+   "description": "B89 DLP: empezó un permiso temporal en $(endpoint); controles suspendidos: $(bypass_controls) durante $(bypass_duration_seconds) s.",
+   "mitre": [],
+   "groups": [
+    "b89_dlp",
+    "b89_dlp_bypass"
+   ],
+   "file": "infra/wazuh/endpoint/rules/b89_endpoint_rules.xml",
+   "useCases": [
+    "B89-DET-DLP-005"
+   ]
+  },
+  "101127": {
+   "id": "101127",
+   "level": 3,
+   "description": "B89 DLP: terminó el permiso temporal en $(endpoint) ($(bypass_end_reason)); los controles $(bypass_controls) vuelven a aplicarse.",
+   "mitre": [],
+   "groups": [
+    "b89_dlp",
+    "b89_dlp_bypass"
+   ],
+   "file": "infra/wazuh/endpoint/rules/b89_endpoint_rules.xml",
+   "useCases": [
+    "B89-DET-DLP-005"
+   ]
+  },
+  "101128": {
+   "id": "101128",
+   "level": 10,
+   "description": "B89 DLP: apareció una copia exacta de un documento protegido en $(endpoint) durante un permiso temporal; no se puso en cuarentena.",
+   "mitre": [],
+   "groups": [
+    "b89_dlp",
+    "b89_endpoint",
+    "b89_dlp_bypass"
+   ],
+   "file": "infra/wazuh/endpoint/rules/b89_endpoint_rules.xml",
+   "useCases": [
+    "B89-DET-DLP-005"
+   ]
+  },
+  "101129": {
+   "id": "101129",
+   "level": 3,
+   "description": "B89 DLP: $(endpoint) empezó a actualizar RabbitDLP de $(from_version) a $(to_version).",
+   "mitre": [],
+   "groups": [
+    "b89_dlp",
+    "b89_dlp_update"
+   ],
+   "file": "infra/wazuh/endpoint/rules/b89_endpoint_rules.xml",
+   "useCases": [
+    "B89-DET-DLP-006"
+   ]
+  },
+  "101130": {
+   "id": "101130",
+   "level": 3,
+   "description": "B89 DLP: $(endpoint) actualizó RabbitDLP de $(from_version) a $(to_version).",
+   "mitre": [],
+   "groups": [
+    "b89_dlp",
+    "b89_dlp_update"
+   ],
+   "file": "infra/wazuh/endpoint/rules/b89_endpoint_rules.xml",
+   "useCases": [
+    "B89-DET-DLP-006"
+   ]
+  },
+  "101131": {
+   "id": "101131",
+   "level": 6,
+   "description": "B89 DLP: $(endpoint) no pudo actualizar RabbitDLP a $(to_version) ($(error_code)); sigue con $(from_version).",
+   "mitre": [],
+   "groups": [
+    "b89_dlp",
+    "b89_dlp_update",
+    "b89_dlp_health"
+   ],
+   "file": "infra/wazuh/endpoint/rules/b89_endpoint_rules.xml",
+   "useCases": [
+    "B89-DET-DLP-006"
    ]
   },
   "101200": {
@@ -8128,6 +8258,34 @@ export const SOC_KNOWLEDGE: SocKnowledge = {
     "b89_http",
     "b89_allowlist",
     "b89_attack"
+   ],
+   "file": "wazuh/provider-ingestion/rules/b89_cloudflare_rules.xml",
+   "useCases": [
+    "B89-DET-CF-004"
+   ]
+  },
+  "102026": {
+   "id": "102026",
+   "level": 0,
+   "description": "B89 Cloudflare: petición del backend propio B89 $(cloudflare.http.client_ip); nunca alerta.",
+   "mitre": [],
+   "groups": [
+    "b89_http",
+    "b89_trusted_principal"
+   ],
+   "file": "wazuh/provider-ingestion/rules/b89_cloudflare_rules.xml",
+   "useCases": [
+    "B89-DET-CF-004"
+   ]
+  },
+  "102027": {
+   "id": "102027",
+   "level": 0,
+   "description": "B89 Cloudflare: evento del WAF sobre el backend propio B89 $(cloudflare.firewall.client_ip); nunca alerta.",
+   "mitre": [],
+   "groups": [
+    "b89_waf",
+    "b89_trusted_principal"
    ],
    "file": "wazuh/provider-ingestion/rules/b89_cloudflare_rules.xml",
    "useCases": [
