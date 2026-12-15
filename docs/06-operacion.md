@@ -9,9 +9,9 @@
 
 | Dato | Valor |
 | --- | --- |
-| Cuenta / región | `061098277310` / `us-east-1` (permission set `SOC-PowerUser`, sin IAM) |
-| URL del SOC | `https://dev.security.b89.io` |
-| Manager para agentes | `agents.dev.security.b89.io` TCP 1514/1515 ([AGENTS.md](../infra/aws-poweruser/AGENTS.md)) |
+| Cuenta / región | `170817959217` / `us-east-2` (rol OIDC `SOC` desde GitHub Actions) |
+| URL del SOC | `https://app.jappi.net.pe` |
+| Manager para agentes | `agents.app.jappi.net.pe` TCP 1514/1515 ([AGENTS.md](../infra/aws-poweruser/AGENTS.md)) |
 | Acceso al host | SSH `ubuntu@<EIP>` con la clave del operador, solo desde `allowed_admin_cidrs` |
 | Raíz en el host | `/opt/b89` (`src/`, `config/`, `secrets/`, `pki/`, `wazuh-docker/`, `respond/`, `collectors/`, `backups/`) |
 | Proyecto Compose | `b89` (contenedores `b89-<servicio>-1`) |
@@ -44,13 +44,12 @@ redespliegue **por componente** (sección 3).
   lo fuerza y queda registrado. Cada release guarda `commit=` y `dirty=` en
   `/opt/b89/releases/<id>/.b89-release`: producción debe poder reconstruirse desde git. El 2026-11-26 se
   desplegaron 97 cambios que `main` no tenía y hubo que reconstruirlos el 2026-11-30.
-- `ship.sh`/`deploy-host.sh` **no instalan** las reglas de los colectores (`b89_sophos_cato_rules.xml`) ni las reglas del programa (`b89_soc_*`). Después de un despliegue que las cambie,
-  ejecutar en el host, con el lock de despliegue: `install-b89-collectors.sh` y luego
-  `detections/tools/deploy-detections.sh` (ambos validan con `wazuh-analysisd -t` y revierten). Ojo:
-  `install-b89-collectors.sh` activa `b89-alert-mail.timer` si el token tiene `Mail.Send`.
-- Verificar que el manager cargó lo esperado: `grep -c '<rule id' /var/ossec/etc/rules/b89_sophos_cato_rules.xml`
-  dentro del contenedor del manager. Entre el 22 y el 30-nov quedó un archivo viejo porque el nuevo no cargaba. `SKIP_API_BUILD=1` conserva las imágenes vigentes del
-API y del migrador si `apps/api` tiene trabajo que aún no compila.
+- `deploy-host.sh` instala también los colectores y sus reglas (`install-b89-collectors.sh`) y, al final,
+  el programa de detección (`detections/tools/deploy-detections.sh`). Los dos respaldan, validan con
+  `wazuh-analysisd -t` antes de reiniciar el manager y revierten si falla. El envío de correo
+  (`b89-alert-mail.timer`) conserva su estado: un despliegue no lo enciende.
+- `SKIP_API_BUILD=1` conserva las imágenes vigentes del
+  API y del migrador si `apps/api` tiene trabajo que aún no compila.
 
 ## 2. Despliegue completo (nodo nuevo o reconstrucción)
 
@@ -64,7 +63,7 @@ bash infra/local/wazuh-dashboard/build-plugins.sh      # deja los zip en plugins
 # 3. Runtime en el mismo nodo (requiere credenciales AWS temporales con permisos EC2 Instance Connect)
 terraform -chdir=infra/aws-poweruser init -backend-config=backend.hcl
 EC2_INSTANCE_ID="$(terraform -chdir=infra/aws-poweruser output -raw instance_id)" \
-AWS_REGION=us-east-1 SOC_HOSTNAME=dev.security.b89.io \
+AWS_REGION=us-east-2 SOC_HOSTNAME=app.jappi.net.pe \
   bash infra/aws-poweruser/scripts/ship.sh
 ```
 
@@ -91,9 +90,11 @@ plan binario que se revisó; Apply no vuelve a calcular otro plan:
    cambió después de planificar. Ante cualquier fallo, no regenerar automáticamente ni aprobar un
    plan distinto: ejecutar otro despacho `plan` y revisar el nuevo artefacto.
 
-El workflow conserva la restricción de cuenta `061098277310`, rama `main`, OIDC y concurrencia sin
-cancelación. El operador debe verificar por el canal autorizado que el rol OIDC y la variable
-`B89_AWS_POWERUSER_TERRAFORM_ROLE_ARN` están configurados; este workflow no crea IAM.
+El workflow conserva la restricción de cuenta `170817959217`, rama `main`, OIDC y concurrencia sin
+cancelación. Un `plan` normal que borre o reemplace el nodo, sus llaves, buckets, cola, balanceador o
+DNS se rechaza y no publica artefacto; retirar esos recursos usa `plan-retire-compute` o `plan-destroy`.
+El operador debe verificar por el canal autorizado que el rol OIDC y la variable
+`QAPAQ_AWS_POWERUSER_TERRAFORM_ROLE_ARN` están configurados; este workflow no crea IAM.
 
 `deploy-host.sh` es idempotente y hace, en orden: secretos (una sola vez), CA interna de
 PostgreSQL, `wazuh-docker` v4.14.8 y sus certificados, configuración del dashboard y del API,
@@ -107,13 +108,42 @@ Después, una vez por nodo (cada uno es idempotente):
 
 | Paso | Comando (en el host, root, desde `/opt/b89/src`) |
 | --- | --- |
-| B89 Respond | En la estación: `bash b89-respond/build.sh <out>` y copiar el tar del fuente a `/opt/b89/respond/frontend-source.tar.gz`; en el host: `SOC_HOSTNAME=dev.security.b89.io bash infra/aws-poweruser/scripts/deploy-respond.sh` |
-| Monitoreo AWS | `bash wazuh/aws-events/install-aws-events.sh` (y `host/aws-events.env` = `terraform output -raw aws_events_receiver_env`) |
+| B89 Respond | En la estación: `bash b89-respond/build.sh <out>` y copiar el tar del fuente a `/opt/b89/respond/frontend-source.tar.gz`; en el host: `SOC_HOSTNAME=app.jappi.net.pe bash infra/aws-poweruser/scripts/deploy-respond.sh` |
+| Monitoreo AWS | `bash wazuh/aws-events/install-aws-events.sh` (y `host/aws-events.env` = salida de Terraform) |
 | Collectors y correo | `bash wazuh/provider-ingestion/install-b89-collectors.sh` ([18](18-integraciones.md)) |
 | Office 365 | `bash wazuh/office365/apply-office365-docker.sh` (bloqueado por permisos, [18](18-integraciones.md)) |
 | Políticas | `bash infra/wazuh/policies/apply-policies.sh` ([16](16-politicas.md)) |
 | Vistas de detección | `bash infra/aws-poweruser/scripts/bootstrap-detection-content.sh` ([17](17-ingenieria-de-deteccion.md)) |
 | Detecciones | `detections/tools/deploy-detections.sh` ([17](17-ingenieria-de-deteccion.md)) |
+
+### Despliegue del runtime desde GitHub Actions
+
+[AWS PowerUser Node Ops](../.github/workflows/aws-poweruser-node-ops.yml), solo desde `main` y con el rol
+OIDC. Entra por EC2 Instance Connect Endpoint; el puerto 22 no se expone.
+
+| Operación | Qué hace |
+| --- | --- |
+| `inspect` | Estado del nodo, contenedores, commit desplegado y respaldos de la base. No cambia nada. |
+| `ship` | Compila los plugins y ejecuta `ship.sh` con el commit de `main`. |
+| `integrations` | Copia credenciales de Microsoft 365, Sophos y Cato a `services.env` e instala los colectores. |
+| `respond` | Compila y despliega B89 Respond. Requiere un `ship` previo. |
+
+Orden: `inspect` → `ship` → `integrations` (si cambió una credencial) → `respond` (si cambió) → `inspect`.
+
+### Retroceso
+
+Antes de cada migración `deploy-host.sh` guarda `/opt/b89/backups/postgres/pre-migrate-<fecha>.dump` (los
+cinco últimos) y no migra si el respaldo falla o no se puede leer. Las migraciones solo avanzan: para
+volver a la versión anterior hay que restaurar la base **y** el árbol. Se pierden los datos escritos
+después del respaldo.
+
+```bash
+$COMPOSE stop api correlator reports
+$COMPOSE exec -T postgres psql -U b89_admin -d postgres -v ON_ERROR_STOP=1 \
+  -c 'ALTER DATABASE b89_secops RENAME TO b89_secops_failed' -c 'CREATE DATABASE b89_secops'
+$COMPOSE exec -T postgres pg_restore -U b89_admin -d b89_secops --exit-on-error < /opt/b89/backups/postgres/<respaldo>.dump
+# Después, desplegar el commit anterior con ship.sh.
+```
 
 ## 3. Redespliegue por componente
 
@@ -128,7 +158,7 @@ quitando CRLF si viene de Windows) y reiniciar solo ese servicio.
 | B89 Respond | `deploy-respond.sh` (solo toca Respond, el puente SSO y el edge) | Respond ~1 min |
 | Reglas y listas | `detections/tools/deploy-detections.sh` o `setup-wazuh-content.sh` (ambos validan con `wazuh-analysisd -t` y revierten) | Reinicio del manager (~30 s) |
 | Collectors | `install-b89-collectors.sh` | Reinicio del manager |
-| Receptor AWS | `$COMPOSE up -d --no-deps --force-recreate aws-events` | SNS reintenta hasta ~1 h |
+| Poller AWS | `$COMPOSE up -d --no-deps --force-recreate aws-events` | La cola SQS conserva los eventos |
 | Indexer security / ISM | `apply-indexer-security.sh` (respaldo en `/opt/b89/backups/indexer-security/`), `wazuh/indexer/ism/apply-ism-local.sh` | Sin corte |
 
 ## 4. Credenciales temporales de AWS (STS)
@@ -137,7 +167,7 @@ El operador entra con SSO al permission set `SOC-PowerUser`; las claves son **te
 vencen a las pocas horas. Terraform falla con `ExpiredToken` cuando caducan.
 
 1. Abrir el portal de acceso AWS de B89 (URL: **por verificar**, la entrega el administrador de
-   la organización) → cuenta `061098277310` → `SOC-PowerUser` → «Access keys».
+   la organización) → cuenta `170817959217` → `SOC-PowerUser` → «Access keys».
 2. Copiar `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` y `AWS_SESSION_TOKEN` al `.env` local del
    repositorio (está en `.gitignore`; `ship.sh` nunca lo copia) o exportarlas en la shell. Con AWS
    CLI v2 también sirve `aws configure sso` + `aws sso login --profile <perfil>`.
@@ -240,18 +270,18 @@ ssh -i <clave> ubuntu@<EIP> 'cd /opt/b89/wazuh-docker/single-node && sudo docker
 terraform -chdir=infra/aws-poweruser destroy -var-file=environments/dev.tfvars
 ```
 
-La baja elimina también los 17 temas SNS, las reglas de EventBridge y el trail de la cuenta; el SOC
+La baja elimina también la cola SQS, las reglas de EventBridge y el trail de la cuenta; el SOC
 deja de ver la actividad AWS. Avisar antes a quien dependa de esas alertas.
 
 ## 8. Costos
 
-Estimado a precio de lista on-demand en `us-east-1` (no es factura):
+Estimado a precio de lista on-demand en `us-east-2` (no es factura):
 
 | Componente | USD/mes (aprox.) |
 | --- | --- |
 | EC2 `r7i.xlarge` 24×7 | ~195 |
 | EBS gp3 100 GB + snapshots manuales | ~10 |
-| EIP, KMS (2 CMK), Route 53, S3, SNS, CloudTrail (primer trail de gestión sin cargo) | ~10–15 |
+| EIP, KMS (2 CMK), Route 53, S3, SQS, CloudTrail (primer trail de gestión sin cargo) | ~10–15 |
 | Transferencia de salida | variable, bajo |
 | **Subtotal del nodo** | **~240** |
 | ALB (horas + LCU) | +~20 |
@@ -265,12 +295,12 @@ consumo de Claude (Bunny) se factura aparte en la cuenta de Anthropic.
 
 | Qué | Cómo | Esperado |
 | --- | --- | --- |
-| Borde y API | `curl -s https://dev.security.b89.io/health/live`; target group del ALB | 200; target `healthy` |
+| Borde y API | `curl -s https://app.jappi.net.pe/health/live`; target group del ALB | 200; target `healthy` |
 | Contenedores | `$COMPOSE ps` | Todos `running`/`healthy` |
 | Agentes | Wazuh → Agentes, o `curl -k -u wazuh-wui:… https://127.0.0.1:55000/agents` en el host | `001 b89-soc-dev-node` `active` |
 | Ingesta del motor | «Salud de fuentes» en la consola | «Wazuh Indexer · alertas» en verde |
 | Collectors y correo | `systemctl list-timers 'b89-*'`; `journalctl -u b89-collector-<proveedor>` | Última ejecución reciente, sin error |
-| Monitoreo AWS | `docker inspect -f '{{.State.Health.Status}}' b89-aws-events-1`; suscripciones SNS confirmadas (17) | `healthy`; ninguna `PendingConfirmation` |
+| Monitoreo AWS | `docker inspect -f '{{.State.Health.Status}}' b89-aws-events-1` | `healthy` |
 | Integraciones | Página «Integraciones» | Estado por servicio y último evento |
 | Certificado | `certbot certificates` | Vigente; el hook recarga el edge al renovar |
 | Disco | `df -h /` | < 80 % |

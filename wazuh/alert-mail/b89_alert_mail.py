@@ -36,7 +36,7 @@ from b89_collector import ProviderError, http_json, iso, read_secret, read_state
 
 GRAPH = "https://graph.microsoft.com/v1.0"
 LOGIN = "https://login.microsoftonline.com"
-DEFAULT_CONSOLE = "https://dev.security.b89.io/app/b89-alerts"
+DEFAULT_CONSOLE = "https://app.jappi.net.pe/app/b89-alerts"
 MAX_READ_BYTES = 64 * 1024 * 1024
 MAX_PENDING = 500
 TEST_SUBJECT = "[B89 SOC] Prueba de alertas"

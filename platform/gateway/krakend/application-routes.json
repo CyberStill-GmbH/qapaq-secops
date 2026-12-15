@@ -173,6 +173,51 @@
       "owner": "application-platform"
     },
     {
+      "path": "/api/m365-registry",
+      "method": "GET",
+      "upstream": "/api/m365-registry",
+      "query_parameters": [],
+      "auth": "api-session",
+      "encoding": "no-op",
+      "owner": "application-platform"
+    },
+    {
+      "path": "/api/m365-registry/applications/decision",
+      "method": "POST",
+      "upstream": "/api/m365-registry/applications/decision",
+      "query_parameters": [],
+      "auth": "api-session",
+      "encoding": "no-op",
+      "owner": "application-platform"
+    },
+    {
+      "path": "/api/m365-registry/delegations/decision",
+      "method": "POST",
+      "upstream": "/api/m365-registry/delegations/decision",
+      "query_parameters": [],
+      "auth": "api-session",
+      "encoding": "no-op",
+      "owner": "application-platform"
+    },
+    {
+      "path": "/api/m365-registry/import",
+      "method": "POST",
+      "upstream": "/api/m365-registry/import",
+      "query_parameters": [],
+      "auth": "api-session",
+      "encoding": "no-op",
+      "owner": "application-platform"
+    },
+    {
+      "path": "/api/m365-registry/sync",
+      "method": "POST",
+      "upstream": "/api/m365-registry/sync",
+      "query_parameters": [],
+      "auth": "api-session",
+      "encoding": "no-op",
+      "owner": "application-platform"
+    },
+    {
       "path": "/api/learning/health",
       "method": "GET",
       "upstream": "/api/learning/health",

@@ -1,0 +1,123 @@
+<!--
+  B89 · Sophos Central (sophos/upstream/siem.py) y Cato Networks (cato/events_feed.py) directos.
+  IDs reservados: 101550-101599 (101550-101569 Sophos, 101570-101599 Cato). Monitor-only.
+  Sophos: el SIEM Integration API oficial escribe JSON con `datastream` (event|alert), `type`,
+  `severity`, `name` y `dhost`; el instalador agrega la etiqueta b89.vendor=sophos en el <localfile>.
+  Cato: el collector escribe integration.vendor=cato e integration.product=eventsFeed con el fieldsMap
+  original en cato.fields.*.
+  Niveles alineados con modules/telemetry (12+ crítica, 8-11 alta, 4-7 media, 1-3 baja). Calibrar con
+  datos reales del tenant antes de subir/bajar severidades; nivel 3 deja visible todo en wazuh-alerts-*.
+-->
+<group name="b89_provider,">
+  <rule id="101550" level="0">
+    <decoded_as>json</decoded_as>
+    <field name="b89.vendor">^sophos$</field>
+    <description>B89 Sophos: registro del SIEM Integration API.</description>
+    <options>no_full_log</options>
+  </rule>
+
+  <rule id="101551" level="3">
+    <if_sid>101550</if_sid>
+    <field name="datastream">^event$</field>
+    <description>B89 Sophos: evento $(type) en $(dhost).</description>
+    <options>no_full_log</options>
+    <group>sophos,b89_sophos_event,</group>
+  </rule>
+
+  <rule id="101552" level="6">
+    <if_sid>101551</if_sid>
+    <field name="severity" type="pcre2">(?i)^medium$</field>
+    <description>B89 Sophos: evento de severidad media $(type) en $(dhost).</description>
+    <options>no_full_log</options>
+    <group>sophos,b89_sophos_event,</group>
+  </rule>
+
+  <rule id="101553" level="10">
+    <if_sid>101551</if_sid>
+    <field name="severity" type="pcre2">(?i)^high$</field>
+    <description>B89 Sophos: evento de severidad alta $(type) en $(dhost).</description>
+    <options>no_full_log</options>
+    <group>sophos,b89_sophos_event,</group>
+  </rule>
+
+  <rule id="101554" level="12">
+    <if_sid>101551</if_sid>
+    <field name="severity" type="pcre2">(?i)^critical$</field>
+    <description>B89 Sophos: evento crítico $(type) en $(dhost).</description>
+    <options>no_full_log</options>
+    <group>sophos,b89_sophos_event,</group>
+  </rule>
+
+  <rule id="101555" level="5">
+    <if_sid>101550</if_sid>
+    <field name="datastream">^alert$</field>
+    <description>B89 Sophos: alerta $(type) en $(dhost).</description>
+    <options>no_full_log</options>
+    <group>sophos,b89_sophos_alert,</group>
+  </rule>
+
+  <rule id="101556" level="8">
+    <if_sid>101555</if_sid>
+    <field name="severity" type="pcre2">(?i)^medium$</field>
+    <description>B89 Sophos: alerta de severidad media $(type) en $(dhost).</description>
+    <options>no_full_log</options>
+    <group>sophos,b89_sophos_alert,</group>
+  </rule>
+
+  <rule id="101557" level="11">
+    <if_sid>101555</if_sid>
+    <field name="severity" type="pcre2">(?i)^high$</field>
+    <description>B89 Sophos: alerta de severidad alta $(type) en $(dhost).</description>
+    <options>no_full_log</options>
+    <group>sophos,b89_sophos_alert,</group>
+  </rule>
+
+  <rule id="101558" level="13">
+    <if_sid>101555</if_sid>
+    <field name="severity" type="pcre2">(?i)^critical$</field>
+    <description>B89 Sophos: alerta crítica $(type) en $(dhost).</description>
+    <options>no_full_log</options>
+    <group>sophos,b89_sophos_alert,</group>
+  </rule>
+
+  <rule id="101570" level="0">
+    <decoded_as>json</decoded_as>
+    <field name="integration.vendor">^cato$</field>
+    <description>B89 Cato: registro del collector eventsFeed.</description>
+    <options>no_full_log</options>
+  </rule>
+
+  <rule id="101571" level="3">
+    <if_sid>101570</if_sid>
+    <field name="integration.product">^eventsFeed$</field>
+    <description>B89 Cato: evento $(cato.fields.event_type) / $(cato.fields.event_sub_type).</description>
+    <options>no_full_log</options>
+    <group>cato,b89_cato_event,</group>
+  </rule>
+
+  <rule id="101572" level="5">
+    <if_sid>101571</if_sid>
+    <field name="cato.fields.event_type" type="pcre2">(?i)^security$</field>
+    <description>B89 Cato: evento de seguridad $(cato.fields.event_sub_type) con acción $(cato.fields.action) desde $(cato.fields.src_ip).</description>
+    <options>no_full_log</options>
+    <group>cato,b89_network,b89_cato_security,</group>
+  </rule>
+
+  <rule id="101573" level="10">
+    <if_sid>101572</if_sid>
+    <field name="cato.fields.event_sub_type" type="pcre2">(?i)(ips|anti.?malware|threat|suspicious|malicious)</field>
+    <field name="cato.fields.action" type="pcre2">(?i)^(allow|allowed|monitor|monitored)$</field>
+    <description>B89 Cato: permitió tráfico con detección $(cato.fields.event_sub_type) desde $(cato.fields.src_ip) hacia $(cato.fields.dest_ip).</description>
+    <options>no_full_log</options>
+    <group>cato,b89_network,b89_cato_security,b89_threat_allowed,</group>
+  </rule>
+
+  <rule id="101574" level="6">
+    <if_sid>101572</if_sid>
+    <field name="cato.fields.event_sub_type" type="pcre2">(?i)(ips|anti.?malware|threat|suspicious|malicious)</field>
+    <field name="cato.fields.action" type="pcre2">(?i)^(block|blocked|prompt|rst)$</field>
+    <description>B89 Cato: bloqueó tráfico con detección $(cato.fields.event_sub_type) desde $(cato.fields.src_ip).</description>
+    <options>no_full_log</options>
+    <group>cato,b89_network,b89_cato_security,b89_blocked,</group>
+  </rule>
+</group>

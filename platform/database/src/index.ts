@@ -88,6 +88,7 @@ export {
   type DlpPolicyRow,
   type DlpEndpointRow,
 } from './dlp-policy-store.js';
+export { PrismaM365RegistryStore } from './m365-registry-store.js';
 export {
   DIRECTORY_QUERY_LIMIT,
   PrismaDirectoryStore,

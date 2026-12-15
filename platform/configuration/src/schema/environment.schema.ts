@@ -133,6 +133,8 @@ export const KNOWN_B89_VARIABLES = new Set([
   'B89_DIRECTORY_GROUP_ID',
   'B89_DIRECTORY_GROUP_NAME',
   'B89_DIRECTORY_SYNC_INTERVAL_MINUTES',
+  // Registro de Microsoft 365: `graph` lee las aplicaciones del tenant; `off` (defecto) no.
+  'B89_M365_REGISTRY_SYNC',
   'B89_TEAMS_WORKFLOW_URL',
   'B89_ALERT_MAIL_SENDER',
   'B89_DLP_AUTO_UPDATE',

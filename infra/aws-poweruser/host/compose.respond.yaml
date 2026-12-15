@@ -3,11 +3,11 @@
 # Imágenes oficiales fijadas a 2.3.0 (no `latest`); el frontend es el overlay b89-respond/.
 # Valores ${...} desde /opt/b89/secrets/compose.env; el resto en /opt/b89/respond/shuffle.env.
 services:
-  b89-respond-frontend:
+  b89-respond-b89-frontend:
     image: b89/respond-frontend:2.3.0
     build:
       context: /opt/b89/respond/frontend
-    hostname: b89-respond-frontend
+    hostname: b89-respond-b89-frontend
     environment:
       - BACKEND_HOSTNAME=shuffle-backend
     depends_on:
@@ -87,7 +87,8 @@ services:
     image: opensearchproject/opensearch:3.2.0
     hostname: shuffle-opensearch
     environment:
-      - 'OPENSEARCH_JAVA_OPTS=-Xms3g -Xmx3g'
+      # r6a.large (16 GB) comparte con el indexer de Wazuh (~3,5 GB): 1 GB basta para el volumen de B89 Respond.
+      - 'OPENSEARCH_JAVA_OPTS=-Xms1g -Xmx1g'
       - bootstrap.memory_lock=true
       - DISABLE_PERFORMANCE_ANALYZER_AGENT_CLI=true
       - cluster.initial_master_nodes=shuffle-opensearch

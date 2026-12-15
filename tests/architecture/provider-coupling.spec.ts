@@ -48,6 +48,10 @@ const PROVIDER_AWARE: Readonly<Record<string, string>> = {
   'modules/telemetry/src/quarantine-reprocess.ts': 'Linaje de cuarentena del mapping.',
   'modules/telemetry/src/event-projection.ts': 'Proyección al índice de consulta elegido.',
   'modules/telemetry/src/ports.ts': 'Puerto del índice de consulta elegido.',
+  'platform/database/src/m365-registry-store.ts':
+    'Adapter Prisma/SQL del registro de accesos de Microsoft 365.',
+  'modules/detection/src/rule-sources.generated.ts':
+    'Catalogo generado de fuentes por grupo de reglas, para la presentacion.',
   'platform/gateway/': 'Configuración de la pasarela y su allowlist de rutas.',
   'platform/configuration/src/schema/': 'Esquema de configuración por proveedor.',
   'platform/configuration/src/configuration.types.ts': 'Tipos de configuración.',
@@ -71,6 +75,8 @@ const PROVIDER_AWARE: Readonly<Record<string, string>> = {
 
 /** Excepciones puntuales dentro del dominio; no convierten un modulo completo en provider-aware. */
 const DOMAIN_PROVIDER_AWARE: Readonly<Record<string, string>> = {
+  'modules/detection/src/rule-sources.generated.ts':
+    'Catalogo generado de fuentes por grupo de reglas; ninguna decision depende de el.',
   'modules/soc/src/wazuh-push-inbox.ts':
     'Port de receipt Wazuh aprobado por B13; almacena solo manager, id y timestamp.',
   'modules/soc/src/index.ts':

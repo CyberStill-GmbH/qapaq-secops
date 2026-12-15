@@ -3,7 +3,7 @@
 # como root, con el árbol del repo ya copiado en /opt/b89/src (ver ship.sh). Idempotente:
 # los secretos se generan una sola vez en /opt/b89/secrets (0700/0600) y nunca salen del host.
 #
-#   sudo SOC_HOSTNAME=dev.security.b89.io bash /opt/b89/src/infra/aws-poweruser/scripts/deploy-host.sh
+#   sudo SOC_HOSTNAME=app.jappi.net.pe bash /opt/b89/src/infra/aws-poweruser/scripts/deploy-host.sh
 set -euo pipefail
 # 022: los contenedores (indexer uid 1000, dashboard) leen configs del clon de wazuh-docker. Los
 # secretos quedan protegidos por /opt/b89/secrets (0700) y chmod 600 explícito.
@@ -119,7 +119,7 @@ for key in ("pattern", "alerts.sample.prefix", "cron.prefix"):
 # Informes PDF de la app de Wazuh con identidad B89 (claves customization.* de 4.14; cabecera
 # 3 líneas × 40, pie 2 × 50). El logo es el de assets/wazuh-app/logo_reports.png (targets.tsv).
 data["customization.enabled"] = True
-data["customization.reports.header"] = "B89 SOC · Operaciones de Seguridad\nsoc@b89.io\nhttps://dev.security.b89.io"
+data["customization.reports.header"] = "B89 SOC · Operaciones de Seguridad\nsoc@qapaq.pe\nhttps://app.jappi.net.pe"
 data["customization.reports.footer"] = "B89 SOC · Informe confidencial\nGenerado por B89 SecOps (motor Wazuh)"
 yaml.safe_dump(data, open(path, "w"), sort_keys=False)
 PY
@@ -156,25 +156,6 @@ if [[ ! -s $SECRETS/api.env ]]; then
   } >"$SECRETS/api.env"
   chmod 600 "$SECRETS/api.env"
 fi
-# Lista blanca de la API de pagos: un token propio para que el timer de colectores lea
-# /api/cloudflare/allowlist/feed. Se genera una vez y se conserva; la misma copia va al directorio
-# de credenciales de los colectores. Python escribe los archivos: el token nunca va en argumentos.
-install -d -o root -g root -m 0700 "$SECRETS/collectors"
-python3 - "$SECRETS/api.env" "$SECRETS/collectors/allowlist-feed-token" <<'PY'
-import os, secrets, sys
-from pathlib import Path
-env, token_file = map(Path, sys.argv[1:])
-lines = env.read_text(encoding="utf-8").splitlines()
-found = [line.split("=", 1)[1].strip().strip("'\"") for line in lines if line.startswith("B89_ALLOWLIST_FEED_TOKEN=")]
-value = found[-1] if found and len(found[-1]) >= 32 else secrets.token_urlsafe(48)
-lines = [line for line in lines if not line.startswith("B89_ALLOWLIST_FEED_TOKEN=")] + [f"B89_ALLOWLIST_FEED_TOKEN={value}"]
-NL = chr(10)
-for path, text in ((env, NL.join(lines) + NL), (token_file, value + NL)):
-    tmp = path.with_name("." + path.name + ".tmp")
-    tmp.write_text(text, encoding="utf-8")
-    os.chmod(tmp, 0o600)
-    os.replace(tmp, path)
-PY
 # Entra uses the app registration secret provisioned from the local .env into services.env.
 # Never let a generated placeholder secret make production sign-in appear configured.
 entra_client_secret="$(grep -s '^B89_ENTRA_CLIENT_SECRET=.' "$SECRETS/services.env" | cut -d= -f2- || true)"
@@ -186,64 +167,8 @@ sed -i '/^B89_ENTRA_CLIENT_SECRET=/d' "$SECRETS/api.env"
 printf "B89_ENTRA_CLIENT_SECRET='%s'\n" "$entra_client_secret" >>"$SECRETS/api.env"
 chmod 600 "$SECRETS/api.env"
 unset entra_client_secret
-# Cloudflare SOAR uses a dedicated account list. Keep provider credentials out of the public
-# config and copy only explicitly named values from the host's root-only services.env.
-sed -i '/^B89_CLOUDFLARE_/d' "$SECRETS/api.env"
-cf_response_token="$(grep -s '^B89_CLOUDFLARE_RESPONSE_TOKEN=.' "$SECRETS/services.env" | tail -1 | cut -d= -f2- || true)"
-cf_response_token_ref="$(grep -s '^B89_CLOUDFLARE_RESPONSE_TOKEN_REF=.' "$SECRETS/services.env" | tail -1 | cut -d= -f2- || true)"
-cf_account_id="$(grep -s '^B89_CLOUDFLARE_ACCOUNT_ID=.' "$SECRETS/services.env" | tail -1 | cut -d= -f2- || true)"
-cf_auto_list="$(grep -s '^B89_CLOUDFLARE_AUTO_BLOCK_LIST_ID=.' "$SECRETS/services.env" | tail -1 | cut -d= -f2- || true)"
-cf_night_list="$(grep -s '^B89_CLOUDFLARE_NIGHT_BLOCK_LIST_ID=.' "$SECRETS/services.env" | tail -1 | cut -d= -f2- || true)"
-cf_exclusion_list="$(grep -s '^B89_CLOUDFLARE_EXCLUSION_LIST_ID=.' "$SECRETS/services.env" | tail -1 | cut -d= -f2- || true)"
-cf_waf_zone="$(grep -s '^B89_CLOUDFLARE_WAF_ZONE_ID=.' "$SECRETS/services.env" | tail -1 | cut -d= -f2- || true)"
-cf_waf_rule="$(grep -s '^B89_CLOUDFLARE_WAF_RULE_ID=.' "$SECRETS/services.env" | tail -1 | cut -d= -f2- || true)"
-cf_night_enabled="$(grep -s '^B89_CLOUDFLARE_NIGHT_CONTAINMENT_ENABLED=' "$SECRETS/services.env" | tail -1 | cut -d= -f2- || true)"
-for cf_id in "$cf_account_id" "$cf_auto_list" "$cf_night_list" "$cf_exclusion_list" "$cf_waf_zone" "$cf_waf_rule"; do
-  [[ -z $cf_id || $cf_id =~ ^[A-Za-z0-9_-]{1,128}$ ]] || {
-    echo 'Cloudflare: identificador inválido en services.env; no se reescribe configuración' >&2; exit 1;
-  }
-done
-if [[ -n $cf_waf_zone ]]; then
-  printf "b89_ops.nightZoneId: '%s'\n" "$cf_waf_zone" >>"$ROOT/config/opensearch_dashboards.yml"
-fi
-# La lista de consola (AUTO_BLOCK) y la nocturna son listas distintas (B16): nunca se usa una como la
-# otra. Token y cuenta se escriben si hay alguna de las dos; la lista de consola solo si existe.
-if [[ ( -n $cf_response_token || -n $cf_response_token_ref ) && -n $cf_account_id && ( -n $cf_auto_list || -n $cf_night_list ) ]]; then
-  [[ $cf_response_token != *$'\n'* && $cf_response_token != *$'\r'* ]] || {
-    echo 'Cloudflare: token inválido en services.env; no se reescribe configuración' >&2; exit 1;
-  }
-  if [[ -n $cf_response_token ]]; then
-    printf "B89_CLOUDFLARE_RESPONSE_TOKEN='%s'\n" "$cf_response_token" >>"$SECRETS/api.env"
-  else
-    printf "B89_CLOUDFLARE_RESPONSE_TOKEN_REF='%s'\n" "$cf_response_token_ref" >>"$SECRETS/api.env"
-  fi
-  printf 'B89_CLOUDFLARE_ACCOUNT_ID=%s\n' "$cf_account_id" >>"$SECRETS/api.env"
-  if [[ -n $cf_auto_list ]]; then
-    printf 'B89_CLOUDFLARE_AUTO_BLOCK_LIST_ID=%s\n' "$cf_auto_list" >>"$SECRETS/api.env"
-    log 'Cloudflare: lectura de bloqueos y retirada manual configuradas'
-  else
-    log 'Cloudflare: sin lista de consola; bloqueos manuales deshabilitados (la nocturna usa su propia lista)'
-  fi
-  chmod 600 "$SECRETS/api.env"
-else
-  log 'Cloudflare: falta token/account/list; administración de bloqueos queda deshabilitada'
-fi
-# Se escribe en secrets/api.env (limpiado de B89_CLOUDFLARE_* arriba): config/api.env se regenera
-# desde la plantilla más abajo y borraba esta configuración antes del arranque del API.
-if [[ $cf_night_enabled == true && ( -n $cf_response_token || -n $cf_response_token_ref ) && -n $cf_account_id && -n $cf_night_list && -n $cf_exclusion_list && -n $cf_waf_zone && -n $cf_waf_rule ]]; then
-  printf '%s\n' \
-    'B89_CLOUDFLARE_NIGHT_CONTAINMENT_ENABLED=true' \
-    "B89_CLOUDFLARE_NIGHT_BLOCK_LIST_ID=$cf_night_list" \
-    "B89_CLOUDFLARE_EXCLUSION_LIST_ID=$cf_exclusion_list" \
-    "B89_CLOUDFLARE_WAF_ZONE_ID=$cf_waf_zone" \
-    "B89_CLOUDFLARE_WAF_RULE_ID=$cf_waf_rule" >>"$SECRETS/api.env"
-  log 'Cloudflare SOAR: configuración completa; el runtime verificará WAF, exclusiones y permisos antes de admitir acciones'
-else
-  printf '%s\n' 'B89_CLOUDFLARE_NIGHT_CONTAINMENT_ENABLED=false' >>"$SECRETS/api.env"
-  log 'Cloudflare SOAR: contención nocturna deshabilitada hasta completar sus listas y regla WAF'
-fi
-chmod 600 "$SECRETS/api.env"
-unset cf_response_token cf_response_token_ref cf_account_id cf_auto_list cf_night_list cf_exclusion_list cf_waf_zone cf_waf_rule cf_night_enabled
+# Proveedor retirado: sus variables dejaron de existir y una desconocida tumba el arranque del API.
+sed -i -E '/^B89_(CLOUDFLARE_|ALLOWLIST_FEED_TOKEN=)/d' "$SECRETS/api.env"
 # Cuentas demo por rol (B89_DEMO_ACCOUNTS, docs/04-identidad-y-acceso.md): la fuente es
 # secrets/demo-accounts.txt (0600, una cuenta por línea: `usuario rol contraseña`; `#` comenta).
 # Una línea B89_DEMO_ACCOUNTS ya presente en secrets/api.env se conserva tal cual; si falta (p. ej.
@@ -272,6 +197,9 @@ fi
 # Entra real + cuentas demo exige el opt-in B89_DEMO_LOGIN_WITH_ENTRA (api.env.template). Si el
 # código copiado no lo admite, el API no arrancaría (CONFIG_VALUE_INVALID): se aborta antes.
 grep -q "'B89_DEMO_LOGIN_WITH_ENTRA'" "$SRC/platform/configuration/src/schema/environment.schema.ts"   || { echo 'el código no admite B89_DEMO_LOGIN_WITH_ENTRA; no se reescribe config/api.env' >&2; exit 1; }
+# Fecha de MFA relajado vigente ANTES de reescribir config/api.env (ver «MFA relajado» más abajo).
+# La versión anterior usaba B89_DEMO_MFA_EXCEPTION_UNTIL; el código actual la ignora en este dominio.
+mfa_previous="$(grep -sE '^B89_(ENTRA_MFA_RELAXED|DEMO_MFA_EXCEPTION)_UNTIL=.' "$ROOT/config/api.env" | tail -1 | cut -d= -f2- | cut -c1-10 || true)"
 # La excepción demo vence como máximo a los 30 días del arranque: se renueva en cada despliegue.
 DEMO_UNTIL="$(date -u -d '+29 days' +%Y-%m-%dT%H:%M:%SZ)" SOC_HOSTNAME="$SOC_HOSTNAME" \
   envsubst '${SOC_HOSTNAME} ${DEMO_UNTIL}' <"$HOST_DIR/api.env.template" >"$ROOT/config/api.env"
@@ -337,7 +265,7 @@ unset vt_key
 
 # Analista IA (24/7): el proceso vive dentro del API y lo enciende B89_ANALYST_ENABLED. Por decisión
 # del dueño queda ENCENDIDO por defecto; services.env puede apagarlo (B89_ANALYST_ENABLED=false) o
-# cambiar el techo diario de gasto estimado (B89_ANALYST_DAILY_CEILING_USD, por defecto 2 USD).
+# cambiar el techo diario de gasto estimado (B89_ANALYST_DAILY_CEILING_USD, por defecto 9 USD).
 # Sin clave de Claude no hay inferencia: el techo no se escribe y todo se resuelve por reglas.
 # Lo que el admin elige en Analista IA → Configuración (modo, acciones, techo menor) se aplica
 # encima de esto: la configuración solo puede restringir lo que el despliegue habilita.
@@ -349,10 +277,16 @@ else
   [[ $analyst_enabled == true || $analyst_enabled == false ]] || {
     echo 'B89_ANALYST_ENABLED inválido en secrets/services.env (true|false)' >&2; exit 1;
   }
+  # Encendido exige un proveedor (loadAnalystConfig lanza AssistantConfigError sin él): sin clave de
+  # Claude (y sin IAM para Bedrock en este nodo) el API no arrancaría, así que queda apagado.
+  if [[ $analyst_enabled == true ]] && ! grep -q '^B89_BUNNY_API_KEY=.' "$SECRETS/api.env"; then
+    analyst_enabled=false
+    log 'Analista IA: sin clave de Claude (B89_CLAUDE_API) queda apagado; el API exige proveedor si está encendido'
+  fi
   printf 'B89_ANALYST_ENABLED=%s\n' "$analyst_enabled" >>"$ROOT/config/api.env"
   if [[ $analyst_enabled == true ]] && grep -q '^B89_BUNNY_API_KEY=.' "$SECRETS/api.env"; then
     analyst_ceiling="$(grep -s '^B89_ANALYST_DAILY_CEILING_USD=' "$SECRETS/services.env" | tail -1 | cut -d= -f2- || true)"
-    analyst_ceiling="${analyst_ceiling:-2}"
+    analyst_ceiling="${analyst_ceiling:-9}"  # decisión del dueño 2026-12-03: 9 USD/día
     [[ $analyst_ceiling =~ ^[0-9]{1,4}(\.[0-9]{1,2})?$ ]] || {
       echo 'B89_ANALYST_DAILY_CEILING_USD inválido en secrets/services.env' >&2; exit 1;
     }
@@ -370,7 +304,13 @@ fi
 # id_token v2, así que el MFA queda a cargo del Acceso condicional del tenant hasta la fecha que
 # fije services.env (B89_ENTRA_MFA_RELAXED_UNTIL=AAAA-MM-DD, como máximo 90 días). Sin la línea,
 # o con una fecha vencida, B89 vuelve a exigir el `amr` de MFA en el token.
+# Al actualizar, una excepción todavía vigente conserva SU fecha: nunca se prorroga sola. Prorrogarla
+# es decisión del dueño y se hace en services.env.
 mfa_relaxed="$(grep -s '^B89_ENTRA_MFA_RELAXED_UNTIL=.' "$SECRETS/services.env" | tail -1 | cut -d= -f2- || true)"
+if [[ -z $mfa_relaxed && $mfa_previous =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ && $mfa_previous > $(date -u +%Y-%m-%d) ]]; then
+  mfa_relaxed="$mfa_previous"
+  log 'Entra: se conserva la fecha de la excepción de MFA ya vigente, sin prorrogarla'
+fi
 if [[ -n $mfa_relaxed ]]; then
   if ! grep -q "'B89_ENTRA_MFA_RELAXED_UNTIL'" "$SRC/platform/configuration/src/schema/environment.schema.ts"; then
     log 'Entra: el código aún no admite B89_ENTRA_MFA_RELAXED_UNTIL; se exige MFA en el token'
@@ -381,7 +321,8 @@ if [[ -n $mfa_relaxed ]]; then
     echo 'B89_ENTRA_MFA_RELAXED_UNTIL inválido en secrets/services.env (AAAA-MM-DD)' >&2; exit 1
   fi
 fi
-unset mfa_relaxed
+[[ -n $mfa_relaxed ]] || log 'Entra: sin excepción de MFA vigente; una identidad de Entra sin amr de MFA no podrá entrar'
+unset mfa_relaxed mfa_previous
 
 # Teams Workflow: el webhook firmado es una credencial y solo vive en services.env (0600).
 # Se copia al env privado del API para activar el transporte SOC ya implementado; si no existe,
@@ -425,16 +366,39 @@ COMPOSE=(docker compose --env-file "$SECRETS/compose.env" -f "$WD/docker-compose
 [[ -d $ROOT/respond/frontend ]] && COMPOSE+=(-f "$HOST_DIR/compose.respond.yaml")
 
 # --- 5. Certificado público (HTTP-01 con webroot servido por un nginx temporal) ------
-if [[ ! -s /etc/letsencrypt/live/$SOC_HOSTNAME/fullchain.pem ]]; then
+# Si el dominio aún no resuelve (zona sin delegar), Let's Encrypt falla: el edge arranca con un
+# certificado autofirmado en la misma ruta (el ALB no valida el certificado del destino) y una
+# marca .b89-self-signed hace que el próximo deploy vuelva a intentar Let's Encrypt.
+LIVE_DIR=/etc/letsencrypt/live/$SOC_HOSTNAME
+if [[ -f $LIVE_DIR/.b89-self-signed ]]; then
+  rm -rf "$LIVE_DIR"
+fi
+if [[ ! -s $LIVE_DIR/fullchain.pem ]]; then
   log "emitiendo certificado Let's Encrypt para $SOC_HOSTNAME"
   docker rm -f b89-acme >/dev/null 2>&1 || true
-  docker run -d --name b89-acme -p 80:80 -v /var/www/certbot:/usr/share/nginx/html:ro nginx:1.29.3 >/dev/null
-  certbot certonly --non-interactive --agree-tos --register-unsafely-without-email \
-    --webroot --webroot-path /var/www/certbot -d "$SOC_HOSTNAME"
-  docker rm -f b89-acme >/dev/null
+  # Con el edge ya arriba (redeploy o cambio de dominio), él sirve /.well-known/acme-challenge/
+  # desde el mismo webroot en :80; el nginx temporal solo hace falta en el primer arranque.
+  if ! ss -Hltn 'sport = :80' | grep -q .; then
+    docker run -d --name b89-acme -p 80:80 -v /var/www/certbot:/usr/share/nginx/html:ro nginx:1.29.3 >/dev/null
+  fi
+  if certbot certonly --non-interactive --agree-tos --register-unsafely-without-email \
+    --webroot --webroot-path /var/www/certbot -d "$SOC_HOSTNAME"; then
+    log "certificado Let's Encrypt emitido"
+  else
+    log "AVISO: Let's Encrypt falló (¿DNS de $SOC_HOSTNAME sin delegar?); certificado autofirmado temporal"
+    install -d -m 0755 "$LIVE_DIR"
+    openssl req -x509 -newkey rsa:2048 -nodes -days 90 -subj "/CN=$SOC_HOSTNAME/O=B89 SecOps" \
+      -addext "subjectAltName=DNS:$SOC_HOSTNAME" \
+      -keyout "$LIVE_DIR/privkey.pem" -out "$LIVE_DIR/fullchain.pem" 2>/dev/null
+    chmod 0600 "$LIVE_DIR/privkey.pem"
+    touch "$LIVE_DIR/.b89-self-signed"
+  fi
+  docker rm -f b89-acme >/dev/null 2>&1 || true
 fi
+install -d -m 0755 /etc/letsencrypt/renewal-hooks/deploy
 SOC_HOSTNAME="$SOC_HOSTNAME" envsubst '${SOC_HOSTNAME}' <"$HOST_DIR/edge.conf.template" >"$ROOT/config/edge.conf"
 chmod 0644 "$ROOT/config/edge.conf"
+install -d -m 0755 /etc/letsencrypt/renewal-hooks/deploy
 cat >/etc/letsencrypt/renewal-hooks/deploy/b89-edge.sh <<'EOF'
 #!/bin/sh
 docker exec b89-edge-1 nginx -s reload || true
@@ -454,17 +418,12 @@ fi
 log 'arrancando Wazuh y PostgreSQL'
 "${COMPOSE[@]}" up -d wazuh.indexer wazuh.manager postgres --wait
 
-# The aws-events receiver must not write until its JSONL target and Wazuh localfile are ready.
+# The aws-events SQS poller must not write until its JSONL target and Wazuh localfile are ready.
 # The installer validates and rolls back an invalid ossec.conf before restarting only Manager.
 log 'instalando localfile y reglas AWS en Wazuh'
 B89_RESTART=true bash "$SRC/wazuh/aws-events/install-aws-events.sh"
-log 'arrancando receptor AWS después de preparar el localfile'
+log 'arrancando poller AWS (SQS) después de preparar el localfile'
 "${COMPOSE[@]}" up -d --wait aws-events
-# Cloudflare Logpush: spool y secreto antes del contenedor (si no, Docker montaría un directorio).
-bash "$SRC/wazuh/provider-ingestion/cloudflare/prepare-logpush-receiver.sh"
-log 'arrancando receptor de Cloudflare Logpush'
-"${COMPOSE[@]}" up -d --force-recreate --wait cloudflare-logpush
-
 log 'roles de base de datos'
 # Las contraseñas viajan por variables de entorno del exec (\getenv), no por argumentos.
 {
@@ -474,6 +433,20 @@ log 'roles de base de datos'
   echo 'COMMIT;'
 } | B89_MIG="$B89_MIGRATOR_PASSWORD" B89_RUN="$B89_RUNTIME_PASSWORD" "${COMPOSE[@]}" exec -T \
   -e B89_MIG -e B89_RUN postgres psql -v ON_ERROR_STOP=1 -U b89_admin -d b89_secops -q -f - >/dev/null
+# Respaldo antes de migrar: las migraciones no tienen marcha atrás automática. Restaurar:
+#   docs/06 §Retroceso (pg_restore --clean sobre la base detenida + árbol anterior).
+log 'respaldo de PostgreSQL antes de migrar'
+install -d -o root -g root -m 0700 "$ROOT/backups/postgres"
+db_dump="$ROOT/backups/postgres/pre-migrate-$(date -u +%Y%m%dT%H%M%SZ).dump"
+(umask 077; "${COMPOSE[@]}" exec -T postgres pg_dump -U b89_admin -d b89_secops -Fc >"$db_dump.tmp") \
+  || { rm -f "$db_dump.tmp"; echo 'pg_dump falló: no se migra' >&2; exit 1; }
+"${COMPOSE[@]}" exec -T postgres pg_restore --list <"$db_dump.tmp" >/dev/null \
+  || { rm -f "$db_dump.tmp"; echo 'el respaldo no se puede leer: no se migra' >&2; exit 1; }
+mv "$db_dump.tmp" "$db_dump"
+log "respaldo: $db_dump ($(stat -c %s "$db_dump") bytes)"
+# Se conservan los cinco últimos.
+find "$ROOT/backups/postgres" -maxdepth 1 -name 'pre-migrate-*.dump' -printf '%f\n' | sort -r | tail -n +6 \
+  | while IFS= read -r old_dump; do rm -f -- "$ROOT/backups/postgres/$old_dump"; done
 log 'migraciones'
 "${COMPOSE[@]}" --profile tools run --rm migrator migrate
 
@@ -499,6 +472,11 @@ fi
 
 log 'contenido B89 del manager (reglas, grupos, integraciones sin activar)'
 bash "$SRC/infra/aws-poweruser/scripts/setup-wazuh-content.sh"
+log 'colectores Sophos/Cato/SharePoint y sus reglas (se activan solo con sus credenciales)'
+# Un despliegue no empieza a enviar correo por su cuenta: el aviso por correo conserva su estado.
+alert_mail_env=()
+systemctl is-enabled --quiet b89-alert-mail.timer 2>/dev/null || alert_mail_env=(B89_ENABLE_ALERT_MAIL=false)
+env "${alert_mail_env[@]}" SOC_HOSTNAME="$SOC_HOSTNAME" bash "$SRC/wazuh/provider-ingestion/install-b89-collectors.sh"
 log 'agente Wazuh del propio nodo'
 bash "$SRC/infra/aws-poweruser/scripts/setup-host-agent.sh"
 
@@ -513,5 +491,12 @@ if [[ ${SKIP_API_BUILD:-0} != 1 ]]; then
 fi
 bash "$SRC/infra/aws-poweruser/scripts/bootstrap-wazuh-app.sh"
 bash "$SRC/infra/aws-poweruser/scripts/bootstrap-detection-content.sh"
+# Programa de detección (detections/, launch, Active Directory, Office 365): comprueba colisiones de ID,
+# respalda, valida con analysisd -t, reinicia el manager y revierte solo si algo falla. Va al final
+# para que un rechazo de reglas no deje el API viejo sobre la base ya migrada.
+log 'reglas del programa de detección'
+verify_agent="$(awk '$2 !~ /^[!#]/ {print $1; exit}' /var/ossec/etc/client.keys 2>/dev/null || true)"
+[[ $verify_agent =~ ^[0-9]{3,}$ ]] || { echo 'no se pudo leer el ID del agente del nodo para verificar las reglas' >&2; exit 1; }
+B89_VERIFY_AGENT="$verify_agent" bash "$SRC/detections/tools/deploy-detections.sh"
 "${COMPOSE[@]}" ps --format 'table {{.Name}}\t{{.Status}}'
 log 'listo'

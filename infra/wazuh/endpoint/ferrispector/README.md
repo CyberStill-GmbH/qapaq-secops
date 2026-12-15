@@ -80,7 +80,7 @@ Requisitos: macOS o Linux x64/ARM64, Python 3, un agente Wazuh ya instalado y co
 ```sh
 sudo ./install-unix-endpoint.sh install \
   --watch-root /Users/investigacion/proyecto \
-  --control-plane-url https://dev.security.b89.io
+  --control-plane-url https://app.jappi.net.pe
 ```
 
 Repite `--watch-root` si hay más de una carpeta aprobada. La URL del control plane es opcional: sin ella, se usa la política local incluida y no hay cambios remotos. Con URL, el instalador pide el token de inscripción en una entrada oculta. No pegues el token como argumento de terminal. `sudo ./install-unix-endpoint.sh upgrade` sustituye motor, reglas y agente de una instalación existente sin tocar su configuración ni su inscripción.

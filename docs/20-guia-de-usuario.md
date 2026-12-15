@@ -51,6 +51,7 @@ Capacidades exactas: `modules/access/src/capabilities.ts`. Separación de funcio
 | **DLP de endpoints** | Administrar detectores, huellas SHA-256, cuarentena exacta opcional y grupos USB; revisar latido, revisión aplicada, fallas del agente y alertas que llegaron al SIEM. Requiere `dlp.read`; los cambios requieren `dlp.configure`. Límites y diagnóstico en el [runbook RabbitDLP](detection-engineering/runbooks/dlp-endpoint.md) |
 | **Auditoría e integridad** | Quién hizo qué y cuándo; «Verificar» comprueba la cadena hash completa. Solo Líder, Auditor y Admin |
 | **Usuarios y sesiones** | Padrón, sesiones activas y revocación. Solo Admin |
+| **Accesos de Microsoft 365** | Quién puede leer el buzón de otra persona y qué aplicaciones se conocen; lo aprobado deja de alertar. Autoriza solo el Admin. Detalle en [34](34-registro-accesos-m365.md) |
 | **Salud de fuentes** | Estado de la ingesta (p. ej. «Wazuh Indexer · alertas») y salud operativa |
 | **Mi sesión** | Tu usuario, rol, capacidades y vencimiento de la sesión |
 | **SOAR** | B89 Respond embebido (ver abajo) |

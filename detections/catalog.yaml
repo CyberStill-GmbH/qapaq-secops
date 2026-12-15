@@ -42,8 +42,9 @@ id_ranges:
   - {from: 101400, to: 101449, source: reserved, owner: provider-ingestion,        note: "Retirado 2026-12 (bitdefender): no reutilizar"}
   - {from: 101450, to: 101499, source: reserved,        owner: provider-ingestion,        note: "Retirado 2026-12 (snyk): no reutilizar"}
   - {from: 101500, to: 101549, source: reserved,  owner: provider-ingestion,        note: "Retirado 2026-12 (cloudflare): no reutilizar"}
-  - {from: 101550, to: 101599, source: reserved,    owner: soc-detection-engineering, note: "Reservado: Sophos/Cato directos"}
-  - {from: 101600, to: 101699, source: aws,         owner: aws-monitoring,            note: "Receptor EventBridge→SNS (archivo de otro owner)"}
+  - {from: 101550, to: 101569, source: sophos,      owner: provider-ingestion,        note: "Sophos Central SIEM API (cliente oficial)"}
+  - {from: 101570, to: 101599, source: cato,        owner: provider-ingestion,        note: "Cato Networks eventsFeed"}
+  - {from: 101600, to: 101699, source: aws,         owner: aws-monitoring,            note: "Poller EventBridge→SQS (archivo de otro owner)"}
   - {from: 101700, to: 101709, source: m365,        owner: soc-detection-engineering, note: "Programa: cadenas M365/Entra"}
   - {from: 101710, to: 101719, source: aws,         owner: soc-detection-engineering, note: "Programa: correlación AWS"}
   - {from: 101720, to: 101729, source: reserved, owner: soc-detection-engineering, note: "Retirado 2026-12 (bitdefender): no reutilizar"}
@@ -84,6 +85,10 @@ rule_files:
     # La CI adapta la regla 60000 del contenedor desechable (decoded_as json) para leer los fixtures EventChannel;
     # test-in-container.sh hace lo mismo. Producción no cambia.
     suite: {name: active-directory, fixtures: infra/wazuh/active-directory/tests/ad-cases.jsonl, expected: infra/wazuh/active-directory/tests/expected-rules.txt}
+  - path: wazuh/provider-ingestion/rules/b89_sophos_cato_rules.xml
+    owner: provider-ingestion
+    installer: wazuh/provider-ingestion/install-b89-collectors.sh
+    suite: {name: sophos-cato, fixtures: wazuh/provider-ingestion/tests/sophos-cato-cases.jsonl, expected: wazuh/provider-ingestion/tests/sophos-cato-expected-rules.txt}
   # Archivos de otros owners en curso (sin commitear al crear este catálogo). Se leen si existen.
   - path: wazuh/aws-events/rules/b89_aws_rules.xml
     owner: aws-monitoring

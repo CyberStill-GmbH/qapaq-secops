@@ -311,6 +311,8 @@ export const CAPABILITY_LABEL: Record<string, string> = {
   'investigations.read': 'ver análisis del Analista IA',
   'investigations.run': 'iniciar y detener análisis del Analista IA',
   'investigations.configure': 'configurar el Analista IA',
+  'm365.registry.read': 'ver los accesos de Microsoft 365',
+  'm365.registry.manage': 'autorizar accesos de Microsoft 365',
   'dlp.read': 'ver DLP en equipos',
   'dlp.configure': 'configurar DLP en equipos',
 };

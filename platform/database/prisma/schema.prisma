@@ -1379,3 +1379,67 @@ model DlpEndpoint {
   @@index([tenantId, groupId], map: "dlp_group_members")
   @@map("dlp_endpoints")
 }
+
+// Registro de accesos de Microsoft 365 (docs/34). Ver migración 20261215120000.
+model M365Application {
+  tenantId            String    @map("tenant_id") @db.Text
+  appId               String    @map("app_id") @db.Uuid
+  servicePrincipalId  String?   @map("service_principal_id") @db.Uuid
+  displayName         String?   @map("display_name") @db.VarChar(256)
+  publisher           String?   @db.VarChar(256)
+  ownerTenantId       String?   @map("owner_tenant_id") @db.Uuid
+  enabled             Boolean   @default(true)
+  present             Boolean   @default(true)
+  permissions         Json      @default("[]") @db.JsonB
+  approvedPermissions Json      @default("[]") @map("approved_permissions") @db.JsonB
+  status              String    @db.VarChar(16)
+  approvalSource      String?   @map("approval_source") @db.VarChar(16)
+  reviewReason        String?   @map("review_reason") @db.VarChar(32)
+  source              String    @db.VarChar(16)
+  reason              String?   @db.VarChar(500)
+  firstSeenAt         DateTime  @map("first_seen_at") @db.Timestamptz(3)
+  lastSeenAt          DateTime  @map("last_seen_at") @db.Timestamptz(3)
+  notifiedAt          DateTime? @map("notified_at") @db.Timestamptz(3)
+  revision            Int       @default(1)
+  updatedAt           DateTime  @map("updated_at") @db.Timestamptz(3)
+  updatedBy           String    @map("updated_by") @db.Text
+
+  @@id([tenantId, appId])
+  @@index([tenantId, status, lastSeenAt(sort: Desc)], map: "m365_applications_tenant_status_idx")
+  @@map("m365_applications")
+}
+
+model M365MailboxDelegation {
+  tenantId    String    @map("tenant_id") @db.Text
+  delegate    String    @db.VarChar(320)
+  mailbox     String    @db.VarChar(320)
+  rights      String[]  @default([]) @db.Text
+  status      String    @db.VarChar(16)
+  source      String    @db.VarChar(16)
+  approver    String?   @db.VarChar(320)
+  reason      String?   @db.VarChar(500)
+  decidedAt   DateTime? @map("decided_at") @db.Timestamptz(3)
+  expiresAt   DateTime? @map("expires_at") @db.Timestamptz(3)
+  firstSeenAt DateTime  @map("first_seen_at") @db.Timestamptz(3)
+  lastSeenAt  DateTime  @map("last_seen_at") @db.Timestamptz(3)
+  revision    Int       @default(1)
+  updatedAt   DateTime  @map("updated_at") @db.Timestamptz(3)
+  updatedBy   String    @map("updated_by") @db.Text
+
+  @@id([tenantId, delegate, mailbox])
+  @@index([tenantId, status, lastSeenAt(sort: Desc)], map: "m365_mailbox_delegations_tenant_status_idx")
+  @@map("m365_mailbox_delegations")
+}
+
+model M365RegistryState {
+  tenantId      String    @id @map("tenant_id") @db.Text
+  baselineAt    DateTime? @map("baseline_at") @db.Timestamptz(3)
+  lastAttemptAt DateTime? @map("last_attempt_at") @db.Timestamptz(3)
+  lastSuccessAt DateTime? @map("last_success_at") @db.Timestamptz(3)
+  lastSource    String?   @map("last_source") @db.VarChar(16)
+  lastErrorCode String?   @map("last_error_code") @db.VarChar(64)
+  leaseOwner    String?   @map("lease_owner") @db.Text
+  leaseUntil    DateTime? @map("lease_until") @db.Timestamptz(3)
+
+  @@map("m365_registry_state")
+}

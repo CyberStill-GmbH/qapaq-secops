@@ -86,6 +86,22 @@ function normalized(input: WazuhAlertInput) {
 }
 
 describe('C-12 · Office 365: lo que el analista necesita para triar', () => {
+  it('proyecta la aplicación y el tipo de acceso al buzón, y descarta un ID que no es GUID', () => {
+    const extension = projectOffice365({
+      office365: {
+        Operation: 'MailItemsAccessed',
+        ClientAppId: 'ABCDEF01-2345-6789-ABCD-EF0123456789',
+        AppId: 'no-es-un-guid',
+        LogonType: '2',
+      },
+    })?.extension;
+    expect(extension).toMatchObject({
+      clientAppId: 'abcdef01-2345-6789-abcd-ef0123456789',
+      logonType: 2,
+    });
+    expect(extension).not.toHaveProperty('appId');
+  });
+
   it('lleva la operación de Microsoft como acción del evento', () => {
     const event = normalized(office365Alert(inboxRule));
 

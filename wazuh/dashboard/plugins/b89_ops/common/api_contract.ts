@@ -765,4 +765,6 @@ export const CAPABILITIES = {
   investigationsConfigure: 'investigations.configure',
   dlpRead: 'dlp.read',
   dlpConfigure: 'dlp.configure',
+  m365RegistryRead: 'm365.registry.read',
+  m365RegistryManage: 'm365.registry.manage',
 } as const;

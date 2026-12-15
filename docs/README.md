@@ -50,6 +50,7 @@ nodo), [AGENTS.md](../infra/aws-poweruser/AGENTS.md) (enrolar agentes), [infra/l
 
 ## Ingeniería de detección y Blue Team
 
+- [34 · Registro de accesos de Microsoft 365](34-registro-accesos-m365.md) · quién lee el buzón de quién, aplicaciones conocidas y qué deja de alertar.
 - [31 · RabbitDLP y prevención de transferencias](31-rabbitdlp-plan-prevencion.md) · brechas, sesiones de implementación y criterios de aceptación por canal.
 
 - [Ciclo de vida, ramas/PR y estándar de metadatos](detection-engineering/01-ciclo-de-vida.md) · contenido en [`detections/`](../detections/README.md)

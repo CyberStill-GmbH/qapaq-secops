@@ -26,6 +26,7 @@ import { LocalAuthController } from './local-auth.controller.js';
 import { NotificationChannelsController } from './notification-channels.controller.js';
 import { DlpPolicyController } from './dlp-policy.controller.js';
 import { DlpPackagesController } from './dlp-packages.controller.js';
+import { M365RegistryController } from './m365-registry.controller.js';
 import { OperationsController } from './operations.controller.js';
 import { SocController } from './soc.controller.js';
 import { WazuhPushController } from './wazuh-push.controller.js';
@@ -45,6 +46,7 @@ export class SocModule {
         NotificationChannelsController,
         DlpPolicyController,
         DlpPackagesController,
+        M365RegistryController,
         OperationsController,
         AdminSessionsController,
         IncidentWorkController,

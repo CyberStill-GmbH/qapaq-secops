@@ -3061,6 +3061,186 @@ export const SOC_KNOWLEDGE: SocKnowledge = {
     "credenciales"
    ]
   },
+  "101550": {
+   "id": "101550",
+   "level": 0,
+   "description": "B89 Sophos: registro del SIEM Integration API.",
+   "mitre": [],
+   "groups": [],
+   "file": "wazuh/provider-ingestion/rules/b89_sophos_cato_rules.xml"
+  },
+  "101551": {
+   "id": "101551",
+   "level": 3,
+   "description": "B89 Sophos: evento $(type) en $(dhost).",
+   "mitre": [],
+   "groups": [
+    "sophos",
+    "b89_sophos_event"
+   ],
+   "file": "wazuh/provider-ingestion/rules/b89_sophos_cato_rules.xml",
+   "runbooks": [
+    "malware-edr"
+   ]
+  },
+  "101552": {
+   "id": "101552",
+   "level": 6,
+   "description": "B89 Sophos: evento de severidad media $(type) en $(dhost).",
+   "mitre": [],
+   "groups": [
+    "sophos",
+    "b89_sophos_event"
+   ],
+   "file": "wazuh/provider-ingestion/rules/b89_sophos_cato_rules.xml",
+   "runbooks": [
+    "malware-edr"
+   ]
+  },
+  "101553": {
+   "id": "101553",
+   "level": 10,
+   "description": "B89 Sophos: evento de severidad alta $(type) en $(dhost).",
+   "mitre": [],
+   "groups": [
+    "sophos",
+    "b89_sophos_event"
+   ],
+   "file": "wazuh/provider-ingestion/rules/b89_sophos_cato_rules.xml",
+   "runbooks": [
+    "malware-edr"
+   ]
+  },
+  "101554": {
+   "id": "101554",
+   "level": 12,
+   "description": "B89 Sophos: evento crítico $(type) en $(dhost).",
+   "mitre": [],
+   "groups": [
+    "sophos",
+    "b89_sophos_event"
+   ],
+   "file": "wazuh/provider-ingestion/rules/b89_sophos_cato_rules.xml",
+   "runbooks": [
+    "malware-edr"
+   ]
+  },
+  "101555": {
+   "id": "101555",
+   "level": 5,
+   "description": "B89 Sophos: alerta $(type) en $(dhost).",
+   "mitre": [],
+   "groups": [
+    "sophos",
+    "b89_sophos_alert"
+   ],
+   "file": "wazuh/provider-ingestion/rules/b89_sophos_cato_rules.xml",
+   "runbooks": [
+    "malware-edr"
+   ]
+  },
+  "101556": {
+   "id": "101556",
+   "level": 8,
+   "description": "B89 Sophos: alerta de severidad media $(type) en $(dhost).",
+   "mitre": [],
+   "groups": [
+    "sophos",
+    "b89_sophos_alert"
+   ],
+   "file": "wazuh/provider-ingestion/rules/b89_sophos_cato_rules.xml",
+   "runbooks": [
+    "malware-edr"
+   ]
+  },
+  "101557": {
+   "id": "101557",
+   "level": 11,
+   "description": "B89 Sophos: alerta de severidad alta $(type) en $(dhost).",
+   "mitre": [],
+   "groups": [
+    "sophos",
+    "b89_sophos_alert"
+   ],
+   "file": "wazuh/provider-ingestion/rules/b89_sophos_cato_rules.xml",
+   "runbooks": [
+    "malware-edr"
+   ]
+  },
+  "101558": {
+   "id": "101558",
+   "level": 13,
+   "description": "B89 Sophos: alerta crítica $(type) en $(dhost).",
+   "mitre": [],
+   "groups": [
+    "sophos",
+    "b89_sophos_alert"
+   ],
+   "file": "wazuh/provider-ingestion/rules/b89_sophos_cato_rules.xml",
+   "runbooks": [
+    "malware-edr"
+   ]
+  },
+  "101570": {
+   "id": "101570",
+   "level": 0,
+   "description": "B89 Cato: registro del collector eventsFeed.",
+   "mitre": [],
+   "groups": [],
+   "file": "wazuh/provider-ingestion/rules/b89_sophos_cato_rules.xml"
+  },
+  "101571": {
+   "id": "101571",
+   "level": 3,
+   "description": "B89 Cato: evento $(cato.fields.event_type) / $(cato.fields.event_sub_type).",
+   "mitre": [],
+   "groups": [
+    "cato",
+    "b89_cato_event"
+   ],
+   "file": "wazuh/provider-ingestion/rules/b89_sophos_cato_rules.xml"
+  },
+  "101572": {
+   "id": "101572",
+   "level": 5,
+   "description": "B89 Cato: evento de seguridad $(cato.fields.event_sub_type) con acción $(cato.fields.action) desde $(cato.fields.src_ip).",
+   "mitre": [],
+   "groups": [
+    "cato",
+    "b89_network",
+    "b89_cato_security"
+   ],
+   "file": "wazuh/provider-ingestion/rules/b89_sophos_cato_rules.xml"
+  },
+  "101573": {
+   "id": "101573",
+   "level": 10,
+   "description": "B89 Cato: permitió tráfico con detección $(cato.fields.event_sub_type) desde $(cato.fields.src_ip) hacia $(cato.fields.dest_ip).",
+   "mitre": [],
+   "groups": [
+    "cato",
+    "b89_network",
+    "b89_cato_security",
+    "b89_threat_allowed"
+   ],
+   "file": "wazuh/provider-ingestion/rules/b89_sophos_cato_rules.xml",
+   "runbooks": [
+    "vulnerabilidad-expuesta"
+   ]
+  },
+  "101574": {
+   "id": "101574",
+   "level": 6,
+   "description": "B89 Cato: bloqueó tráfico con detección $(cato.fields.event_sub_type) desde $(cato.fields.src_ip).",
+   "mitre": [],
+   "groups": [
+    "cato",
+    "b89_network",
+    "b89_cato_security",
+    "b89_blocked"
+   ],
+   "file": "wazuh/provider-ingestion/rules/b89_sophos_cato_rules.xml"
+  },
   "101600": {
    "id": "101600",
    "level": 0,

@@ -6,7 +6,7 @@
 
 | Métrica | Antes del programa | Con el programa |
 | --- | ---: | ---: |
-| Reglas B89 | 123 | 273 |
+| Reglas B89 | 137 | 287 |
 | Reglas con técnica MITRE | 78 | 190 |
 | Técnicas y subtécnicas cubiertas | 47 | 77 |
 | Técnicas padre cubiertas | 30 | 46 |
@@ -57,10 +57,10 @@ una subtécnica hermana. «Bloqueo» dice qué hace falta para cerrarla (ver bac
 | Alta | `T1110.003` Brute Force: Password Spraying | cubierta | m365, entra | 100504, 101307, 101703, 101846 | Permiso de Entra | UserLoginFailed (Audit.AzureActiveDirectory); hoy bloqueado por ActivityFeed.Read |
 | Alta | `T1114.003` Email Collection: Email Forwarding Rule | cubierta | m365 | 100510, 100512, 100514, 101702 | Hay datos hoy | Reglas de bandeja/transporte |
 | Alta | `T1136.003` Create Account: Cloud Account | cubierta | aws, entra | 101631 | Hay datos hoy | CreateUser IAM; Add user (Entra) |
-| Alta | `T1190` Exploit Public-Facing Application | cubierta | saas, aws | 101831, 101832, 101833, 101834, 101837, 101873 | Hay datos hoy | Snyk + WAF de Cloudflare |
+| Alta | `T1190` Exploit Public-Facing Application | cubierta | saas, aws | 101831, 101832, 101833, 101834, 101837, 101873 | Hay datos hoy | Logs del edge nginx y red; sin WAF de terceros |
 | Alta | `T1204.002` User Execution: Malicious File | cubierta | windows | 101100 | Agentes en endpoints | Sysmon 1 en estaciones (grupo windows-telemetry-extended, gate de privacidad) |
 | Alta | `T1484.002` Domain or Tenant Policy Modification: Trust Modification | cubierta | entra | 100524 | Hay datos hoy | Federación de dominio |
-| Alta | `T1486` Data Encrypted for Impact | brecha | windows, linux | — | Agentes en endpoints | EDR (Bitdefender) + FIM de alto volumen |
+| Alta | `T1486` Data Encrypted for Impact | brecha | windows, linux | — | Agentes en endpoints | EDR (Sophos) + FIM de alto volumen |
 | Alta | `T1490` Inhibit System Recovery | cubierta | windows, aws | 101920 | Agentes en endpoints | vssadmin/wbadmin (Sysmon 1); DeleteSnapshot/DeleteBackupVault en AWS |
 | Alta | `T1528` Steal Application Access Token | cubierta | entra | 100522 | Hay datos hoy | Consent to application (O365) |
 | Alta | `T1539` Steal Web Session Cookie | brecha | entra | — | Permiso de Entra | Reuso de token/sesión: Identity Protection (anomalousToken) |
@@ -68,7 +68,7 @@ una subtécnica hermana. «Bloqueo» dice qué hace falta para cerrarla (ver bac
 | Alta | `T1556.006` Modify Authentication Process: Multi-Factor Authentication | cubierta | entra | 100526, 101701 | Hay datos hoy | User registered security info |
 | Alta | `T1556.009` Modify Authentication Process: Conditional Access Policies | cubierta | entra | 100525 | Hay datos hoy | Cambios de Conditional Access |
 | Alta | `T1557` Adversary-in-the-Middle | brecha | entra | — | Permiso de Entra | Riesgo de sign-in (Identity Protection, P2) y token issuer anómalo |
-| Alta | `T1562.001` Impair Defenses: Disable or Modify Tools | cubierta | aws, windows | 101209, 101622, 101623, 101624, 101625, 101712 | Hay datos hoy | GuardDuty/Config/SecurityHub; Bitdefender antimalware |
+| Alta | `T1562.001` Impair Defenses: Disable or Modify Tools | cubierta | aws, windows | 101209, 101622, 101623, 101624, 101625, 101712 | Hay datos hoy | GuardDuty/Config/SecurityHub; Sophos |
 | Alta | `T1562.008` Impair Defenses: Disable or Modify Cloud Logs | cubierta | aws, m365 | 100527, 100528, 101615, 101620, 101621, 101644 | Hay datos hoy | StopLogging/DeleteTrail; Set-AdminAuditLogConfig |
 | Alta | `T1564.008` Hide Artifacts: Email Hiding Rules | cubierta | m365 | 100510, 100511, 100536, 101702 | Hay datos hoy | Reglas de ocultación |
 | Alta | `T1566.001` Phishing: Spearphishing Attachment | brecha | m365 | — | Presupuesto/licencia | Defender for Office 365 P2 |
@@ -80,7 +80,7 @@ una subtécnica hermana. «Bloqueo» dice qué hace falta para cerrarla (ver bac
 | Media | `T1070.001` Indicator Removal: Clear Windows Event Logs | cubierta | windows, ad | 101208, 101302 | Agentes en endpoints | 1102 |
 | Media | `T1087.004` Account Discovery: Cloud Account | brecha | entra, aws | — | Presupuesto/licencia | Lecturas masivas de Graph/IAM (read-only) |
 | Media | `T1098.007` Account Manipulation: Additional Local or Domain Groups | cubierta | linux, ad | 101207, 101300, 101752 | Hay datos hoy | gpasswd y 4728/4732/4756 |
-| Media | `T1195.001` Supply Chain Compromise: Compromise Software Dependencies and Development Tools | brecha | saas | — | Hay datos hoy | Snyk (paquetes maliciosos) |
+| Media | `T1195.001` Supply Chain Compromise: Compromise Software Dependencies and Development Tools | brecha | saas | — | Presupuesto/licencia | Sin fuente de análisis de dependencias |
 | Media | `T1213.002` Data from Information Repositories: Sharepoint | cubierta | m365 | 101902, 101903, 101908, 101949, 101950, 101951 | Permiso de Entra | Audit.SharePoint (FileAccessed masivo) |
 | Media | `T1219` Remote Access Software | brecha | windows | — | Agentes en endpoints | Inventario de software (syscollector) + Sysmon 3 |
 | Media | `T1484.001` Domain or Tenant Policy Modification: Group Policy Modification | cubierta | ad | 101303 | Agentes en endpoints | 5136 GPO |
@@ -93,17 +93,17 @@ una subtécnica hermana. «Bloqueo» dice qué hace falta para cerrarla (ver bac
 | Media | `T1552.005` Unsecured Credentials: Cloud Instance Metadata API | brecha | aws | — | Hay datos hoy | GuardDuty InstanceCredentialExfiltration |
 | Media | `T1556.003` Modify Authentication Process: Pluggable Authentication Modules | cubierta | linux | 101759 | Hay datos hoy | FIM realtime de pam.d |
 | Media | `T1558.003` Steal or Forge Kerberos Tickets: Kerberoasting | cubierta | ad | 101304 | Agentes en endpoints | 4769 RC4 en DC |
-| Media | `T1562.007` Impair Defenses: Disable or Modify Cloud Firewall | cubierta | aws, saas | 101640, 101641, 101642 | Hay datos hoy | Security groups y WAF de Cloudflare |
+| Media | `T1562.007` Impair Defenses: Disable or Modify Cloud Firewall | cubierta | aws, saas | 101640, 101641, 101642 | Hay datos hoy | Security groups |
 | Media | `T1567` Exfiltration Over Web Service | cubierta | m365 | 100515, 101926, 101948, 101965, 101966, 101967 | Hay datos hoy | AnonymousLinkCreated |
 | Media | `T1580` Cloud Infrastructure Discovery | brecha | aws | — | Presupuesto/licencia | Volumen de Describe*/List* (eventos read-only en CloudTrail: costo) |
 | Media | `T1609` Container Administration Command | cubierta | linux | 101850, 101851 | Configuración | Auditoría de docker exec (auditd en el nodo) |
 | Media | `T1610` Deploy Container | cubierta | linux | 101852 | Configuración | Eventos del daemon de Docker |
 | Media | `T1611` Escape to Host | brecha | linux | — | Configuración | auditd + Falco/Tetragon (presupuesto de tiempo) |
 | Baja | `T1485` Data Destruction | cubierta | aws, saas | 101656, 101657, 101917, 101918, 101920 | Hay datos hoy | DeleteBucket/DeleteZone |
-| Baja | `T1498` Network Denial of Service | brecha | saas | — | Presupuesto/licencia | Analytics DDoS de Cloudflare (plan Enterprise para logs completos) |
+| Baja | `T1498` Network Denial of Service | brecha | saas | — | Presupuesto/licencia | Sin analítica DDoS contratada |
 | Baja | `T1531` Account Access Removal | brecha | entra, linux | — | Hay datos hoy | Borrado de usuarios |
-| Baja | `T1584.002` Compromise Infrastructure: DNS Server | brecha | saas | — | Hay datos hoy | Auditoría DNS de Cloudflare |
-| Baja | `T1595.002` Active Scanning: Vulnerability Scanning | cubierta | saas | 101835 | Hay datos hoy | WAF de Cloudflare |
+| Baja | `T1584.002` Compromise Infrastructure: DNS Server | brecha | saas | — | Configuración | Cambios de Route 53 en CloudTrail |
+| Baja | `T1595.002` Active Scanning: Vulnerability Scanning | cubierta | saas | 101835 | Hay datos hoy | Logs del edge nginx |
 | Baja | `T1648` Serverless Execution | brecha | aws | — | Hay datos hoy | CreateFunction/UpdateFunctionCode |
 | Baja | `T1651` Cloud Administration Command | brecha | aws | — | Hay datos hoy | ssm:SendCommand |
 

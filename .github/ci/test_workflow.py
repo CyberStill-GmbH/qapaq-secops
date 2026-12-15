@@ -43,17 +43,17 @@ class WorkflowPolicyTests(unittest.TestCase):
 
         self.assertIn("  workflow_dispatch:\n", workflow)
         self.assertNotRegex(workflow, r"(?m)^  (?:push|pull_request):")
-        self.assertIn("        default: plan\n        options:\n          - plan\n          - apply", workflow)
+        self.assertIn("        default: plan\n        options:\n          - plan\n          - plan-retire-compute\n          - plan-destroy\n          - apply", workflow)
         self.assertIn("      plan_run_id:", workflow)
         self.assertIn("      plan_sha256:", workflow)
-        self.assertIn('group: b89-secops-aws-poweruser-terraform', workflow)
+        self.assertIn('group: qapaq-secops-aws-poweruser-terraform', workflow)
         self.assertIn("cancel-in-progress: false", workflow)
         self.assertIn("  actions: read", workflow)
         self.assertIn("  id-token: write", workflow)
         self.assertIn("working-directory: infra/aws-poweruser", workflow)
-        self.assertIn("AWS_POWERUSER_TERRAFORM_ROLE_ARN: ${{ vars.B89_AWS_POWERUSER_TERRAFORM_ROLE_ARN }}", workflow)
-        self.assertIn('allowed-account-ids: \'061098277310\'', workflow)
-        self.assertNotIn("123456789012", workflow)
+        self.assertIn("vars.QAPAQ_AWS_POWERUSER_TERRAFORM_ROLE_ARN || 'arn:aws:iam::170817959217:role/SOC'", workflow)
+        self.assertIn('allowed-account-ids: \'170817959217\'', workflow)
+        self.assertNotIn("061098277310", workflow)
         self.assertNotIn("aws iam ", workflow)
         self.assertIn('[[ "$GITHUB_REF" != "refs/heads/main" ]]', workflow)
         self.assertLess(
@@ -66,7 +66,7 @@ class WorkflowPolicyTests(unittest.TestCase):
         backend = (Path(__file__).resolve().parents[2] / "infra/aws-poweruser/backend.hcl").read_text(
             encoding="utf-8"
         )
-        self.assertIn('bucket       = "b89-tfstate-061098277310-us-east-1"', backend)
+        self.assertIn('bucket       = "qapaq-tfstate-170817959217-us-east-2"', backend)
         self.assertIn('key          = "aws-poweruser/dev/terraform.tfstate"', backend)
         self.assertIn("use_lockfile = true", backend)
 
@@ -76,6 +76,9 @@ class WorkflowPolicyTests(unittest.TestCase):
         apply_step = workflow.split("      - name: Terraform Apply reviewed saved plan\n", 1)[1]
         self.assertIn("-out=poweruser.tfplan", plan_step)
         self.assertIn("if: inputs.action == 'plan'", plan_step)
+        self.assertIn('if [[ "$MODE" == normal ]]', plan_step)
+        self.assertLess(plan_step.index("protected-changes.txt"), plan_step.index("plan-manifest.json"))
+        self.assertIn(r"\`$PLAN_SHA256\`", plan_step)
         self.assertIn("terraform show -no-color poweruser.tfplan > plan.txt", plan_step)
         self.assertIn("commit_sha:$commit_sha", plan_step)
         self.assertIn("plan_sha256:$plan_sha256", plan_step)
@@ -95,6 +98,24 @@ class WorkflowPolicyTests(unittest.TestCase):
         self.assertIn(".root == \"infra/aws-poweruser\"", workflow)
         self.assertLess(workflow.index("Verify reviewed plan hash and metadata"), workflow.index("Configure AWS credentials via OIDC"))
         self.assertLess(workflow.index("terraform plan"), workflow.index("terraform apply"))
+
+    def test_aws_poweruser_node_ops_targets_only_the_live_node_from_main(self):
+        workflow = (WORKFLOWS / "aws-poweruser-node-ops.yml").read_text(encoding="utf-8")
+
+        self.assertIn("  workflow_dispatch:\n", workflow)
+        self.assertNotRegex(workflow, r"(?m)^  (?:push|pull_request|schedule):")
+        self.assertIn('allowed-account-ids: "170817959217"', workflow)
+        self.assertIn("AWS_REGION: us-east-2", workflow)
+        self.assertIn("SOC_HOSTNAME: app.jappi.net.pe", workflow)
+        self.assertNotIn("061098277310", workflow)
+        self.assertLess(workflow.index("Require main"), workflow.index("Configure AWS credentials via OIDC"))
+        self.assertLess(
+            workflow.index("infra/aws-poweruser/host/compose.qapaq.yaml"),
+            workflow.index("Configure AWS credentials via OIDC"),
+        )
+        # Secrets reach the node over stdin; they are never interpolated into a shell command.
+        for block in re.findall(r"(?ms)^        run: \|\n(.*?)(?=^      - name:|\Z)", workflow):
+            self.assertNotIn("${{ secrets.", block)
 
     def test_pr_workflow_uses_read_only_permissions_and_no_privileged_pr_event(self):
         workflow = WORKFLOW.read_text(encoding="utf-8")

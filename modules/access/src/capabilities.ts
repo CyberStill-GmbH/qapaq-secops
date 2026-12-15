@@ -71,6 +71,10 @@ export const CAPABILITIES = [
   'dlp.read',
   /** Administrar reglas Ferrispector, fingerprints y equipos; solo administración de plataforma. */
   'dlp.configure',
+  /** Ver el registro de correo y aplicaciones en la nube: aplicaciones conocidas y accesos a buzones ajenos (docs/34). */
+  'm365.registry.read',
+  /** Autorizar o revocar esos accesos: decide qué deja de alertar; solo administración de plataforma. */
+  'm365.registry.manage',
   /** Aprendizaje SOC · etapa D: ver patrones de FP, su evidencia y sus bloqueos de preparación. */
   'learning.read',
   /**
@@ -115,6 +119,7 @@ export const ROLE_CAPABILITIES: Readonly<Record<string, readonly Capability[]>> 
     'notifications.read',
     'investigations.read',
     'investigations.run',
+    'm365.registry.read',
     'dlp.read',
     'learning.read',
     'learning.reviews.resolve',
@@ -137,6 +142,7 @@ export const ROLE_CAPABILITIES: Readonly<Record<string, readonly Capability[]>> 
     'audit.read',
     'investigations.read',
     'investigations.run',
+    'm365.registry.read',
     'learning.read',
     'learning.patterns.approve',
     'learning.reviews.resolve',
@@ -147,6 +153,7 @@ export const ROLE_CAPABILITIES: Readonly<Record<string, readonly Capability[]>> 
     'audit.verify',
     'incidents.read',
     'sources.health.read',
+    'm365.registry.read',
     'learning.read',
   ],
   // La solicitud del producto define al administrador de plataforma como el rol
@@ -183,6 +190,8 @@ export const ROLE_CAPABILITIES: Readonly<Record<string, readonly Capability[]>> 
     // Configurar el analista concede autonomía sobre la cola: solo este rol (no aprueba roles,
     // así que no se autoconcede nada por esta vía).
     'investigations.configure',
+    'm365.registry.read',
+    'm365.registry.manage',
     'dlp.read',
     'dlp.configure',
   ],
@@ -210,6 +219,7 @@ const SCOPE_CAPABILITIES: Readonly<Record<Scope, readonly Capability[]>> = Objec
     'users.read',
     'sessions.read',
     'investigations.read',
+    'm365.registry.read',
     'dlp.read',
     'learning.read',
   ],
@@ -228,6 +238,7 @@ const SCOPE_CAPABILITIES: Readonly<Record<Scope, readonly Capability[]>> = Objec
     'roles.approve.privileged',
     'investigations.run',
     'investigations.configure',
+    'm365.registry.manage',
     'dlp.configure',
     'learning.patterns.approve',
     'learning.reviews.resolve',

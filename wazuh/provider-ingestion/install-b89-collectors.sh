@@ -1,24 +1,32 @@
 #!/usr/bin/env bash
-# B89 SOC — instala en el host Docker (AWS PowerUser o local con systemd) los collectors de
-# Bitdefender GravityZone, Snyk, Cloudflare, Bitbucket y Jira y el servicio de correo de alertas críticas/altas.
+# B89 SecOps — instala en el host Docker (AWS PowerUser o local con systemd) los collectors de
+# Sophos Central y Cato Networks, la auditoría de SharePoint/OneDrive y el correo de alertas críticas/altas.
 #
 #   sudo bash wazuh/provider-ingestion/install-b89-collectors.sh
 #
 # Qué hace (idempotente; nunca imprime secretos):
 #   1. Separa /opt/b89/secrets/services.env (formato .env) en archivos 0600 bajo
-#      /opt/b89/secrets/collectors/ (solo si faltan). También acepta esos archivos ya creados.
+#      /opt/b89/secrets/collectors/ (solo si faltan; las claves SOPHOS_* y CATO_* se refrescan
+#      siempre porque services.env es su fuente). También acepta esos archivos ya creados.
 #   2. Copia el código a /opt/b89/collectors y escribe sus configs (0600) y estado.
 #   3. Los JSONL se escriben DENTRO del volumen de logs del manager (resuelto con docker inspect),
 #      en /var/ossec/logs/b89-collectors/: no hace falta cambiar el compose.
-#   4. Instala reglas 101400-101549 y un bloque <localfile> entre marcadores B89:collectors en el
+#   4. Instala reglas 101550-101599 (Sophos/Cato) y un bloque <localfile> entre marcadores B89:collectors en el
 #      ossec.conf del contenedor, valida con wazuh-analysisd -t (revierte si falla), persiste el
 #      ossec.conf en el archivo montado del host (/wazuh-config-mount) y reinicia SOLO el manager.
 #   5. Instala units systemd b89-collector-<proveedor>.{service,timer} y b89-alert-mail.{service,timer};
-#      ejecuta cada collector una vez y muestra estado y conteo de eventos.
+#      ejecuta cada collector activo una vez y muestra estado y conteo de eventos. Deshabilita los
+#      timers de proveedores apagados y los units heredados (b89-provider-*, b89-{sophos,cato}-ingest).
 #   6. El timer de correo solo se activa si el token de la app tiene Mail.Send (--check).
 #
+# Proveedores:
+#   - Sophos Central y Cato Networks se activan solos cuando sus secretos están en services.env
+#     (SOPHOS_ID_CLIENT + SOPHOS_SECRET [SOPHOS_TENANT_ID, SOPHOS_DATA_REGION];
+#      CATO_ACCESS_KEY/CATO_SECRET_KEY + ID de cuenta [CATO_REGION]); B89_ENABLE_{SOPHOS,CATO}=false los apaga.
+#     Si falta un dato obligatorio, el proveedor queda apagado con un mensaje (no falla la instalación).
+#
 # Variables: B89_WAZUH_CONTAINER (b89-wazuh.manager-1), B89_SECRETS (/opt/b89/secrets),
-#   B89_ENABLE_{BITDEFENDER,SNYK,CLOUDFLARE,BITBUCKET,JIRA,ALERT_MAIL}=true|false (por defecto: según secretos).
+#   B89_ENABLE_{SOPHOS,CATO,ALERT_MAIL,SHAREPOINT}=true|false.
 set -Eeuo pipefail
 umask 077
 
@@ -46,26 +54,17 @@ if [[ -s ${SECRETS}/services.env ]]; then
 import os, pathlib, re, sys
 src, dest = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
 mapping = {
-    "BITDEFENDER_API_KEY": "bitdefender-api-key", "BITDEFENDER_REGION": "bitdefender-region",
-    "SNYK_TOKEN": "snyk-token", "SNYK_ORG_ID": "snyk-org-id", "SNYK_API_URL": "snyk-api-url",
-    "CLOUDFLARE_API_TOKEN": "cloudflare-api-token",
-    # Atlassian (solo lectura). Bitbucket: usuario/correo + API token o app password; Jira: correo + API token.
-    "BITBUCKET_WORKSPACE": "bitbucket-workspace", "BITBUCKET_USERNAME": "bitbucket-username",
-    "BITBUCKET_EMAIL": "bitbucket-username", "BITBUCKET_USER": "bitbucket-username",
-    "BITBUCKET_API_TOKEN": "bitbucket-token", "BITBUCKET_APP_PASSWORD": "bitbucket-token",
-    "BITBUCKET_TOKEN": "bitbucket-token",
-    "BITBUCKET_API_KEY": "bitbucket-token",
-    "JIRA_BASE_URL": "jira-base-url", "JIRA_URL": "jira-base-url", "JIRA_SITE": "jira-base-url",
-    "JIRA_EMAIL": "jira-email", "JIRA_USER": "jira-email", "JIRA_USERNAME": "jira-email",
-    "JIRA_API_TOKEN": "jira-api-token", "JIRA_TOKEN": "jira-api-token",
-    "JIRA_API_KEY": "jira-api-token",
-    # Una sola cuenta Atlassian para ambos productos.
-    "ATLASSIAN_EMAIL": "atlassian-email", "ATLASSIAN_API_TOKEN": "atlassian-api-token",
     "TENANT_ID": "entra-tenant-id", "CLIENT_ID": "entra-client-id", "CLIENT_SECRET": "entra-client-secret",
     "ID_APP": "entra-client-id", "ID_OBJETO": "entra-app-object-id",
     "ALERT_EMAIL_TO": "alert-email-to", "ALERT_EMAIL_FROM": "alert-email-from",
     "ALERT_INTERVAL_MIN": "alert-interval-min", "ALERT_MAIL_METHOD": "alert-mail-method",
+    "SOPHOS_ID_CLIENT": "sophos-client-id", "SOPHOS_SECRET": "sophos-client-secret",
+    "SOPHOS_TENANT_ID": "sophos-tenant-id", "SOPHOS_DATA_REGION": "sophos-data-region",
+    "CATO_REGION": "cato-region", "CATO_ACCESS_KEY": "cato-access-key", "CATO_SECRET_KEY": "cato-secret-key",
+    "CATO_ACCOUNT_ID": "cato-account-id",
 }
+# services.env es la fuente de verdad de Sophos/Cato (el workflow las reescribe): siempre se refrescan.
+always_refresh = {k for k in mapping if k.startswith(("SOPHOS_", "CATO_"))}
 values, source_keys = {}, {}
 for raw in src.read_text(encoding="utf-8").splitlines():
     line = raw.strip()
@@ -86,7 +85,7 @@ for raw in src.read_text(encoding="utf-8").splitlines():
     values[name], source_keys[name] = value, key
 for name, value in values.items():
     target = dest / name
-    refresh = source_keys[name] in ("ID_APP", "ID_OBJETO") or (
+    refresh = source_keys[name] in ("ID_APP", "ID_OBJETO") or source_keys[name] in always_refresh or (
         source_keys.get("entra-client-id") == "ID_APP"
         and name in ("entra-tenant-id", "entra-client-secret")
     )
@@ -102,18 +101,17 @@ PY
 fi
 has() { [[ -s ${CS}/$1 ]]; }
 want() { local v="${!1:-}"; if [[ -n $v ]]; then [[ $v == true ]]; else shift; for f in "$@"; do has "$f" || return 1; done; fi; }
-BD=false; SN=false; CF=false; AM=false; BB=false; JR=false
-# Credencial Atlassian compartida: si faltan las específicas, se usan para Bitbucket y Jira.
-for pair in bitbucket-username:atlassian-email bitbucket-token:atlassian-api-token jira-email:atlassian-email jira-api-token:atlassian-api-token; do
-  if ! has "${pair%%:*}" && has "${pair#*:}"; then install -m 0600 "${CS}/${pair#*:}" "${CS}/${pair%%:*}"; fi
-done
-want B89_ENABLE_BITDEFENDER bitdefender-api-key && BD=true
-want B89_ENABLE_SNYK snyk-token && SN=true
-want B89_ENABLE_CLOUDFLARE cloudflare-api-token && CF=true
-want B89_ENABLE_BITBUCKET bitbucket-workspace bitbucket-username bitbucket-token && BB=true
-want B89_ENABLE_JIRA jira-base-url jira-email jira-api-token && JR=true
+AM=false
 want B89_ENABLE_ALERT_MAIL entra-tenant-id entra-client-id entra-client-secret alert-email-to alert-email-from && AM=true
-log "habilitados: bitdefender=$BD snyk=$SN cloudflare=$CF bitbucket=$BB jira=$JR alert-mail=$AM"
+log "habilitados: alert-mail=$AM"
+# Sophos/Cato: automáticos con sus secretos; la validación fina (cuenta Cato, región) se hace al escribir configs.
+SO=false; CA=false
+if [[ ${B89_ENABLE_SOPHOS:-} == false ]]; then log 'Sophos: apagado por B89_ENABLE_SOPHOS=false'
+elif has sophos-client-id && has sophos-client-secret; then SO=true
+else log 'Sophos: apagado; faltan SOPHOS_ID_CLIENT y/o SOPHOS_SECRET en services.env'; fi
+if [[ ${B89_ENABLE_CATO:-} == false ]]; then log 'Cato: apagado por B89_ENABLE_CATO=false'
+elif has cato-access-key || has cato-secret-key; then CA=true
+else log 'Cato: apagado; faltan CATO_ACCESS_KEY / CATO_SECRET_KEY en services.env'; fi
 SP=false
 # Sin B89_ENABLE_SHAREPOINT explícito se conserva el estado vigente: re-ejecutar el instalador por
 # otro proveedor no debe apagar SharePoint (incidente 2026-11-16 21:22, auditoría sin recolectar).
@@ -133,72 +131,30 @@ LOGVOL="$(docker inspect "$M" --format '{{range .Mounts}}{{if eq .Destination "/
 OUT="${LOGVOL}/b89-collectors"
 install -d -m 0750 "$ROOT" "$ROOT/provider-ingestion" "$ROOT/alert-mail" "$STATE" "$OUT"
 install -d -m 0700 "$ETC"
-for d in common bitdefender snyk cloudflare sharepoint atlassian; do
+for d in common sharepoint cato sophos/upstream; do
   install -d -m 0750 "$ROOT/provider-ingestion/$d"
   install -m 0640 "${HERE}/$d"/*.py "$ROOT/provider-ingestion/$d/"
 done
-install -m 0750 "${HERE}/cloudflare/provision-logpush.sh" "$ROOT/provider-ingestion/cloudflare/"
+install -m 0640 "${HERE}/sophos/upstream/LICENSE-2.0.txt" "${HERE}/sophos/UPSTREAM-SOURCE.json" "$ROOT/provider-ingestion/sophos/"
+# SOPHOS_SIEM_HOME del cliente oficial: crea ahí log/ y guarda su estado (cursor y JWT en caché).
+install -d -m 0750 "$STATE/sophos"
 install -m 0640 "${REPO_WAZUH}/alert-mail/b89_alert_mail.py" "$ROOT/alert-mail/"
 find "$ROOT" -name '*.py' -exec sed -i 's/\r$//' {} +
 read_file() { if [[ -s ${CS}/$1 ]]; then tr -d '\r\n' <"${CS}/$1"; fi; }
 # Crear los JSONL antes de reiniciar el manager: si no existen al arrancar, logcollector los abre
 # más tarde desde el final y se pierde el primer lote.
-for f in bitdefender-gz snyk-issues cloudflare-security cloudflare-logpush cloudflare-traffic cloudflare-backfill sharepoint-audit sharepoint-posture bitbucket-posture jira-audit; do
+for f in sharepoint-audit sharepoint-posture sophos cato; do
   [[ -e $OUT/$f.jsonl ]] || install -m 0640 /dev/null "$OUT/$f.jsonl"
 done
 
-python3 - "$ETC" "$CS" "$STATE" "$OUT" "$LOGVOL" "$(read_file bitdefender-region)" "$(read_file snyk-org-id)" \
-  "$(read_file snyk-api-url)" "$(read_file alert-email-to)" "$(read_file alert-email-from)"   "$(read_file bitbucket-workspace)" "$(read_file jira-base-url)" <<'PY'
+python3 - "$ETC" "$CS" "$STATE" "$OUT" "$LOGVOL" "$(read_file alert-email-to)" "$(read_file alert-email-from)" <<'PY'
 import json, os, sys
-etc, cs, state, out, logvol, region, org, snyk_api, to, sender, bb_workspace, jira_url = sys.argv[1:13]
+etc, cs, state, out, logvol, to, sender = sys.argv[1:8]
 def write(name, data):
     path = os.path.join(etc, name)
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w") as stream:
         json.dump(data, stream, indent=1)
-write("bitdefender.json", {"region": region or "us", "api_key_file": f"{cs}/bitdefender-api-key",
-    "state_file": f"{state}/bitdefender.json", "output_file": f"{out}/bitdefender-gz.jsonl"})
-snyk = {"api_url": snyk_api or "https://api.snyk.io", "token_file": f"{cs}/snyk-token",
-    "state_file": f"{state}/snyk.json", "output_file": f"{out}/snyk-issues.jsonl", "initial_lookback_hours": 24,
-    # Caché KEV/EPSS de wazuh/platform-monitoring (docs/20); si falta, los eventos no se enriquecen.
-    "vulnprio_dir": "/opt/b89/platform-monitoring/state/vulnprio"}
-if org:
-    snyk["org_id"] = org
-write("snyk.json", snyk)
-# Atlassian: postura de Bitbucket cada hora (cambios contra la lectura anterior) y auditoría de Jira.
-write("bitbucket.json", {"workspace": bb_workspace.strip(), "username_file": f"{cs}/bitbucket-username",
-    "token_file": f"{cs}/bitbucket-token", "state_file": f"{state}/bitbucket.json",
-    "output_file": f"{out}/bitbucket-posture.jsonl"})
-write("jira.json", {"base_url": jira_url.strip().rstrip("/"), "email_file": f"{cs}/jira-email",
-    "token_file": f"{cs}/jira-api-token", "state_file": f"{state}/jira.json",
-    "output_file": f"{out}/jira-audit.jsonl", "initial_lookback_hours": 168})
-write("cloudflare.json", {"token_file": f"{cs}/cloudflare-api-token", "state_file": f"{state}/cloudflare.json",
-    "output_file": f"{out}/cloudflare-security.jsonl", "initial_lookback_hours": 1,
-    "catchup_cursor_field": "firewall_cursors", "catchup_max_batches": 4, "catchup_delay_seconds": 120,
-    "firewall_logpush_active_file": f"{state}/cloudflare-logpush-active-since"})
-# Tráfico HTTP/DNS por GraphQL: recupera 30 días (muestreado) y sigue en vivo hasta que Logpush
-# esté activo; entonces "until" (archivo cloudflare-logpush-active-since) cierra el tramo sin duplicar.
-traffic = {"token_file": f"{cs}/cloudflare-api-token", "state_file": f"{state}/cloudflare-traffic.json",
-    "output_file": f"{out}/cloudflare-traffic.jsonl", "history_days": 30, "lag_minutes": 5,
-    "window_minutes": 60, "max_rows_per_batch": 5000, "max_queries_per_batch": 10}
-since_file = os.path.join(state, "cloudflare-logpush-active-since")
-if os.path.exists(since_file):
-    traffic["until"] = open(since_file, encoding="utf-8").read().strip()
-try:  # tramos ya entregados a mano (carga urgente de un incidente): se conservan entre reinstalaciones
-    traffic["skip_windows"] = json.load(open(os.path.join(etc, "cloudflare-traffic.json"))).get("skip_windows", [])
-except (OSError, ValueError):
-    pass
-write("cloudflare-traffic.json", traffic)
-# Índice de tráfico (hora REAL del evento) para verlo todo en el SOC: lee todas las salidas Cloudflare.
-write("cloudflare-index.json", {"url": "https://127.0.0.1:9200", "server_hostname": "wazuh.indexer",
-    "ca_file": "/opt/b89/wazuh-docker/single-node/config/wazuh_indexer_ssl_certs/root-ca.pem",
-    "user": "b89_traffic_writer", "password_file": f"{cs}/indexer-traffic-writer-password",
-    "state_file": f"{state}/cloudflare-index.json",
-    "files": [f"{out}/cloudflare-traffic.jsonl", f"{out}/cloudflare-logpush.jsonl",
-              f"{out}/cloudflare-security.jsonl", f"{out}/cloudflare-backfill.jsonl"]})
-# Jobs Logpush (destino HTTP del edge); el receptor y el consumidor viven en cloudflare/.
-write("cloudflare-logpush.json", {"credentials_dir": cs,
-    "endpoint": "https://" + (os.environ.get("SOC_HOSTNAME") or "dev.security.b89.io") + "/hooks/cloudflare-logpush"})
 write("sharepoint-audit.json", {"credentials_dir": cs, "mode": "auto",
     "state_file": f"{state}/sharepoint-audit.json", "output_file": f"{out}/sharepoint-audit.jsonl",
     # Consulta más reciente; la superposición permite recuperar eventos que Microsoft publique tarde.
@@ -210,30 +166,148 @@ write("alert-mail.json", {"tenant_id_file": f"{cs}/entra-tenant-id", "client_id_
     "to": [a.strip() for a in to.replace(";", ",").split(",") if a.strip()],
     "alerts_file": f"{logvol}/alerts/alerts.json", "state_file": f"{state}/alert-mail.json",
     "min_level": 8, "max_per_email": 50, "max_emails_per_hour": 6,
-    "console_url": "https://dev.security.b89.io/app/b89-alerts"})
+    "console_url": "https://" + (os.environ.get("SOC_HOSTNAME") or "app.jappi.net.pe") + "/app/b89-alerts"})
 PY
+
+# Sophos Central / Cato: configs 0600 a partir de los archivos de secretos. Imprime solo
+# "<proveedor>=on" u "<proveedor>=off:<motivo>" (nunca valores).
+PROVIDERS="$(python3 - "$ETC" "$CS" "$STATE" "$OUT" "$SO" "$CA" <<'PY'
+import configparser, json, os, pathlib, re, sys
+etc, cs, state, out = (pathlib.Path(p) for p in sys.argv[1:5])
+want_sophos, want_cato = sys.argv[5] == "true", sys.argv[6] == "true"
+GUID = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
+NUMERIC = re.compile(r"[0-9]{1,20}")
+CATO_DEFAULT = "https://api.catonetworks.com/api/v1/graphql2"
+CATO_ENDPOINT = re.compile(r"https://api(?:\.[a-z]{2}[0-9])?\.catonetworks\.com/api/v1/graphql2")
+CATO_HOST = re.compile(r"api(?:\.[a-z]{2}[0-9])?\.catonetworks\.com")
+
+def read(name):
+    path = cs / name
+    if not path.is_file() or path.is_symlink():
+        return ""
+    return path.read_text(encoding="utf-8").strip()
+
+def clean(value):
+    return bool(value) and len(value) <= 4096 and not any(c in value for c in "\r\n\x00")
+
+def write(path, text):
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    os.fchmod(fd, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as stream:
+        stream.write(text)
+
+def sophos():
+    client_id, client_secret = read("sophos-client-id"), read("sophos-client-secret")
+    if not clean(client_id) or not clean(client_secret):
+        return "off:SOPHOS_ID_CLIENT/SOPHOS_SECRET vacíos o con saltos de línea"
+    tenant = read("sophos-tenant-id")
+    notes = []
+    if tenant and not GUID.fullmatch(tenant):
+        tenant = ""
+        notes.append("SOPHOS_TENANT_ID no es un GUID: se ignora (credenciales de tenant no lo necesitan)")
+    region = read("sophos-data-region").lower()
+    if region and not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", region):
+        region = ""
+        notes.append("SOPHOS_DATA_REGION con formato inválido: se ignora (el API host sale de /whoami)")
+    for endpoint in ("alert", "event"):
+        parser = configparser.ConfigParser()
+        # El cliente oficial usa interpolación %: se duplica para que lea el valor exacto.
+        parser["login"] = {
+            "token_info": "",
+            "client_id": client_id.replace("%", "%%"),
+            "client_secret": client_secret.replace("%", "%%"),
+            "tenant_id": tenant,
+            "data_region": region,
+            "auth_url": "https://id.sophos.com/api/v2/oauth2/token",
+            "api_host": "api.central.sophos.com",
+            "format": "json",
+            "filename": str(out / "sophos.jsonl"),
+            "endpoint": endpoint,
+            "address": "/dev/log",
+            "facility": "daemon",
+            "socktype": "udp",
+            "state_file_path": str(state / "sophos" / "state.json"),
+        }
+        path = etc / f"sophos-{endpoint}s.ini"
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        os.fchmod(fd, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            parser.write(stream)
+    for note in notes:
+        print("note:Sophos: " + note)
+    return "on"
+
+def cato():
+    account = read("cato-account-id")
+    access, secret = read("cato-access-key"), read("cato-secret-key")
+    if account:
+        if not NUMERIC.fullmatch(account):
+            return "off:CATO_ACCOUNT_ID no es numérico"
+        key_name = "cato-secret-key" if secret else "cato-access-key"
+    elif access and secret and NUMERIC.fullmatch(access) and not NUMERIC.fullmatch(secret):
+        account, key_name = access, "cato-secret-key"
+    elif access and secret and NUMERIC.fullmatch(secret) and not NUMERIC.fullmatch(access):
+        account, key_name = secret, "cato-access-key"
+    else:
+        return ("off:falta el ID numérico de la cuenta Cato (CATO_ACCOUNT_ID); eventsFeed lo exige y no "
+                "se puede deducir de CATO_ACCESS_KEY/CATO_SECRET_KEY")
+    if not clean(read(key_name)) or NUMERIC.fullmatch(read(key_name)):
+        return "off:no hay una API key Cato válida en CATO_SECRET_KEY/CATO_ACCESS_KEY"
+    region = read("cato-region").lower().rstrip("/")
+    if region in ("", "default", "global", "us", "api", "api.catonetworks.com"):
+        endpoint = CATO_DEFAULT
+    elif re.fullmatch(r"[a-z]{2}[0-9]", region):
+        endpoint = f"https://api.{region}.catonetworks.com/api/v1/graphql2"
+    elif CATO_ENDPOINT.fullmatch(region):
+        endpoint = region
+    elif CATO_HOST.fullmatch(region.removeprefix("https://")):
+        endpoint = f"https://{region.removeprefix('https://')}/api/v1/graphql2"
+    else:
+        endpoint = CATO_DEFAULT
+        print("note:Cato: CATO_REGION no reconocido (se esperan us1, jp1, in1... o vacío); se usa api.catonetworks.com")
+    write(etc / "cato.json", json.dumps({
+        "account_id": account, "endpoint": endpoint, "api_key_file": str(cs / key_name),
+        "state_file": str(state / "cato-marker.json"), "output_file": str(out / "cato.jsonl"),
+    }, indent=1))
+    return "on"
+
+print("sophos=" + (sophos() if want_sophos else "off:sin secretos"))
+print("cato=" + (cato() if want_cato else "off:sin secretos"))
+PY
+)"
+while IFS= read -r line; do
+  case $line in
+    sophos=on) ;;
+    sophos=off:*) [[ $SO == true ]] && log "Sophos: apagado; ${line#sophos=off:}"; SO=false ;;
+    cato=on) ;;
+    cato=off:*) [[ $CA == true ]] && log "Cato: apagado; ${line#cato=off:}"; CA=false ;;
+    note:*) log "${line#note:}" ;;
+  esac
+done <<<"$PROVIDERS"
+log "habilitados: sophos=$SO cato=$CA"
 
 # ------------------------------------------------------------------ 3. reglas + ossec.conf
 stage="$(mktemp -d)"; trap 'rm -rf "$stage"' EXIT
-cp "${HERE}"/rules/*.xml "$stage/"
+cp "${HERE}/rules/b89_sophos_cato_rules.xml" "$stage/"
 sed -i 's/\r$//' "$stage"/*.xml
 docker cp "$M:/var/ossec/etc/ossec.conf" "$stage/ossec.conf"
 cp "$stage/ossec.conf" "$stage/ossec.conf.orig"
-python3 - "$stage/ossec.conf" "$BEGIN" "$END" "$BD" "$SN" "$CF" "$SP" "$BB" "$JR" <<'PY'
+python3 - "$stage/ossec.conf" "$BEGIN" "$END" "$SP" "$SO" "$CA" <<'PY'
 import re, sys
-path, begin, end, bd, sn, cf, sp, bb, jr = sys.argv[1:10]
-files = [("bitdefender-gz", "bitdefender", bd), ("snyk-issues", "snyk", sn), ("cloudflare-security", "cloudflare", cf),
-         ("cloudflare-logpush", "cloudflare", cf), ("cloudflare-traffic", "cloudflare", cf),
-         ("cloudflare-backfill", "cloudflare", cf),
-         ("sharepoint-audit", "sharepoint", sp), ("sharepoint-posture", "sharepoint", sp),
-         ("bitbucket-posture", "bitbucket", bb), ("jira-audit", "jira", jr)]
+path, begin, end, sp, so, ca = sys.argv[1:7]
+files = [("sharepoint-audit", "sharepoint", sp), ("sharepoint-posture", "sharepoint", sp),
+         ("sophos", "sophos", so), ("cato", "cato", ca)]
+# El JSON del cliente oficial de Sophos no trae proveedor: la etiqueta b89.vendor lo identifica
+# para las reglas 101550-101569. Cato ya escribe integration.vendor=cato.
+vendor_label = {"sophos"}
 blocks = [
     "<ossec_config>\n  <localfile>\n"
     f"    <location>/var/ossec/logs/b89-collectors/{name}.jsonl</location>\n"
     "    <log_format>json</log_format>\n"
     "    <label key=\"b89.channel\">provider-api</label>\n"
-    "  </localfile>\n</ossec_config>"
-    for name, _vendor, on in files if on == "true"
+    + (f"    <label key=\"b89.vendor\">{vendor}</label>\n" if vendor in vendor_label else "")
+    + "  </localfile>\n</ossec_config>"
+    for name, vendor, on in files if on == "true"
 ]
 text = open(path, encoding="utf-8").read()
 text = re.sub(re.escape(begin) + r".*?" + re.escape(end) + r"\n?", "", text, flags=re.S)
@@ -246,7 +320,7 @@ docker exec -u 0 "$M" bash -euo pipefail -c '
   O=/var/ossec; S=/tmp/b89-collectors
   bak=$O/etc/b89-backup-collectors-$(date -u +%Y%m%dT%H%M%SZ); mkdir -p "$bak"
   cp -a $O/etc/ossec.conf "$bak/"; cp -a $O/etc/rules "$bak/rules"
-  install -o wazuh -g wazuh -m 0660 $S/b89_bitdefender_rules.xml $S/b89_snyk_rules.xml $S/b89_cloudflare_rules.xml $S/b89_atlassian_rules.xml $O/etc/rules/
+  install -o wazuh -g wazuh -m 0660 $S/b89_sophos_cato_rules.xml $O/etc/rules/
   install -o root -g wazuh -m 0660 $S/ossec.conf $O/etc/ossec.conf
   if ! $O/bin/wazuh-analysisd -t >/tmp/b89-collectors-analysisd.log 2>&1; then
     tail -20 /tmp/b89-collectors-analysisd.log >&2
@@ -256,7 +330,7 @@ docker exec -u 0 "$M" bash -euo pipefail -c '
   rm -rf $S
   $O/bin/wazuh-control restart >/dev/null 2>&1
 '
-log 'reglas 101400-101549 y 102030-102069 instaladas; wazuh-analysisd -t OK; manager reiniciado'
+log 'reglas 101550-101599 instaladas; wazuh-analysisd -t OK; manager reiniciado'
 # Persistir: el contenedor copia /wazuh-config-mount/etc/ossec.conf sobre ossec.conf en cada arranque.
 HOSTCONF="$(docker inspect "$M" --format '{{range .Mounts}}{{if eq .Destination "/wazuh-config-mount/etc/ossec.conf"}}{{.Source}}{{end}}{{end}}')"
 if [[ -n $HOSTCONF && -f $HOSTCONF ]]; then
@@ -267,8 +341,7 @@ if [[ -n $HOSTCONF && -f $HOSTCONF ]]; then
 fi
 
 # ------------------------------------------------------------------ 4. systemd
-unit() { # nombre descripción comando intervalo [retardo_aleatorio] [primer_arranque] [rutas_escribibles]
-  local random_delay="${5:-20s}" boot_delay="${6:-90s}" extra_write="${7:-}"
+unit() { # nombre descripción comando intervalo [líneas extra de [Service]]
   cat >"/etc/systemd/system/$1.service" <<EOF
 [Unit]
 Description=$2
@@ -280,6 +353,7 @@ Type=oneshot
 User=root
 UMask=0027
 ExecStart=$3
+${5:-}
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectHome=true
@@ -287,7 +361,7 @@ ProtectSystem=strict
 ProtectKernelTunables=true
 ProtectControlGroups=true
 ReadOnlyPaths=${CS} ${ETC} ${ROOT}
-ReadWritePaths=${STATE} ${OUT} -${ROOT}/spool ${extra_write}
+ReadWritePaths=${STATE} ${OUT}
 TimeoutStartSec=300
 EOF
   cat >"/etc/systemd/system/$1.timer" <<EOF
@@ -295,9 +369,9 @@ EOF
 Description=Programa $2
 
 [Timer]
-OnBootSec=$boot_delay
+OnBootSec=90s
 OnUnitInactiveSec=$4
-RandomizedDelaySec=$random_delay
+RandomizedDelaySec=20s
 Persistent=true
 Unit=$1.service
 
@@ -307,20 +381,14 @@ EOF
   chmod 0644 "/etc/systemd/system/$1.service" "/etc/systemd/system/$1.timer"
 }
 PI="$ROOT/provider-ingestion"
-WAZUH_ETC_HOST="$(docker inspect "$M" --format '{{range .Mounts}}{{if eq .Destination "/var/ossec/etc"}}{{.Source}}{{end}}{{end}}')"
-[[ -n $WAZUH_ETC_HOST && -d $WAZUH_ETC_HOST/lists ]] || fail 'no se encontró el volumen persistente de listas CDB del manager'
-unit b89-collector-bitdefender 'B89 Bitdefender GravityZone collector' "/usr/bin/python3 -I $PI/bitdefender/gravityzone.py --config $ETC/bitdefender.json" 10min
-unit b89-collector-snyk 'B89 Snyk issues collector' "/usr/bin/python3 -I $PI/snyk/issues.py --config $ETC/snyk.json" 15min
-unit b89-collector-bitbucket 'B89 Bitbucket posture collector' "/usr/bin/python3 -I $PI/atlassian/atlassian.py bitbucket --config $ETC/bitbucket.json" 60min
-unit b89-collector-jira 'B89 Jira audit collector' "/usr/bin/python3 -I $PI/atlassian/atlassian.py jira --config $ETC/jira.json" 10min
-unit b89-collector-cloudflare 'B89 Cloudflare security collector' "/usr/bin/python3 -I $PI/cloudflare/security.py --config $ETC/cloudflare.json" 5min
-unit b89-collector-cloudflare-traffic 'B89 Cloudflare traffic collector (GraphQL)' "/usr/bin/python3 -I $PI/cloudflare/traffic.py --config $ETC/cloudflare-traffic.json" 6min 30s 6min
-unit b89-collector-cloudflare-index 'B89 Cloudflare traffic indexer' "/usr/bin/python3 -I $PI/cloudflare/traffic_index.py --config $ETC/cloudflare-index.json" 1min
-unit b89-collector-cloudflare-logpush 'B89 Cloudflare Logpush spool consumer' "/usr/bin/python3 -I $PI/cloudflare/logpush_spool.py --spool $ROOT/spool/cloudflare-logpush --output $OUT/cloudflare-logpush.jsonl --ledger $STATE/cloudflare-logpush-ledger.json --heartbeat $STATE/cloudflare-logpush.json" 5s 0s 5s
-# Lista blanca de la API de pagos: la API la sirve con un token propio (deploy-host.sh lo genera en
-# api.env y en $CS/allowlist-feed-token). Se llega al API por el edge en la red de Docker, como el
-# manager de Wazuh (extra_hosts), validando el certificado del nombre público.
-unit b89-collector-cloudflare-allowlist 'B89 Cloudflare payments allowlist sync' "/usr/bin/python3 -I $PI/cloudflare/sync_allowlist.py --url https://${SOC_HOSTNAME:-dev.security.b89.io} --connect ${B89_EDGE_IP:-172.30.89.11} --token-file $CS/allowlist-feed-token --output $STATE/cloudflare-allowlist.json --cdb-output $WAZUH_ETC_HOST/lists/b89-cf-payment-approved-egress --manager-container $M" 30s 5s 20s "$WAZUH_ETC_HOST/lists /run/docker.sock"
+# Sophos: cliente oficial (sin -I: en Python >= 3.11 -I implica -P y siem.py no encontraría sus módulos
+# hermanos). Alertas y eventos en dos ejecuciones: con endpoint=all el cliente duplica las alertas
+# (agrega un segundo FileHandler). Siempre --quiet: sin él registra el cuerpo del token.
+SOPHOS_RUN="/usr/bin/python3 -E -s $PI/sophos/upstream/siem.py --quiet --config"
+unit b89-collector-sophos 'B89 Sophos Central SIEM collector' "$SOPHOS_RUN $ETC/sophos-alerts.ini" 5min \
+  "Environment=SOPHOS_SIEM_HOME=$STATE/sophos
+ExecStart=$SOPHOS_RUN $ETC/sophos-events.ini"
+unit b89-collector-cato 'B89 Cato Networks eventsFeed collector' "/usr/bin/python3 -I $PI/cato/events_feed.py --config $ETC/cato.json" 60s
 unit b89-collector-sharepoint-audit 'B89 SharePoint audit collector' "/usr/bin/python3 -I $PI/sharepoint/sharepoint.py audit --config $ETC/sharepoint-audit.json" 5min
 unit b89-collector-sharepoint-posture 'B89 SharePoint posture collector' "/usr/bin/python3 -I $PI/sharepoint/sharepoint.py posture --config $ETC/sharepoint-posture.json" 60min
 INTERVAL="$(read_file alert-interval-min)"; [[ $INTERVAL =~ ^[0-9]{1,3}$ ]] || INTERVAL=5
@@ -346,76 +414,47 @@ PY
   then SP_OK=true; else SP=false; fi
 fi
 
-for p in bitdefender snyk cloudflare bitbucket jira; do
-  case $p in bitdefender) on=$BD ;; snyk) on=$SN ;; cloudflare) on=$CF ;; bitbucket) on=$BB ;; jira) on=$JR ;; esac
+# Units heredados (third_party.py con b89-provider-ingest@ y configure.py con Wazuh en el host):
+# en este nodo Docker no deben correr en paralelo con los b89-collector-*.
+# También los de proveedores retirados del producto (Bitdefender, Snyk, Cloudflare, Bitbucket y Jira).
+for t in b89-provider-{bitdefender,snyk,cloudflare} b89-sophos-ingest b89-cato-ingest \
+  b89-collector-{bitdefender,snyk,cloudflare,cloudflare-traffic,cloudflare-index,cloudflare-logpush,cloudflare-allowlist,bitbucket,jira} \
+  b89-cloudflare-logpush-provision; do
+  if systemctl cat "$t.timer" >/dev/null 2>&1; then
+    systemctl disable --now "$t.timer" >/dev/null 2>&1 || true
+    log "timer retirado $t deshabilitado"
+  fi
+done
+
+# Sophos: el API conserva 24 h. En la primera ejecución (sin cursor) se pide el máximo (23 h 50 min)
+# en vez de las 12 h por defecto del cliente. La salida del cliente queda en un log local root-only.
+if [[ $SO == true && ! -s $STATE/sophos/state.json ]]; then
+  since=$(( $(date +%s) - 85800 ))
+  for feed in alerts events; do
+    if SOPHOS_SIEM_HOME="$STATE/sophos" timeout 900 /usr/bin/python3 -E -s "$PI/sophos/upstream/siem.py" --quiet \
+        --config "$ETC/sophos-$feed.ini" --since "$since" >>"$STATE/sophos/backfill.log" 2>&1; then
+      log "Sophos: histórico inicial de $feed (24 h) descargado"
+    else
+      log "Sophos: histórico inicial de $feed falló (exit $?); el timer reintenta (detalle root-only en $STATE/sophos/backfill.log)"
+    fi
+  done
+fi
+
+for p in sophos cato; do
+  case $p in sophos) on=$SO ;; cato) on=$CA ;; esac
   if [[ $on == true ]]; then
     systemctl start "b89-collector-$p.service" || true
     systemctl enable --now "b89-collector-$p.timer" >/dev/null
-    rc="$(systemctl show -p ExecMainStatus --value "b89-collector-$p.service")"
-    msg="$(journalctl -u "b89-collector-$p.service" --no-pager -o cat 2>/dev/null | grep -E "^b89-$p:" | tail -1)"
-    log "$p: exit=$rc · $msg · líneas JSONL=$(wc -l <"$OUT/$(case $p in bitdefender) echo bitdefender-gz ;; snyk) echo snyk-issues ;; cloudflare) echo cloudflare-security ;; bitbucket) echo bitbucket-posture ;; jira) echo jira-audit ;; esac).jsonl" 2>/dev/null || echo 0)"
+    rc="$(systemctl show -p ExecMainStatus --value "b89-collector-$p.service" || true)"
+    # Solo mensajes propios "b89-<proveedor>:" (sin cuerpos de respuesta); el cliente Sophos no se muestra.
+    # La ausencia de una línea en journald no debe abortar la configuración de proveedores
+    # (Sophos --quiet y eventos de primera ejecución pueden no emitir una línea coincidente).
+    msg="$(journalctl -u "b89-collector-$p.service" --no-pager -o cat 2>/dev/null | grep -E "^b89-$p(-ingest)?:" | tail -1 || true)"
+    log "$p: exit=$rc · $msg · líneas JSONL=$(wc -l <"$OUT/$p.jsonl" 2>/dev/null || echo 0)"
   else
     systemctl disable --now "b89-collector-$p.timer" >/dev/null 2>&1 || true
   fi
 done
-
-# Cloudflare Logpush: consumidor del spool (siempre con Cloudflare activo) y jobs en Cloudflare.
-if [[ $CF == true ]]; then
-  bash "${HERE}/cloudflare/prepare-logpush-receiver.sh"
-  systemctl enable --now b89-collector-cloudflare-logpush.timer >/dev/null
-  if [[ -s $CS/allowlist-feed-token ]]; then
-    systemctl enable --now b89-collector-cloudflare-allowlist.timer >/dev/null
-    log 'Cloudflare: lista blanca de la API de pagos sincronizada cada 2 min (alertas 101546-101549 y 102020-102025)'
-  else
-    systemctl disable --now b89-collector-cloudflare-allowlist.timer >/dev/null 2>&1 || true
-    log 'Cloudflare: falta allowlist-feed-token (deploy-host.sh lo genera); sin lista blanca no hay alertas 101546-101549 ni 102020-102025'
-  fi
-  systemctl enable --now b89-collector-cloudflare-traffic.timer >/dev/null
-  if bash "${HERE}/cloudflare/setup-traffic-index.sh"; then
-    systemctl enable --now b89-collector-cloudflare-index.timer >/dev/null
-  else
-    log 'Cloudflare: no se pudo preparar el índice de tráfico; el indexador queda apagado'
-  fi
-  # Jobs Logpush: ahora y cada 15 min (timer), para que arranquen solos cuando el token reciba
-  # «Zone · Logs · Edit». El script es idempotente y sale 0 mientras falte el permiso.
-  cat >/etc/systemd/system/b89-cloudflare-logpush-provision.service <<UNIT
-[Unit]
-Description=B89 Cloudflare Logpush jobs (provisión y conciliación)
-Wants=network-online.target
-After=network-online.target
-
-[Service]
-Type=oneshot
-User=root
-UMask=0027
-ExecStart=/bin/bash $PI/cloudflare/provision-logpush.sh
-NoNewPrivileges=true
-PrivateTmp=true
-ProtectHome=true
-ProtectSystem=strict
-ReadOnlyPaths=${CS} ${PI}
-ReadWritePaths=${STATE} ${ETC}
-TimeoutStartSec=300
-UNIT
-  cat >/etc/systemd/system/b89-cloudflare-logpush-provision.timer <<UNIT
-[Unit]
-Description=Programa B89 Cloudflare Logpush jobs
-
-[Timer]
-OnBootSec=3min
-OnUnitInactiveSec=15min
-RandomizedDelaySec=60s
-
-[Install]
-WantedBy=timers.target
-UNIT
-  systemctl daemon-reload
-  log "Cloudflare Logpush: $(bash "$PI/cloudflare/provision-logpush.sh" 2>&1 | tail -1 || true)"
-  systemctl enable --now b89-cloudflare-logpush-provision.timer >/dev/null
-else
-  systemctl disable --now b89-collector-cloudflare-logpush.timer b89-collector-cloudflare-traffic.timer \
-    b89-collector-cloudflare-index.timer >/dev/null 2>&1 || true
-fi
 
 if [[ $SP_OK == true ]]; then
   for p in sharepoint-audit sharepoint-posture; do

@@ -26,7 +26,7 @@ if ! grep -q '^SHUFFLE_OPENSEARCH_PASSWORD=' "$SECRETS/compose.env"; then
   {
     # OpenSearch exige mayúscula, minúscula, dígito y símbolo.
     echo "SHUFFLE_OPENSEARCH_PASSWORD=$(openssl rand -hex 16)Aa9!"
-    echo "SHUFFLE_ADMIN_USERNAME=admin@b89.io"
+    echo "SHUFFLE_ADMIN_USERNAME=admin@qapaq.pe"
     echo "SHUFFLE_ADMIN_PASSWORD=$(openssl rand -hex 12)Aa9."
     echo "SHUFFLE_ENCRYPTION_MODIFIER=$(openssl rand -hex 32)"
   } >>"$SECRETS/compose.env"
@@ -47,9 +47,9 @@ find "$R/frontend" -maxdepth 3 -type f \( -name '*.sh' -o -name '*.tpl' -o -name
 COMPOSE=(docker compose --env-file "$SECRETS/compose.env" -f "$WD/docker-compose.yml"
   -f "$HOST_DIR/compose.b89.yaml" -f "$HOST_DIR/compose.respond.yaml")
 log 'construyendo el frontend de B89 Respond'
-"${COMPOSE[@]}" build b89-respond-frontend
+"${COMPOSE[@]}" build b89-respond-b89-frontend
 log 'arrancando B89 Respond'
-"${COMPOSE[@]}" up -d shuffle-opensearch shuffle-backend shuffle-orborus b89-respond-frontend
+"${COMPOSE[@]}" up -d shuffle-opensearch shuffle-backend shuffle-orborus b89-respond-b89-frontend
 
 # SSO B89 → B89 Respond (decisión B11): imagen del puente, secretos (token edge↔puente y API key
 # de la cuenta de servicio admin de Shuffle) y edge con las rutas /b89-respond/sso.

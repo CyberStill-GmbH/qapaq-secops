@@ -1,6 +1,6 @@
 # Trail propio de la cuenta para que EventBridge reciba «AWS API Call via CloudTrail».
 #
-# El trail de la organización (b89-security-events-org) vive en la cuenta de gestión y no entrega
+# El trail de la organización (qapaq-security-events-org) vive en la cuenta de gestión y no entrega
 # esos eventos al bus por defecto de esta cuenta: sin un trail activo aquí, las reglas de
 # aws-monitoring.tf solo ven eventos de servicio (GuardDuty, Security Hub, consola).
 # Sin IAM: CloudTrail escribe en S3 con la política del bucket (sin CloudWatch Logs, que pediría rol).
@@ -34,7 +34,8 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "trail" {
   bucket = aws_s3_bucket.trail.id
   rule {
     apply_server_side_encryption_by_default {
-      sse_algorithm = "AES256"
+      sse_algorithm     = "aws:kms"
+      kms_master_key_id = aws_kms_key.data.arn
     }
   }
 }
@@ -106,6 +107,7 @@ resource "aws_s3_bucket_policy" "trail" {
 resource "aws_cloudtrail" "eventbridge" {
   name                          = "${var.name}-eventbridge"
   s3_bucket_name                = aws_s3_bucket.trail.id
+  kms_key_id                    = aws_kms_key.data.arn
   is_multi_region_trail         = true
   include_global_service_events = true
   enable_log_file_validation    = true
@@ -118,5 +120,5 @@ resource "aws_cloudtrail" "eventbridge" {
   }
 
   tags       = { Name = "${var.name}-eventbridge" }
-  depends_on = [aws_s3_bucket_policy.trail]
+  depends_on = [aws_kms_key_policy.data, aws_s3_bucket_policy.trail]
 }

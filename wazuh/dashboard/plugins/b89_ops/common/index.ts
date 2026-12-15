@@ -112,6 +112,14 @@ export const B89_APPS = [
     category: 'soc',
   },
   {
+    id: 'b89-m365-registry',
+    view: 'm365_registry',
+    title: 'Accesos de Microsoft 365',
+    icon: 'b89-access.svg',
+    order: 52,
+    category: 'soc',
+  },
+  {
     id: 'b89-sources',
     view: 'sources',
     title: 'Salud de fuentes',

@@ -71,7 +71,8 @@ cat >"$FE/public/source/index.html" <<HTML
 </body></html>
 HTML
 
-if command -v docker >/dev/null 2>&1; then
+# B89_RESPOND_SKIP_IMAGE=1 omite la imagen: el nodo PowerUser la construye desde el fuente.
+if [[ ${B89_RESPOND_SKIP_IMAGE:-0} != 1 ]] && command -v docker >/dev/null 2>&1; then
   docker build --pull -t "$IMAGE_REF" "$FE"
   echo "imagen lista: $IMAGE_REF"
 else

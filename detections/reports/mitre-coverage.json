@@ -3,7 +3,7 @@
   "attack_version": "Enterprise v16",
   "official_ruleset": false,
   "before_program": {
-    "rules": 123,
+    "rules": 137,
     "rules_with_mitre": 78,
     "techniques": [
       "T1003.006",
@@ -100,7 +100,7 @@
     ]
   },
   "after_program": {
-    "rules": 273,
+    "rules": 287,
     "rules_with_mitre": 190,
     "techniques": [
       "T1003.006",
@@ -1040,7 +1040,7 @@
         "aws"
       ],
       "blocker": "none",
-      "data": "Snyk + WAF de Cloudflare",
+      "data": "Logs del edge nginx y red; sin WAF de terceros",
       "name": "Exploit Public-Facing Application",
       "state": "cubierta",
       "b89_rules": [
@@ -1092,7 +1092,7 @@
         "linux"
       ],
       "blocker": "endpoint-agent",
-      "data": "EDR (Bitdefender) + FIM de alto volumen",
+      "data": "EDR (Sophos) + FIM de alto volumen",
       "name": "Data Encrypted for Impact",
       "state": "brecha",
       "b89_rules": [],
@@ -1210,7 +1210,7 @@
         "windows"
       ],
       "blocker": "none",
-      "data": "GuardDuty/Config/SecurityHub; Bitdefender antimalware",
+      "data": "GuardDuty/Config/SecurityHub; Sophos",
       "name": "Impair Defenses: Disable or Modify Tools",
       "state": "cubierta",
       "b89_rules": [
@@ -1411,8 +1411,8 @@
       "env": [
         "saas"
       ],
-      "blocker": "none",
-      "data": "Snyk (paquetes maliciosos)",
+      "blocker": "budget",
+      "data": "Sin fuente de análisis de dependencias",
       "name": "Supply Chain Compromise: Compromise Software Dependencies and Development Tools",
       "state": "brecha",
       "b89_rules": [],
@@ -1624,7 +1624,7 @@
         "saas"
       ],
       "blocker": "none",
-      "data": "Security groups y WAF de Cloudflare",
+      "data": "Security groups",
       "name": "Impair Defenses: Disable or Modify Cloud Firewall",
       "state": "cubierta",
       "b89_rules": [
@@ -1739,7 +1739,7 @@
         "saas"
       ],
       "blocker": "budget",
-      "data": "Analytics DDoS de Cloudflare (plan Enterprise para logs completos)",
+      "data": "Sin analítica DDoS contratada",
       "name": "Network Denial of Service",
       "state": "brecha",
       "b89_rules": [],
@@ -1765,8 +1765,8 @@
       "env": [
         "saas"
       ],
-      "blocker": "none",
-      "data": "Auditoría DNS de Cloudflare",
+      "blocker": "config",
+      "data": "Cambios de Route 53 en CloudTrail",
       "name": "Compromise Infrastructure: DNS Server",
       "state": "brecha",
       "b89_rules": [],
@@ -1779,7 +1779,7 @@
         "saas"
       ],
       "blocker": "none",
-      "data": "WAF de Cloudflare",
+      "data": "Logs del edge nginx",
       "name": "Active Scanning: Vulnerability Scanning",
       "state": "cubierta",
       "b89_rules": [

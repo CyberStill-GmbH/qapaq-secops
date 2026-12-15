@@ -46,12 +46,12 @@ sleep 4
 E="$(docker ps --format '{{.Names}}' | grep -E -- '-edge-1$' | head -n1)"
 ok=0
 for _ in $(seq 1 15); do
-  code="$(curl -sk -o /dev/null -w '%{http_code}' --resolve "${SOC_HOSTNAME:-dev.security.b89.io}:443:127.0.0.1" "https://${SOC_HOSTNAME:-dev.security.b89.io}/health/live" || true)"
+  code="$(curl -sk -o /dev/null -w '%{http_code}' --resolve "${SOC_HOSTNAME:-app.jappi.net.pe}:443:127.0.0.1" "https://${SOC_HOSTNAME:-app.jappi.net.pe}/health/live" || true)"
   [[ "$code" == 200 ]] && { ok=1; break; }
   sleep 2
 done
 [[ $ok == 1 ]] || { log "el edge no responde /health/live ($code)"; docker logs --tail 30 "$E" >&2; exit 1; }
-curl -sk -o /dev/null -A 'b89-edge-logging-check' --resolve "${SOC_HOSTNAME:-dev.security.b89.io}:443:127.0.0.1" "https://${SOC_HOSTNAME:-dev.security.b89.io}/app/login" || true
+curl -sk -o /dev/null -A 'b89-edge-logging-check' --resolve "${SOC_HOSTNAME:-app.jappi.net.pe}:443:127.0.0.1" "https://${SOC_HOSTNAME:-app.jappi.net.pe}/app/login" || true
 sleep 1
 docker exec "$E" sh -c 'tail -n 1 /var/log/b89-edge/access.json' | grep -q '"vendor":"b89-edge"' &&
   log 'access.json recibe líneas JSON' || { log 'AVISO: access.json sin líneas nuevas'; exit 1; }

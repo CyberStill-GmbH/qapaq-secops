@@ -57,7 +57,7 @@ class AlertMailTests(unittest.TestCase):
         self.assertIn("1 crítica(s), 1 alta(s)", subject)
         self.assertIn("&lt;script&gt;", body_html)
         self.assertNotIn("<script>", body_html)
-        self.assertIn("https://dev.security.b89.io/app/b89-alerts", text)
+        self.assertIn("https://app.jappi.net.pe/app/b89-alerts", text)
         self.assertNotIn("a2", text)  # level 9 below threshold
         self.assertEqual(MAIL.run(self.config, graph, now=1002), (0, 0))  # nothing new, no resend
 

@@ -32,7 +32,7 @@ PMS="${SECRETS}/platform-monitoring"
 ROOT=/opt/b89/platform-monitoring
 BIN="$ROOT/bin"; ETC="$ROOT/etc"; STATE="$ROOT/state"
 CERTS=/opt/b89/wazuh-docker/single-node/config/wazuh_indexer_ssl_certs
-SOC_HOSTNAME="${SOC_HOSTNAME:-dev.security.b89.example}"
+SOC_HOSTNAME="${SOC_HOSTNAME:-app.jappi.net.pe}"
 TS="$(date -u +%Y%m%dT%H%M%SZ)"
 BACKUP="/opt/b89/backups/platform-monitoring-$TS"
 BEGIN='<!-- B89:platform-monitoring:begin -->'

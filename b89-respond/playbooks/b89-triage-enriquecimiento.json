@@ -557,13 +557,13 @@
     {
       "id": "469a75d9-2173-5d26-bbdc-1b597e3f31a3",
       "name": "b89_api",
-      "value": "https://dev.security.b89.example",
+      "value": "https://app.jappi.net.pe",
       "description": "Base de la API B89 (misma sesión de servicio de solo lectura)"
     },
     {
       "id": "28e2665f-dce1-5892-ad57-8a9cba752fcb",
       "name": "b89_console",
-      "value": "https://dev.security.b89.example/app/b89-alerts",
+      "value": "https://app.jappi.net.pe/app/b89-alerts",
       "description": "Enlace de consola en avisos"
     },
     {
