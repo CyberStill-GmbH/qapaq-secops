@@ -564,7 +564,7 @@ function StartControl({
   const [error, setError] = useState<unknown>(null);
   const [outcome, setOutcome] = useState<{ id: string; created: boolean | null } | null>(null);
   const trimmed = alertId.trim();
-  const hardLimitReached = (budget?.day.usedMicroUsd ?? 0) + (budget?.day.estimatedRunMicroUsd ?? 0) > 20_000_000;
+  const hardLimitReached = (budget?.day.usedMicroUsd ?? 0) + (budget?.day.estimatedRunMicroUsd ?? 0) > 20000000;
   const valid = isValidAlertId(trimmed);
   const invalid = trimmed.length > 0 && !valid;
 

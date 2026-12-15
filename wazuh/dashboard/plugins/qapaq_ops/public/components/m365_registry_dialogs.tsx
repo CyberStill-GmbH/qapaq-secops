@@ -26,7 +26,7 @@ import { approvalErrors, REVIEW_REASON } from './m365_registry_model';
 import type { ApprovalForm } from './m365_registry_model';
 
 /** La API rechaza cuerpos de más de 1 MiB; los archivos mayores van por la línea de comandos. */
-const MAXIMUM_FILE_BYTES = 900_000;
+const MAXIMUM_FILE_BYTES = 900000;
 
 function Dialog({
   title,

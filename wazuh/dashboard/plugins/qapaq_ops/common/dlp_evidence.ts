@@ -123,7 +123,7 @@ export function dlpEvidenceOf(raw: unknown): DlpEvidence | null {
   };
 }
 
-/** `36` → «36 bytes»; `2_400_000` → «2,3 MB». */
+/** `36` → «36 bytes»; `2400000` → «2,3 MB». */
 export function formatDlpSize(bytes: number | null): string | null {
   if (bytes === null) return null;
   if (bytes < 1024) return `${bytes} ${bytes === 1 ? 'byte' : 'bytes'}`;

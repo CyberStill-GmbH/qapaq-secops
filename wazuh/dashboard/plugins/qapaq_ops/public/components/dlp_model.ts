@@ -419,7 +419,7 @@ export function offlineSteps(endpoint: DlpEndpoint, now: number): string[] {
   const health = endpointHealth(endpoint);
   if (health !== 'offline' && health !== 'never') return [];
   const lastSeen = endpoint.lastSeenAt ? Date.parse(endpoint.lastSeenAt) : Number.NaN;
-  const days = Number.isFinite(lastSeen) ? Math.floor((now - lastSeen) / 86_400_000) : null;
+  const days = Number.isFinite(lastSeen) ? Math.floor((now - lastSeen) / 86400000) : null;
   const steps = [
     'Confirma que el equipo está encendido, con red y, si es portátil, conectado al cargador o con la versión actual instalada (las versiones anteriores no arrancaban con batería).',
     'En el equipo, abre «Diagnosticar RabbitDLP» como administrador (menú Inicio). Indica si la tarea está detenida, si el agente es antiguo o si no llega al servidor, y con «-Repair» corrige la tarea programada.',
@@ -788,5 +788,5 @@ export async function checkEnrollment(api: QapaqApiClient, id: string): Promise<
 }
 
 export function minutesLeft(expiresAt: string, now: number): number {
-  return Math.max(0, Math.ceil((Date.parse(expiresAt) - now) / 60_000));
+  return Math.max(0, Math.ceil((Date.parse(expiresAt) - now) / 60000));
 }

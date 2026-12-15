@@ -52,9 +52,9 @@ export const DLP_HOSTS_PRECISION_THRESHOLD = 3000;
 export const DLP_EXACT_FINGERPRINT_DETECTOR = 'QAPAQ_DLP_EXACT_FILE_FINGERPRINT';
 
 const WINDOW_MS: Record<DlpWindow, number> = {
-  '24h': 24 * 3_600_000,
-  '7d': 7 * 24 * 3_600_000,
-  '30d': 30 * 24 * 3_600_000,
+  '24h': 24 * 3600000,
+  '7d': 7 * 24 * 3600000,
+  '30d': 30 * 24 * 3600000,
 };
 
 /** Resultado de la consulta: solo `empty` autoriza a decir «Sin hallazgos». */

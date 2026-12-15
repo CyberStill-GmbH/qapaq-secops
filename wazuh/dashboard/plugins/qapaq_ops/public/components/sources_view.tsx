@@ -54,8 +54,8 @@ function minutes(ms: number): string {
 
 function lag(value: number | null): string {
   if (value === null) return 'Sin muestra';
-  if (value < 1_000) return `${value} ms`;
-  return `${(value / 1_000).toFixed(1)} s`;
+  if (value < 1000) return `${value} ms`;
+  return `${(value / 1000).toFixed(1)} s`;
 }
 
 /**

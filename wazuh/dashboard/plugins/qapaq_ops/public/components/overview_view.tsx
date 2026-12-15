@@ -52,7 +52,7 @@ import {
   whyBelowTitle,
 } from './attention_queue';
 
-const REFRESH_MS = 60_000;
+const REFRESH_MS = 60000;
 
 export interface QueueSummary {
   readonly open: number;

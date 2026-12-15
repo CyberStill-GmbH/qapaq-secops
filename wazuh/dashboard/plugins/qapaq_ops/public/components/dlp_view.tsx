@@ -114,9 +114,9 @@ import type { DlpFindings, DlpWindow } from '../../common/dlp_findings';
 import { detectorLabel } from './dlp_model';
 
 // La lista se refresca cada 5 s (decisión del dueño, 9e3b05a): un equipo recién instalado aparece solo.
-const ENDPOINT_POLL_MS = 5_000;
-const ROLLOUT_POLL_MS = 5_000;
-const ENROLLMENT_POLL_MS = 5_000;
+const ENDPOINT_POLL_MS = 5000;
+const ROLLOUT_POLL_MS = 5000;
+const ENROLLMENT_POLL_MS = 5000;
 const INSTALL_PREFS_KEY = 'qapaq.dlp.install';
 
 const isStepUp = (error: unknown) =>
@@ -248,7 +248,7 @@ function InstallerDownloads({ api }: { api: ReturnType<typeof useConsole>['api']
       link.href = url;
       link.download = result.filename;
       link.click();
-      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      window.setTimeout(() => URL.revokeObjectURL(url), 60000);
     } catch (reason) {
       setError(reason);
     } finally {
@@ -1589,7 +1589,7 @@ function FindingsLoader({ basePath, enrolledEndpoints, totalEndpointCount }: { b
         if (active) setFindings(result);
       });
     load();
-    const timer = globalThis.setInterval(load, 60_000);
+    const timer = globalThis.setInterval(load, 60000);
     return () => {
       active = false;
       globalThis.clearInterval(timer);
@@ -1790,7 +1790,7 @@ function DlpWorkspace({
   // Mientras una revisión recién guardada se distribuye, se consulta más seguido (5 min máx.).
   const progress = policy && scopedEndpoints ? rolloutProgress(scopedEndpoints, policy.revision) : null;
   const fastPoll = Boolean(
-    rollout && progress && progress.applied < progress.total && now - rollout.at < 5 * 60_000,
+    rollout && progress && progress.applied < progress.total && now - rollout.at < 5 * 60000,
   );
   useEffect(() => {
     if (!canRead) return undefined;
@@ -1803,7 +1803,7 @@ function DlpWorkspace({
 
   // Reloj para la cuenta regresiva de la clave y la ventana de sondeo rápido.
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 15_000);
+    const timer = window.setInterval(() => setNow(Date.now()), 15000);
     return () => window.clearInterval(timer);
   }, []);
   useEffect(() => dispatch({ type: 'tick', now }), [now]);

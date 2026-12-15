@@ -76,7 +76,7 @@ describe('evidencia DLP de una alerta', () => {
   it('tamaños legibles', () => {
     expect(formatDlpSize(36)).toBe('36 bytes');
     expect(formatDlpSize(1)).toBe('1 byte');
-    expect(formatDlpSize(2_400_000)).toMatch(/^2[.,]3 MB$/u);
+    expect(formatDlpSize(2400000)).toMatch(/^2[.,]3 MB$/u);
     expect(formatDlpSize(null)).toBeNull();
   });
 

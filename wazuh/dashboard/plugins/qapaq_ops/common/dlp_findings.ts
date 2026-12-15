@@ -125,7 +125,7 @@ export function dlpFindingsQuery(window: DlpWindow, enrolledHosts: readonly stri
     aggs: {
       detectors: { terms: { field: 'data.yara_rule_id', size: 20 } },
       hosts: { terms: { field: 'agent.name', size: MAX_FIM_HOSTS } },
-      affectedHosts: { cardinality: { field: 'agent.name', precision_threshold: 1_000 } },
+      affectedHosts: { cardinality: { field: 'agent.name', precision_threshold: 1000 } },
       findingRules: { terms: { field: 'rule.id', size: DLP_FINDING_RULES.length } },
       health: {
         global: {},

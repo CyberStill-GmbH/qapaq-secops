@@ -134,7 +134,7 @@ function emailMetadata(source: Json): InvestigationEventSummary['email'] {
     typeof rawRecipientCount === 'number' &&
     Number.isSafeInteger(rawRecipientCount) &&
     rawRecipientCount >= 0 &&
-    rawRecipientCount <= 1_000_000
+    rawRecipientCount <= 1000000
       ? rawRecipientCount
       : typeof rawRecipientCount === 'string' && /^\d{1,7}$/u.test(rawRecipientCount)
         ? Number(rawRecipientCount)

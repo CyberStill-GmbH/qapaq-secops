@@ -191,8 +191,8 @@ export class QapaqOpsServerPlugin implements Plugin<void, void> {
         validate: {
           query: schema.object({
             window: schema.maybe(schema.string({ maxLength: 8 })),
-            hosts: schema.maybe(schema.string({ maxLength: 52_000 })),
-            agents: schema.maybe(schema.string({ maxLength: 13_000 })),
+            hosts: schema.maybe(schema.string({ maxLength: 52000 })),
+            agents: schema.maybe(schema.string({ maxLength: 13000 })),
           }),
         },
       },

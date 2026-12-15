@@ -1161,7 +1161,7 @@ export const AI_SETTINGS_LIMITS = {
   minHistoryMin: 3,
   minHistoryMax: 50,
   /** Mismo tope que `ANALYST_SETTINGS_LIMITS.maxDailyCeilingMicroUsd` del backend (US$1.000). */
-  dailyCeilingMicroUsdMax: 20_000_000,
+  dailyCeilingMicroUsdMax: 20000000,
   hourMin: 0,
   hourMax: 23,
   instructionsMax: 1000,

@@ -142,7 +142,10 @@ async function raster(files) {
   writeFileSync(join(dir, 'ankay_icon_540.png'), await png(540));
   writeFileSync(join(dir, 'ankay_icon_174.png'), await png(174));
   writeFileSync(join(dir, 'ankay_icon_144.png'), await png(144));
-  const bg = (w, h) => sharp(Buffer.from(loginBg(w, h))).webp({ quality: 85 }).toBuffer();
+  const bg = (w, h) =>
+    sharp(Buffer.from(loginBg(w, h)))
+      .webp({ quality: 85 })
+      .toBuffer();
   writeFileSync(join(dir, 'ankay-login.webp'), await bg(1672, 941));
   writeFileSync(join(dir, 'ankay-login-mobile.webp'), await bg(960, 540));
   // Insignia de la Q y Qapaqzito: los mismos que sirve el dashboard.

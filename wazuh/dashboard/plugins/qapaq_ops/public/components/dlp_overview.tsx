@@ -69,7 +69,7 @@ export function DlpOverviewLine({ basePath }: { basePath: string }) {
       if (active) setModel(dlpOverviewModel(endpoints, findings));
     };
     void load();
-    const timer = globalThis.setInterval(() => void load(), 60_000);
+    const timer = globalThis.setInterval(() => void load(), 60000);
     return () => {
       active = false;
       globalThis.clearInterval(timer);
