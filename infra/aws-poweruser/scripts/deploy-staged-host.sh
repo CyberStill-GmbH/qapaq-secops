@@ -54,6 +54,14 @@ if [[ $secret_present == 1 ]]; then
   unset secret_line
 fi
 
+# Building the images and dumping the database need room. A full disk stops PostgreSQL and makes the
+# indexer read-only, so refuse before touching the running release.
+free_gb="$(df --output=avail -BG / | tail -1 | tr -dc '0-9')"
+[[ ${free_gb:-0} -ge 20 ]] || {
+  echo "only ${free_gb:-0} GB free on /; 20 are required. Nothing was changed." >&2
+  exit 75
+}
+
 mkdir -p "$RELEASES"
 previous_target=''
 previous_directory=''

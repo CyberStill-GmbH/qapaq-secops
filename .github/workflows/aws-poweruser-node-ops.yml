@@ -4,6 +4,8 @@ name: AWS PowerUser Node Ops
 # a 60-second ephemeral SSH key and an IAM-authorized tunnel; port 22 is never exposed and no
 # IAM resources are needed. Runs only from main.
 # - inspect: read-only host health (memory, disk, containers, last deploy log tail).
+# - prepare-disk: full EBS snapshot, then extends the partition and filesystem to the volume size. Run it
+#            after Terraform grows root_volume_gb and before a large ship. Deletes nothing.
 # - ship:    official deploy (infra/aws-poweruser/scripts/ship.sh) of this commit to the node.
 # - respond: Ankay (Shuffle + SSO bridge) on the node: builds the frontend source (ankay/build.sh)
 #            here and runs deploy-respond.sh there. Needs a prior ship; later ships keep Ankay up.
@@ -24,6 +26,7 @@ on:
         default: inspect
         options:
           - inspect
+          - prepare-disk
           - ship
           - respond
           - integrations
@@ -129,6 +132,17 @@ jobs:
             "ubuntu@$IID" 'bash -s' <<'REMOTE'
           set +e
           echo "== host"; uptime; free -m; swapon --show; df -h / | tail -1
+          echo "== disk usage"; sudo du -xh --max-depth=2 /opt /var /home 2>/dev/null | sort -rh | head -15
+          sudo docker system df
+          sudo du -xsh /var/lib/docker/volumes/* 2>/dev/null | sort -rh | head -12
+          sudo find /var/lib/docker/containers -name '*-json.log*' -size +200M -exec ls -lh {} + 2>/dev/null | awk '{print $5, $9}' | head
+          echo "== database (sizes, states and error classes; never row data)"
+          pg() { sudo docker exec qapaq-postgres-1 psql -U qapaq_admin -d qapaq_secops -Atc "$1"; }
+          pg "SELECT pg_size_pretty(pg_database_size(current_database()))"
+          pg "SELECT pg_size_pretty(pg_total_relation_size(relid)), relname, n_live_tup, n_dead_tup FROM pg_stat_user_tables ORDER BY pg_total_relation_size(relid) DESC LIMIT 12"
+          pg "SELECT pg_size_pretty(sum(size)) || ' wal' FROM pg_ls_waldir()"
+          pg "SELECT state, wait_event_type, date_trunc('second', now()-query_start), left(query, 70) FROM pg_stat_activity WHERE state <> 'idle' AND pid <> pg_backend_pid() ORDER BY query_start LIMIT 10"
+          sudo docker logs --since 1h qapaq-postgres-1 2>&1 | grep -oE '(ERROR|FATAL|PANIC):.{0,120}' | sed -E 's/"[^"]*"/?/g; s/[0-9]+/N/g' | sort | uniq -c | sort -rn | head
           echo "== docker"; systemctl is-active docker
           sudo docker ps -a --format 'table {{.Names}}\t{{.Status}}\t{{.Image}}' | sed -E 's/@sha256:[0-9a-f]+//'
           echo "== memory per container"; sudo docker stats --no-stream --format 'table {{.Name}}\t{{.MemUsage}}\t{{.CPUPerc}}'
@@ -154,6 +168,48 @@ jobs:
             sudo docker inspect "$c" --format '{{json .State.Health}}' 2>/dev/null | redact | tail -c 1500; echo
             sudo docker logs --tail 60 "$c" 2>&1 | redact
           done
+          REMOTE
+          rm -rf "$k"
+
+      - name: Snapshot the node volume and extend its filesystem
+        if: inputs.operation == 'prepare-disk'
+        shell: bash
+        env:
+          IID: ${{ steps.node.outputs.id }}
+          AZ: ${{ steps.node.outputs.az }}
+        run: |
+          set -euo pipefail
+          vol="$(aws ec2 describe-instances --instance-ids "$IID" \
+            --query 'Reservations[0].Instances[0].BlockDeviceMappings[0].Ebs.VolumeId' --output text)"
+          [[ "$vol" =~ ^vol-[0-9a-f]+$ ]] || { echo '::error::Root volume not found.'; exit 1; }
+          snap="$(aws ec2 create-snapshot --volume-id "$vol" \
+            --description "qapaq-soc-dev-node before deploy $GITHUB_RUN_ID" \
+            --tag-specifications "ResourceType=snapshot,Tags=[{Key=Name,Value=qapaq-soc-dev-node-predeploy},{Key=Retain,Value=true}]" \
+            --query SnapshotId --output text)"
+          echo "Snapshot $snap of $vol started" | tee -a "$GITHUB_STEP_SUMMARY"
+          for _ in $(seq 360); do
+            state="$(aws ec2 describe-snapshots --snapshot-ids "$snap" --query 'Snapshots[0].[State,Progress]' --output text)"
+            [[ "$state" == completed* ]] && break
+            [[ "$state" == error* ]] && { echo '::error::Snapshot failed; nothing else was changed.'; exit 1; }
+            sleep 20
+          done
+          echo "Snapshot: $state"
+          [[ "$state" == completed* ]] || { echo '::error::Snapshot did not finish; nothing else was changed.'; exit 1; }
+          k="$(mktemp -d)"; ssh-keygen -q -t ed25519 -N '' -f "$k/id" -C "qapaq-ops-$GITHUB_RUN_ID"
+          aws ec2-instance-connect send-ssh-public-key --instance-id "$IID" --availability-zone "$AZ" \
+            --instance-os-user ubuntu --ssh-public-key "file://$k/id.pub" --query Success --output text
+          # Growing ext4 while mounted is an online operation; growpart exits 1 (NOCHANGE) when already grown.
+          ssh -i "$k/id" -o StrictHostKeyChecking=accept-new -o ConnectTimeout=60 \
+            -o "ProxyCommand=aws ec2-instance-connect open-tunnel --instance-id $IID --region $AWS_REGION" \
+            "ubuntu@$IID" 'sudo bash -s' <<'REMOTE'
+          set -euo pipefail
+          df -h / | tail -1
+          part="$(findmnt -no SOURCE /)"; part="$(readlink -f "$part")"
+          [[ "$(findmnt -no FSTYPE /)" == ext4 ]] || { echo 'Unexpected root filesystem'; exit 1; }
+          disk="/dev/$(lsblk -no PKNAME "$part" | head -1)"; number="$(cat "/sys/class/block/$(basename "$part")/partition")"
+          out="$(growpart "$disk" "$number" 2>&1)" || [[ "$out" == NOCHANGE* ]] || { echo "$out"; exit 1; }
+          echo "$out"; resize2fs "$part"
+          df -h / | tail -1
           REMOTE
           rm -rf "$k"
 

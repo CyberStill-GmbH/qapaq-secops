@@ -6,6 +6,7 @@ domain_name         = "app.jappi.net.pe"
 route53_zone_id     = "Z05007552H8995NQT8Q7C" # jappi.net.pe en 170817959217 (NS en el registrador .pe)
 monthly_budget_usd  = 150                     # ~125-130 USD/mes (EC2 r6a.large, ALB, WAF, EBS, EIP, KMS)
 instance_type       = "r6a.large"             # x86 16 GB: mínimo de diseño (antes r7i.xlarge, ~193 USD/mes solo cómputo)
+root_volume_gb      = 200                     # 2026-12-15: 100 GB al 94 %; EBS solo crece, en caliente
 node_ami_id         = ""                      # Ubuntu 24.04 oficial (SSM); la AMI restaurada era de la cuenta anterior
 tls_self_signed     = false                   # ACM público validado por DNS en la zona jappi.net.pe
 enable_aws_events   = true                    # EventBridge -> SQS -> long polling desde el nodo (aws-monitoring.tf)
