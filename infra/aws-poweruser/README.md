@@ -1,18 +1,18 @@
-# B89 SOC en AWS, modo PowerUser (`infra/aws-poweruser`)
+# B89 SecOps en AWS, modo PowerUser (`infra/aws-poweruser`)
 
 Despliegue para cuentas donde el operador solo tiene el permission set **SOC-PowerUser**:
 no puede crear recursos IAM ni hacer `iam:PassRole`. Sin eso AWS no permite Lambda,
 Step Functions, EventBridge Scheduler, perfiles de instancia EC2, DLM ni Flow Logs, de modo
 que el diseño serverless de `infra/aws-serverless` no se puede aplicar. Este stack lo
-reemplaza por **un nodo EC2 sin rol** que corre todo el SOC en Docker.
+reemplaza por **un nodo EC2 cuyo rol solo consume la cola aws-events** que corre todo el SOC en Docker.
 
 ## Qué crea Terraform (sin IAM)
 
 VPC propia con dos subredes públicas e IGW; ALB público (`public.tf`) con ACM (TLS 1.3/1.2),
 WAFv2 (IpReputation, KnownBadInputs, Common, límite por IP) y access logs; SG del nodo con 443
 solo desde el ALB, 22 desde `allowed_admin_cidrs` y TCP 1514/1515 desde `agent_cidrs`; CMK de
-KMS con rotación (EBS y S3), EC2 `r7i.xlarge` Ubuntu 24.04 con IMDSv2 y disco gp3 cifrado, EIP,
-registros `dev.security.b89.io` (alias al ALB) y `agents.dev.security.b89.io` (A a la EIP),
+KMS con rotación (EBS y S3), EC2 `r6a.large` Ubuntu 24.04 con IMDSv2 y disco gp3 cifrado, EIP,
+registros `app.jappi.net.pe` (alias al ALB) y `agents.app.jappi.net.pe` (A a la EIP),
 bucket S3 de evidencia (KMS, versionado, TLS-only, sin acceso público) y Budget mensual.
 
 ## Qué corre en el nodo (`host/compose.b89.yaml`, `host/compose.respond.yaml`)
@@ -44,7 +44,7 @@ Los cambios de infraestructura se operan desde el workflow manual **Terraform AW
 su flujo plan → revisión → apply documentado en [docs/06-operacion.md](../../docs/06-operacion.md).
 No usar `terraform apply` local ni el workflow `terraform-demo.yml`: este último apunta a otra
 cuenta y otra raíz. El workflow de PowerUser restringe la ejecución a `main`, asume el rol
-configurado por OIDC en la cuenta `061098277310`, publica un plan de vida corta y aplica únicamente
+configurado por OIDC en la cuenta `170817959217`, publica un plan de vida corta y aplica únicamente
 ese plan cuando se vuelve a despachar con su run ID y SHA-256 revisados. Antes de usarlo, verificar
 que el rol y la variable de repositorio `B89_AWS_POWERUSER_TERRAFORM_ROLE_ARN` existan y que la trust
 policy corresponda al repositorio.
@@ -61,7 +61,7 @@ anterior.
 # Preparar el backend de solo lectura para obtener el ID del mismo nodo.
 terraform -chdir=infra/aws-poweruser init -backend-config=backend.hcl
 EC2_INSTANCE_ID="$(terraform -chdir=infra/aws-poweruser output -raw instance_id)" \
-AWS_REGION=us-east-1 SOC_HOSTNAME=dev.security.b89.io \
+AWS_REGION=us-east-2 SOC_HOSTNAME=app.jappi.net.pe \
   bash infra/aws-poweruser/scripts/ship.sh
 ```
 
@@ -80,7 +80,7 @@ ruta SSH directa sigue disponible con `SSH_KEY` y `HOST`.
 
 Credenciales generadas (en el host, solo root):
 
-- Login B89 (administrador demo): `admin@b89.io` / `/opt/b89/secrets/demo-admin-password.txt`.
+- Login B89 (administrador demo): `admin@qapaq.pe` / `/opt/b89/secrets/demo-admin-password.txt`.
 - B89 Respond: `SHUFFLE_ADMIN_USERNAME` / `SHUFFLE_ADMIN_PASSWORD` de `/opt/b89/secrets/compose.env`.
 - Break-glass del indexer (solo por SSH, no por el dashboard): `admin` / `INDEXER_ADMIN_PASSWORD`.
 - Contraseña de enrolamiento de agentes: `/opt/b89/secrets/wazuh-authd.pass`.
@@ -97,6 +97,31 @@ recrear el servicio. La URL no debe aparecer en Terraform, argumentos, historial
 Git. Sin ese secreto el canal queda desactivado. Las tarjetas incluyen título, prioridad, estado,
 puntaje, señal, regla, motivos de prioridad, alertas relacionadas, fecha y enlace directo a B89;
 no incluyen el evento crudo ni datos de identidades o IP.
+
+## Monitoreo de la cuenta AWS (EventBridge → SQS → long polling)
+
+`aws-monitoring.tf`, activado con `enable_aws_events`. Detalle y reglas en
+[wazuh/aws-events/README.md](../../wazuh/aws-events/README.md).
+
+- Región principal (`aws_region`): reglas de EventBridge por categoría (consola, root, IAM, red, S3, KMS,
+  defensas, pipeline, hallazgos) y la regla `forwarded`, todas con destino la cola SQS `<name>-aws-events`
+  (SSE-SQS, 4 días, DLQ `<name>-aws-events-dlq` tras 5 recepciones, política solo TLS y
+  `events.amazonaws.com` limitado por `aws:SourceArn` a esas reglas).
+- Otras 16 regiones (`modules/aws-events-sentinel`): una regla con toda escritura/login de consola cuyo
+  destino es el bus default de la región principal, con el rol `<name>-aws-events-forward`
+  (`events:PutEvents` solo en ese bus). us-east-1 trae así los eventos de IAM/Organizations/sign-in.
+- Nodo: perfil de instancia `<name>-node` con `sqs:ReceiveMessage`, `DeleteMessage`,
+  `ChangeMessageVisibility` y `GetQueueAttributes` sobre la cola, nada más; IMDSv2 obligatorio con hop
+  limit 2 (el poller corre en Docker). Asociar el perfil y cambiar el hop limit son cambios en sitio: el
+  nodo no se reemplaza.
+- Servicio `aws-events` del compose (`wazuh/aws-events/receiver/sqs-poller.mjs`): long polling saliente
+  (`WaitTimeSeconds=20`); la cola va en `host/aws-events.env` (`terraform output -raw aws_events_receiver_env`).
+  No usa dominio, certificado ni ruta en el edge.
+
+Activación: plan/apply del workflow con `enable_aws_events = true` en `environments/dev.tfvars`; después,
+publicar el código al nodo (`ship.sh` → `deploy-host.sh` recrea `aws-events`). Costo estimado: < 1 USD/mes
+(SQS dentro de la capa gratuita; reenvío entre regiones 1 USD/millón de eventos; eventos de servicios
+AWS en el bus default sin costo).
 
 ## Ingesta de alertas de Wazuh (sin Entra)
 
@@ -132,8 +157,9 @@ Opcionales del API: `B89_INGESTION_SOURCE_ID` (por defecto `wazuh-indexer`),
 
 Todo lo que necesita una identidad IAM para el host o un rol de servicio:
 
-- Secrets Manager / SSM Parameter Store: el host no tiene credenciales; los secretos son archivos locales.
-- SQS/EventBridge (GuardDuty, Security Hub → SOC), Step Functions (B89 Respond), Scheduler,
+- Secrets Manager / SSM Parameter Store: el rol del host (solo con `enable_aws_events`) únicamente
+  consume la cola aws-events; los secretos son archivos locales.
+- Step Functions (B89 Respond), Scheduler,
   Lambdas de onboarding y la asociación SSM que enrola agentes: requieren roles.
 - Session Manager: el acceso es SSH, restringido a `allowed_admin_cidrs`.
 - Snapshots automáticos (DLM) y subida de respaldos a S3 desde el host: requieren rol. El

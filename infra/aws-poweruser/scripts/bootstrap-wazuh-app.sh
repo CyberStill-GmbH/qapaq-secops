@@ -81,8 +81,6 @@ PATTERNS = [
     ("wazuh-states-inventory-groups-*", None, {}),
     ("wazuh-states-inventory-services-*", None, {}),
     ("wazuh-states-inventory-browser-extensions-*", None, {}),
-    # Todo Cloudflare (HTTP, DNS, firewall, auditoría) con la hora REAL del evento (traffic_index.py).
-    ("b89-cloudflare-traffic-*", "@timestamp", {"http.bytes": BYTES}),
 ]
 META = "&".join(f"meta_fields={m}" for m in ("_source", "_id", "_type", "_index", "_score"))
 
@@ -135,7 +133,8 @@ PY
 # Dashboards B89 de los proveedores sin mÃ³dulo nativo en la app de Wazuh (Bitdefender GravityZone,
 # Snyk, Cloudflare, AWS) y de Microsoft 365 (wazuh/dashboard/saved-objects). Tenant global, misma
 # identidad de servicio. Idempotente: IDs estables `b89-*` + overwrite.
-NDJSON="${B89_PROVIDER_DASHBOARDS:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)/wazuh/dashboard/saved-objects/b89-provider-dashboards.ndjson}"
+SO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)/wazuh/dashboard/saved-objects"
+for NDJSON in "${B89_PROVIDER_DASHBOARDS:-$SO_DIR/b89-provider-dashboards.ndjson}" "$SO_DIR/b89-aws.ndjson"; do
 if [[ -f $NDJSON ]]; then
   result="$(docker exec -i "$C" curl -s -H 'osd-xsrf: true' \
     -H 'securitytenant: global' \
@@ -149,3 +148,4 @@ if [[ -f $NDJSON ]]; then
     exit 1
   fi
 fi
+done

@@ -14,11 +14,7 @@ real_ip_recursive on;
 
 proxy_cache_path /var/cache/nginx/b89_auth levels=1 keys_zone=b89_auth:10m max_size=50m inactive=60s;
 
-# Webhook SNS (monitoreo de la cuenta AWS, wazuh/aws-events): límite por IP de origen de SNS.
-limit_req_zone $binary_remote_addr zone=b89_aws_sns:1m rate=50r/s;
 limit_req_zone $binary_remote_addr zone=b89_wazuh_push:1m rate=200r/s;
-# Cloudflare Logpush (destino HTTP): lotes de hasta ~32 MB desde la red de Cloudflare.
-limit_req_zone $binary_remote_addr zone=b89_cf_logpush:1m rate=20r/s;
 
 upstream b89_api {
   server api:3000;
@@ -73,55 +69,6 @@ server {
     proxy_pass http://b89_api;
   }
 
-  # B89:aws-sns:begin — EventBridge → SNS → este webhook → receptor aws-events (wazuh/aws-events).
-  # Sin sesión B89: la autenticidad la da la firma SNS (v2/SHA256) y la lista de TopicArn que
-  # verifica el receptor. Solo POST, cuerpo acotado (SNS ≤ 256 KB) y límite de tasa (503 → SNS reintenta).
-  location = /hooks/aws-sns {
-    limit_except POST { deny all; }
-    limit_req zone=b89_aws_sns burst=200 nodelay;
-    limit_req_status 503;
-    client_max_body_size 300k;
-    client_body_buffer_size 300k;
-    resolver 127.0.0.11 valid=30s ipv6=off;
-    set $b89_aws_events http://aws-events:8080;
-    proxy_pass $b89_aws_events;
-    proxy_set_header Host aws-events;
-    proxy_set_header Connection "";
-    proxy_set_header X-Forwarded-For $remote_addr;
-    proxy_set_header Cookie "";
-    proxy_set_header Authorization "";
-    proxy_set_header x-proxy-user "";
-    proxy_set_header x-proxy-roles "";
-    proxy_connect_timeout 3s;
-    proxy_read_timeout 20s;
-  }
-  # B89:aws-sns:end
-
-  # B89:cloudflare-logpush:begin — jobs Logpush (destino HTTP) → receptor cloudflare-logpush.
-  # Sin sesión B89: lo autentica el receptor (cabecera X-B89-Logpush-Token, tiempo constante).
-  # Solo POST, cuerpo acotado y límite de tasa (503 → Cloudflare reintenta).
-  location ^~ /hooks/cloudflare-logpush/ {
-    limit_except POST { deny all; }
-    limit_req zone=b89_cf_logpush burst=100 nodelay;
-    limit_req_status 503;
-    client_max_body_size 33m;
-    client_body_buffer_size 1m;
-    resolver 127.0.0.11 valid=30s ipv6=off;
-    set $b89_cf_logpush http://cloudflare-logpush:8080;
-    proxy_pass $b89_cf_logpush;
-    proxy_set_header Host cloudflare-logpush;
-    proxy_set_header Connection "";
-    proxy_set_header X-Forwarded-For $remote_addr;
-    proxy_set_header Cookie "";
-    proxy_set_header Authorization "";
-    proxy_set_header x-proxy-user "";
-    proxy_set_header x-proxy-roles "";
-    proxy_request_buffering on;
-    proxy_connect_timeout 3s;
-    proxy_read_timeout 60s;
-  }
-  # B89:cloudflare-logpush:end
-
   # Wazuh Manager -> durable B89 inbox. This route is intentionally public at the edge but
   # authenticated by the endpoint's timestamped HMAC; it must not require a browser session.
   # Keep the body minimal and do not forward browser/session identity headers.
@@ -142,28 +89,6 @@ server {
     proxy_buffering off;
     proxy_connect_timeout 2s;
     proxy_read_timeout 5s;
-  }
-
-  # Wazuh Manager (regla 101517) -> contención nocturna de Cloudflare. Igual que la ingesta: pública
-  # en el edge, autenticada por el HMAC con dominio propio (cloudflare-night-containment-v1) y sin
-  # identidad de navegador. Sin esta ruta el despacho caía en el login y nunca llegaba al API.
-  location = /api/soar/cloudflare/night-containment/dispatch {
-    limit_except POST { deny all; }
-    limit_req zone=b89_wazuh_push burst=50 nodelay;
-    limit_req_status 429;
-    client_max_body_size 16k;
-    client_body_buffer_size 16k;
-    proxy_pass http://b89_api;
-    proxy_set_header Host $host;
-    proxy_set_header X-Forwarded-Proto https;
-    proxy_set_header X-Forwarded-For $remote_addr;
-    proxy_set_header Cookie "";
-    proxy_set_header Authorization "";
-    proxy_set_header x-proxy-user "";
-    proxy_set_header x-proxy-roles "";
-    proxy_buffering off;
-    proxy_connect_timeout 2s;
-    proxy_read_timeout 15s;
   }
 
   # Inicio y cierre de sesión B89: además de proxyear al API, borran la sesión de B89 Respond
@@ -243,7 +168,7 @@ server {
     proxy_read_timeout 180s;
   }
 
-  location ~ ^/api/(auth|alerts|incidents|ai-investigations|changes|sources|operations|audit|admin|me|assistant|risk|dlp|cloudflare)(/|$) {
+  location ~ ^/api/(auth|alerts|incidents|ai-investigations|changes|sources|operations|audit|admin|me|assistant|risk|dlp|m365-registry)(/|$) {
     proxy_pass http://b89_api;
     proxy_set_header Host $host;
     proxy_set_header X-Forwarded-Proto https;
@@ -353,7 +278,7 @@ server {
     error_page 401 = @b89_sign_in;
     error_page 403 = @b89_forbidden;
 
-    set $b89_respond http://b89-respond-frontend:80;
+    set $b89_respond http://b89-respond-b89-frontend:80;
     rewrite ^/b89-respond/(.*)$ /$1 break;
     proxy_pass $b89_respond;
     proxy_set_header Host $host;

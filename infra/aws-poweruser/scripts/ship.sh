@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Copia el árbol de trabajo de b89-secops al nodo y ejecuta deploy-host.sh.
-# Acceso directo: SSH_KEY=<clave> HOST=<ip> SOC_HOSTNAME=dev.security.b89.io .../ship.sh
+# Acceso directo: SSH_KEY=<clave> HOST=<ip> SOC_HOSTNAME=app.jappi.net.pe .../ship.sh
 # EC2 Instance Connect: EC2_INSTANCE_ID=i-... AWS_REGION=us-east-1 SOC_HOSTNAME=... .../ship.sh
 # Nunca envía .env* (credenciales locales), .git, node_modules ni salidas locales.
 set -euo pipefail
@@ -114,10 +114,11 @@ ssh_remote() {
 
 entra_client_secret=''
 if [[ -f $REPO/.env ]]; then
-  entra_client_secret="$(sed -n 's/^export[[:space:]]\+CLIENT_SECRET=//p; s/^CLIENT_SECRET=//p' "$REPO/.env" | head -n1 | tr -d '\r')"
+  # El .env usa B89_MICROSOFT_ENTRA_CLIENT_SECRET; CLIENT_SECRET se mantiene por compatibilidad.
+  entra_client_secret="$(sed -n -E 's/^(export[[:space:]]+)?(B89_MICROSOFT_ENTRA_)?CLIENT_SECRET=//p' "$REPO/.env" | head -n1 | tr -d '\r')"
   entra_client_secret="${entra_client_secret%\"}"; entra_client_secret="${entra_client_secret#\"}"
   entra_client_secret="${entra_client_secret%\'}"; entra_client_secret="${entra_client_secret#\'}"
-  [[ -n $entra_client_secret ]] || { echo 'falta CLIENT_SECRET en .env' >&2; exit 1; }
+  [[ -n $entra_client_secret ]] || { echo 'falta B89_MICROSOFT_ENTRA_CLIENT_SECRET en .env' >&2; exit 1; }
 fi
 
 tar -C "$REPO" -czf - \
