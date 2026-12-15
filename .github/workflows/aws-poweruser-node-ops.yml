@@ -6,6 +6,9 @@ name: AWS PowerUser Node Ops
 # - inspect: read-only host health (memory, disk, containers, last deploy log tail).
 # - prepare-disk: full EBS snapshot, then extends the partition and filesystem to the volume size. Run it
 #            after Terraform grows root_volume_gb and before a large ship. Deletes nothing.
+# - free-disk: removes superseded versions only: Docker build cache, untagged images no container uses, and
+#            release trees other than the live one and the one before it. Never volumes, containers, logs,
+#            database backups or tagged images.
 # - ship:    official deploy (infra/aws-poweruser/scripts/ship.sh) of this commit to the node.
 # - respond: Ankay (Shuffle + SSO bridge) on the node: builds the frontend source (ankay/build.sh)
 #            here and runs deploy-respond.sh there. Needs a prior ship; later ships keep Ankay up.
@@ -27,6 +30,7 @@ on:
         options:
           - inspect
           - prepare-disk
+          - free-disk
           - ship
           - respond
           - integrations
@@ -209,6 +213,40 @@ jobs:
           disk="/dev/$(lsblk -no PKNAME "$part" | head -1)"; number="$(cat "/sys/class/block/$(basename "$part")/partition")"
           out="$(growpart "$disk" "$number" 2>&1)" || [[ "$out" == NOCHANGE* ]] || { echo "$out"; exit 1; }
           echo "$out"; resize2fs "$part"
+          df -h / | tail -1
+          REMOTE
+          rm -rf "$k"
+
+      - name: Remove superseded versions from the node
+        if: inputs.operation == 'free-disk'
+        shell: bash
+        env:
+          IID: ${{ steps.node.outputs.id }}
+          AZ: ${{ steps.node.outputs.az }}
+        run: |
+          set -euo pipefail
+          k="$(mktemp -d)"; ssh-keygen -q -t ed25519 -N '' -f "$k/id" -C "qapaq-ops-$GITHUB_RUN_ID"
+          aws ec2-instance-connect send-ssh-public-key --instance-id "$IID" --availability-zone "$AZ" \
+            --instance-os-user ubuntu --ssh-public-key "file://$k/id.pub" --query Success --output text
+          # Same lock as the deployment: never cleans while a ship is running.
+          ssh -i "$k/id" -o StrictHostKeyChecking=accept-new -o ConnectTimeout=60 -o ServerAliveInterval=30 \
+            -o "ProxyCommand=aws ec2-instance-connect open-tunnel --instance-id $IID --region $AWS_REGION" \
+            "ubuntu@$IID" 'sudo flock -n /run/lock/qapaq-wazuh-deploy.lock bash -s' <<'REMOTE'
+          set -euo pipefail
+          releases=/opt/qapaq/releases
+          live="$(readlink -f /opt/qapaq/src)"
+          [[ "$live" == "$releases"/* && -d "$live" ]] || { echo "Live release not under $releases; nothing removed."; exit 1; }
+          df -h / | tail -1
+          running="$(docker ps -q | wc -l)"
+          echo "== build cache"; docker builder prune -af </dev/null | tail -1
+          echo "== untagged images without containers"; docker image prune -f </dev/null | tail -1
+          echo "== releases (live: $(basename "$live"))"
+          # Names start with a UTC timestamp, so the reverse order is newest first; legacy-* sorts apart and stays.
+          find "$releases" -mindepth 1 -maxdepth 1 -type d -regextype posix-extended \
+            -regex '.*/[0-9]{8}T[0-9]{6}-[a-f0-9]{4}' ! -path "$live" | sort -r | tail -n +2 \
+            | while IFS= read -r old; do echo "removing $(basename "$old")"; rm -rf --one-file-system -- "$old"; done
+          [[ "$(docker ps -q | wc -l)" == "$running" ]] || echo '::warning::The number of running containers changed.'
+          docker system df
           df -h / | tail -1
           REMOTE
           rm -rf "$k"
