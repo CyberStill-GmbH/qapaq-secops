@@ -55,7 +55,7 @@ const REVIEW_PAGE = 100;
  * La mascota acompaña el estado en una línea compacta: 48 px de alto (el archivo es 142×160 y el
  * de 2x 453×512, así que se ve nítida).
  */
-const MASCOT_WIDTH = 43;
+const MASCOT_WIDTH = 48;
 const MASCOT_HEIGHT = 48;
 
 const LIMA_DAY = new Intl.DateTimeFormat('es-PE', {
