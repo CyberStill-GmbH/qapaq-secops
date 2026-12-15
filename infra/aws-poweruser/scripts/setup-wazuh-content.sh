@@ -46,7 +46,7 @@ docker exec -u 0 "$M" bash -euo pipefail -c '
   bak=$O/etc/b89-backup-$(date -u +%Y%m%dT%H%M%SZ); mkdir -p "$bak"
   cp -a $O/etc/rules "$bak/rules"; cp -a $O/etc/lists "$bak/lists"; cp -a $O/etc/ossec.conf "$bak/"
   # Proveedores retirados del producto: sus reglas se quitan (quedan en el respaldo).
-  for p in bitdefender snyk cloudflare atlassian bitbucket jira; do
+  for p in bitdefender snyk cloudflare atlassian bitbucket jira remittance; do
     rm -f $O/etc/rules/b89_${p}_rules.xml $O/etc/rules/b89_soc_${p}_*.xml
   done
   install -o wazuh -g wazuh -m 0660 $S/rules/*.xml $O/etc/rules/
