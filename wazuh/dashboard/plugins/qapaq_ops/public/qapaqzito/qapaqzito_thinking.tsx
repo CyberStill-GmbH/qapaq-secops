@@ -22,7 +22,9 @@ function findLastIndex<T>(items: readonly T[], matches: (item: T) => boolean): n
 }
 
 /** Projects the SSE stream into a timeline; it does not synthesize omitted server actions. */
-export function qapaqzitoProgressTimeline(events: readonly QapaqzitoProgressEvent[]): QapaqzitoProgressStep[] {
+export function qapaqzitoProgressTimeline(
+  events: readonly QapaqzitoProgressEvent[],
+): QapaqzitoProgressStep[] {
   const steps: QapaqzitoProgressStep[] = [];
   const setStatus = (index: number, status: QapaqzitoProgressStatus) => {
     const step = steps[index];

@@ -173,7 +173,12 @@ describe('etapa D · aprobación A+B y separación de funciones', () => {
 
   it('rechaza servicio, no designado, quien cerró alertas de origen y la misma persona dos veces', () => {
     expect(
-      checkApproval(pattern(), 'svc:qapaq-ai-analyst', [...APPROVERS, 'svc:qapaq-ai-analyst'], null),
+      checkApproval(
+        pattern(),
+        'svc:qapaq-ai-analyst',
+        [...APPROVERS, 'svc:qapaq-ai-analyst'],
+        null,
+      ),
     ).toEqual({
       ok: false,
       code: 'SERVICE_IDENTITY',

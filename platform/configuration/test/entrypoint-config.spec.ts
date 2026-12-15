@@ -9,7 +9,9 @@ it('requires a validated profile without resolving unused secrets', () => {
   });
   expect(config).toEqual({ profile: 'test' });
   expect(Object.isFrozen(config)).toBe(true);
-  expect(() => loadWorkerEntrypointConfig({ QAPAQ_PROFILE: 'test', QAPAQ_UNKNOWN: 'value' })).toThrow();
+  expect(() =>
+    loadWorkerEntrypointConfig({ QAPAQ_PROFILE: 'test', QAPAQ_UNKNOWN: 'value' }),
+  ).toThrow();
 });
 
 it('allows atomic ephemeral HTTP ports exclusively in our test', () => {

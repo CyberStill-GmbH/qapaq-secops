@@ -20,13 +20,13 @@ valor de detección y la lista de cuentas de emergencia.
 
 ## Contenido
 
-| Archivo                         | Qué es                                                                                                            |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `ossec-office365.xml.tmpl`      | Bloque `<office365>` con marcadores `QAPAQ:office365`. El secreto se lee de un archivo, nunca de `ossec.conf`.      |
+| Archivo                           | Qué es                                                                                                            |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `ossec-office365.xml.tmpl`        | Bloque `<office365>` con marcadores `QAPAQ:office365`. El secreto se lee de un archivo, nunca de `ossec.conf`.    |
 | `rules/qapaq_office365_rules.xml` | Reglas locales 100502–100530 (rango reservado 100500–100549).                                                     |
 | `lists/qapaq-break-glass.example` | Formato de la lista CDB de cuentas break-glass. En Azure se provisiona por ambiente desde Key Vault como secreto. |
-| `apply-office365.sh`            | Aplica todo de forma idempotente: respalda, valida con `wazuh-analysisd -t`, restaura si falla y reinicia.        |
-| `tests/`                        | Casos sintéticos para `wazuh-logtest` y su runner.                                                                |
+| `apply-office365.sh`              | Aplica todo de forma idempotente: respalda, valida con `wazuh-analysisd -t`, restaura si falla y reinicia.        |
+| `tests/`                          | Casos sintéticos para `wazuh-logtest` y su runner.                                                                |
 
 El bundle `.github/workflows/azure-siem-release-bundle.yml` incluye estos archivos fijados
 por SHA-256 y `wazuh/azure-release/install.sh` ejecuta el modo `apply` durante el primer
@@ -44,7 +44,7 @@ asignan un grupo `qapaq_<táctica>`, que la correlación de QAPAQ
 sobre el mismo usuario.
 
 | ID     | Nivel | Detección                                                         | MITRE                | Grupo QAPAQ                  |
-| ------ | ----- | ----------------------------------------------------------------- | -------------------- | -------------------------- |
+| ------ | ----- | ----------------------------------------------------------------- | -------------------- | ---------------------------- |
 | 100502 | 3     | Login fallido (marca, base de frecuencia)                         | —                    | `qapaq_credential_access`    |
 | 100506 | 3     | Login exitoso (marca)                                             | —                    | `qapaq_initial_access`       |
 | 100503 | 10    | Fuerza bruta: 10 fallos del mismo usuario en 5 min                | T1110.001            | `qapaq_credential_access`    |

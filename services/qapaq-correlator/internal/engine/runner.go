@@ -47,7 +47,7 @@ type Options struct {
 	EmitMaxAge       time.Duration
 	// EmitLateMaxAge extends EmitMaxAge for high-priority (P1/P2) candidates whose evidence is
 	// older than EmitMaxAge only because ingestion was backlogged. 0 disables the late path.
-	EmitLateMaxAge time.Duration
+	EmitLateMaxAge   time.Duration
 	EmitMaxPerHour   int
 	Audit            bool // record feedback decisions in the QAPAQ audit chain
 	FeedbackLookback time.Duration

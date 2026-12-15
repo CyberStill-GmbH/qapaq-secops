@@ -530,7 +530,10 @@ describe('acceso con la contraseña demo del administrador', () => {
     const ip = officeIp();
     const login = demoLoginOf(h);
     const jwt = login.sign('nonce-filtrado', new Date());
-    for (const headers of [{ authorization: `Bearer ${jwt}` }, { cookie: `qapaq_session=${jwt}` }]) {
+    for (const headers of [
+      { authorization: `Bearer ${jwt}` },
+      { cookie: `qapaq_session=${jwt}` },
+    ]) {
       expect((await session(h, '', ip, headers)).statusCode).toBe(401);
       const alerts = await server(h).inject({
         method: 'GET',

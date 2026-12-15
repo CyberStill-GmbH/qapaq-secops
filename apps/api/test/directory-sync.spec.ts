@@ -446,7 +446,9 @@ describe('adapter de Microsoft Graph', () => {
     const { reader } = graph({
       [`/v1.0/groups/${GROUP}/owners/microsoft.graph.user?$select=id&$top=100`]: () =>
         json({
-          value: [{ id: DUENO, displayName: 'Dueno', userPrincipalName: 'dueno@qapaq-lab.example' }],
+          value: [
+            { id: DUENO, displayName: 'Dueno', userPrincipalName: 'dueno@qapaq-lab.example' },
+          ],
           '@odata.nextLink': `https://graph.microsoft.com/v1.0/groups/${GROUP}/owners/page2`,
         }),
       [`/v1.0/groups/${GROUP}/owners/page2`]: () =>

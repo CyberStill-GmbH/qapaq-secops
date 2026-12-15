@@ -335,10 +335,10 @@ func TestCriticalityLookupDemotesAdminActivityWithoutBlinding(t *testing.T) {
 	cases := map[string]string{
 		"host:qapaq-soc-dev-node":              "trusted",
 		"user:local:qapaq-soc-dev-node/ubuntu": "trusted",
-		"ip:168.181.8.186":                   "trusted",
-		"ip:38.250.148.107":                  "trusted",
-		"ip:38.250.149.1":                    "",
-		"host:db-1":                          "critical",
+		"ip:168.181.8.186":                     "trusted",
+		"ip:38.250.148.107":                    "trusted",
+		"ip:38.250.149.1":                      "",
+		"host:db-1":                            "critical",
 		"user:rodrigo@qapaq.pe":                "",
 	}
 	for k, want := range cases {

@@ -19,7 +19,11 @@
 
 import type { OutboxMessageDraft } from '@qapaq/soc';
 
-export const NOTIFIED_ROLES = ['qapaq.soc.analyst', 'qapaq.soc.lead', 'qapaq.platform.admin'] as const;
+export const NOTIFIED_ROLES = [
+  'qapaq.soc.analyst',
+  'qapaq.soc.lead',
+  'qapaq.platform.admin',
+] as const;
 export type NotifiedRole = (typeof NOTIFIED_ROLES)[number];
 
 const INDIVIDUAL_PAGE_RULE_IDS = new Set(['102071', '102072', '102073', '102074']);

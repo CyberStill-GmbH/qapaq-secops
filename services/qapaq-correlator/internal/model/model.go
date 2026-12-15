@@ -278,7 +278,7 @@ type Candidate struct {
 	Stages           []StageHit  `json:"stages"`
 	MemberCount      int         `json:"memberCount"`
 	LinkedAlertCount int         `json:"linkedAlertCount"`
-	QapaqAlertIDs      []string    `json:"qapaqAlertIds"`
+	QapaqAlertIDs    []string    `json:"qapaqAlertIds"`
 	Sources          []string    `json:"sources"`
 	Tactics          []string    `json:"tactics"`
 	FirstSeen        time.Time   `json:"firstSeen"`

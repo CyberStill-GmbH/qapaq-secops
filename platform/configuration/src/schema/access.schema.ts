@@ -116,7 +116,11 @@ export function parseAccess(
   }
   const bindingOid = optionalString(environment, profile, 'QAPAQ_MVP_ROLE_BINDING_OID');
   const bindingRole = optionalString(environment, profile, 'QAPAQ_MVP_ROLE_BINDING_ROLE');
-  const bindingExpiresAt = optionalString(environment, profile, 'QAPAQ_MVP_ROLE_BINDING_EXPIRES_AT');
+  const bindingExpiresAt = optionalString(
+    environment,
+    profile,
+    'QAPAQ_MVP_ROLE_BINDING_EXPIRES_AT',
+  );
   const bindingParts = [bindingOid, bindingRole, bindingExpiresAt];
   const mvpRoleBinding = bindingParts.every((value) => value === undefined)
     ? undefined
@@ -128,9 +132,12 @@ export function parseAccess(
           !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(
             bindingOid!,
           ) ||
-          !['qapaq.soc.analyst', 'qapaq.soc.lead', 'qapaq.auditor', 'qapaq.platform.admin'].includes(
-            bindingRole!,
-          ) ||
+          ![
+            'qapaq.soc.analyst',
+            'qapaq.soc.lead',
+            'qapaq.auditor',
+            'qapaq.platform.admin',
+          ].includes(bindingRole!) ||
           !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/u.test(bindingExpiresAt!) ||
           !Number.isFinite(Date.parse(bindingExpiresAt!))
         ) {

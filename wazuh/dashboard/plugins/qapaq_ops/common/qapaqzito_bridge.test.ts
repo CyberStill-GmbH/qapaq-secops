@@ -22,6 +22,8 @@ describe('qapaqzitoReportPrompt', () => {
     expect(
       qapaqzitoReportPrompt({ format: 'pdf', window: '24h', subject: 'usuario jperez' }),
     ).toContain('investigación de usuario jperez con eventos');
-    expect(qapaqzitoReportPrompt({ format: 'pdf', window: '24h' })).toContain('la entidad investigada');
+    expect(qapaqzitoReportPrompt({ format: 'pdf', window: '24h' })).toContain(
+      'la entidad investigada',
+    );
   });
 });

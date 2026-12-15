@@ -34,7 +34,9 @@ describe('informes de Qapaqzito', () => {
 
   it('solo habilita gráficos para tablas Markdown completas con valores numéricos explícitos', () => {
     expect(qapaqzitoNumericTable('No hay tabla cuantitativa.')).toBeNull();
-    expect(qapaqzitoNumericTable('| Indicador | Estado |\n| --- | --- |\n| EDR | activo |')).toBeNull();
+    expect(
+      qapaqzitoNumericTable('| Indicador | Estado |\n| --- | --- |\n| EDR | activo |'),
+    ).toBeNull();
     expect(
       qapaqzitoNumericTable('| Día | Alertas |\n| --- | ---: |\n| lunes | 12 |\n| martes | 7 |'),
     ).toEqual({
@@ -47,7 +49,9 @@ describe('informes de Qapaqzito', () => {
   });
 
   it('escapa etiquetas del SVG y mantiene respuesta/fuentes dentro del PDF generado', () => {
-    const table = qapaqzitoNumericTable('| <Entidad> | Conteo |\n| --- | ---: |\n| <script> | 2 |')!;
+    const table = qapaqzitoNumericTable(
+      '| <Entidad> | Conteo |\n| --- | ---: |\n| <script> | 2 |',
+    )!;
     const svg = qapaqzitoNumericChartSvg(table);
     expect(svg).toContain('&lt;script&gt;');
     expect(svg).not.toContain('<script>');

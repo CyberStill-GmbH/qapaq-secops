@@ -43,15 +43,15 @@ func TestNormalizeUser(t *testing.T) {
 	cases := map[string]string{
 		"Victima@QAPAQ.Pe": "victima@qapaq.pe",
 		"arn:aws:sts::061098277310:assumed-role/AWSReservedSSO_SOC-PowerUser_abc/Cesar@QAPAQ.Pe": "cesar@qapaq.pe",
-		"arn:aws:sts::061098277310:assumed-role/deploy-role/i-0abc":                                 "iam:061098277310/deploy-role/i-0abc",
-		"arn:aws:iam::061098277310:user/ci-deploy":                                                  "svc-ci@qapaq.pe",
-		"arn:aws:iam::061098277310:user/other":                                                      "iam:061098277310/other",
-		"arn:aws:iam::061098277310:root":                                                            "aws-root:061098277310",
-		`CORP\jdoe`:                                                                                 "john.doe@qapaq.pe",
-		`CORP\mary`:                                                                                 "mary@qapaq.pe",
-		"PC-EP-A$":                                                                                  "",
-		"SYSTEM":                                                                                    "",
-		"-":                                                                                         "",
+		"arn:aws:sts::061098277310:assumed-role/deploy-role/i-0abc":                              "iam:061098277310/deploy-role/i-0abc",
+		"arn:aws:iam::061098277310:user/ci-deploy":                                               "svc-ci@qapaq.pe",
+		"arn:aws:iam::061098277310:user/other":                                                   "iam:061098277310/other",
+		"arn:aws:iam::061098277310:root":                                                         "aws-root:061098277310",
+		`CORP\jdoe`:                                                                              "john.doe@qapaq.pe",
+		`CORP\mary`:                                                                              "mary@qapaq.pe",
+		"PC-EP-A$":                                                                               "",
+		"SYSTEM":                                                                                 "",
+		"-":                                                                                      "",
 	}
 	for raw, want := range cases {
 		if got := r.NormalizeUser(raw); got != want {

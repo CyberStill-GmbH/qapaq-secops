@@ -121,7 +121,9 @@ export function parseDetectionContext(
       ...new Set([...privilegedIdentities, ...breakGlassIdentities]),
     ]),
     breakGlassIdentities,
-    criticalAssets: lowerCased(parseEntries(environment, profile, 'QAPAQ_DETECTION_CRITICAL_ASSETS')),
+    criticalAssets: lowerCased(
+      parseEntries(environment, profile, 'QAPAQ_DETECTION_CRITICAL_ASSETS'),
+    ),
     internetFacingAssets: lowerCased(
       parseEntries(environment, profile, 'QAPAQ_DETECTION_INTERNET_FACING_ASSETS'),
     ),

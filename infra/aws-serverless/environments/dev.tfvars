@@ -20,7 +20,7 @@ enable_guardduty                = false
 enable_security_hub             = false
 enable_cloudtrail               = false
 enable_waf                      = false
-enable_qapaqzito                    = false
+enable_qapaqzito                = false
 
 aurora_min_capacity             = 0
 aurora_max_capacity             = 2

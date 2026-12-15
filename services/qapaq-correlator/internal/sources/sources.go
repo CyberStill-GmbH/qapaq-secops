@@ -267,7 +267,7 @@ func (a *QAPAQAPI) do(ctx context.Context, method, path string, in, out any) err
 func (a *QAPAQAPI) Alerts(ctx context.Context, since time.Time) ([]model.QapaqAlert, bool, error) {
 	var out struct {
 		Items     []model.QapaqAlert `json:"items"`
-		Truncated bool             `json:"truncated"`
+		Truncated bool               `json:"truncated"`
 	}
 	err := a.do(ctx, http.MethodGet, "/internal/correlator/alerts?since="+url.QueryEscape(since.UTC().Format(time.RFC3339)), nil, &out)
 	return out.Items, out.Truncated, err

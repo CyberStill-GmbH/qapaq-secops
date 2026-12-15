@@ -144,7 +144,9 @@ export function notificationView(
     coveredBy: attempt.supersededBy ?? null,
     digestId: attempt.digestId ?? null,
     deepLink: investigation ?? incident,
-    links: links ? { investigation, incident, playbook: links.playbook, qapaqzito: links.qapaqzito } : null,
+    links: links
+      ? { investigation, incident, playbook: links.playbook, qapaqzito: links.qapaqzito }
+      : null,
     delivery: attempt.delivery ?? [],
   };
 }

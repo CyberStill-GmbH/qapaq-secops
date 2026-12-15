@@ -121,7 +121,7 @@ export const NAV_PLACEMENT: Readonly<Record<string, NavPlacement>> = {
   'data-explorer': { category: 'investigation', order: 30, title: 'Explorar eventos' },
   discover: { category: 'investigation', order: 30, title: 'Explorar eventos' },
   'mitre-attack': { category: 'investigation', order: 40, title: 'MITRE ATT&CK' },
-  'ankay': {
+  ankay: {
     category: 'investigation',
     order: 50,
     title: 'Respuesta automática (SOAR)',

@@ -61,7 +61,7 @@ run "prod_completo" {
 
   variables {
     environment             = "prod"
-    enable_qapaqzito            = true
+    enable_qapaqzito        = true
     enable_security_hub     = true
     enable_flow_logs        = true
     hybrid_activation_limit = 10

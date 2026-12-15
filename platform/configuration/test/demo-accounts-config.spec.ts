@@ -176,19 +176,38 @@ describe('QAPAQ_DEMO_ACCOUNTS', () => {
       'ENTRY_KEYS',
     ],
     ['falta el hash', [{ username: 'analista@qapaq.pe', role: 'qapaq.soc.analyst' }], 'ENTRY_KEYS'],
-    ['usuario con mayúsculas', [account('Analista@qapaq.pe', 'qapaq.soc.analyst')], 'USERNAME_INVALID'],
-    ['usuario con espacios', [account('ana lista@qapaq.pe', 'qapaq.soc.analyst')], 'USERNAME_INVALID'],
+    [
+      'usuario con mayúsculas',
+      [account('Analista@qapaq.pe', 'qapaq.soc.analyst')],
+      'USERNAME_INVALID',
+    ],
+    [
+      'usuario con espacios',
+      [account('ana lista@qapaq.pe', 'qapaq.soc.analyst')],
+      'USERNAME_INVALID',
+    ],
     ['usuario demasiado corto', [account('ab', 'qapaq.soc.analyst')], 'USERNAME_INVALID'],
     [
       'usuario duplicado',
-      [account('analista@qapaq.pe', 'qapaq.soc.analyst'), account('analista@qapaq.pe', 'qapaq.soc.lead')],
+      [
+        account('analista@qapaq.pe', 'qapaq.soc.analyst'),
+        account('analista@qapaq.pe', 'qapaq.soc.lead'),
+      ],
       'USERNAME_DUPLICATE',
     ],
     ['mismo usuario que el admin', [account(ADMIN, 'qapaq.soc.analyst')], 'USERNAME_DUPLICATE'],
     ['rol aprobador de acceso', [account('a1@qapaq.pe', 'qapaq.access.approver')], 'ROLE_INVALID'],
-    ['rol aprobador de seguridad', [account('a1@qapaq.pe', 'qapaq.security.approver')], 'ROLE_INVALID'],
+    [
+      'rol aprobador de seguridad',
+      [account('a1@qapaq.pe', 'qapaq.security.approver')],
+      'ROLE_INVALID',
+    ],
     ['rol desconocido', [account('a1@qapaq.pe', 'qapaq.root')], 'ROLE_INVALID'],
-    ['rol como lista', [{ ...account('a1@qapaq.pe', ''), role: ['qapaq.soc.lead'] }], 'ROLE_INVALID'],
+    [
+      'rol como lista',
+      [{ ...account('a1@qapaq.pe', ''), role: ['qapaq.soc.lead'] }],
+      'ROLE_INVALID',
+    ],
     [
       'hash que no es scrypt',
       [account('a1@qapaq.pe', 'qapaq.soc.lead', 'plaintext')],
@@ -225,7 +244,9 @@ describe('QAPAQ_DEMO_LOGIN_WITH_ENTRA (convivencia con Entra real)', () => {
 
   it('es una variable conocida', () => {
     expect(KNOWN_QAPAQ_VARIABLES.has('QAPAQ_DEMO_LOGIN_WITH_ENTRA')).toBe(true);
-    expect(() => rejectUnknownQapaqVariables({ QAPAQ_DEMO_LOGIN_WITH_ENTRA: 'true' })).not.toThrow();
+    expect(() =>
+      rejectUnknownQapaqVariables({ QAPAQ_DEMO_LOGIN_WITH_ENTRA: 'true' }),
+    ).not.toThrow();
   });
 
   it('sin opt-in, producción con Entra real sigue rechazando la excepción', () => {

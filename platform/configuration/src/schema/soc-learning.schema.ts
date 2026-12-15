@@ -79,7 +79,14 @@ export function parseSocGrouping(
     1,
     168,
   );
-  const spanDays = boundedInteger(environment, profile, 'QAPAQ_SOC_GROUPING_MAX_SPAN_DAYS', 7, 1, 30);
+  const spanDays = boundedInteger(
+    environment,
+    profile,
+    'QAPAQ_SOC_GROUPING_MAX_SPAN_DAYS',
+    7,
+    1,
+    30,
+  );
   if (spanDays * 24 < windowHours) {
     throw configurationError(
       'CONFIG_VALUE_INVALID',

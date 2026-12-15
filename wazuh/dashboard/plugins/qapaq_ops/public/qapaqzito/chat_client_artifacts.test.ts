@@ -119,9 +119,9 @@ describe('artefactos (informes) en el stream', () => {
     expect(reply.artifacts).toEqual([ARTIFACT]);
 
     const post = jest.fn().mockResolvedValue({ ...ANSWER, artifacts: [ARTIFACT] });
-    expect((await askQapaqzito({ post } as unknown as QapaqApiClient, 'q', [], '/')).artifacts).toEqual([
-      ARTIFACT,
-    ]);
+    expect(
+      (await askQapaqzito({ post } as unknown as QapaqApiClient, 'q', [], '/')).artifacts,
+    ).toEqual([ARTIFACT]);
   });
 
   it('entrega fragmentos de texto (event: delta) si el servidor los envía', async () => {

@@ -164,10 +164,15 @@ const ENTITY_REF_KEY_MINIMUM_LENGTH = 32;
 export function loadEntityRefKey(environment: EnvironmentInput): SecretValue | undefined {
   const profile = profileFrom(environment);
   const value = environment['QAPAQ_ENTITY_REF_KEY'] ?? profile.defaults['QAPAQ_ENTITY_REF_KEY'];
-  const persistence = environment['QAPAQ_SOC_PERSISTENCE'] ?? profile.defaults['QAPAQ_SOC_PERSISTENCE'];
+  const persistence =
+    environment['QAPAQ_SOC_PERSISTENCE'] ?? profile.defaults['QAPAQ_SOC_PERSISTENCE'];
   if (value === undefined || value === '') {
     if (persistence === 'postgres') {
-      throw configurationError('CONFIG_REQUIRED_VALUE_MISSING', 'QAPAQ_ENTITY_REF_KEY', profile.name);
+      throw configurationError(
+        'CONFIG_REQUIRED_VALUE_MISSING',
+        'QAPAQ_ENTITY_REF_KEY',
+        profile.name,
+      );
     }
     return undefined;
   }

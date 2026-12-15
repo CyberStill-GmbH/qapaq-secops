@@ -9,14 +9,24 @@ import type {
   Plugin,
   PluginInitializerContext,
 } from '../../../src/core/public';
-import { BRAND_ASSETS_PATH, QAPAQ_APPS, NAV_CATEGORIES, NAV_PLACEMENT, RESPOND_APP } from '../common';
+import {
+  BRAND_ASSETS_PATH,
+  QAPAQ_APPS,
+  NAV_CATEGORIES,
+  NAV_PLACEMENT,
+  RESPOND_APP,
+} from '../common';
 import type { PublicConfigSchema } from '../config';
 import { ChangeFeed } from './api/change_feed';
 import { QapaqApiClient } from './api/client';
 import { mountP1Watch } from './p1_watch';
 import { registerNavigation } from './navigation';
 import { renderMountFailure } from './render_failure';
-import { QapaqzitoState, mountQapaqzitoPanel, registerQapaqzitoLauncher } from './qapaqzito/qapaqzito_panel';
+import {
+  QapaqzitoState,
+  mountQapaqzitoPanel,
+  registerQapaqzitoLauncher,
+} from './qapaqzito/qapaqzito_panel';
 
 /**
  * Plugin público de QAPAQ SecOps para OSD 2.19.6.

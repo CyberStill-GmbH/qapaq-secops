@@ -137,7 +137,9 @@ const fakeReports: ReportsClient = {
   },
 };
 
-function enableQapaqzito(options: { reports?: ReportsClient | undefined; withHistory?: boolean } = {}) {
+function enableQapaqzito(
+  options: { reports?: ReportsClient | undefined; withHistory?: boolean } = {},
+) {
   const vault = new ArtifactVault(new InMemoryArtifactStore(), () => clock.now);
   runtime.assistant = {
     config: {

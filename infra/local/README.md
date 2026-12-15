@@ -6,14 +6,14 @@ real: [docs/06](../../docs/06-operacion.md).
 
 ## Piezas
 
-| Archivo                            | Qué levanta                                                                                                                                                                                 |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `compose.yaml`                     | PostgreSQL 18.6, Redis y object storage para el API y las pruebas de integración (`pnpm infra:up`, `.env.local`)                                                                            |
-| `wazuh-docker` single-node         | Manager, indexer y dashboard oficiales. `scripts/dev/setup-wazuh.ps1` lo clona en `.local/wazuh-docker`                                                                                     |
-| `compose.wazuh-dashboard-qapaq.yaml` | Override: imágenes 4.14.8, dashboard QAPAQ (`wazuh-dashboard/Dockerfile`, IP fija `172.30.89.10`) y edge nginx en `https://localhost`                                                         |
-| `compose.ankay.yaml`         | Ankay Qapaq y su puente SSO bajo `https://localhost/ankay/`                                                                                                                           |
+| Archivo                              | Qué levanta                                                                                                                                                                                 |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `compose.yaml`                       | PostgreSQL 18.6, Redis y object storage para el API y las pruebas de integración (`pnpm infra:up`, `.env.local`)                                                                            |
+| `wazuh-docker` single-node           | Manager, indexer y dashboard oficiales. `scripts/dev/setup-wazuh.ps1` lo clona en `.local/wazuh-docker`                                                                                     |
+| `compose.wazuh-dashboard-qapaq.yaml` | Override: imágenes 4.14.8, dashboard QAPAQ (`wazuh-dashboard/Dockerfile`, IP fija `172.30.89.10`) y edge nginx en `https://localhost`                                                       |
+| `compose.ankay.yaml`                 | Ankay Qapaq y su puente SSO bajo `https://localhost/ankay/`                                                                                                                                 |
 | `compose.qapaq-engine.yaml`          | Gateway de token estático para que el API lea `wazuh-alerts-*` (trabajo en curso de otro agente)                                                                                            |
-| `edge/`                            | Configuración del edge local, certificados autofirmados y scripts: `apply-indexer-security.sh` (proxy auth), `bootstrap-wazuh-index-patterns.sh`, `setup-ingestion.sh`, `setup-database.sh` |
+| `edge/`                              | Configuración del edge local, certificados autofirmados y scripts: `apply-indexer-security.sh` (proxy auth), `bootstrap-wazuh-index-patterns.sh`, `setup-ingestion.sh`, `setup-database.sh` |
 
 Diferencias con AWS: el API corre en el host (puerto 3089, `edge/api.local.env`), certificado
 autofirmado, sin ALB/WAF ni bloque ACME. Los secretos locales (`*.local.env`, `edge/gateway/`,

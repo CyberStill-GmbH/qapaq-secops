@@ -62,16 +62,19 @@ export function loadAssistantConfig(environment: Environment): AssistantConfig {
     return { enabled: false };
   }
   const provider = (environment['QAPAQ_QAPAQZITO_PROVIDER'] || 'bedrock') as QapaqzitoProvider;
-  if (!QAPAQZITO_PROVIDERS.includes(provider)) throw new AssistantConfigError('QAPAQ_QAPAQZITO_PROVIDER');
+  if (!QAPAQZITO_PROVIDERS.includes(provider))
+    throw new AssistantConfigError('QAPAQ_QAPAQZITO_PROVIDER');
   const effort = (environment['QAPAQ_QAPAQZITO_EFFORT'] || 'medium') as QapaqzitoEffort;
   if (!QAPAQZITO_EFFORTS.includes(effort)) throw new AssistantConfigError('QAPAQ_QAPAQZITO_EFFORT');
   let model =
     environment['QAPAQ_QAPAQZITO_MODEL'] ||
     (provider === 'anthropic' ? DEFAULT_ANTHROPIC_MODEL : DEFAULT_QAPAQZITO_MODEL);
-  if (!/^[A-Za-z0-9._:-]{3,100}$/u.test(model)) throw new AssistantConfigError('QAPAQ_QAPAQZITO_MODEL');
+  if (!/^[A-Za-z0-9._:-]{3,100}$/u.test(model))
+    throw new AssistantConfigError('QAPAQ_QAPAQZITO_MODEL');
   if (provider === 'bedrock' && !model.startsWith('anthropic.')) model = `anthropic.${model}`;
   const apiKey = environment['QAPAQ_QAPAQZITO_API_KEY'];
-  if (provider === 'anthropic' && !apiKey) throw new AssistantConfigError('QAPAQ_QAPAQZITO_API_KEY');
+  if (provider === 'anthropic' && !apiKey)
+    throw new AssistantConfigError('QAPAQ_QAPAQZITO_API_KEY');
   const awsRegion = environment['QAPAQ_AWS_REGION'] ?? environment['AWS_REGION'];
   if (provider === 'bedrock' && !awsRegion) throw new AssistantConfigError('AWS_REGION');
   const max = Number(environment['QAPAQ_QAPAQZITO_RATE_LIMIT'] || '20');
@@ -109,7 +112,11 @@ export const DEFAULT_QAPAQZITO_RETENTION_DAYS = 90;
  * validan aunque el historial esté apagado: un valor inválido falla al arrancar, no al usarse.
  */
 export function loadAssistantHistoryConfig(environment: Environment): AssistantHistoryConfig {
-  const enabled = flag(environment['QAPAQ_QAPAQZITO_HISTORY_ENABLED'], true, 'QAPAQ_QAPAQZITO_HISTORY_ENABLED');
+  const enabled = flag(
+    environment['QAPAQ_QAPAQZITO_HISTORY_ENABLED'],
+    true,
+    'QAPAQ_QAPAQZITO_HISTORY_ENABLED',
+  );
   const raw = environment['QAPAQ_QAPAQZITO_RETENTION_DAYS'];
   const retentionDays =
     raw === undefined || raw === ''

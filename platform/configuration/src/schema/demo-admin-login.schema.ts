@@ -128,9 +128,14 @@ export function parseDemoAdminLogin(
   if (flag === undefined || flag === 'false') {
     // El opt-in de convivencia no tiene sentido sin la excepción: se rechaza en vez de ignorarse.
     if (withEntra) {
-      throw configurationError('CONFIG_VALUE_INVALID', 'QAPAQ_DEMO_LOGIN_WITH_ENTRA', profile.name, {
-        reason: 'DEMO_LOGIN_WITH_ENTRA_REQUIRES_DEMO_ADMIN_LOGIN',
-      });
+      throw configurationError(
+        'CONFIG_VALUE_INVALID',
+        'QAPAQ_DEMO_LOGIN_WITH_ENTRA',
+        profile.name,
+        {
+          reason: 'DEMO_LOGIN_WITH_ENTRA_REQUIRES_DEMO_ADMIN_LOGIN',
+        },
+      );
     }
     // Las cuentas adicionales no existen sin la excepción: configurarlas sola es un error.
     if (rawAccounts !== undefined && rawAccounts !== '') {
@@ -141,7 +146,11 @@ export function parseDemoAdminLogin(
     return { enabled: false };
   }
   if (flag !== 'true') {
-    throw configurationError('CONFIG_VALUE_INVALID', 'QAPAQ_DEMO_ADMIN_LOGIN_ENABLED', profile.name);
+    throw configurationError(
+      'CONFIG_VALUE_INVALID',
+      'QAPAQ_DEMO_ADMIN_LOGIN_ENABLED',
+      profile.name,
+    );
   }
   let deployment: DemoAdminLoginDeployment;
   if (profile.name === 'production') {

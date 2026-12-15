@@ -56,7 +56,9 @@ function fakeDocument() {
 describe('archivos de Qapaqzito', () => {
   it('construye la URL con el prefijo del cliente QAPAQ (misma base que el resto de la API)', () => {
     expect(artifactDownloadUrl('/api', ARTIFACT)).toBe('/api/assistant/artifacts/abc-123');
-    expect(artifactDownloadUrl('/qapaq/api/', ARTIFACT)).toBe('/qapaq/api/assistant/artifacts/abc-123');
+    expect(artifactDownloadUrl('/qapaq/api/', ARTIFACT)).toBe(
+      '/qapaq/api/assistant/artifacts/abc-123',
+    );
   });
 
   it('formatea tamaño y vencimiento', () => {
@@ -92,7 +94,11 @@ describe('archivos de Qapaqzito', () => {
 
   it('la tarjeta muestra icono, título, archivo, tamaño y «Descargar»', () => {
     const markup = renderToStaticMarkup(
-      React.createElement(QapaqzitoArtifactCard, { artifact: ARTIFACT, apiPrefix: '/api', now: NOW }),
+      React.createElement(QapaqzitoArtifactCard, {
+        artifact: ARTIFACT,
+        apiPrefix: '/api',
+        now: NOW,
+      }),
     );
     expect(markup).toContain('Informe de alertas P1/P2');
     expect(markup).toContain(ARTIFACT.filename);

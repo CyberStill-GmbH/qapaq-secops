@@ -90,7 +90,10 @@ describe('destinatarios por rol', () => {
       'analista@qapaq-lab.example',
       'lider@qapaq-lab.example',
     ]);
-    const command = await resolver.recipientsFor(TENANT, ['qapaq.soc.lead', 'qapaq.platform.admin']);
+    const command = await resolver.recipientsFor(TENANT, [
+      'qapaq.soc.lead',
+      'qapaq.platform.admin',
+    ]);
     expect(command.map((recipient) => recipient.upn)).toEqual([
       'dueno@qapaq-lab.example',
       'lider@qapaq-lab.example',

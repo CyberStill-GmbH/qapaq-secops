@@ -480,7 +480,8 @@ test('runtime images must be complete and pinned to the configured ACR by SHA-25
 test('Key Vault references must be versioned IDs and may not contain values', () => {
   const ids = {
     api: {
-      QAPAQ_ENTRA_CLIENT_SECRET: 'https://qapaq.vault.azure.net/secrets/entra-client-secret/version123',
+      QAPAQ_ENTRA_CLIENT_SECRET:
+        'https://qapaq.vault.azure.net/secrets/entra-client-secret/version123',
     },
   };
   assert.doesNotThrow(() =>
@@ -589,8 +590,7 @@ test('Ankay Qapaq cannot be enabled without SIEM and literal Compose credentials
     },
   };
   assert.throws(
-    () =>
-      validateDeploymentInputs(baseEnv({ TF_VAR_ankay_host: JSON.stringify(ankay) })),
+    () => validateDeploymentInputs(baseEnv({ TF_VAR_ankay_host: JSON.stringify(ankay) })),
     /requires a configured siem_host/u,
   );
   assert.throws(

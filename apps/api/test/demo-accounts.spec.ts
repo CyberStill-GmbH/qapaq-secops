@@ -24,7 +24,11 @@ import type { SecOpsRuntime } from '../src/runtime/secops-runtime.js';
 const ADMIN = 'admin@qapaq.pe';
 const ADMIN_PASSWORD = 'contraseña-admin-demo-larga';
 const ACCOUNTS = [
-  { username: 'analista@qapaq.pe', role: 'qapaq.soc.analyst', password: 'contraseña-analista-larga' },
+  {
+    username: 'analista@qapaq.pe',
+    role: 'qapaq.soc.analyst',
+    password: 'contraseña-analista-larga',
+  },
   { username: 'lider@qapaq.pe', role: 'qapaq.soc.lead', password: 'contraseña-lider-soc-larga' },
   { username: 'auditor@qapaq.pe', role: 'qapaq.auditor', password: 'contraseña-auditor-larga' },
 ] as const;

@@ -16,7 +16,9 @@ const CONTEXT = { roles: ['qapaq.soc.analyst'], capabilities: ['alerts.read', 'i
 
 describe('exportación guiada de informes', () => {
   it('describe la acción disponible en la consola sin afirmar que el modelo descarga archivos', () => {
-    expect(QAPAQZITO_SYSTEM_PROMPT).toContain('«Crear informe» debajo de cada respuesta de Qapaqzito');
+    expect(QAPAQZITO_SYSTEM_PROMPT).toContain(
+      '«Crear informe» debajo de cada respuesta de Qapaqzito',
+    );
     expect(QAPAQZITO_SYSTEM_PROMPT).toContain('Excel (.xlsx)');
     expect(QAPAQZITO_SYSTEM_PROMPT).toContain('guardar como PDF desde el navegador');
     expect(QAPAQZITO_SYSTEM_PROMPT).toContain('No digas que generaste o descargaste un archivo');

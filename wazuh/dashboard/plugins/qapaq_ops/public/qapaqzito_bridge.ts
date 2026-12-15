@@ -26,7 +26,10 @@ function fillDraft(prompt: string, attempts = 20): void {
  * escribe el borrador. Devuelve `false` si Qapaqzito no está montado en esta página.
  */
 export function askQapaqzito(detail: QapaqzitoAskDetail): boolean {
-  const event = new CustomEvent<QapaqzitoAskDetail>(QAPAQZITO_ASK_EVENT, { detail, cancelable: true });
+  const event = new CustomEvent<QapaqzitoAskDetail>(QAPAQZITO_ASK_EVENT, {
+    detail,
+    cancelable: true,
+  });
   const handled = !window.dispatchEvent(event);
   if (handled) return true;
   const launcher = document.querySelector<HTMLButtonElement>(LAUNCHER);

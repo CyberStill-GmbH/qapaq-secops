@@ -195,10 +195,16 @@ export function parseIngestionConfig(
     intervalMs: durationOr(environment, profile, 'QAPAQ_INGESTION_INTERVAL', 60_000),
     // Minutos enteros: la ventana inicial supera el tope global de duraciones (120 s).
     initialLookbackMs:
-      (optionalString(environment, profile, 'QAPAQ_INGESTION_INITIAL_LOOKBACK_MINUTES') === undefined
+      (optionalString(environment, profile, 'QAPAQ_INGESTION_INITIAL_LOOKBACK_MINUTES') ===
+      undefined
         ? 60
-        : parseInteger(environment, profile, 'QAPAQ_INGESTION_INITIAL_LOOKBACK_MINUTES', 1, 1_440)) *
-      60_000,
+        : parseInteger(
+            environment,
+            profile,
+            'QAPAQ_INGESTION_INITIAL_LOOKBACK_MINUTES',
+            1,
+            1_440,
+          )) * 60_000,
   };
 
   if (gatewayAuth === 'static-token') {

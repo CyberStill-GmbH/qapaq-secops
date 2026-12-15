@@ -381,7 +381,10 @@ export function listConversations(api: QapaqApiClient, cursor?: string): Promise
   });
 }
 
-export async function getConversation(api: QapaqApiClient, id: string): Promise<StoredConversation> {
+export async function getConversation(
+  api: QapaqApiClient,
+  id: string,
+): Promise<StoredConversation> {
   const stored = await api.get<StoredConversation>(conversationPath(id));
   if (!Array.isArray(stored?.messages)) return stored;
   return {

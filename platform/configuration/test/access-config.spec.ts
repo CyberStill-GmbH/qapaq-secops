@@ -56,7 +56,9 @@ describe('C-18 · configuración de acceso', () => {
   it('exige el secreto del cliente cuando la identidad es Entra', () => {
     const { QAPAQ_ENTRA_CLIENT_SECRET_REF: _omitted, ...withoutSecret } = PRODUCTION;
 
-    expect(rejectedPath(() => loadAccessConfig(withoutSecret))).toBe('QAPAQ_ENTRA_CLIENT_SECRET_REF');
+    expect(rejectedPath(() => loadAccessConfig(withoutSecret))).toBe(
+      'QAPAQ_ENTRA_CLIENT_SECRET_REF',
+    );
   });
 
   it('exige que el redirect configurado esté en la lista aprobada', () => {
@@ -89,7 +91,9 @@ describe('C-18 · configuración de acceso', () => {
 
   it('rechaza un modo de identidad desconocido', () => {
     expect(
-      rejectedPath(() => loadAccessConfig({ ...PRODUCTION, QAPAQ_ACCESS_IDENTITY_MODE: 'anonimo' })),
+      rejectedPath(() =>
+        loadAccessConfig({ ...PRODUCTION, QAPAQ_ACCESS_IDENTITY_MODE: 'anonimo' }),
+      ),
     ).toBe('QAPAQ_ACCESS_IDENTITY_MODE');
   });
 

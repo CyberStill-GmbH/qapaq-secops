@@ -67,7 +67,9 @@ describe('Sprint 5 · configuración de ingesta', () => {
     const { QAPAQ_WAZUH_GATEWAY_BASE_URL: _url, ...rest } = WAZUH;
     const withoutUrl = { ...rest, QAPAQ_PROFILE: 'production' };
     const { QAPAQ_INGESTION_GATEWAY_SCOPE: _scope, ...withoutScope } = WAZUH;
-    expect(rejectedPath(() => loadIngestionConfig(withoutUrl))).toBe('QAPAQ_WAZUH_GATEWAY_BASE_URL');
+    expect(rejectedPath(() => loadIngestionConfig(withoutUrl))).toBe(
+      'QAPAQ_WAZUH_GATEWAY_BASE_URL',
+    );
     expect(rejectedPath(() => loadIngestionConfig(withoutScope))).toBe(
       'QAPAQ_INGESTION_GATEWAY_SCOPE',
     );

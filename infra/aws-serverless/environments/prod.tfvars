@@ -17,9 +17,9 @@ enable_guardduty                = true
 enable_security_hub             = true
 enable_cloudtrail               = true
 enable_waf                      = true
-enable_qapaqzito                    = true
-qapaqzito_provider                  = "bedrock"
-qapaqzito_model                     = "claude-opus-5-5"
+enable_qapaqzito                = true
+qapaqzito_provider              = "bedrock"
+qapaqzito_model                 = "claude-opus-5-5"
 
 aurora_min_capacity          = 0.5
 aurora_max_capacity          = 16
