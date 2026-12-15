@@ -50,6 +50,7 @@ nodo), [AGENTS.md](../infra/aws-poweruser/AGENTS.md) (enrolar agentes), [infra/l
 
 ## Ingeniería de detección y Blue Team
 
+- [34 · Registro de accesos de Microsoft 365](34-registro-accesos-m365.md) · quién lee el buzón de quién, aplicaciones conocidas y qué deja de alertar.
 - [31 · RabbitDLP y prevención de transferencias](31-rabbitdlp-plan-prevencion.md) · brechas, sesiones de implementación y criterios de aceptación por canal.
 - [30 · Alertas de rutas críticas de remittance-api](30-alertas-endpoints-criticos-remittance.md): contrato de eventos, detecciones B89, baseline AWS de 30 días y gates de activación.
 

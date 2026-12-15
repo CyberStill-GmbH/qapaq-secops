@@ -1273,3 +1273,15 @@ Para revisión de Claude: las P1/P2 comparten fila y admiten cierre grupal cuand
   `main` ya actualiza desde el propio agente (`maybe_update`, oferta en la política); dos mecanismos
   correrían instaladores en paralelo. Si se quiere el updater externo, reemplazar el interno, no sumar.
 - El checkout principal (`codex/alert-group-fine-collapse`) sigue con copias viejas de DLP: no subirlo tal cual.
+
+### Claude · 2026-12-15 · Despliegue a AWS y registro de accesos de Microsoft 365
+
+- **Despliegue:** Terraform, workflows y scripts del nodo vuelven a apuntar a la cuenta y la región vigentes
+  ([02](docs/02-arquitectura.md), [06](docs/06-operacion.md)). Antes de migrar se guarda un respaldo de PostgreSQL.
+- **Contrato nuevo:** `api/m365-registry` con `m365.registry.read` y `m365.registry.manage`, tres tablas
+  `m365_*` y la variable `B89_M365_REGISTRY_SYNC` ([34](docs/34-registro-accesos-m365.md)). `promoteEvent`
+  consulta el registro antes de correlacionar; solo opina sobre 100532 y 100533.
+- **Telemetría:** la extensión `microsoft.office365` lleva ahora `clientAppId`, `appId` y `logonType`.
+- **Pendiente del dueño:** consentimiento de `Application.Read.All` y `DelegatedPermissionGrant.Read.All`, y la
+  lista de permisos de buzón aprobada.
+- Revisión pedida a Codex: pantalla «Accesos de Microsoft 365» (textos, móvil y teclado).

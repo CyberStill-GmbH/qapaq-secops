@@ -177,6 +177,12 @@ export const NAV_PLACEMENT: Readonly<Record<string, NavPlacement>> = {
   docker: { category: 'integrations', order: 80, title: 'Docker' },
   // Accesos (personas y control de datos)
   'b89-access': { category: 'admin', order: 10, title: 'Usuarios y sesiones' },
+  'b89-m365-registry': {
+    category: 'admin',
+    order: 15,
+    title: 'Accesos de Microsoft 365',
+    tooltip: 'Quién lee el buzón de quién y qué aplicaciones se conocen',
+  },
   'b89-session': { category: 'admin', order: 20, title: 'Mi sesión' },
   'b89-dlp': { category: 'admin', order: 25, title: 'DLP en equipos' },
   'endpoint-groups': { category: 'admin', order: 30, title: 'Grupos de agentes' },

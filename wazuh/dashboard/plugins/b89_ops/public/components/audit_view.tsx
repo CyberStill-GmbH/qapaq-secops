@@ -93,6 +93,13 @@ export const AUDIT_ACTION_LABEL: Readonly<Record<string, string>> = {
   'dlp.endpoint.revoked': 'Equipo retirado de DLP',
   'dlp.endpoint.enrollment_token_created': 'Código de inscripción DLP creado',
   'dlp.endpoint.enrollment_token_cancelled': 'Código de inscripción DLP cancelado',
+  'm365.application.approved': 'Aplicación de Microsoft 365 marcada como conocida',
+  'm365.application.blocked': 'Aplicación de Microsoft 365 no autorizada',
+  'm365.application.new': 'Aplicación de Microsoft 365 devuelta a revisión',
+  'm365.delegation.approved': 'Acceso a un buzón autorizado',
+  'm365.delegation.revoked': 'Acceso a un buzón revocado',
+  'm365.registry.applications_synced': 'Lista de aplicaciones de Microsoft 365 leída',
+  'm365.registry.delegations_imported': 'Permisos de buzón importados',
 };
 
 export function auditActionLabel(action: string): string {

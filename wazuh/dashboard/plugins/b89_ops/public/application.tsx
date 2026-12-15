@@ -24,6 +24,7 @@ import { NightContainmentView } from './components/night_containment_view';
 import { InvestigationView } from './components/investigation_view';
 import { OverviewView } from './components/overview_view';
 import { PoliciesView } from './components/policies_view';
+import { M365RegistryView } from './components/m365_registry_view';
 import { NotificationsView } from './components/notifications_view';
 import { SessionView } from './components/session_view';
 import { SourcesView } from './components/sources_view';
@@ -139,6 +140,8 @@ function Console({
       return <AuditView />;
     case 'access':
       return <AccessView />;
+    case 'm365_registry':
+      return <M365RegistryView />;
     case 'session':
       return <SessionView basePath={basePath} />;
   }
