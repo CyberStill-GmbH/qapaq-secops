@@ -52,7 +52,6 @@ export function projectWazuhObservables(source: RawObject): ObservablesV1 | unde
   const win = readObject(readObject(data?.['win'])?.['eventdata']);
   const audit = readObject(data?.['audit']);
   const syscheck = readObject(source['syscheck']);
-  const cloudflare = readObject(data?.['cloudflare']);
   const mitre = readObject(readObject(source['rule'])?.['mitre']);
 
   return buildObservables(
@@ -66,12 +65,7 @@ export function projectWazuhObservables(source: RawObject): ObservablesV1 | unde
       fileSha256: syscheck?.['sha256_after'],
       destinationIp: first(win?.['destinationIp'], data?.['dstip']),
       destinationPort: first(win?.['destinationPort'], data?.['dstport']),
-      destinationDomain: first(
-        win?.['destinationHostname'],
-        win?.['queryName'],
-        readObject(cloudflare?.['http'])?.['host'],
-        readObject(cloudflare?.['firewall'])?.['host'],
-      ),
+      destinationDomain: first(win?.['destinationHostname'], win?.['queryName']),
       techniques: stringList(mitre?.['id']),
       tactics: stringList(mitre?.['tactic']),
     },

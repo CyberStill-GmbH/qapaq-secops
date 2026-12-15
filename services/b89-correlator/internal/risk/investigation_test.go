@@ -19,8 +19,8 @@ func TestUnorderedPatternInvestigationIncludesEarlierStageAndItsAlert(t *testing
 		t.Run(name, func(t *testing.T) {
 			e := newEngine()
 			entity := "host:investigation-endpoint"
-			e.Process(obs("early-evidence", 0, "endpoint-1", 9, "bitdefender", nil, []model.Stage{firstStage}, entity))
-			created := e.Process(obs("late-evidence", 2*time.Hour, "endpoint-2", 9, "bitdefender", nil, []model.Stage{lastStage}, entity))
+			e.Process(obs("early-evidence", 0, "endpoint-1", 9, "sophos", nil, []model.Stage{firstStage}, entity))
+			created := e.Process(obs("late-evidence", 2*time.Hour, "endpoint-2", 9, "sophos", nil, []model.Stage{lastStage}, entity))
 			var candidate *model.Candidate
 			for _, c := range created {
 				if c.PatternID == "endpoint-protection-and-malware" {

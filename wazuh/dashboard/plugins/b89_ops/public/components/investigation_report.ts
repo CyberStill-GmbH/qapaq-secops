@@ -11,7 +11,7 @@ import {
 import type { EntityKind, RelatedWindow } from '../../common/investigation';
 import { groupInvestigationActivity } from './investigation_activity_grouping';
 
-export const REPORT_EVENT_LIMIT = 10_000;
+export const REPORT_EVENT_LIMIT = 10000;
 export const REPORT_ARTIFACT_LIMIT_BYTES = 50 * 1024 * 1024;
 
 export type ReportEmailMetadata = NonNullable<InvestigationEventSummary['email']>;
@@ -51,26 +51,6 @@ export interface InvestigationReportData {
     readonly firstAt: string;
     readonly lastAt: string;
     readonly sources: readonly string[];
-  }[];
-  /** Narrow, allowlisted Cloudflare fields recovered from source events through the XDR API. */
-  readonly cloudflareSignals?: readonly {
-    readonly eventId: string;
-    readonly at: string;
-    readonly kind: 'firewall' | 'audit' | 'logpush' | 'other';
-    readonly action: string | null;
-    readonly source: string | null;
-    readonly zone: string | null;
-    readonly host: string | null;
-    readonly path: string | null;
-    readonly clientIp: string | null;
-    readonly status: string | null;
-    readonly ruleId: string | null;
-    readonly rule: string | null;
-    readonly ray: string | null;
-    readonly actorType: string | null;
-    readonly result: string | null;
-    readonly resourceType: string | null;
-    readonly resourceId: string | null;
   }[];
   /** Detail retrieval can be bounded or unavailable while summary evidence remains usable. */
   readonly observationsNote?: string;
@@ -518,7 +498,6 @@ async function buildInvestigationSheets(
   const groups = groupInvestigationActivity(input.events);
   const exactEmailGroups = groupExactEmailMessages(input.events);
   const ipObservations = input.ipObservations ?? [];
-  const cloudflareSignals = input.cloudflareSignals ?? [];
   const investigationSheets: Sheet[] = [
     {
       name: 'Resumen',
@@ -529,7 +508,6 @@ async function buildInvestigationSheets(
         ['Eventos exportados', input.events.length],
         ['Eventos encontrados', input.totalEvents],
         ['Direcciones IP observadas', ipObservations.length],
-        ['Señales Cloudflare detalladas', cloudflareSignals.length],
         ...(input.observationsNote
           ? [['Cobertura adicional', input.observationsNote] as const]
           : []),
@@ -646,52 +624,6 @@ async function buildInvestigationSheets(
           item.firstAt,
           item.lastAt,
           item.sources.join(' | '),
-        ]),
-      ],
-    });
-  }
-  if (cloudflareSignals.length > 0) {
-    investigationSheets.push({
-      name: 'Cloudflare',
-      autoFilter: true,
-      rows: [
-        [
-          'Tipo',
-          'Fecha UTC',
-          'Acción',
-          'Origen',
-          'Zona',
-          'IP',
-          'Host',
-          'Ruta',
-          'Estado HTTP',
-          'ID de regla',
-          'Regla',
-          'Ray ID',
-          'Tipo de actor',
-          'Resultado',
-          'Tipo de recurso',
-          'ID de recurso',
-          'ID de evento',
-        ],
-        ...cloudflareSignals.map((item) => [
-          item.kind,
-          item.at,
-          item.action ?? '',
-          item.source ?? '',
-          item.zone ?? '',
-          item.clientIp ?? '',
-          item.host ?? '',
-          item.path ?? '',
-          item.status ?? '',
-          item.ruleId ?? '',
-          item.rule ?? '',
-          item.ray ?? '',
-          item.actorType ?? '',
-          item.result ?? '',
-          item.resourceType ?? '',
-          item.resourceId ?? '',
-          item.eventId,
         ]),
       ],
     });
@@ -908,7 +840,6 @@ function exactEmailPrintRow(group: ReturnType<typeof groupExactEmailMessages>[nu
 
 function reportObservationsHtml(input: InvestigationReportData): string {
   const ips = input.ipObservations ?? [];
-  const cloudflare = input.cloudflareSignals ?? [];
   const ipRows = ips.length
     ? ips
         .map(
@@ -917,27 +848,10 @@ function reportObservationsHtml(input: InvestigationReportData): string {
         )
         .join('')
     : '<tr><td colspan="5">No se identificaron IP en los eventos incluidos.</td></tr>';
-  const cloudflareRows = cloudflare.length
-    ? cloudflare
-        .map((item) => {
-          const action =
-            [item.action, item.result].filter(Boolean).join(' · ') || 'Sin acción informada';
-          const resource = [item.zone, item.resourceType, item.resourceId]
-            .filter(Boolean)
-            .join(' · ');
-          const destination = [item.host, item.path, item.status ? `HTTP ${item.status}` : '']
-            .filter(Boolean)
-            .join(' · ');
-          const signal = [item.kind, item.source].filter(Boolean).join(' · ');
-          const rule = [item.ruleId, item.rule].filter(Boolean).join(' · ');
-          return `<tr><td>${html(signal)}</td><td>${html(item.at)}</td><td>${html(action)}</td><td>${html(resource || 'Sin recurso informado')}</td><td class="mono">${html(item.clientIp ?? '—')}</td><td>${html(destination || '—')}</td><td>${html(rule || '—')}</td><td class="mono">${html(item.ray ?? item.eventId)}</td></tr>`;
-        })
-        .join('')
-    : '<tr><td colspan="8">No se encontraron señales Cloudflare relacionadas en la ventana consultada.</td></tr>';
   const note = input.observationsNote
     ? `<p class="notice">Cobertura adicional: ${html(input.observationsNote)}.</p>`
     : '';
-  return `<h3>IP observadas en el XDR</h3><p class="notice">Resumen de direcciones presentes en los eventos autorizados. No es una consulta de reputación externa; una valoración de AbuseIPDB solo aparece si Qapaqzito la cita expresamente en su análisis.</p><table><thead><tr><th>IP</th><th>Eventos</th><th>Primera vez UTC</th><th>Última vez UTC</th><th>Fuentes</th></tr></thead><tbody>${ipRows}</tbody></table><h3>Señales de Cloudflare</h3><p class="notice">Campos normalizados del XDR; la acción del proveedor no determina por sí sola que haya ocurrido un impacto en el sistema.</p><table><thead><tr><th>Tipo / origen</th><th>Fecha UTC</th><th>Acción</th><th>Zona o recurso</th><th>IP</th><th>Destino / estado</th><th>Regla</th><th>Ray o ID del evento</th></tr></thead><tbody>${cloudflareRows}</tbody></table>${note}`;
+  return `<h3>IP observadas en el XDR</h3><p class="notice">Resumen de direcciones presentes en los eventos autorizados. No es una consulta de reputación externa; una valoración de AbuseIPDB solo aparece si Qapaqzito la cita expresamente en su análisis.</p><table><thead><tr><th>IP</th><th>Eventos</th><th>Primera vez UTC</th><th>Última vez UTC</th><th>Fuentes</th></tr></thead><tbody>${ipRows}</tbody></table>${note}`;
 }
 
 function includeBunnyObservations(markup: string, input: InvestigationReportData): string {
@@ -1071,7 +985,7 @@ export async function writeInvestigationPrintWindowWithProgress(
   target.document.write(shell);
   target.document.close();
   // Only the three streamed tables are cleared and filled, by name: the shell also holds static
-  // tables (IPs observed, Cloudflare events, Bunny citations) that must keep their rows.
+  // tables (IPs observed, Bunny citations) that must keep their rows.
   const streamed = new Map<string, HTMLTableSectionElement>();
   target.document
     .querySelectorAll<HTMLTableSectionElement>('tbody[data-b89-rows]')

@@ -93,11 +93,8 @@ const PROVIDER_LABEL: Readonly<Record<string, string>> = {
   dlp: 'DLP de endpoints (RabbitDLP)',
   m365: 'Microsoft 365 / Entra / SharePoint',
   aws: 'AWS',
-  cloudflare: 'Cloudflare',
-  bitdefender: 'Bitdefender GravityZone',
-  snyk: 'Snyk',
-  bitbucket: 'Bitbucket',
-  jira: 'Jira',
+  sophos: 'Sophos Central',
+  cato: 'Cato Networks',
 };
 
 export interface AnalystEvidenceSources {

@@ -26,9 +26,7 @@ def alert(minutes, rule, level, groups, desc, agent=('000', 'b89-manager', None)
 web = ('002', 'b89-web-01', '10.89.0.20')
 node = ('001', 'b89-soc-dev-node', '10.89.0.10')
 ep = ('003', 'pc-ep-a', '10.89.0.30')
-# Stage 1-3: Cloudflare WAF block -> edge scan -> SSH brute force (same IP).
-alert(0, '101501', 6, ['cloudflare', 'waf'], 'B89 Cloudflare: WAF blocked a request',
-      data={'b89': {'vendor': 'cloudflare'}, 'cloudflare': {'zone_name': 'example.test', 'firewall': {'action': 'block', 'client_ip': '203.0.113.77', 'path': '/login'}}})
+# Stage 2-3: edge scan -> SSH brute force (same IP).
 alert(20, '31151', 10, ['web', 'accesslog', 'attack'], 'Multiple web server 400 error codes from same source ip', agent=web,
       data={'srcip': '203.0.113.77', 'url': '/wp-login.php'}, tactics=['Reconnaissance'])
 for i in range(5):
@@ -51,15 +49,9 @@ alert(150, '101640', 12, ['aws', 'b89_privilege_escalation'], 'B89 AWS: managed 
       data={'b89': {'vendor': 'aws'}, 'aws': {'event_name': 'AttachUserPolicy', 'principal_arn': arn, 'source_ip': '198.51.100.7',
                                                'request_parameters': '{"userName":"backdoor","policyArn":"arn:aws:iam::aws:policy/AdministratorAccess"}'}},
       tactics=['Privilege Escalation', 'Persistence'])
-# Endpoint: Bitdefender protection disabled then malware; Wazuh agent with the same private IP.
+# Endpoint: Wazuh agent logon on a managed host.
 alert(240, '60106', 3, ['windows', 'authentication_success'], 'Windows logon success', agent=ep,
       data={'win': {'system': {'computer': 'PC-EP-A.corp.example', 'eventID': '4624'}, 'eventdata': {'targetUserName': 'jdoe', 'ipAddress': '10.89.0.30'}}})
-alert(250, '101720', 10, ['bitdefender'], 'B89 Bitdefender: antimalware protection disabled',
-      data={'b89': {'vendor': 'bitdefender'}, 'bitdefender': {'endpoint': {'name': 'PC-EP-A', 'fqdn': 'pc-ep-a.corp.example', 'ip': '10.89.0.30', 'antimalware_disabled': True}}},
-      tactics=['Defense Evasion'])
-alert(280, '101721', 12, ['bitdefender', 'malware'], 'B89 Bitdefender: endpoint infected',
-      data={'b89': {'vendor': 'bitdefender'}, 'bitdefender': {'endpoint': {'name': 'PC-EP-A', 'fqdn': 'pc-ep-a.corp.example', 'ip': '10.89.0.30', 'infected': True}}},
-      tactics=['Execution'])
 # Noise on the SOC node: repeated rootcheck (level 7) and sudo (level 3): grouped and dampened.
 for i in range(20):
     alert(300 + i * 10, '510', 7, ['ossec', 'rootcheck'], 'Host-based anomaly detection event (rootcheck).', agent=node)

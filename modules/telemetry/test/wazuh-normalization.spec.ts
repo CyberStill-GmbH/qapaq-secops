@@ -78,22 +78,22 @@ describe('C-12 normalización de alertas Wazuh', () => {
   it('las alertas de los collectors B89 llevan categoría y proveedor de origen (1.3.0)', () => {
     const cases = [
       {
-        groups: ['b89_provider', 'snyk', 'b89_vulnerability'],
-        category: 'vulnerability',
-        product: 'Snyk',
+        groups: ['b89_provider', 'sophos', 'b89_malware'],
+        category: 'malware',
+        product: 'Sophos Central',
       },
       {
-        groups: ['b89_provider', 'bitdefender', 'b89_malware'],
-        category: 'malware',
-        product: 'GravityZone',
+        groups: ['b89_provider', 'cato', 'b89_network'],
+        category: 'network',
+        product: 'Cato SASE',
       },
-      { groups: ['b89_provider', 'cloudflare', 'b89_waf'], category: 'web', product: 'Cloudflare' },
+      { groups: ['b89_provider', 'aws', 'b89_impact'], category: 'api', product: 'AWS' },
     ];
     for (const item of cases) {
       const outcome = normalizeWazuhAlert(
         alert({
           rule: {
-            id: '101455',
+            id: '101555',
             level: 10,
             description: 'B89 proveedor sintético',
             groups: item.groups,
@@ -109,43 +109,6 @@ describe('C-12 normalización de alertas Wazuh', () => {
       expect(outcome.event.provenance.ingestionPath[0]).toMatchObject({
         kind: 'origin',
         product: item.product,
-      });
-    }
-  });
-
-  it.each([
-    { group: 'bitbucket', product: 'Bitbucket Cloud', ruleId: '102032' },
-    { group: 'jira', product: 'Jira Cloud', ruleId: '102052' },
-  ])('conserva el origen Atlassian en alertas de $product', ({ group, product, ruleId }) => {
-    const outcome = normalizeWazuhAlert(
-      alert({
-        rule: {
-          id: ruleId,
-          level: 12,
-          description: 'B89 proveedor sintético',
-          groups: ['b89_provider', group, 'b89_privilege_change'],
-        },
-        data:
-          group === 'jira'
-            ? { jira: { audit: { created: '2026-09-29T13:00:00Z', remote_ip: '192.0.2.5' } } }
-            : {},
-      }),
-      context,
-    );
-    expect(outcome.status).toBe('normalized');
-    if (outcome.status !== 'normalized') return;
-    expect(outcome.event.category).toEqual(['configuration', 'iam']);
-    expect(outcome.event.provenance.ingestionPath[0]).toMatchObject({
-      kind: 'origin',
-      vendor: 'Atlassian',
-      product,
-    });
-    if (group === 'jira') {
-      expect(outcome.event.occurredAt).toBe('2026-09-29T13:00:00.000Z');
-      expect(outcome.event.entities?.resources).toContainEqual({
-        kind: 'ip',
-        id: '192.0.2.5',
-        type: 'source',
       });
     }
   });

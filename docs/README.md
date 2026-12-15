@@ -2,7 +2,7 @@
 
 **B89 SOC** es la plataforma de operaciones de seguridad de la fintech B89: Wazuh 4.14.8 con marca
 B89, el motor B89 (alertas, incidentes, auditoría), B89 Respond (SOAR), Bunny (asistente de IA) y
-las integraciones con Microsoft 365, Bitdefender, Snyk, Cloudflare y AWS. Hoy corre en un nodo EC2
+las integraciones con Microsoft 365, Active Directory, Cato, Sophos y AWS. Hoy corre en un nodo EC2
 de la cuenta AWS de B89, sin recursos IAM ([02](02-arquitectura.md)).
 
 Leyenda usada en todos los documentos: **verificado** (probado en el nodo o con pruebas
@@ -38,7 +38,7 @@ automatizadas), **sin verificar** (existe en el repositorio, no probado contra e
 | 16 | [Políticas de seguridad](16-politicas.md) | Políticas como código: agentes, manager, reglas, retención y roles |
 | 17 | [Ingeniería de detección](17-ingenieria-de-deteccion.md) | Cómo nace, se prueba, se despliega y se mide una detección; cobertura MITRE, runbooks, Blue Team, playbooks, backlog y vistas de análisis |
 | 18 | [Integraciones](18-integraciones.md) | Por fuente: qué recoge, intervalo, reglas, permisos, bloqueos y cómo habilitarla |
-| 18 | [Visibilidad de red y capacidades de Wazuh](18-visibilidad-de-red-y-capacidades-wazuh.md) | Conexiones y puertos del host, auditd, SSH, Docker, bitácora del edge, reputación de IP gratuita, correlación Cloudflare/edge/SSH y qué aporta cada módulo de Wazuh |
+| 18 | [Visibilidad de red y capacidades de Wazuh](18-visibilidad-de-red-y-capacidades-wazuh.md) | Conexiones y puertos del host, auditd, SSH, Docker, bitácora del edge, reputación de IP gratuita, correlación edge/SSH y qué aporta cada módulo de Wazuh |
 | 19 | [Brechas y roadmap](19-brechas-y-roadmap.md) | Qué le falta al SOC y quién lo está construyendo |
 | 20 | [Guía de usuario](20-guia-de-usuario.md) | Entrar, páginas de la consola, Bunny, B89 Respond y módulos de Wazuh |
 | 21 | [Postura de seguridad](21-postura-de-seguridad.md) | Controles vigentes, límites sin IAM, servicios apagados y riesgos aceptados |
@@ -51,7 +51,6 @@ nodo), [AGENTS.md](../infra/aws-poweruser/AGENTS.md) (enrolar agentes), [infra/l
 ## Ingeniería de detección y Blue Team
 
 - [31 · RabbitDLP y prevención de transferencias](31-rabbitdlp-plan-prevencion.md) · brechas, sesiones de implementación y criterios de aceptación por canal.
-- [30 · Alertas de rutas críticas de remittance-api](30-alertas-endpoints-criticos-remittance.md): contrato de eventos, detecciones B89, baseline AWS de 30 días y gates de activación.
 
 - [Ciclo de vida, ramas/PR y estándar de metadatos](detection-engineering/01-ciclo-de-vida.md) · contenido en [`detections/`](../detections/README.md)
 - [Cobertura MITRE ATT&CK y brechas](detection-engineering/02-cobertura-mitre.md) · [informe generado](../detections/reports/mitre-coverage.md)

@@ -19,7 +19,6 @@ import { ServiceMark } from './vendor_logo';
 import { B89Page } from './console_context';
 import { ErrorCallout } from './primitives';
 import { linkedMetrics, ProviderSeverity, ServiceModel, serviceModels } from './service_cards';
-import { CloudflareBlocksPanel } from './cloudflare_blocks_panel';
 
 /**
  * «Integraciones»: cada servicio con su estado, qué recoge, cada cuánto, con qué reglas, la
@@ -54,39 +53,38 @@ export function IntegrationsView({ basePath }: { basePath: string }) {
       }
     >
       <div className="b89Overview" lang="es-PE" translate="no">
-      <CloudflareBlocksPanel />
-      {data.overview.error != null && !data.overview.data && (
-        <ErrorCallout error={data.overview.error} onRetry={data.overview.reload} />
-      )}
-      {blocked.length > 0 && (
-        <EuiCallOut
-          size="s"
-          color="warning"
-          iconType="alert"
-          title={`${blocked.length} integración${blocked.length === 1 ? '' : 'es'} bloqueada${
-            blocked.length === 1 ? '' : 's'
-          } por permisos: ${blocked.map((model) => model.spec.name).join(', ')}.`}
-        />
-      )}
-      <div className="b89IntegrationList">
-        {models.map((model) =>
-          model.loading ? (
-            <SkeletonCard key={model.spec.id} />
-          ) : (
-            <IntegrationRow
-              key={model.spec.id}
-              model={model}
-              basePath={basePath}
-              severity={<ProviderSeverity model={model} data={data} basePath={basePath} />}
-              missing={
-                model.status.label === STATUS_LABEL.permission
-                  ? (data.overview.data?.integrations[model.spec.id]?.missingPermissions ?? [])
-                  : []
-              }
-            />
-          ),
+        {data.overview.error != null && !data.overview.data && (
+          <ErrorCallout error={data.overview.error} onRetry={data.overview.reload} />
         )}
-      </div>
+        {blocked.length > 0 && (
+          <EuiCallOut
+            size="s"
+            color="warning"
+            iconType="alert"
+            title={`${blocked.length} integración${blocked.length === 1 ? '' : 'es'} bloqueada${
+              blocked.length === 1 ? '' : 's'
+            } por permisos: ${blocked.map((model) => model.spec.name).join(', ')}.`}
+          />
+        )}
+        <div className="b89IntegrationList">
+          {models.map((model) =>
+            model.loading ? (
+              <SkeletonCard key={model.spec.id} />
+            ) : (
+              <IntegrationRow
+                key={model.spec.id}
+                model={model}
+                basePath={basePath}
+                severity={<ProviderSeverity model={model} data={data} basePath={basePath} />}
+                missing={
+                  model.status.label === STATUS_LABEL.permission
+                    ? (data.overview.data?.integrations[model.spec.id]?.missingPermissions ?? [])
+                    : []
+                }
+              />
+            ),
+          )}
+        </div>
       </div>
     </B89Page>
   );

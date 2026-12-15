@@ -15,9 +15,7 @@
  * veredictos, incidentes, auditoría ni notificaciones pendientes.
  */
 
-import type { CloudflareTrafficSearch } from './cloudflare-traffic.js';
-import type { CloudflareBlocksProvider, CloudflareBlockStore } from './cloudflare-blocks.js';
-import type { CloudflareNightContainmentService } from './cloudflare-night-containment.js';
+import { agentUpdateSettings, type AgentUpdateSettings } from '../soc/dlp-agent-update.js';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 
 import {
@@ -134,11 +132,6 @@ import type { ProcessInfo } from '../soc/operations-health.js';
 import type { EventsReader } from './events-reader.js';
 import { evaluateMonitor, type SourceHealthMonitor } from './source-health.js';
 import type { DlpPolicyStore } from './dlp-policy-store.js';
-import { InMemoryAllowlistStore, type AllowlistStore } from './allowlist-store.js';
-import {
-  InMemoryCloudflareIpReviewStore,
-  type CloudflareIpReviewStore,
-} from './cloudflare-ip-review-store.js';
 import type { SourceSignalsService } from './source-signals.js';
 import type { RoleGrantsConfig } from '@b89/configuration';
 import type { DirectoryDiagnostic, DirectoryStore, RoleAdministration } from '@b89/access';
@@ -210,6 +203,23 @@ export interface SignInDiagnostic {
   readonly code?: string;
   readonly correlationId: string;
 }
+
+/**
+ * Despliegues donde rige la excepción temporal de MFA (B89_DEMO_MFA_EXCEPTION_UNTIL, tope 30 días):
+ * el de pruebas y el SOC en AWS (app.jappi.net.pe), cuyo id_token v2 de Entra no trae `amr`.
+ */
+const DEMO_MFA_EXCEPTION_DEPLOYMENTS = [
+  {
+    redirectUri: 'https://app.b89.example/api/auth/callback',
+    tenantId: '11111111-1111-4111-8111-111111111111',
+    clientId: '22222222-2222-4222-8222-222222222222',
+  },
+  {
+    redirectUri: 'https://app.jappi.net.pe/api/auth/callback',
+    tenantId: '45f2f938-dbe3-4a3e-8a54-930893f94ef8',
+    clientId: '336d44fe-b99d-4cfd-9c6e-0ed2d7e48998',
+  },
+] as const;
 
 const DIAGNOSTIC_CODE = /^[A-Za-z0-9_.,-]{1,80}$/u;
 
@@ -328,8 +338,6 @@ export interface RuntimeOptions {
   readonly correlatorRead?: { readonly baseUrl: string; readonly token: string };
   /** Reputación externa de IP (AbuseIPDB). Ausente: el enriquecimiento queda apagado. */
   readonly ipReputation?: IpReputationLookup;
-  /** Búsqueda en el tráfico de Cloudflare vía gateway (Bunny/MCP). */
-  readonly cloudflareTraffic?: CloudflareTrafficSearch;
   readonly teamsWorkflowUrl?: string;
   readonly transport?: NotificationTransport;
   readonly clock?: () => Date;
@@ -385,20 +393,8 @@ export interface RuntimeOptions {
   /** Salud multiseñal por fuente (latido, autenticación, volumen y retraso). */
   readonly sourceSignals?: SourceSignalsService;
   readonly dlpPolicyStore?: DlpPolicyStore;
-  /** Lista blanca de la API de pagos; sin PostgreSQL se usa una en memoria. */
-  readonly allowlistStore?: AllowlistStore;
-  /** Revisión manual de IPs Cloudflare, separada de la whitelist. */
-  readonly cloudflareIpReviewStore?: CloudflareIpReviewStore;
-  /** Token con el que el sincronizador del colector de Cloudflare lee la lista (`B89_ALLOWLIST_FEED_TOKEN`). */
-  readonly allowlistFeedToken?: string;
-  readonly cloudflareBlocks?: CloudflareBlocksProvider;
-  readonly cloudflareBlockStore?: CloudflareBlockStore;
-  readonly cloudflareNightContainment?: {
-    readonly service?: CloudflareNightContainmentService;
-    readonly dispatchSecret: string;
-    readonly now: () => Date;
-    readonly blockedStatus?: string;
-  };
+  /** Despliegue gradual del agente DLP (`B89_DLP_AUTO_UPDATE*`), leído en el arranque. */
+  readonly dlpAgentUpdate?: AgentUpdateSettings;
   /** Padrón del grupo de admisión (fase 3); sin él, la sincronización está deshabilitada. */
   /** Una función si el padrón puede activarse después del arranque (grupo resuelto tarde). */
   readonly directory?: RuntimeDirectory | (() => RuntimeDirectory);
@@ -508,10 +504,6 @@ export class SecOpsRuntime {
   public readonly correlatorServiceToken: string | undefined;
   public readonly correlatorRead: { readonly baseUrl: string; readonly token: string } | undefined;
   public readonly ipReputation: IpReputationLookup | undefined;
-  public readonly cloudflareTraffic: CloudflareTrafficSearch | undefined;
-  public readonly cloudflareBlocks: CloudflareBlocksProvider | undefined;
-  public readonly cloudflareBlockStore: CloudflareBlockStore | undefined;
-  public readonly cloudflareNightContainment: RuntimeOptions['cloudflareNightContainment'];
   /** Bandeja de la consola: último eslabón del respaldo, siempre presente. */
   public readonly consoleFallback = new ConsoleFallbackChannel();
 
@@ -557,15 +549,11 @@ export class SecOpsRuntime {
   private readonly signalCatalog: SignalCatalog;
 
   public constructor(private readonly options: RuntimeOptions) {
-    this.cloudflareBlocks = options.cloudflareBlocks;
-    this.cloudflareBlockStore = options.cloudflareBlockStore;
-    this.cloudflareNightContainment = options.cloudflareNightContainment;
     this.wazuhPushSecret = options.wazuhPushSecret;
     this.wazuhPushInbox = options.wazuhPushInbox;
     this.correlatorServiceToken = options.correlatorServiceToken;
     this.correlatorRead = options.correlatorRead;
     this.ipReputation = options.ipReputation;
-    this.cloudflareTraffic = options.cloudflareTraffic;
     this.clock = options.clock ?? (() => new Date());
     this.csrfKey = options.csrfKey ?? randomBytes(32);
     this.soc = options.soc ?? new InMemorySoc();
@@ -748,24 +736,8 @@ export class SecOpsRuntime {
   public get push(): RuntimeOptions['push'] {
     return this.options.push;
   }
-  private fallbackAllowlist: AllowlistStore | undefined;
-
-  public get allowlistStore(): AllowlistStore {
-    if (this.options.allowlistStore) return this.options.allowlistStore;
-    this.fallbackAllowlist ??= new InMemoryAllowlistStore();
-    return this.fallbackAllowlist;
-  }
-
-  private fallbackCloudflareIpReviewStore: CloudflareIpReviewStore | undefined;
-
-  public get cloudflareIpReviewStore(): CloudflareIpReviewStore {
-    if (this.options.cloudflareIpReviewStore) return this.options.cloudflareIpReviewStore;
-    this.fallbackCloudflareIpReviewStore ??= new InMemoryCloudflareIpReviewStore();
-    return this.fallbackCloudflareIpReviewStore;
-  }
-
-  public get allowlistFeedToken(): string | undefined {
-    return this.options.allowlistFeedToken;
+  public dlpAgentUpdate(): AgentUpdateSettings {
+    return this.options.dlpAgentUpdate ?? agentUpdateSettings({});
   }
 
   public get dlpPolicyStore(): DlpPolicyStore | undefined {
@@ -1796,9 +1768,12 @@ export class SecOpsRuntime {
       (decision.reason === 'MFA_REQUIRED' || decision.reason === 'PASSKEY_REQUIRED') &&
       validation.ok &&
       capabilities.size > 0 &&
-      this.options.access.redirectUri === 'https://app.b89.example/api/auth/callback' &&
-      this.options.access.tenantId === '11111111-1111-4111-8111-111111111111' &&
-      this.options.access.clientId === '22222222-2222-4222-8222-222222222222' &&
+      DEMO_MFA_EXCEPTION_DEPLOYMENTS.some(
+        (d) =>
+          this.options.access.redirectUri === d.redirectUri &&
+          this.options.access.tenantId === d.tenantId &&
+          this.options.access.clientId === d.clientId,
+      ) &&
       Number.isFinite(exceptionUntil) &&
       exceptionUntil <= at.getTime() + 30 * 86_400_000 &&
       at.getTime() < exceptionUntil;

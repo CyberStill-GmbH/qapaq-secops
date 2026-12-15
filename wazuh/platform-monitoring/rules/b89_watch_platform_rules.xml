@@ -1,8 +1,9 @@
 <!--
   B89 · Salud de la plataforma y canarios (wazuh/platform-monitoring, docs/20).
-  IDs reservados: 102100-102149 (102100-102129 salud, 102130-102149 canarios).
+  IDs reservados: 102100-102149 (102100-102129 salud, 102130-102149 canarios;
+  102130-102132 eran los canarios de Bitdefender/Snyk/Cloudflare, retirados: no reutilizar).
   El nombre b89_watch_* hace que el archivo cargue después de todos los b89_* de los que cuelga
-  (b89_bitdefender/snyk/cloudflare/aws), requisito de if_sid entre archivos.
+  (b89_aws), requisito de if_sid entre archivos.
   Los eventos de salud solo se emiten en transiciones (problema → recuperado), re-notificación cada
   6 h y una instantánea por fuente cada hora: el volumen es bajo por diseño.
 -->
@@ -242,27 +243,6 @@
 
 <!-- Canarios: evento sintético por pipeline, nivel 3 (se indexa y llega a B89, no avisa ni envía correo). -->
 <group name="b89_platform,b89_canary,b89_synthetic,">
-  <rule id="102130" level="3">
-    <if_sid>101400</if_sid>
-    <field name="b89.event_type">^canary$</field>
-    <description>B89 Canario: evento sintético de Bitdefender (sintético/canary, no requiere acción).</description>
-    <options>no_full_log</options>
-  </rule>
-
-  <rule id="102131" level="3">
-    <if_sid>101450</if_sid>
-    <field name="b89.event_type">^canary$</field>
-    <description>B89 Canario: evento sintético de Snyk (sintético/canary, no requiere acción).</description>
-    <options>no_full_log</options>
-  </rule>
-
-  <rule id="102132" level="3">
-    <if_sid>101500</if_sid>
-    <field name="b89.event_type">^canary$</field>
-    <description>B89 Canario: evento sintético de Cloudflare (sintético/canary, no requiere acción).</description>
-    <options>no_full_log</options>
-  </rule>
-
   <rule id="102133" level="3">
     <if_sid>101600</if_sid>
     <field name="b89.event_type">^canary$</field>

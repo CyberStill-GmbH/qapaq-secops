@@ -18,8 +18,9 @@ describe('DLP de endpoints como fuente de alertas (find_alerts, Analista IA)', (
   });
 });
 
-describe('clasificación de Jira', () => {
-  it('reconoce alertas de Jira como fuente propia', () => {
-    expect(providerOf('Jira: permiso de proyecto cambiado')).toBe('jira');
+describe('clasificación de Sophos y Cato', () => {
+  it('reconoce sus alertas como fuentes propias', () => {
+    expect(providerOf('B89 Sophos: alerta de seguridad alta en PC-01')).toBe('sophos');
+    expect(providerOf('B89 Cato: el SASE permitió tráfico con detección')).toBe('cato');
   });
 });

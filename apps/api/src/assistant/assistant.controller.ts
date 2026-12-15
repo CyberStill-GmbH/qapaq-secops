@@ -1,5 +1,5 @@
 /**
- * Bunny, el asistente de IA de B89 SOC: `POST /api/assistant/chat` y el historial de
+ * Bunny, el asistente de IA de B89 SecOps: `POST /api/assistant/chat` y el historial de
  * conversaciones (`/api/assistant/conversations`).
  *
  * Reglas:
@@ -515,9 +515,6 @@ export class AssistantController {
       {
         ...(startInvestigation ? { startInvestigation } : {}),
         ...(this.runtime.ipReputation ? { ipReputation: this.runtime.ipReputation } : {}),
-        ...(this.runtime.cloudflareTraffic
-          ? { cloudflareTraffic: this.runtime.cloudflareTraffic }
-          : {}),
       },
     );
     const governed = this.runtime.governedAssistant;
@@ -537,7 +534,6 @@ export class AssistantController {
         ? [
             buildReportTool({
               get: createInternalGet(server, request, signal),
-              ...(this.runtime.cloudflareTraffic ? { cloudflareTraffic: this.runtime.cloudflareTraffic } : {}),
               capabilities: actor.capabilities,
               displayName: session.displayName ?? actor.subjectId,
               consoleBaseUrl: this.runtime.consoleBaseUrl,

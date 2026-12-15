@@ -21,8 +21,18 @@ export interface NavCategory {
 }
 
 export const NAV_CATEGORIES = {
-  summary: { id: 'b89-nav-summary', label: 'Resumen', order: -1000, icon: 'b89-observability.svg' },
-  monitoring: { id: 'b89-nav-monitoring', label: 'Monitoreo', order: -990, icon: 'b89-alerts.svg' },
+  summary: {
+    id: 'b89-nav-summary',
+    label: 'Resumen',
+    order: -1000,
+    icon: 'b89-observability.svg',
+  },
+  monitoring: {
+    id: 'b89-nav-monitoring',
+    label: 'Monitoreo',
+    order: -990,
+    icon: 'b89-alerts.svg',
+  },
   investigation: {
     id: 'b89-nav-investigation',
     label: 'Investigación y respuesta',
@@ -47,7 +57,7 @@ export const NAV_CATEGORIES = {
     order: -950,
     icon: 'b89-sources.svg',
   },
-  /** Sin entradas propias: B89 Respond vive en «Investigación y respuesta». Se conserva la clave. */
+  /** Sin entradas propias: Ankay vive en «Investigación y respuesta». Se conserva la clave. */
   response: { id: 'b89-nav-response', label: 'Respuesta', order: -940, icon: 'b89-respond.svg' },
   admin: { id: 'b89-nav-admin', label: 'Accesos', order: -930, icon: 'b89-access.svg' },
   platform: {
@@ -105,18 +115,6 @@ export const NAV_PLACEMENT: Readonly<Record<string, NavPlacement>> = {
     title: 'Analista IA',
     tooltip: 'Investigación automática de alertas, con evidencia y costo estimado',
   },
-  'b89-cloudflare-traffic': {
-    category: 'investigation',
-    order: 18,
-    title: 'Cloudflare: actividad y tráfico',
-    tooltip: 'Hallazgos del backoffice y pagos; registros HTTP, DNS y WAF, en hora de Lima',
-  },
-  'b89-night-containment': {
-    category: 'investigation',
-    order: 19,
-    title: 'Contención nocturna (SOAR)',
-    tooltip: 'IPs que QAPAQ bloquea de noche en Cloudflare, por qué y cuándo se liberan',
-  },
   'threat-hunting': { category: 'investigation', order: 20, title: 'Búsqueda de amenazas' },
   // OSD 2.19 registra `data-explorer` oculto y `discover` visible (redirige al primero): solo se
   // ve una entrada. Ambas llevan el mismo título por si un despliegue muestra la otra.
@@ -160,8 +158,6 @@ export const NAV_PLACEMENT: Readonly<Record<string, NavPlacement>> = {
   'nist-800-53': { category: 'compliance', order: 60, title: 'NIST 800-53' },
   tsc: { category: 'compliance', order: 70, title: 'TSC (SOC 2)' },
   // Integraciones
-  'b89-bitbucket': { category: 'integrations', order: 20, title: 'Bitbucket', tooltip: 'Exposición de repositorios y protecciones de rama' },
-  'b89-jira': { category: 'integrations', order: 30, title: 'Jira', tooltip: 'Auditoría y cambios de privilegios' },
   'b89-integrations': {
     category: 'integrations',
     order: 10,
@@ -212,7 +208,7 @@ export const NAV_HIDDEN: Readonly<Record<string, string>> = {
   'amazon-web-services':
     'El módulo filtra rule.groups: amazon y el receptor QAPAQ usa aws (siempre vacío): el menú abre el panel QAPAQ de AWS.',
   'google-cloud': 'Sin integración de Google Cloud en este despliegue.',
-  github: 'Sin integración de GitHub (la de código es Snyk).',
+  github: 'Sin integración de GitHub en este despliegue.',
   'microsoft-graph-api':
     'Microsoft 365 entra por el módulo office365; el módulo Graph de Wazuh no está configurado.',
   cluster: 'Manager de un solo nodo: no hay clúster que mostrar.',

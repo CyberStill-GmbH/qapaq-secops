@@ -21,6 +21,7 @@ import {
   type DlpScanSummary,
 } from '../src/runtime/dlp-policy-store.js';
 import type { SecOpsRuntime } from '../src/runtime/secops-runtime.js';
+import { agentUpdateSettings } from '../src/soc/dlp-agent-update.js';
 import { DlpPolicyController } from '../src/soc/dlp-policy.controller.js';
 
 export const TENANT = 'tenant-b89';
@@ -496,6 +497,8 @@ export function harness(
     return append(event);
   };
   const runtime = {
+    // El harness lee el entorno como lo hace el arranque, para poder variarlo por prueba.
+    dlpAgentUpdate: () => agentUpdateSettings(process.env),
     tenantId: TENANT,
     dlpPolicyStore: store,
     audit,

@@ -31,9 +31,14 @@ export const PROVIDER_APPS: ReadonlyArray<{
   readonly order: number;
 }> = [
   { id: 'b89-provider-office365', provider: 'office365', title: 'Microsoft 365 / Entra ID', order: 20 },
-  { id: 'b89-provider-bitdefender', provider: 'bitdefender', title: 'Bitdefender', order: 30 },
-  { id: 'b89-provider-snyk', provider: 'snyk', title: 'Snyk', order: 40 },
-  { id: 'b89-provider-cloudflare', provider: 'cloudflare', title: 'Cloudflare', order: 50 },
+  {
+    id: 'b89-provider-active-directory',
+    provider: 'activeDirectory',
+    title: 'Active Directory',
+    order: 30,
+  },
+  { id: 'b89-provider-cato', provider: 'cato', title: 'Cato Networks', order: 40 },
+  { id: 'b89-provider-sophos', provider: 'sophos', title: 'Sophos Central', order: 50 },
   { id: 'b89-provider-aws', provider: 'aws', title: 'AWS', order: 60 },
 ];
 

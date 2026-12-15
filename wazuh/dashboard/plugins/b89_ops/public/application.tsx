@@ -14,13 +14,10 @@ import { AiAnalystView } from './components/ai_analyst_view';
 import { AlertsView } from './components/alerts_view';
 import { searchWithPriority } from './components/alerts_filters';
 import { AuditView } from './components/audit_view';
-import { CloudflareTrafficView } from './components/cloudflare_traffic_view';
-import { ProviderActivityView } from './components/atlassian_view';
 import { ConsoleProvider } from './components/console_context';
 import { IncidentsView } from './components/incidents_view';
 import { DlpView } from './components/dlp_view';
 import { IntegrationsView } from './components/integrations_view';
-import { NightContainmentView } from './components/night_containment_view';
 import { InvestigationView } from './components/investigation_view';
 import { OverviewView } from './components/overview_view';
 import { PoliciesView } from './components/policies_view';
@@ -64,23 +61,6 @@ function Console({
       return <OverviewView basePath={basePath} />;
     case 'integrations':
       return <IntegrationsView basePath={basePath} />;
-    case 'cloudflare_traffic':
-      // Filtros en la query (`?from=…&ip=…`): el enlace se comparte tal cual.
-      return (
-        <CloudflareTrafficView
-          basePath={basePath}
-          navigator={{
-            search,
-            push: (next) =>
-              history.push({ pathname: history.location.pathname, search: next ? `?${next}` : '' }),
-          }}
-        />
-      );
-    case 'night_containment':
-      return <NightContainmentView basePath={basePath} />;
-    case 'bitbucket':
-    case 'jira':
-      return <ProviderActivityView source={view} basePath={basePath} />;
     case 'policies':
       return <PoliciesView basePath={basePath} />;
     case 'dlp':

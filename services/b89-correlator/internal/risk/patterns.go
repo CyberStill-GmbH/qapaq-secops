@@ -41,7 +41,7 @@ func DefaultPatterns() []Pattern {
 	return []Pattern{
 		{
 			ID:              "edge-to-ssh",
-			Title:           "Misma IP: bloqueo WAF de Cloudflare, escaneo del borde y fuerza bruta SSH",
+			Title:           "Misma IP: bloqueo WAF en el borde, escaneo del borde y fuerza bruta SSH",
 			Pivots:          []model.EntityType{model.EntityIP},
 			Stages:          []model.Stage{model.StageEdgeWAFBlock, model.StageEdgeScan, model.StageSSHBruteForce},
 			Required:        []model.Stage{model.StageSSHBruteForce},

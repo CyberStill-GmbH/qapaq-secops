@@ -35,17 +35,7 @@ const MAX_ALERT_PAGES = 5;
 const MAX_EVENT_PAGES = 3;
 const RAW_MAX_CHARS = 4_000;
 
-export const PROVIDERS = [
-  'snyk',
-  'bitdefender',
-  'cloudflare',
-  'aws',
-  'm365',
-  'bitbucket',
-  'jira',
-  'dlp',
-  'wazuh',
-] as const;
+export const PROVIDERS = ['sophos', 'cato', 'aws', 'm365', 'dlp', 'wazuh'] as const;
 export type Provider = (typeof PROVIDERS)[number];
 
 class InputError extends Error {}
@@ -62,16 +52,11 @@ export function limaLabel(iso: unknown): string | null {
 /** Proveedor de origen según el prefijo «B89 <Fuente>:» del título (o palabras clave). */
 export function providerOf(title: unknown): Provider {
   const text = typeof title === 'string' ? title.toLocaleLowerCase('es') : '';
-  if (text.startsWith('b89 jira:')) return 'jira';
-  if (text.startsWith('b89 bitbucket:')) return 'bitbucket';
   // DLP de endpoints (RabbitDLP/Ferrispector, reglas 101110–101125): llega por Wazuh con el
   // prefijo «B89 DLP:», pero el analista lo busca como fuente propia.
   if (/b89 dlp:|ferrispector|rabbitdlp/u.test(text)) return 'dlp';
-  if (text.includes('snyk')) return 'snyk';
-  if (text.includes('bitbucket')) return 'bitbucket';
-  if (/\bjira\b/u.test(text)) return 'jira';
-  if (text.includes('bitdefender') || text.includes('gravityzone')) return 'bitdefender';
-  if (text.includes('cloudflare')) return 'cloudflare';
+  if (text.includes('sophos')) return 'sophos';
+  if (/\bcato\b/u.test(text)) return 'cato';
   if (/\baws\b|cloudtrail|guardduty|\biam\b/u.test(text)) return 'aws';
   if (/\bm365\b|office 365|office365|\bentra\b|exchange|sharepoint/u.test(text)) return 'm365';
   return 'wazuh';
@@ -359,7 +344,7 @@ export function buildInvestigationTools(
       name: 'find_alerts',
       label: 'Buscando alertas',
       description:
-        'Busca alertas del SOC combinando filtros que la consola no ofrece juntos: proveedor de origen, entidad (IP, usuario/UPN, host o referencia ent_…), rango de tiempo, prioridad, estado y texto. Devuelve conteos por prioridad, proveedor y estado, y hasta `limit` alertas compactas (id, título, prioridad, estado, hora Lima/UTC, entidades, regla y MITRE si se conoce). Úsala para colas («P1 abiertas»), panoramas por proveedor («alertas de Snyk de la semana»), resúmenes semanales y para saber qué alertas tocan una entidad. Recorre como máximo 1000 alertas recientes; si `complete` es false, acota con fechas. `provider=dlp` son los hallazgos del DLP de endpoints (RabbitDLP: dato sensible, credencial o copia exacta de un documento protegido en un archivo de un equipo, y la salud del agente); `provider=wazuh` son las demás detecciones propias de Wazuh (Linux, Windows, AD, FIM); `m365` hoy no tiene datos (fuente bloqueada).',
+        'Busca alertas del SOC combinando filtros que la consola no ofrece juntos: proveedor de origen, entidad (IP, usuario/UPN, host o referencia ent_…), rango de tiempo, prioridad, estado y texto. Devuelve conteos por prioridad, proveedor y estado, y hasta `limit` alertas compactas (id, título, prioridad, estado, hora Lima/UTC, entidades, regla y MITRE si se conoce). Úsala para colas («P1 abiertas»), panoramas por proveedor («alertas de Sophos de la semana»), resúmenes semanales y para saber qué alertas tocan una entidad. Recorre como máximo 1000 alertas recientes; si `complete` es false, acota con fechas. `provider=dlp` son los hallazgos del DLP de endpoints (RabbitDLP: dato sensible, credencial o copia exacta de un documento protegido en un archivo de un equipo, y la salud del agente); `provider=wazuh` son las demás detecciones propias de Wazuh (Linux, Windows, AD, FIM); `m365` hoy no tiene datos (fuente bloqueada).',
       inputSchema: {
         type: 'object',
         additionalProperties: false,
@@ -515,7 +500,8 @@ export function buildInvestigationTools(
             ...(rule
               ? {}
               : {
-                  ruleNote: 'No identifiqué la regla B89 de esta alerta: sin mapeo MITRE conocido.',
+                  ruleNote:
+                    'No identifiqué la regla B89 de esta alerta: sin mapeo MITRE conocido.',
                 }),
             sourceEvent,
             ...(sourceNote ? { sourceNote } : {}),

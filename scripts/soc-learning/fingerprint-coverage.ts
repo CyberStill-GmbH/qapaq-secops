@@ -63,8 +63,6 @@ const CONSUMED = new Set([
   'syscheck.sha256_after',
   'data.dstip',
   'data.dstport',
-  'data.cloudflare.http.host',
-  'data.cloudflare.firewall.host',
 ]);
 
 function leafPaths(value: unknown, prefix: string, out: string[]): string[] {

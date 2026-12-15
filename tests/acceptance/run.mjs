@@ -969,9 +969,9 @@ async function soarChecks(target, call, rec, session) {
 
 const INTEGRATIONS = {
   office365: /office365|m365|microsoft/i,
-  bitdefender: /bitdefender|gravityzone/i,
-  snyk: /snyk/i,
-  cloudflare: /cloudflare/i,
+  cato: /cato/i,
+  sophos: /sophos/i,
+  aws: /\baws\b/i,
 };
 
 async function integrationChecks(target, call, rec, session) {

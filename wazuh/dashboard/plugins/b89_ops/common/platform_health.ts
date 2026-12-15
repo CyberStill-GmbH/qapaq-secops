@@ -30,7 +30,7 @@ export interface PlatformSourceHealth {
   readonly summary: string;
   readonly lastSeen: string | null;
   readonly since: string | null;
-  /** Alcance vigilado por el collector (p. ej. zonas de Cloudflare); null si no se publica. */
+  /** Alcance vigilado por el collector (p. ej. cuentas o sitios vigilados); null si no se publica. */
   readonly scopeCount?: number | null;
   /** Nombres del alcance, separados por coma (recortado). */
   readonly scopeItems?: string | null;
@@ -61,21 +61,15 @@ export interface PlatformHealth {
 export const SERVICE_HEALTH_SOURCE: Readonly<Record<string, readonly string[]>> = {
   wazuh: ['wazuh', 'wazuh-agents'],
   office365: ['office365'],
-  bitdefender: ['bitdefender'],
-  snyk: ['snyk'],
-  cloudflare: ['cloudflare'],
+  cato: ['cato'],
+  sophos: ['sophos'],
   aws: ['aws'],
-  bitbucket: ['bitbucket'],
-  jira: ['jira'],
 };
 
 export const PLATFORM_SOURCE_LABEL: Readonly<Record<string, string>> = {
-  snyk: 'Snyk',
-  cloudflare: 'Cloudflare',
-  bitdefender: 'Bitdefender',
+  cato: 'Cato Networks',
+  sophos: 'Sophos Central',
   aws: 'AWS',
-  bitbucket: 'Bitbucket',
-  jira: 'Jira',
   office365: 'Microsoft 365',
   'wazuh-agents': 'Agentes Wazuh',
   wazuh: 'Wazuh',
@@ -96,7 +90,9 @@ export const PLATFORM_STATE_LABEL: Readonly<Record<PlatformSourceState, string>>
 };
 
 /** Tono de cada estado del monitor: «Sin eventos» es informativo, igual que en la salud por fuente. */
-export const PLATFORM_STATE_TONE: Readonly<Record<PlatformSourceState, 'ok' | 'info' | 'fail' | 'neutral'>> = {
+export const PLATFORM_STATE_TONE: Readonly<
+  Record<PlatformSourceState, 'ok' | 'info' | 'fail' | 'neutral'>
+> = {
   ok: 'ok',
   silent: 'info',
   failing: 'fail',
@@ -168,7 +164,8 @@ function healthOf(source: Json): Json {
 
 /** Conteo de alcance: entero 0–10000 (llega como número o texto desde el Indexer). */
 function scopeCountOf(value: unknown): number | null {
-  const parsed = typeof value === 'number' ? value : typeof value === 'string' ? Number(value) : NaN;
+  const parsed =
+    typeof value === 'number' ? value : typeof value === 'string' ? Number(value) : NaN;
   return Number.isInteger(parsed) && parsed >= 0 && parsed <= 10000 ? parsed : null;
 }
 

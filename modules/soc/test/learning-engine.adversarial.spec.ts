@@ -435,7 +435,7 @@ describe('cuenta svc:b89-soc-learning', () => {
 
 describe('fase 3 · piso de impacto inconfigurable', () => {
   it('una regla de alto impacto nunca supera la sombra ni cierra, aunque esté habilitada', async () => {
-    const highImpact = 'cloudflare:102001';
+    const highImpact = 'aws:101710';
     const alert = newAlert();
     const result = await evaluateAlertWithLearning(
       deps,

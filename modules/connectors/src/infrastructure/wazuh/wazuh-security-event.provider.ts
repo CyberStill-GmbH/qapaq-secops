@@ -93,7 +93,7 @@ export interface WazuhSecurityEventProviderOptions {
   readonly activityField?: string;
   /**
    * Grupos de regla (`rule.groups`) que identifican a un proveedor integrado por un collector
-   * (p. ej. `snyk`, `bitdefender`). Cada grupo se mide como stream `provider.<grupo>` en la
+   * (p. ej. `sophos`, `cato`). Cada grupo se mide como stream `provider.<grupo>` en la
    * misma consulta de `readActivity`.
    */
   readonly activityGroups?: readonly string[];
@@ -818,12 +818,7 @@ export class WazuhSecurityEventProvider implements SecurityEventProvider {
       throw new SecurityEventProviderError('PROVIDER_QUERY_REJECTED', 'readPage', false);
 
     // wazuh-alerts-* maps data.* strings as keyword (no .keyword sub-field).
-    const ipFields = [
-      'data.srcip',
-      'data.dstip',
-      'data.cloudflare.firewall.client_ip',
-      'data.cloudflare.http.client_ip',
-    ] as const;
+    const ipFields = ['data.srcip', 'data.dstip'] as const;
     const body = {
       size: 0,
       track_total_hits: true,
@@ -839,10 +834,10 @@ export class WazuhSecurityEventProvider implements SecurityEventProvider {
         last_seen: { max: { field: 'timestamp' } },
         rules: { terms: { field: 'rule.id', size: 20 } },
         categories: { terms: { field: 'rule.groups', size: 20 } },
-        hosts: { terms: { field: 'data.cloudflare.firewall.host', size: 20 } },
-        actions: { terms: { field: 'data.cloudflare.firewall.action', size: 20 } },
-        countries: { terms: { field: 'data.cloudflare.firewall.country', size: 20 } },
-        paths: { terms: { field: 'data.cloudflare.firewall.path', size: 20 } },
+        hosts: { terms: { field: 'agent.name', size: 20 } },
+        actions: { terms: { field: 'data.action', size: 20 } },
+        countries: { terms: { field: 'GeoLocation.country_name', size: 20 } },
+        paths: { terms: { field: 'data.url', size: 20 } },
       },
     };
     let response: WazuhSearchResponse;

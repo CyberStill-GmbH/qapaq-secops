@@ -32,20 +32,17 @@ describe('entidades de un evento de wazuh-alerts-*', () => {
     expect(selectQueryEntities(entities, [])).toEqual([]);
   });
 
-  it('extrae usuario, IP y zona de Cloudflare sin el manager como equipo', () => {
+  it('extrae usuario, IP y cuenta de AWS sin el manager como equipo', () => {
     const source = {
       agent: { id: '000', name: 'wazuh.manager' },
       data: {
-        cloudflare: {
-          zone_name: 'b89.io',
-          audit: { actor_email: 'b89service@b89.io', actor_ip: '18.214.220.109' },
-        },
+        aws: { principal: 'deploy@example.test', source_ip: '198.51.100.9', account: '111122223333' },
       },
     };
     expect(extractEntities(source).map(entityKey)).toEqual([
-      'user:b89service@b89.io',
-      'ip:18.214.220.109',
-      'zone:b89.io',
+      'user:deploy@example.test',
+      'ip:198.51.100.9',
+      'account:111122223333',
     ]);
   });
 
@@ -77,9 +74,35 @@ describe('entidades de un evento de wazuh-alerts-*', () => {
   it('usa el agente cuando no es el manager y quita duplicados y ruido', () => {
     const source = {
       agent: { id: '001', name: 'web-01', ip: '10.0.0.5' },
-      data: { srcip: '10.0.0.5', srcuser: '-', bitdefender: { endpoint: { name: 'web-01' } } },
+      data: { srcip: '10.0.0.5', srcuser: '-', win: { system: { computer: 'web-01' } } },
     };
     expect(extractEntities(source).map(entityKey)).toEqual(['host:web-01', 'ip:10.0.0.5']);
+  });
+
+  it('permite investigar Cato y Sophos usando sus equipos, usuarios e IPs reales', () => {
+    const source = {
+      agent: { id: '000', name: 'wazuh.manager' },
+      data: {
+        dhost: 'LAPTOP-22',
+        suser: 'ana@example.test',
+        src: '198.51.100.22',
+        cato: {
+          account_id: '12345',
+          fields: { src_ip: '198.51.100.22', dest_ip: '10.0.0.20', dest_host_name: 'srv-20' },
+        },
+      },
+    };
+    expect(extractEntities(source).map(entityKey)).toEqual([
+      'host:LAPTOP-22',
+      'host:srv-20',
+      'user:ana@example.test',
+      'ip:198.51.100.22',
+      'ip:10.0.0.20',
+      'account:12345',
+    ]);
+    expect(entityClauses([{ kind: 'ip', value: '10.0.0.20' }])).toContainEqual({
+      term: { 'data.cato.fields.dest_ip': '10.0.0.20' },
+    });
   });
 
   it('valida las claves de pivote', () => {
@@ -91,12 +114,14 @@ describe('entidades de un evento de wazuh-alerts-*', () => {
   });
 
   it('consulta todos los campos de cada entidad (Indexer y KQL)', () => {
-    expect(entityClauses([{ kind: 'zone', value: 'b89.io' }])).toEqual([
-      { term: { 'data.cloudflare.zone_name': 'b89.io' } },
-      { term: { 'data.cloudflare.audit.zone_name': 'b89.io' } },
-      { term: { 'data.cloudflare.http.host': 'b89.io' } },
+    expect(entityClauses([{ kind: 'account', value: '12345' }])).toEqual([
+      { term: { 'data.aws.account': '12345' } },
+      { term: { 'data.cato.account_id': '12345' } },
+      { term: { 'data.customer_id': '12345' } },
     ]);
-    expect(entityKql([{ kind: 'project', value: 'a"b' }])).toBe('data.snyk.project.name:"a\\"b"');
+    expect(entityKql([{ kind: 'account', value: '12345' }])).toBe(
+      'data.aws.account:"12345" or data.cato.account_id:"12345" or data.customer_id:"12345"',
+    );
   });
 });
 
@@ -259,15 +284,21 @@ describe('enlaces de investigación', () => {
 
 describe('proveedores', () => {
   it('reconoce el origen por grupo, por data.b89.vendor y por título', () => {
-    expect(vendorOfGroups(['b89_waf', 'cloudflare'])).toBe('cloudflare');
-    expect(vendorOfGroups(['syslog'], 'snyk')).toBe('snyk');
+    expect(vendorOfGroups(['b89_provider', 'b89_cato'])).toBe('cato');
+    expect(vendorOfGroups(['b89_malware', 'b89_sophos'])).toBe('sophos');
+    expect(vendorOfGroups(['windows', 'b89_ad'])).toBe('office365');
+    expect(vendorOfGroups(['syslog'], 'sophos')).toBe('sophos');
     expect(vendorOfGroups(['sshd'])).toBe('wazuh');
-    expect(vendorOfTitle('B89 Bitdefender: firmas desactualizadas en X. (wazuh 101407)')).toBe(
-      'bitdefender',
+    // Proveedores retirados del catálogo: su origen ya no tiene marca propia.
+    expect(vendorOfGroups(['b89_dlp', 'syslog'])).toBe('wazuh');
+    expect(vendorOfTitle('B89 Sophos: no pudo remediar la amenaza en X. (wazuh 101202)')).toBe(
+      'sophos',
     );
+    expect(vendorOfTitle('B89 Cato: bloqueó un evento de amenaza')).toBe('cato');
+    expect(vendorOfTitle('B89 Endpoint: agente detenido')).toBe('wazuh');
     expect(vendorOfTitle('Inicio de sesión en Office 365')).toBe('office365');
     expect(vendorOfTitle('sshd: autenticación fallida')).toBe('wazuh');
-    expect(wazuhRuleIdOfTitle('B89 Cloudflare: cambio DNS. (wazuh 101503)')).toBe('101503');
+    expect(wazuhRuleIdOfTitle('B89 Cato: amenaza permitida. (wazuh 101203)')).toBe('101203');
     expect(wazuhRuleIdOfTitle('sin regla')).toBeNull();
     expect(vendorLogoUrl('/b', 'aws', true)).toBe('/b/ui/b89/vendors/aws-on-dark.svg');
   });
@@ -277,17 +308,17 @@ describe('Preguntar a Qapaqzito', () => {
   it('arma una pregunta con la alerta, la regla, MITRE y entidades', () => {
     const text = alertQuestion({
       id: 'a1',
-      title: 'B89 Cloudflare: cambio DNS',
+      title: 'B89 Cato: amenaza permitida',
       priority: 'P3',
       occurredAt: '2026-11-08T14:57:31.925Z',
-      ruleId: '101503',
-      entities: [{ kind: 'zone', value: 'b89.io' }],
+      ruleId: '101203',
+      entities: [{ kind: 'host', value: 'web-01' }],
       mitre: ['T1584.002'],
     });
-    expect(text).toContain('«B89 Cloudflare: cambio DNS»');
-    expect(text).toContain('Regla de Wazuh: 101503.');
+    expect(text).toContain('«B89 Cato: amenaza permitida»');
+    expect(text).toContain('Regla de Wazuh: 101203.');
     expect(text).toContain('MITRE ATT&CK: T1584.002.');
-    expect(text).toContain('zone b89.io');
+    expect(text).toContain('host web-01');
   });
 });
 

@@ -71,10 +71,8 @@ const VENDORS: Readonly<Record<string, string>> = Object.freeze({
   aws: 'Amazon Web Services',
   cloudtrail: 'AWS CloudTrail',
   guardduty: 'AWS GuardDuty',
-  cloudflare: 'Cloudflare',
-  bitdefender: 'Bitdefender GravityZone',
-  snyk: 'Snyk',
   sophos: 'Sophos',
+  cato: 'Cato Networks',
   linux: 'Linux (agente Wazuh)',
   ad: 'Active Directory',
   edge: 'Portal B89 (proxy de borde)',
@@ -82,7 +80,6 @@ const VENDORS: Readonly<Record<string, string>> = Object.freeze({
   platform: 'Plataforma B89 (monitor)',
   correlador: 'Correlador B89',
   'b89-correlator': 'Correlador B89',
-  remittance: 'Remittance Platform · remittance-api',
   wazuh: 'Wazuh',
   red: 'Red (Wazuh)',
   network: 'Red (Wazuh)',
@@ -153,7 +150,7 @@ export function actorKeyOf(entityKeys: readonly string[] | undefined): string | 
 }
 
 /**
- * Clave de agrupación de ruido. Orden de preferencia: escalada humana → operación remittance por
+ * Clave de agrupación de ruido. Orden de preferencia: escalada humana → regla de aviso individual por
  * alerta → incidente → cadena del correlador + entidades → **actividad** (actor + fuente + nivel
  * de prioridad) → regla + entidades → título (plataforma sin regla). Se guarda como hash: la clave
  * no debe llevar UPN ni IP a la base de avisos.
@@ -177,12 +174,12 @@ export function groupKeyFor(input: {
   /** Fuente normalizada (`sourceFromTitle(...).id`): entra, m365, aws, b89-platform… */
   readonly sourceId?: string | null;
   readonly priority?: string | null;
-  /** Recipient subject key: makes a Remittance page unique per person as well as per alert. */
+  /** Recipient subject key: makes an individual page unique per person as well as per alert. */
   readonly recipientKey?: string | null;
 }): string {
   let raw: string;
   const actor = actorKeyOf(input.entityKeys);
-  // Keep retries idempotent while separating each Remittance call and each addressed person.
+  // Keep retries idempotent while separating each alert and each addressed person.
   if (input.messageType === 'soc.alert.escalated') raw = `escalated:${input.aggregateId}`;
   else if (isIndividualPagingRule(input.ruleId)) {
     raw = `per-call:${input.aggregateId}|recipient:${input.recipientKey ?? 'all'}`;

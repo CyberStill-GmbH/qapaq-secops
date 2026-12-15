@@ -139,7 +139,7 @@ describe('contrato privado del correlador', () => {
         {
           stage: 'edge.waf_block',
           ruleId: '101501',
-          source: 'cloudflare',
+          source: 'cato',
           at: now.toISOString(),
           observationId: '1762250400.00001',
         },
@@ -153,7 +153,7 @@ describe('contrato privado del correlador', () => {
         },
       ],
       evidenceObservationIds: ['1762250400.00001', '1762250400.00007'],
-      nextSteps: ['Confirmar en Cloudflare los bloqueos WAF.'],
+      nextSteps: ['Confirmar en Cato los bloqueos de red.'],
       patternVersion: 'sequence-v2-0a1b2c',
       windowSeconds: 86400,
       checks: [
@@ -183,7 +183,7 @@ describe('contrato privado del correlador', () => {
     );
     expect(details.some((d) => d.startsWith('Etapa 2: ssh.bruteforce · regla 5712'))).toBe(true);
     expect(details).toContain('Evidencia (alertas Wazuh): 1762250400.00001, 1762250400.00007');
-    expect(details).toContain('Siguiente paso: Confirmar en Cloudflare los bloqueos WAF.');
+    expect(details).toContain('Siguiente paso: Confirmar en Cato los bloqueos de red.');
     expect(
       details.some((d) => d.endsWith('· criterio: rule.groups sshd + fallo de autenticación')),
     ).toBe(true);

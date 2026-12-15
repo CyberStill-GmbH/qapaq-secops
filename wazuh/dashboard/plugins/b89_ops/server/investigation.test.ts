@@ -25,11 +25,11 @@ const hit = (id: string, timestamp: string, extra: Json = {}) => ({
     rule: {
       id: '101503',
       level: 5,
-      description: 'B89 Cloudflare: cambio DNS',
-      groups: ['cloudflare'],
+      description: 'B89 AWS: cambio de red',
+      groups: ['aws'],
       mitre: { id: ['T1584.002'], tactic: ['Resource Development'], technique: ['DNS Server'] },
     },
-    data: { cloudflare: { zone_name: 'b89.io' } },
+    data: { aws: { account: '111122223333' } },
     ...extra,
   } as Json,
 });
@@ -65,16 +65,16 @@ describe('evento de origen', () => {
       {
         ruleId: '101503',
         at: '2026-11-08T14:57:31.925Z',
-        description: 'B89 Cloudflare: cambio DNS',
+        description: 'B89 AWS: cambio de red',
       },
     );
     expect(result.match).toBe('matched');
     expect(result.event?.id).toBe('b');
-    expect(result.event?.vendor).toBe('cloudflare');
+    expect(result.event?.vendor).toBe('aws');
     expect(result.event?.mitre.ids).toEqual(['T1584.002']);
     expect(seen[0].index).toBe('wazuh-alerts-*');
     expect(JSON.stringify(seen[0].body)).toContain(
-      '"rule.description":"B89 Cloudflare: cambio DNS"',
+      '"rule.description":"B89 AWS: cambio de red"',
     );
   });
 
@@ -176,7 +176,7 @@ describe('evento de origen', () => {
 describe('eventos relacionados', () => {
   it('consulta cualquier campo de las entidades en la ventana y excluye el origen', () => {
     const body = relatedQuery({
-      entities: [{ kind: 'zone', value: 'b89.io' }],
+      entities: [{ kind: 'account', value: '111122223333' }],
       at: Date.parse('2026-11-08T12:00:00Z'),
       window: '1h',
       excludeId: 'src',
@@ -185,10 +185,9 @@ describe('eventos relacionados', () => {
       gte: '2026-11-08T11:00:00.000Z',
       lte: '2026-11-08T13:00:00.000Z',
     });
-    // zone_name, audit.zone_name and http.host
     expect(body.query.bool.should).toHaveLength(3);
     expect(body.query.bool.must_not).toEqual([{ ids: { values: ['src'] } }]);
-    expect(Object.keys(body.aggs.perEntity.filters.filters)).toEqual(['zone:b89.io']);
+    expect(Object.keys(body.aggs.perEntity.filters.filters)).toEqual(['account:111122223333']);
     expect(body._source.excludes).toEqual([
       'full_log',
       'data.office365.Parameters',
@@ -200,12 +199,12 @@ describe('eventos relacionados', () => {
 
   it('pagina con tamaño fijo, orden estable y cursor search_after sobre el mismo filtro', () => {
     const first = relatedQuery({
-      entities: [{ kind: 'zone', value: 'b89.io' }],
+      entities: [{ kind: 'account', value: '111122223333' }],
       at: Date.parse('2026-11-08T12:00:00Z'),
       window: '1h',
     }) as Json;
     const next = relatedQuery({
-      entities: [{ kind: 'zone', value: 'b89.io' }],
+      entities: [{ kind: 'account', value: '111122223333' }],
       at: Date.parse('2026-11-08T12:00:00Z'),
       window: '1h',
       searchAfter: [Date.parse('2026-11-08T12:00:00.000Z'), 'id-100'],
@@ -240,7 +239,7 @@ describe('eventos relacionados', () => {
         seen,
       ),
       {
-        entities: [{ kind: 'zone', value: 'b89.io' }],
+        entities: [{ kind: 'account', value: '111122223333' }],
         at: Date.parse('2026-11-08T12:00:00Z'),
         window: '1h',
       },
@@ -249,7 +248,7 @@ describe('eventos relacionados', () => {
     expect(first.nextCursor).toBeTruthy();
     expect(() =>
       findRelated(client([], seen), {
-        entities: [{ kind: 'zone', value: 'other.io' }],
+        entities: [{ kind: 'account', value: '444455556666' }],
         at: Date.parse('2026-11-08T12:00:00Z'),
         window: '1h',
         cursor: first.nextCursor ?? undefined,
@@ -284,7 +283,7 @@ describe('eventos relacionados', () => {
       seen,
     );
     const params = {
-      entities: [{ kind: 'zone' as const, value: 'b89.io' }],
+      entities: [{ kind: 'account' as const, value: '111122223333' }],
       at: Date.parse('2026-11-08T12:00:00Z'),
       window: '1h' as const,
     };
@@ -316,7 +315,7 @@ describe('eventos relacionados', () => {
       },
     ]);
     const params = {
-      entities: [{ kind: 'zone' as const, value: 'b89.io' }],
+      entities: [{ kind: 'account' as const, value: '111122223333' }],
       at: Date.parse('2026-11-08T12:00:00Z'),
       window: '1h' as const,
     };
@@ -343,7 +342,7 @@ describe('eventos relacionados', () => {
     ).toString('base64url');
     expect(() =>
       findRelated(client([]), {
-        entities: [{ kind: 'zone', value: 'b89.io' }],
+        entities: [{ kind: 'account', value: '111122223333' }],
         at: Date.parse('2026-11-08T12:00:00Z'),
         window: '1h',
         cursor: legacy,
@@ -360,7 +359,7 @@ describe('eventos relacionados', () => {
             hits: [
               hit('e', '2026-11-08T12:00:00.000+0000', {
                 data: {
-                  cloudflare: { zone_name: 'b89.io' },
+                  aws: { account: '111122223333' },
                   office365: {
                     Parameters: [{ Value: 'externo@example.test' }],
                     ModifiedProperties: [{ NewValue: 'valor sensible' }],
@@ -370,14 +369,14 @@ describe('eventos relacionados', () => {
               }),
             ],
           },
-          aggregations: { perEntity: { buckets: { 'zone:b89.io': { doc_count: 7 } } } },
+          aggregations: { perEntity: { buckets: { 'account:111122223333': { doc_count: 7 } } } },
         },
       ]),
-      { entities: [{ kind: 'zone', value: 'b89.io' }], at: Date.now(), window: '24h' },
+      { entities: [{ kind: 'account', value: '111122223333' }], at: Date.now(), window: '24h' },
     );
     expect(result.total).toBe(1);
-    expect(result.events[0].matched).toEqual(['zone:b89.io']);
-    expect(result.perEntity).toEqual({ 'zone:b89.io': 7 });
+    expect(result.events[0].matched).toEqual(['account:111122223333']);
+    expect(result.perEntity).toEqual({ 'account:111122223333': 7 });
     expect(JSON.stringify(result.events)).not.toContain('externo@example.test');
     expect(JSON.stringify(result.events)).not.toContain('ModifiedProperties');
     expect(JSON.stringify(result.events)).not.toContain('contenido de prueba');

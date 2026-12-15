@@ -97,9 +97,9 @@ describe('bandas de severidad', () => {
     expect(levelBandQuery('medium')).toBe('rule.level >= 4 and rule.level <= 7');
     expect(levelBandQuery('low')).toBe('rule.level <= 3');
     expect(levelBandQuery('critical', 'aws')).toBe(attentionQuery('aws', true));
-    const href = decode(levelBandHref('/base', 'high', 'cloudflare'));
+    const href = decode(levelBandHref('/base', 'high', 'cato'));
     expect(href).toContain('/base/app/data-explorer/discover');
-    expect(href).toContain('rule.level >= 8 and rule.level <= 11 and rule.groups: "cloudflare"');
+    expect(href).toContain('rule.level >= 8 and rule.level <= 11 and rule.groups: ("cato" or "b89_cato")');
     expect(href).toContain('now-24h');
   });
 

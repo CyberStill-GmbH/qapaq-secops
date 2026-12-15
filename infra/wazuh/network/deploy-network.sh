@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# B89 SOC · despliegue de la visibilidad de red en el manager (docs/18-visibilidad-de-red-y-capacidades-wazuh.md).
+# B89 SecOps · despliegue de la visibilidad de red en el manager (docs/18-visibilidad-de-red-y-capacidades-wazuh.md).
 #
 # Corre EN el host de los contenedores (EC2 PowerUser), como root, desde una copia del repo:
 #   sudo bash infra/wazuh/network/deploy-network.sh manager   # decoders, reglas de red, listas, <localfile> del edge
@@ -10,9 +10,9 @@
 #   - etc/decoders/b89_network_decoders.xml
 #   - las reglas de los casos de uso con owner network-visibility (detections/<fuente>/<caso>/rule.xml →
 #     etc/rules/b89_soc_<fuente>_<caso>.xml, mismo nombre que usa deploy-detections.sh)
-#   - listas: b89-expected-listeners (versionada), b89-ti-blocklist, b89-ti-tor, b89-egress-known (fuentes
-#     públicas, b89_threat_intel.py) y b89-cf-waf-attackers (consulta al indexer), con claves canario TEST-NET
-#     para las pruebas de wazuh-logtest en productivo; y su <list> en <ruleset>
+#   - listas: b89-expected-listeners (versionada), b89-ti-blocklist, b89-ti-tor y b89-egress-known (fuentes
+#     públicas, b89_threat_intel.py), con claves canario TEST-NET para las pruebas de wazuh-logtest en
+#     productivo; y su <list> en <ruleset>
 #   - <localfile> json del edge (b89-collectors/edge/access.json) y syslog del error.log, entre marcadores
 # Seguridad: check_rule_ids.py contra lo instalado, respaldo en etc/b89-backup-<ts>-network/, wazuh-analysisd -t
 # antes de reiniciar, verificación de analysisd/remoted y del agente 001 después; cualquier fallo restaura el
@@ -36,32 +36,16 @@ mkdir -p "$stage/rules" "$stage/decoders" "$stage/lists"
 # ---------------------------------------------------------------- listas
 b89_python "$here/threat-intel/b89_threat_intel.py" fetch --out "$stage/lists" --cache "$cache" \
   --egress-static "$here/lists/b89-egress-static" ${B89_TI_FIREHOL:+--firehol} >&2
-# IPs del WAF de Cloudflare (bloqueo/desafío) con 5+ eventos en 7 días. 101517-101520 son bloqueos que terminan
-# en una regla de contención nocturna (grupo b89_cf_enforced, docs/detection-engineering/14).
-cat >"$B89_WORK/cf-query.json" <<'JSON'
-{"size":0,"query":{"bool":{"filter":[{"terms":{"rule.id":["101510","101513","101517","101518","101519","101520","101740","101741","101742"]}},
- {"range":{"timestamp":{"gte":"now-7d"}}}]}},
- "aggs":{"ips":{"terms":{"field":"data.cloudflare.firewall.client_ip","size":5000,"min_doc_count":5}}}}
-JSON
-b89_indexer POST '/wazuh-alerts-*/_search' "$B89_WORK/cf-query.json"
-if [[ "$INDEXER_STATUS" == 200 ]]; then
-  b89_python "$here/threat-intel/b89_threat_intel.py" cloudflare --in "$INDEXER_BODY" --out "$stage/lists/b89-cf-waf-attackers" >&2
-else
-  log "AVISO: consulta de Cloudflare al indexer devolvió $INDEXER_STATUS; se conserva la lista instalada"
-  b89_mexec cat /var/ossec/etc/lists/b89-cf-waf-attackers >"$stage/lists/b89-cf-waf-attackers" 2>/dev/null ||
-    echo 'b89-sin-datos-b89-cf-waf-attackers.invalid:placeholder' >"$stage/lists/b89-cf-waf-attackers"
-fi
 # Canarios TEST-NET (RFC 5737): nunca aparecen en tráfico real; los usan los fixtures en productivo.
 {
   echo '203.0.113.211:b89-canario-prueba'
   echo '203.0.113.212:b89-canario-prueba'
 } >>"$stage/lists/b89-ti-blocklist"
 echo '203.0.113.221:b89-canario-prueba' >>"$stage/lists/b89-ti-tor"
-echo '203.0.113.231:b89-canario-prueba' >>"$stage/lists/b89-cf-waf-attackers"
 echo '192.0.2.:b89-canario-prueba' >>"$stage/lists/b89-egress-known"
 sed -i '/^b89-sin-datos-.*\.invalid:placeholder$/d' "$stage"/lists/b89-*
 tr -d '\r' <"$here/lists/b89-expected-listeners" >"$stage/lists/b89-expected-listeners"
-lists="b89-ti-blocklist b89-ti-tor b89-cf-waf-attackers b89-egress-known b89-expected-listeners"
+lists="b89-ti-blocklist b89-ti-tor b89-egress-known b89-expected-listeners"
 
 # ---------------------------------------------------------------- reglas y decoders
 if [[ "$mode" != lists ]]; then

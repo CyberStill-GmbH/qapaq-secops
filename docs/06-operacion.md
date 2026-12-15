@@ -44,12 +44,11 @@ redespliegue **por componente** (sección 3).
   lo fuerza y queda registrado. Cada release guarda `commit=` y `dirty=` en
   `/opt/b89/releases/<id>/.b89-release`: producción debe poder reconstruirse desde git. El 2026-11-26 se
   desplegaron 97 cambios que `main` no tenía y hubo que reconstruirlos el 2026-11-30.
-- `ship.sh`/`deploy-host.sh` **no instalan** las reglas de los colectores (`b89_cloudflare_rules.xml`,
-  Bitdefender, Snyk) ni las reglas del programa (`b89_soc_*`). Después de un despliegue que las cambie,
+- `ship.sh`/`deploy-host.sh` **no instalan** las reglas de los colectores (`b89_sophos_cato_rules.xml`) ni las reglas del programa (`b89_soc_*`). Después de un despliegue que las cambie,
   ejecutar en el host, con el lock de despliegue: `install-b89-collectors.sh` y luego
   `detections/tools/deploy-detections.sh` (ambos validan con `wazuh-analysisd -t` y revierten). Ojo:
   `install-b89-collectors.sh` activa `b89-alert-mail.timer` si el token tiene `Mail.Send`.
-- Verificar que el manager cargó lo esperado: `grep -c '<rule id' /var/ossec/etc/rules/b89_cloudflare_rules.xml`
+- Verificar que el manager cargó lo esperado: `grep -c '<rule id' /var/ossec/etc/rules/b89_sophos_cato_rules.xml`
   dentro del contenedor del manager. Entre el 22 y el 30-nov quedó un archivo viejo porque el nuevo no cargaba. `SKIP_API_BUILD=1` conserva las imágenes vigentes del
 API y del migrador si `apps/api` tiene trabajo que aún no compila.
 
@@ -158,8 +157,8 @@ nunca pasan por Git, Terraform ni user_data. Solo nombres:
 | `demo-admin-password.txt` | Contraseña de la cuenta demo administradora |
 | `demo-accounts.txt` | Cuentas demo por rol (`usuario rol contraseña`), fuente de `B89_DEMO_ACCOUNTS` |
 | `gateway.env` | `B89_WAZUH_GATEWAY_ACCESS_TOKEN`, `WAZUH_INDEXER_BASIC_AUTH_B64`, `B89_READER_PASSWORD` |
-| `services.env` | Claves de proveedores copiadas desde el `.env` local: `B89_CLAUDE_API`, `BITDEFENDER_*`, `SNYK_*`, `CLOUDFLARE_API_TOKEN`, `TENANT_ID`, `CLIENT_ID`, `CLIENT_SECRET`, `ALERT_EMAIL_*` |
-| `collectors/` | Un archivo por secreto de collector (`bitdefender-api-key`, `snyk-token`, `cloudflare-api-token`, `entra-*`, `alert-email-*`…) |
+| `services.env` | Claves de proveedores copiadas desde el `.env` local: `B89_CLAUDE_API`, `SOPHOS_*`, `CATO_*`, `TENANT_ID`, `CLIENT_ID`, `CLIENT_SECRET`, `ALERT_EMAIL_*` |
+| `collectors/` | Un archivo por secreto de collector (`sophos-*`, `cato-*`, `entra-*`, `alert-email-*`…) |
 | `wazuh-authd.pass` | Contraseña de enrolamiento de agentes |
 | `respond-sso/` | Token edge↔puente y API key de servicio de B89 Respond |
 | `ca.key` | Clave de la CA interna (PostgreSQL, gateway) |

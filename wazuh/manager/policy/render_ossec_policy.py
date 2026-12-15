@@ -9,7 +9,7 @@ Cambios en su sitio (solo el primer bloque activo de cada sección):
   <vulnerability-detection>            enabled=yes, index-status=yes, feed-update-interval
   <indexer><enabled>yes                exigido por la detección de vulnerabilidades
   <ruleset><list>etc/lists/b89-break-glass  lista que referencian las reglas B89 de Office 365
-  <ruleset><list>etc/lists/b89-internet-facing-projects  proyectos Snyk expuestos (detections/snyk, 101730-101731)
+  <ruleset> sin etc/lists/b89-internet-facing-projects  lista retirada con Snyk (se quita si quedó)
 Bloque administrado B89:policy:begin/end (al final): Active Response opt-in y white_list.
 
 Variables: B89_LOG_ALERT_LEVEL (3), B89_VD_FEED_INTERVAL (60m), B89_AR_AUTO_BLOCK (0|1),
@@ -24,7 +24,9 @@ import sys
 
 BEGIN = "<!-- B89:policy:begin"
 END = "<!-- B89:policy:end -->"
-B89_LISTS = ("etc/lists/b89-break-glass", "etc/lists/b89-internet-facing-projects")
+B89_LISTS = ("etc/lists/b89-break-glass",)
+# Listas de fuentes retiradas (Snyk): se quitan de <ruleset> para poder borrar su archivo.
+RETIRED_LISTS = ("etc/lists/b89-internet-facing-projects",)
 
 
 def env_int(name, default, lo, hi):
@@ -124,6 +126,9 @@ def apply(conf, template):
     span = first_block(conf, "ruleset")
     if span is None:
         sys.exit("ossec.conf sin <ruleset> activo")
+    for lst in RETIRED_LISTS:
+        conf = conf[:span[0]] + re.sub(rf"[ \t]*<list>{re.escape(lst)}</list>[ \t]*\r?\n?", "", conf[span[0]:span[1]]) + conf[span[1]:]
+        span = first_block(conf, "ruleset")
     for lst in B89_LISTS:
         if f"<list>{lst}</list>" not in strip_comments(conf[span[0]:span[1]]):
             close = conf.rfind("</ruleset>", span[0], span[1])

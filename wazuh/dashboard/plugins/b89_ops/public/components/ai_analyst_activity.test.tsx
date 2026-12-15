@@ -84,7 +84,7 @@ describe('mascota', () => {
     expect(html).toContain('/osd/ui/b89/b89-ai-analyst-bunny-160.webp 1x, /osd/ui/b89/b89-ai-analyst-bunny.webp 2x');
     // Decorativa: el estado ya está en texto al lado.
     expect(html).toContain('alt=""');
-    expect(html).toContain('width="43"');
+    expect(html).toContain('width="48"');
     expect(html).toContain('height="48"');
     expect(html).not.toContain('loading="lazy"');
   });

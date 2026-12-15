@@ -121,8 +121,6 @@ const ENTITY_ALERTS_LABEL: Record<EntityKind, string> = {
   host: 'Ver alertas de este equipo',
   user: 'Ver alertas de este usuario',
   ip: 'Ver alertas de esta IP',
-  project: 'Ver alertas de este proyecto',
-  zone: 'Ver alertas de esta zona',
   account: 'Ver alertas de esta cuenta',
 };
 

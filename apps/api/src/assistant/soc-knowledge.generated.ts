@@ -5,7 +5,7 @@ import type { SocKnowledge } from './soc-knowledge.js';
 
 export const SOC_KNOWLEDGE: SocKnowledge = {
  "attackVersion": "Enterprise v16",
- "runbookIndex": "# Runbooks de triage e investigación B89\n\nParte de [17 · Ingeniería de detección](../../17-ingenieria-de-deteccion.md). Cada runbook sigue el mismo\nesquema: **alcance** (reglas), **triage en 10 minutos**, **investigación**, **contención** (siempre por B89\nRespond con aprobación del Líder SOC), **recuperación**, **cierre y evidencia** y **consultas** (KQL para\nDiscover sobre `wazuh-alerts-*`).\n\n| Runbook | Casos de uso | Prioridad típica |\n| --- | --- | --- |\n| [Ataques de credenciales](credenciales.md) | M365 fuerza bruta/spray y cadena, BEC, Kerberos, consola AWS, SSH | P1–P2 |\n| [Escalada de privilegios](escalada-de-privilegios.md) | Roles de Entra y tier 0, IAM/Identity Center, grupos de AD, sudo/grupos y persistencia Linux | P1–P2 |\n| [Malware y EDR](malware-edr.md) | Bitdefender (malware, cuarentena, protección deshabilitada), Sophos, Outlook → proceso | P1–P2 |\n| [Vulnerabilidad expuesta](vulnerabilidad-expuesta.md) | Snyk crítica/alta con exploit maduro y expuesta, Wazuh VD | P1–P3 |\n| [Oleada en el WAF](oleada-waf.md) | Cloudflare 101513 y 101740, cambios de control | P2 |\n| [CloudTrail y auditoría](cloudtrail-y-auditoria.md) | CloudTrail/GuardDuty/Config apagados, auditoría de M365 desactivada | P1 |\n| [Endpoints críticos de remittance-api](remittance-api-endpoints-criticos.md) | Llamadas a endpoints sensibles de merchants/backoffice, incluidos 4xx de create/confirmation | Aviso inmediato; fuente y baseline pendientes |\n| [Exfiltración desde SharePoint](exfiltracion-sharepoint.md) | SharePoint/OneDrive: descarga masiva, borrado, uso compartido externo, política, etiquetas, postura | P1–P3 |\n| [DLP de endpoints (RabbitDLP)](dlp-endpoint.md) | Funciones y límites, latido, hallazgos, cuarentena y control USB | P2–P4 |\n| [Reglas estándar de Wazuh](reglas-estandar-wazuh.md) | Office 365 (MailItemsAccessed, envíos, descargas, admin), FIM, rootcheck, paquetes, SSH, SCA | P3–P4 |\n\nReglas comunes a todos:\n\n- **Evidencia primero:** antes de contener, exportar la alerta B89 (id, prioridad, razones) y los documentos\n  Wazuh (`_id`, índice). La auditoría B89 con cadena hash registra cada transición.\n- **Sin datos personales en canales abiertos:** en Teams/correo solo referencias; el detalle vive en B89 (N2).\n- **Nada se suprime sin registro:** un falso positivo se documenta en el incidente y se convierte en afinamiento\n  (lista CDB, ventana de mantenimiento en B89 o PR de la regla).\n- **Cierre:** clasificación VP/FP/benigno, causa raíz, acciones y lección para el backlog de detección.",
+ "runbookIndex": "# Runbooks de triage e investigación B89\n\nParte de [17 · Ingeniería de detección](../../17-ingenieria-de-deteccion.md). Cada runbook sigue el mismo\nesquema: **alcance** (reglas), **triage en 10 minutos**, **investigación**, **contención** (siempre por B89\nRespond con aprobación del Líder SOC), **recuperación**, **cierre y evidencia** y **consultas** (KQL para\nDiscover sobre `wazuh-alerts-*`).\n\n| Runbook | Casos de uso | Prioridad típica |\n| --- | --- | --- |\n| [Ataques de credenciales](credenciales.md) | M365 fuerza bruta/spray y cadena, BEC, Kerberos, consola AWS, SSH | P1–P2 |\n| [Escalada de privilegios](escalada-de-privilegios.md) | Roles de Entra y tier 0, IAM/Identity Center, grupos de AD, sudo/grupos y persistencia Linux | P1–P2 |\n| [Malware y EDR](malware-edr.md) | Sophos (amenazas, remediación fallida, protección deshabilitada), Outlook → proceso | P1–P2 |\n| [Vulnerabilidad expuesta](vulnerabilidad-expuesta.md) | Wazuh VD con KEV/EPSS y recursos de AWS expuestos | P1–P3 |\n| [CloudTrail y auditoría](cloudtrail-y-auditoria.md) | CloudTrail/GuardDuty/Config apagados, auditoría de M365 desactivada | P1 |\n| [Exfiltración desde SharePoint](exfiltracion-sharepoint.md) | SharePoint/OneDrive: descarga masiva, borrado, uso compartido externo, política, etiquetas, postura | P1–P3 |\n| [DLP de endpoints (RabbitDLP)](dlp-endpoint.md) | Funciones y límites, latido, hallazgos, cuarentena y control USB | P2–P4 |\n| [Reglas estándar de Wazuh](reglas-estandar-wazuh.md) | Office 365 (MailItemsAccessed, envíos, descargas, admin), FIM, rootcheck, paquetes, SSH, SCA | P3–P4 |\n\nReglas comunes a todos:\n\n- **Evidencia primero:** antes de contener, exportar la alerta B89 (id, prioridad, razones) y los documentos\n  Wazuh (`_id`, índice). La auditoría B89 con cadena hash registra cada transición.\n- **Sin datos personales en canales abiertos:** en Teams/correo solo referencias; el detalle vive en B89 (N2).\n- **Nada se suprime sin registro:** un falso positivo se documenta en el incidente y se convierte en afinamiento\n  (lista CDB, ventana de mantenimiento en B89 o PR de la regla).\n- **Cierre:** clasificación VP/FP/benigno, causa raíz, acciones y lección para el backlog de detección.",
  "playbooks": "# 04 · Playbooks de B89 Respond\n\nParte de [17 · Ingeniería de detección](../17-ingenieria-de-deteccion.md). Archivos:\n[`b89-respond/playbooks/`](../../b89-respond/playbooks/) (exportables de Shuffle 2.3.0, el motor heredado que\ncorre hoy en AWS con la marca B89 Respond). Contrato verificado por `node --test b89-respond/playbooks/playbooks.test.mjs`.\n\n> **Requieren aprobación de B89.** Ninguno está importado en la instancia. Los de contención llevan la compuerta\n> `b89_contencion_habilitada = false`: encenderla es una decisión que se registra en\n> [10](../10-decisiones.md) (A13, N5) junto con los permisos de proveedor que exige. El destino de diseño sigue\n> siendo Step Functions ([13](../13-b89-respond.md)); estos flujos documentan la lógica para portarla.\n\n| Archivo | Catálogo | Riesgo | Aprobación | Efectos |\n| --- | --- | --- | --- | --- |\n| `b89-triage-enriquecimiento.json` | `b89.triage-enrichment` | Bajo | No (solo lectura) | Nota en el incidente B89 y aviso por correo |\n| `b89-contencion-identidad-aprobada.json` | `b89.identity-containment` | Alto | Líder SOC + step-up, SoD | Revocar sesiones y deshabilitar la cuenta de Entra |\n| `b89-contencion-endpoint-aprobada.json` | `b89.endpoint-containment` | Medio | Líder SOC, SoD | `firewall-drop` 600 s en el agente (Wazuh Active Response) |\n\n## Triage y enriquecimiento\n\nDisparo: webhook del adaptador `infra/wazuh/shuffle` (alertas nivel ≥ 12, payload v1 **sin** usuario, IP ni\n`full_log`). Pasos: `validar_y_deduplicar` (contrato v1, `executionKey = alert.id`, clasifica la fuente y elige\nel runbook) → `buscar_alerta_b89` (prioridad P1–P4 y razones, API B89 de solo lectura) y\n`contexto_agente_wazuh` (estado, SO y grupo) → `resumen_triage` (texto en español) → `nota_en_incidente_b89`\n(solo si la alerta ya está en un incidente) y `aviso_correo_b89`.\n\n**Correo:** usa el mismo contrato que el servicio de correo B89 (`wazuh/alert-mail`): Graph `sendMail` desde el\nbuzón del SOC, asunto `B89 SOC · <SEVERIDAD> · <título>`, contenido mínimo y enlace a la consola. Hoy la app no\ntiene `Mail.Send`; hasta concederlo (acotado al buzón con Application Access Policy), el paso falla cerrado y la\nnota en B89 se conserva. Que B89 Respond tenga esa credencial es una excepción a «Respond no guarda credenciales\nde proveedor» y debe aprobarse; la alternativa es encolar la intención de aviso en el outbox de B89 (contrato\npendiente en [14](../14-b89-respond-conexion-b89.md)).\n\n## Contención con aprobación\n\nDisparo: solicitud de B89 Core (`incidentRef`, `executionKey`, `requestedBy`, `targetRef`, `actionId`; nunca\ncontraseñas ni tokens). Flujo: `validar_solicitud` → `contexto_para_aprobar` → **User Input**\n`aprobacion_lider_soc` → `verificar_compuerta` (aprobador ≠ solicitante **y** `b89_contencion_habilitada = true`)\n→ acción → `resultado_en_incidente_b89` (ejecutada, rechazada o bloqueada; sin reintento ciego, ADR-028).\n\n| Playbook | Prerrequisitos antes de habilitar |\n| --- | --- |\n| Identidad (Entra) | Permisos Graph `User.RevokeSessions.All` y `User.EnableDisableAccount.All` en una app dedicada; step-up para aprobar (docs/07, gate 2); prueba sobre una cuenta sintética |\n| Endpoint (Wazuh AR) | Usuario de la API de Wazuh con solo `active-response:command` (docs/07, gate 3); `firewall-drop` solo existe en agentes Linux; allowlist de IPs administrativas (`B89_AR_WHITELIST`) |\n\nLas autenticaciones se referencian por nombre (`b89-api-lectura`, `b89-graph-contencion`,\n`wazuh-api-active-response`, …) y se crean en el almacén cifrado de B89 Respond; el JSON no contiene secretos\n(lo comprueba el test).",
  "runbooks": [
   {
@@ -248,69 +248,26 @@ export const SOC_KNOWLEDGE: SocKnowledge = {
    "path": "docs/detection-engineering/runbooks/malware-edr.md",
    "sections": [
     "Triage en 10 minutos",
-    "Protección deshabilitada + malware (101720–101723)",
+    "Protección deshabilitada + malware",
     "Investigación",
     "Recuperación y cierre",
     "Consultas"
    ],
    "ruleIds": [
     "101100",
-    "101401",
-    "101402",
-    "101403",
-    "101404",
-    "101405",
-    "101406",
-    "101407",
-    "101408",
-    "101409",
-    "101410",
-    "101411",
-    "101720",
-    "101721",
-    "101722",
-    "101723"
+    "101551",
+    "101552",
+    "101553",
+    "101554",
+    "101555",
+    "101556",
+    "101557",
+    "101558"
    ],
    "useCases": [
-    "B89-DET-BD-001",
-    "B89-DET-BD-002",
     "B89-DET-WIN-001"
    ],
-   "markdown": "# Runbook · Malware y EDR\n\nAlcance: `bitdefender/malware-and-protection` (101401–101411), `bitdefender/protection-disabled-malware`\n(101720–101723), paquete de lanzamiento Sophos/Windows (101201, 101202, 101208–101211, 101219) y\n`windows/outlook-child-process` (101100). Playbook: `b89-contencion-endpoint-aprobada` (Linux) y aislamiento en la\nconsola del EDR (GravityZone) por un operador con el ticket.\n\n## Triage en 10 minutos\n\n1. **¿Activo o remediado?** `infected:true` (101402) = malware activo sin remediar → P1. Cuarentena (101410) = el\n   EDR actuó → P2, salvo repetición (101411, 3 en 1 h) → P1.\n2. **¿Con la protección apagada?** 101720–101723 → **P1**: el atacante o un técnico apagó la defensa con malware\n   presente. Llamar al usuario/owner del endpoint.\n3. **¿Endpoint crítico?** Razón `CRITICAL_ASSET` en B89 (servidores de pagos, estaciones de Tesorería) → P1.\n\n<a id=\"proteccion-deshabilitada\"></a>\n## Protección deshabilitada + malware (101720–101723)\n\n- En GravityZone: política aplicada, módulos deshabilitados, quién cambió la política (auditoría de GravityZone).\n- ¿Hubo cambio aprobado (instalación de software)? Si no, tratar como evasión (T1562.001).\n- **Contener:** aislar el endpoint en GravityZone (aprobación del Líder SOC; el collector B89 es solo lectura) y\n  volver a aplicar la política.\n\n## Investigación\n\n- Amenaza, ruta y hash (cuarentena); primer endpoint con esa amenaza (`bitdefender.quarantine.threat_name`).\n- Mismo usuario en M365/Entra: inicios y reenvíos en las 24 h previas (phishing como vector).\n- Si el endpoint tiene agente Wazuh: FIM y procesos (Sysmon cuando exista, BL-E01).\n\n## Recuperación y cierre\n\nEscaneo completo, reimagen si hubo persistencia, rotación de credenciales usadas en el equipo, verificación de que\nla política volvió (`policy_applied:true`) y lección (p. ej. bloquear la desinstalación del agente).\n\n## Consultas\n\n```text\nrule.groups:b89_malware\nrule.id:(101720 or 101721 or 101722 or 101723)\nrule.groups:bitdefender and data.bitdefender.endpoint.name:\"<host>\"\n```"
-  },
-  {
-   "id": "oleada-waf",
-   "title": "Oleada de ataques en el WAF (Cloudflare)",
-   "path": "docs/detection-engineering/runbooks/oleada-waf.md",
-   "sections": [
-    "Triage en 10 minutos",
-    "Contención (cambio aprobado)",
-    "Playbook: escaneo/ataque nocturno de rutas sensibles",
-    "Investigación y cierre",
-    "Consultas"
-   ],
-   "ruleIds": [
-    "101501",
-    "101502",
-    "101503",
-    "101504",
-    "101505",
-    "101506",
-    "101507",
-    "101508",
-    "101509",
-    "101510",
-    "101511",
-    "101512",
-    "101513",
-    "101514",
-    "101740"
-   ],
-   "useCases": [
-    "B89-DET-CF-001",
-    "B89-DET-CF-002"
-   ],
-   "markdown": "# Runbook · Oleada de ataques en el WAF (Cloudflare)\n\nAlcance: `cloudflare/audit-and-waf` (101501–101513) y `cloudflare/waf-attack-surge` (101740).\n\n## Triage en 10 minutos\n\n1. **¿Una IP o muchas?** 101513 = una IP insistente (20 en 5 min); 101740 = oleada distribuida (50 IPs distintas en\n   10 min sobre un host) → P2/alta para investigar. El nivel 8 refleja volumen observado, no ataque exitoso: los eventos que la activan son bloqueos o desafíos.\n2. **¿Qué buscan?** Rutas (`data.cloudflare.firewall.path`) y regla del WAF (`rule_description`): SQLi, RCE,\n   `/login` (credenciales), rutas de un CVE reciente.\n3. **¿Pasa algo?** Eventos `log` (101511) con la misma firma = la regla está solo en modo registro y la solicitud pudo llegar\n   a la aplicación. Correlaciona con logs de aplicación, respuesta HTTP y vulnerabilidad expuesta antes de elevar a P1 (caza **H07**).\n4. **¿Alguien tocó los controles?** 101504/101505 (WAF/ruleset deshabilitado) en la misma ventana → P1.\n\n## Contención (cambio aprobado)\n\n- Rate limiting o regla de bloqueo por ASN/país/ruta; Under Attack mode si afecta disponibilidad.\n- Pasar a `block` la regla administrada que está en `log`.\n- Nunca bloquear rangos de proveedores de B89 sin confirmar (pagos, monitoreo).\n\n## Playbook: escaneo/ataque nocturno de rutas sensibles\n\nLa regla Wazuh `101517` se activa con **15 o más peticiones Logpush `http_requests` en 120 s** desde\nla misma IP que coinciden con `101516` (sondeos de rutas sensibles como `/.env`, `/.git` o `wp-login`).\nNo clasifica inyecciones ni exploits. El SOAR solo puede poner la IP exacta en la lista temporal de\nCloudflare entre **20:00 y 08:00, hora de Lima**; clientes, pagos, proveedores, administradores,\nescáneres autorizados y la allowlist vigente de pagos deben quedar excluidos.\n\nEl playbook con validación, lease de 60 min (máximo 4 h), retiro automático, estados de error y permisos\nestá descrito en [16 · Contrato runtime de contención nocturna Cloudflare](../16-cloudflare-night-containment-runtime.md) y en el\nmanifiesto `infra/wazuh/launch-detections/b89-respond/playbooks.json` (`b89.cloudflare-night-scan-containment`).\n**No se ha activado ni desplegado**: el wrapper y la integración firmada están preparados; falta completar\nla conexión runtime y aceptar las gates de listas/exclusiones, configuración, token y prueba controlada.\nHasta pasar sus gates, las alertas\nse investigan manualmente; no activar otro playbook ni una regla general de bloqueo.\n\n## Investigación y cierre\n\nTop IPs, ASN y países (H08), user agents, horarios; correlacionar con errores 5xx de la aplicación y con logins\nexitosos en la misma ventana. Cerrar con la medida aplicada y su vencimiento.\n\n## Consultas\n\n```text\nrule.id:(101513 or 101740)\nrule.groups:b89_waf and data.cloudflare.firewall.host:\"<host>\"\nrule.id:101511\n```"
+   "markdown": "# Runbook · Malware y EDR\n\nAlcance: Sophos Central (`b89_sophos_cato_rules.xml`, 101551–101558), paquete de lanzamiento Sophos/Windows\n(101201, 101202, 101208–101211) y `windows/outlook-child-process` (101100). Playbook:\n`b89-contencion-endpoint-aprobada` (Linux) y aislamiento en la consola de Sophos Central por un operador con el\nticket. B89 es solo lectura en Sophos: no aísla ni limpia equipos.\n\n## Triage en 10 minutos\n\n1. **¿Activo o remediado?** Alerta alta de Sophos (101558) o 101201 = amenaza sin remediar → P1. Alerta media\n   (101557) → P2. Remediación fallida (101202) → P1.\n2. **¿Con la protección apagada?** Protección en tiempo real o *tamper protection* deshabilitada en el mismo\n   equipo → **P1**: llamar al usuario o dueño del equipo.\n3. **¿Endpoint crítico?** Razón `CRITICAL_ASSET` en B89 (servidores de pagos, estaciones de Tesorería) → P1.\n\n<a id=\"proteccion-deshabilitada\"></a>\n## Protección deshabilitada + malware\n\n- En Sophos Central: política aplicada, módulos deshabilitados y quién cambió la política (registro de auditoría).\n- ¿Hubo cambio aprobado (instalación de software)? Si no, tratar como evasión (T1562.001).\n- **Contener:** aislar el equipo desde Sophos Central (aprobación del Líder SOC) y volver a aplicar la política.\n\n## Investigación\n\n- Amenaza, ruta y hash; primer equipo con esa amenaza (`data.name`, `data.dhost`).\n- Mismo usuario en M365/Entra: inicios y reenvíos en las 24 h previas (phishing como vector).\n- Mismo equipo o IP en Cato: conexiones permitidas con detección (101573).\n- Si el equipo tiene agente Wazuh: FIM y procesos (Sysmon cuando exista, BL-E01).\n\n## Recuperación y cierre\n\nEscaneo completo, reimagen si hubo persistencia, rotación de credenciales usadas en el equipo, verificación de que\nla política volvió y lección (p. ej. bloquear la desinstalación del agente).\n\n## Consultas\n\n```text\nrule.groups:b89_malware\nrule.groups:(sophos or b89_sophos) and rule.level >= 8\nrule.groups:sophos and data.dhost:\"<equipo>\"\n```"
   },
   {
    "id": "reglas-estandar-wazuh",
@@ -363,29 +320,6 @@ export const SOC_KNOWLEDGE: SocKnowledge = {
    "markdown": "# Runbook · Reglas estándar de Wazuh con volumen en B89\n\nAlcance: reglas estándar de Wazuh 4.14.8 con volumen en B89: Office 365 (91578, 91707, 91708, 91702, 91703, 91712, 91713, 91548, 91533), integridad de archivos (550, 553, 554), rootcheck (510, 521), paquetes (2902, 2904), SSH (5710, 5762), SCA (19003, 19007) y agente (220).\n\nMetadatos y guía por regla: [`detections/wazuh-stock/stock-rules.yaml`](../../../detections/wazuh-stock/stock-rules.yaml).\n\nCasi todo este volumen es **actividad normal registrada**, no ataque. El trabajo es separar lo\nhabitual de lo que no encaja, con la entidad (usuario, IP, host) como eje.\n\n## Triage en 10 minutos\n\n1. **¿Quién y dónde?** Usuario, IP y host de la alerta. ¿Es el dueño del recurso? ¿Es su IP o su país habitual?\n2. **¿Hay contexto que la explique?** Despliegue, actualización de paquetes, alta de personal o ventana de cambios en la misma hora.\n3. **¿Se acompaña de otra señal?** Alertas B89 de la misma entidad (fuerza bruta, regla de bandeja, descarga masiva, cambio de rol) en ±24 h.\n4. **Volumen:** comparar con el historial de 30 días de la misma regla y entidad. Lo habitual y sin otra señal se cierra como benigno con la razón.\n\n## Buzones de Exchange Online\n\nCasos de uso `wazuh-stock/m365-mailbox-access` (91578 MailItemsAccessed, 91707 envío, 91708 envío con otros permisos).\n\n- MailItemsAccessed es auditoría de lectura del buzón: la sincronización de Outlook del propio dueño la genera sin parar. **Benigno** si el actor es el dueño (o un delegado conocido), desde su IP habitual y con un cliente conocido.\n- **Escalar** si accede alguien que no es el dueño ni delegado, una aplicación desconocida, desde IP o país inusual, con lectura masiva (Bind de muchos elementos) o `IsThrottled=true`; o si 91708 aparece sin delegación documentada o tras una regla de bandeja o reenvío (100510).\n- Siguiente paso de investigación: [credenciales](credenciales.md) (cadena M365 y BEC).\n\n## SharePoint y OneDrive\n\nCasos de uso `wazuh-stock/m365-sharepoint-files` (91702 descarga, 91703 nivel de permiso).\n\n- Descargas individuales son trabajo normal; el volumen lo vigilan las reglas B89 de [exfiltración](exfiltracion-sharepoint.md).\n- **Escalar** si descarga un invitado o anónimo, desde IP inusual, o si se añade un nivel de permiso de control total por alguien que no administra el sitio.\n\n## Administración de Entra ID, Exchange y cumplimiento\n\nCasos de uso `wazuh-stock/m365-directory-admin` (91712, 91713, 91548, 91533).\n\n- **Escalar** si el grupo es privilegiado o da acceso a datos sensibles, si el actor no es administrador o actúa fuera de horario, o si el cmdlet cambia protección, retención o auditoría (Set-/Remove-/New-).\n- Ver [escalada de privilegios](escalada-de-privilegios.md).\n\n## Integridad de archivos, paquetes y rootcheck\n\nCasos de uso `wazuh-stock/host-integrity-fim` (550, 553, 554), `wazuh-stock/host-packages` (2902, 2904) y `wazuh-stock/host-rootcheck` (510, 521).\n\n- Un cambio FIM en binarios o en /etc a la misma hora que 2902/2904 es una **actualización**: benigno.\n- 521 sobre /var/lib/docker o /var/lib/containerd es el **falso positivo conocido** de las capas overlay (la política linux-servers lo ignora; si aparece, el agente no tiene la política al día).\n- **Escalar** cambios en SSH, sudoers, cuentas, cron, systemd o authorized_keys sin despliegue; binarios cambiados sin paquete; borrado de logs; herramientas ofensivas instaladas; 521 fuera de Docker o repetido.\n\n## SSH, SCA y agente\n\nCasos de uso `wazuh-stock/host-ssh` (5710, 5762), `wazuh-stock/host-hardening-sca` (19003, 19007) y `wazuh-stock/wazuh-agent-config` (220).\n\n- 5710 desde Internet es ruido de escáneres; **escalar** si después hay un login válido desde esa IP o si apuntan a usuarios reales.\n- SCA es postura, no incidente: P4 al backlog de hardening, salvo regresión súbita de controles críticos.\n- 220: la política de grupo publicada tiene algo que el agente no acepta; revisar `verify-agent-conf` y la visibilidad perdida del host.\n\n## Cierre y evidencia\n\n- Benigno: anotar la razón concreta (dueño del buzón desde IP habitual, actualización de paquetes a la misma hora…).\n- Si una misma causa benigna se repite, proponer afinamiento (lista CDB, exclusión de ruta o ajuste de nivel) en vez de cerrar a mano cada vez.\n- Verdadero positivo: abrir incidente y seguir el runbook específico enlazado arriba.\n\n## Consultas\n\n- MailItemsAccessed de un usuario: `rule.id:91578 and data.office365.UserId:\"usuario@b89.io\"`\n- Accesos a buzón por alguien distinto del dueño: `rule.id:91578 and not data.office365.MailboxOwnerUPN:data.office365.UserId` (revisar en Discover, el campo cambia según la operación)\n- FIM con actualización en la misma hora: `rule.id:(550 or 553 or 554 or 2902 or 2904) and agent.name:\"host\"`"
   },
   {
-   "id": "remittance-api-endpoints-criticos",
-   "title": "endpoints críticos de remittance-api",
-   "path": "docs/detection-engineering/runbooks/remittance-api-endpoints-criticos.md",
-   "sections": [
-    "1. Propósito",
-    "2. Gate de frecuencia: baseline de 30 días",
-    "3. Confirmar el evento y el aviso",
-    "4. Triage por alerta",
-    "5. Activación y rollback"
-   ],
-   "ruleIds": [
-    "102070",
-    "102071",
-    "102072",
-    "102073",
-    "102074"
-   ],
-   "useCases": [
-    "B89-DET-REM-001"
-   ],
-   "markdown": "# Runbook · endpoints críticos de remittance-api\n\n**Estado:** preparado; no ejecutar alertas en producción hasta cerrar todos los gates.  \n**Detección:** [B89-DET-REM-001](../../../detections/remittance/rare-high-impact-api-endpoints/metadata.yaml) · IDs Wazuh 102070–102074.  \n**Especificación:** [30 · Alertas por llamadas a endpoints críticos](../../30-alertas-endpoints-criticos-remittance.md).\n\n## 1. Propósito\n\nUn aviso inmediato representa una invocación a un endpoint de remesas seleccionado, no una confirmación de fraude.\nCada evento debe llegar a una persona sin agruparse con otras llamadas. Operar el cambio legítimo mediante el\nprocedimiento habitual y conservar el acuse/la razón de negocio en B89.\n\nEn B89, las alertas Wazuh 102071–102074 se fuerzan a P1, no son suprimibles por mantenimiento/regla benigna y\ngeneran una tarjeta, un intento y un acuse separado por cada destinatario resuelto (analistas y líderes). La\nbandeja presenta filas distintas y solo permite acusar recibo a la persona asignada. Si el padrón no está\ndisponible o no devuelve destinatarios, el intento queda fallido y visible, el outbox conserva la llamada y la\nvuelve a intentar. Hace cinco intentos rápidos y luego aparca el outbox 30 minutos entre intentos, manteniendo\n`PAGING_ROUTING_RETRY_EXHAUSTED` visible sin crecer la evidencia a cada pasada. Cada reintento vuelve a resolver\nel padrón activo; una página pendiente de alguien que dejó de ser elegible queda fallida y auditada, y no se\nreenvía a una identidad revocada. Al recuperar el enrutamiento, se cierra el registro temporal sin destinatario.\nEsto implementa\nel fan-out individual dentro de B89, pero no equivale a un proveedor on-call: Teams usa un Workflow/canal\ncompartido y Graph puede enviar un correo individual; Web Push no se usa en este flujo porque no tiene acuse\nindividual durable. No hay rotación, escalamiento ni\nconfirmación externa de lectura. El productor remittance-api y el Workflow siguen sin estar conectados ni\nvalidados en este entorno. La tarjeta estándar no transporta IP/identidades por diseño; revisar privacidad y\ndefinir el detalle completo detrás del acceso B89 antes de habilitar.\n\nLa regla cubre `merchants.create`, `merchants.confirm`, las dos rutas de billetera, la línea de crédito, los\nproveedores de pago y MTC, las altas/bajas en las listas blancas y el alta de pagadores bloqueados. El método y\nla ruta completa por clave están en la especificación. La ruta de eliminación de pagador bloqueado falta en la\nrevisión fuente y debe agregarse al inventario antes de activar.\n\n## 2. Gate de frecuencia: baseline de 30 días\n\nEjecutar en la cuenta AWS de remittance con acceso de solo lectura al bucket/prefijo real de ALB o al log group\nCloudWatch real. Consultar el intervalo móvil `[hora_de_consulta - 30 días, hora_de_consulta)` en UTC. En Athena,\ncrear primero la tabla con la plantilla oficial de ALB y su ubicación real; si existe una partición de fecha,\nañadir también su predicado para limitar el escaneo. No pegar datos de producción en este repositorio.\n\nEsta consulta asume la tabla oficial llamada `alb_access_logs`. Produce conteos diarios por ruta canónica y por\nlos dos códigos de respuesta: `elb_status_code` (lo que vio el cliente) y `target_status_code` (lo que devolvió\nel target). Los valores de ruta son los relativos a `merchants`/`backoffice`.\n\n```sql\nWITH raw AS (\n  SELECT\n    from_iso8601_timestamp(time) AS event_time_utc,\n    request_verb AS method,\n    try_cast(elb_status_code AS integer) AS elb_status_code,\n    try_cast(target_status_code AS integer) AS target_status_code,\n    regexp_extract(request_url, '^https?://[^/]+([^? ]*)', 1) AS request_path\n  FROM alb_access_logs\n  WHERE from_iso8601_timestamp(time) >= current_timestamp - INTERVAL '30' DAY\n    AND from_iso8601_timestamp(time) < current_timestamp\n), classified AS (\n  SELECT\n    date(event_time_utc AT TIME ZONE 'UTC') AS day_utc,\n    method,\n    elb_status_code,\n    target_status_code,\n    CASE\n      WHEN method = 'POST' AND request_path = '/merchants/v1' THEN 'merchants.create'\n      WHEN method = 'POST' AND request_path = '/merchants/v1/confirmation' THEN 'merchants.confirm'\n      WHEN method = 'POST' AND request_path = '/merchants/v1/remittance/wallets' THEN 'merchants.wallet.create'\n      WHEN method = 'POST' AND request_path = '/merchants/v1/remittance/wallets/confirm' THEN 'merchants.wallet.confirm'\n      WHEN method = 'PATCH' AND regexp_like(request_path, '^/merchants/v1/balances/[^/]+/credit-line$') THEN 'merchants.credit_line.update'\n      WHEN method = 'POST' AND request_path = '/merchants/v1/remittance/create/provider' THEN 'merchants.payout_provider.create'\n      WHEN method = 'POST' AND request_path = '/backoffice/v2/remittance/create/provider' THEN 'backoffice.payout_provider.create'\n      WHEN method = 'POST' AND request_path = '/backoffice/v2/remittance/mtc/providers' THEN 'backoffice.mtc_provider.create'\n      WHEN method = 'PATCH' AND regexp_like(request_path, '^/backoffice/v2/remittance/mtc/providers/[^/]+$') THEN 'backoffice.mtc_provider.update'\n      WHEN method = 'POST' AND regexp_like(request_path, '^/backoffice/v2/whitelist/merchants/[^/]+$') THEN 'backoffice.merchant_whitelist.add'\n      WHEN method = 'DELETE' AND request_path = '/backoffice/v2/whitelist/merchants' THEN 'backoffice.merchant_whitelist.remove'\n      WHEN method = 'POST' AND regexp_like(request_path, '^/backoffice/v2/whitelist/payers/[^/]+$') THEN 'backoffice.payer_whitelist.add'\n      WHEN method = 'DELETE' AND request_path = '/backoffice/v2/whitelist/payers' THEN 'backoffice.payer_whitelist.remove'\n      WHEN method = 'POST' AND request_path = '/backoffice/v2/blocked-payers' THEN 'backoffice.blocked_payer.add'\n      ELSE NULL\n    END AS endpoint_key\n  FROM raw\n)\nSELECT\n  day_utc,\n  endpoint_key,\n  elb_status_code,\n  target_status_code,\n  count(*) AS calls\nFROM classified\nWHERE endpoint_key IS NOT NULL\nGROUP BY day_utc, endpoint_key, elb_status_code, target_status_code\nORDER BY day_utc, endpoint_key, elb_status_code, target_status_code;\n```\n\nNo asumir que una fila ausente significa cero llamadas: confirmar que el ALB y los logs estuvieron habilitados\ndurante los 30 días, revisar objetos/intervalos faltantes y comparar con logs de aplicación. AWS advierte que\nALB access logs tienen entrega *best effort*. Las respuestas WAF/ALB pueden aparecer con target status vacío;\nno confundir el status del target con el status del cliente.\n\nRegistrar para cada clave:\n\n- fecha inicio/fin UTC, cuenta/región, ALB/host y tabla/log group consultados;\n- objetos/horas con datos y periodos no cubiertos;\n- total de llamadas por método/ruta y conteo por `elb_status_code` / `target_status_code`;\n- fuentes de diferencias (reintentos, duplicados, rutas sin plantilla, rechazos del borde);\n- confirmación escrita del owner de producto de que la frecuencia observada es extraordinaria y la expectativa\n  legítima de onboarding/configuración.\n\nNo existe un umbral cuantitativo acordado para llamar “rara” a una ruta. El SOC no debe elegir uno a partir del\nconteo. Si una ruta no resulta rara, actualizar alcance o requerir validación del owner antes de conservarla.\n\n## 3. Confirmar el evento y el aviso\n\nAntes de instalar la regla, el owner de remittance debe entregar eventos sintéticos con datos ficticios para cada\n`endpoint_key`, éxito, 4xx, 401/403 y 5xx. Verificar que:\n\n1. El evento tiene `b89.vendor=remittance`, `b89.environment=production`, clave, método, ruta plantilla, status,\n   timestamp UTC/Lima, IP, user agent, identidad y request ID.\n2. No contiene cuerpos, API keys, tokens, cookies ni query strings. La clave identificadora (`api_key_id`) nunca\n   es la clave secreta.\n3. Una única solicitud produce una única alerta (regla 102071 para otras rutas; 102072 para 4xx no-401/403 de\n   create/confirmation; 102073 para 401/403 y 102074 para otros estados de esos dos endpoints). Las ramas son\n   disjuntas. La reentrega del mismo evento no duplica alertas; dos llamadas distintas\n   nunca se colapsan ni quedan bajo ventanas silenciosas o límites por hora.\n4. La notificación individual llega al canal/página de seguridad correcto con los campos del evento y el ID permite encontrar el\n   request en logs de Moleculer y auditoría de backoffice.\n5. Una detención del transporte o una entrega fallida eleva una alarma separada de salud/backlog y no pierde el\n   evento sin registro durable.\n\nEl ALB registra campos útiles para el baseline (método, URL, IP cliente, status de ALB/target, user agent y\ntrace ID), pero no la identidad de negocio. Además, esos logs son *best effort* y no equivalen a un aviso por\nllamada. La identidad debe venir del evento de aplicación; respuestas bloqueadas antes del handler requieren\ningesta del registro de ALB/WAF y pueden quedar con caller desconocido.\n\n## 4. Triage por alerta\n\n1. Leer `service`, método, ruta, status, caller, merchant, `api_key_id`, IP, UA, timestamp UTC/Lima y request ID.\n   Correlacionar el request ID en logs de Moleculer y en el registro de auditoría de backoffice.\n2. Para `merchants.create`/`merchants.confirm` con 401/403, comparar origen, frecuencia e identidad entre\n   eventos cercanos. Tratarlo como intento de adivinación de key hasta que el owner confirme otra causa; no\n   buscar ni pedir el valor de la clave.\n3. Para cambios exitosos, verificar ticket/aprobación de onboarding o cambio de configuración, actor esperado y\n   objeto afectado. Escalar si falta aprobación, el actor no coincide o cambia proveedor, línea de crédito o\n   lista de cumplimiento sin autorización.\n4. Registrar acuse, clasificación, motivo de benignidad o incidente y evidencia. No suprimir automáticamente\n   operaciones legítimas: el alertado por llamada es el control solicitado.\n5. Si falta un ID, timestamp, status o request ID, marcar la fuente como degradada y avisar al owner de\n   integración. Si el evento no llega al canal inmediato, pausar el despliegue/activación y revisar la cola/DLQ,\n   reintentos e idempotencia.\n\n## 5. Activación y rollback\n\n- Mantener `pending-provider-evidence` hasta confirmar los 30 días y la ruta de notificación.\n- Pasar a `testing` solo tras validar parser/regla con eventos sintéticos y una muestra autorizada de producción\n  redactada; completar revisión de una persona distinta del autor.\n- Desplegar por el flujo normal de detecciones con revisión del bundle exacto y rollback preparado. No ejecutar\n  `ship.sh` ni `deploy-host.sh` para este cambio.\n- Cambiar a `production` únicamente tras canario de extremo a extremo confirmado por el SOC y por el owner de\n  remittance.\n- Para rollback, retirar la regla/transportador del flujo de eventos con el procedimiento de detecciones,\n  conservar evidencia histórica y documentar la causa. No retirar ni borrar los logs del ALB."
-  },
-  {
    "id": "vulnerabilidad-expuesta",
    "title": "Vulnerabilidad expuesta",
    "path": "docs/detection-engineering/runbooks/vulnerabilidad-expuesta.md",
@@ -396,22 +330,30 @@ export const SOC_KNOWLEDGE: SocKnowledge = {
     "Consultas"
    ],
    "ruleIds": [
-    "101451",
-    "101452",
-    "101453",
-    "101454",
-    "101455",
-    "101456",
-    "101457",
-    "101458",
-    "101730",
-    "101731"
+    "101573",
+    "102160",
+    "102161",
+    "102162",
+    "102163",
+    "102164",
+    "102165",
+    "102166",
+    "102167",
+    "102168",
+    "102169",
+    "102170",
+    "102171",
+    "102172",
+    "102173",
+    "102174",
+    "102175",
+    "102176",
+    "102177",
+    "102178",
+    "102179"
    ],
-   "useCases": [
-    "B89-DET-SNYK-002",
-    "B89-DET-SNYK-001"
-   ],
-   "markdown": "# Runbook · Vulnerabilidad expuesta\n\nAlcance: `snyk/vulnerabilities` (101451–101458), `snyk/exposed-critical-exploit` (101730–101731) y Wazuh\nVulnerability Detection (`wazuh-states-vulnerabilities-*`, dashboard «B89 · Gestión de vulnerabilidades»).\n\n## Triage en 10 minutos\n\n1. **¿Expuesta a Internet?** 101730/101731 (proyecto en `b89-internet-facing-projects`) → P1 crítica, P2 alta.\n   Si no está en la lista, confirmar con el equipo dueño si el servicio se publica por Cloudflare (y corregir la lista).\n2. **¿Explotable?** `exploit_maturity: Mature` o CVE en CISA KEV → sube un nivel de prioridad.\n3. **¿Alcanzable?** Snyk reachability / ruta de código; dependencia de desarrollo no desplegada → P3.\n4. **¿Hay ataque en curso?** Caza **H07**: WAF (101513/101740) sobre el host del proyecto en las últimas 24 h.\n\n## Contención\n\n- Regla temporal en el WAF de Cloudflare (virtual patching) sobre la ruta afectada, con cambio aprobado.\n- Si hay indicios de explotación: tratar como incidente de acceso inicial (T1190) y revisar logs de la app.\n\n## Remediación y SLA objetivo de parcheo [propuesto, N8]\n\n| Caso | Objetivo |\n| --- | --- |\n| Crítica expuesta con exploit maduro | 72 h (o mitigación WAF en 24 h) |\n| Crítica no expuesta / alta expuesta | 15 días |\n| Alta no expuesta | 30 días |\n| Media/baja | Ciclo normal de dependencias |\n\nInfraestructura (Wazuh VD): priorizar por `vulnerability.score.base`, número de agentes y paquetes del kernel o\nservicios expuestos (sshd, nginx, docker). Panel «paquetes a parchar primero».\n\n## Consultas\n\n```text\nrule.groups:b89_exposure\nrule.groups:snyk and data.snyk.issue.exploit_maturity:Mature\nvulnerability.severity:(Critical or High)          (índice wazuh-states-vulnerabilities-*)\n```"
+   "useCases": [],
+   "markdown": "# Runbook · Vulnerabilidad expuesta\n\nAlcance: Wazuh Vulnerability Detection (`wazuh-states-vulnerabilities-*`, dashboard «B89 · Gestión de\nvulnerabilidades»), su priorización KEV/EPSS (102160–102179) y recursos de AWS abiertos a Internet\n(`rule.groups:b89_exposure`).\n\n## Triage en 10 minutos\n\n1. **¿Expuesta a Internet?** Equipo declarado en `exposure.agents` o recurso con regla `b89_exposure` → P1 crítica,\n   P2 alta. Si no está declarado, confirmar con el dueño si el servicio se publica.\n2. **¿Explotable?** CVE en CISA KEV o EPSS alto → sube un nivel de prioridad.\n3. **¿En uso?** Paquete instalado sin servicio que lo exponga → P3.\n4. **¿Hay ataque en curso?** Caza **H07**: tráfico con detección permitido por Cato (101573) o ataques al edge hacia\n   el mismo equipo en las últimas 24 h.\n\n## Contención\n\n- Cerrar la exposición (grupo de seguridad, regla de firewall en Cato) con cambio aprobado.\n- Si hay indicios de explotación: tratar como incidente de acceso inicial (T1190) y revisar logs del servicio.\n\n## Remediación y SLA objetivo de parcheo [propuesto, N8]\n\n| Caso | Objetivo |\n| --- | --- |\n| Crítica expuesta con explotación conocida (KEV) | 72 h (o cierre de la exposición en 24 h) |\n| Crítica no expuesta / alta expuesta | 15 días |\n| Alta no expuesta | 30 días |\n| Media/baja | Ciclo normal de actualizaciones |\n\nPriorizar por `vulnerability.score.base`, número de agentes y paquetes del kernel o servicios expuestos (sshd,\nnginx, docker). Panel «paquetes a parchar primero».\n\n## Consultas\n\n```text\nrule.groups:b89_exposure\nvulnerability.severity:(Critical or High)          (índice wazuh-states-vulnerabilities-*)\n```"
   }
  ],
  "useCases": [
@@ -784,253 +726,24 @@ export const SOC_KNOWLEDGE: SocKnowledge = {
    ]
   },
   {
-   "id": "B89-DET-BD-001",
-   "title": "Malware, cuarentena y protección degradada en GravityZone",
-   "source": "bitdefender",
-   "useCase": "malware-and-protection",
-   "status": "production",
-   "ruleIds": [
-    "101401",
-    "101402",
-    "101403",
-    "101404",
-    "101405",
-    "101406",
-    "101407",
-    "101408",
-    "101409",
-    "101410",
-    "101411"
-   ],
-   "mitre": [
-    "T1204",
-    "T1562.001"
-   ],
-   "priorityHint": "P1 infectado; P2 detección y protección deshabilitada",
-   "falsePositives": [
-    "Archivos EICAR de pruebas.",
-    "Desinstalación planificada del agente (aparece como antimalware deshabilitado)."
-   ],
-   "dataSources": [
-    "Bitdefender GravityZone API (collector b89-collector-bitdefender, cada 10 min)"
-   ]
-  },
-  {
-   "id": "B89-DET-BD-002",
-   "title": "Malware con la protección deshabilitada (EDR + evasión)",
-   "source": "bitdefender",
-   "useCase": "protection-disabled-malware",
-   "status": "testing",
-   "ruleIds": [
-    "101720",
-    "101721",
-    "101722",
-    "101723"
-   ],
-   "mitre": [
-    "T1204",
-    "T1562.001"
-   ],
-   "priorityHint": "P1",
-   "falsePositives": [
-    "Técnico que apaga el antimalware para instalar software aprobado y coincide con una detección PUA."
-   ],
-   "dataSources": [
-    "Bitdefender GravityZone API (estado del endpoint con cambio)"
-   ]
-  },
-  {
-   "id": "B89-DET-CF-001",
-   "title": "Auditoría de cuenta y WAF de Cloudflare",
-   "source": "cloudflare",
-   "useCase": "audit-and-waf",
-   "status": "production",
-   "ruleIds": [
-    "101501",
-    "101502",
-    "101503",
-    "101504",
-    "101505",
-    "101506",
-    "101507",
-    "101510",
-    "101511",
-    "101512",
-    "101513",
-    "101514"
-   ],
-   "mitre": [
-    "T1584.002",
-    "T1562",
-    "T1562.007",
-    "T1098",
-    "T1485",
-    "T1190",
-    "T1595"
-   ],
-   "priorityHint": "P2 controles; P1 zona borrada",
-   "falsePositives": [
-    "Cambios de DNS planificados por despliegues.",
-    "Escáneres autorizados (pentest)."
-   ],
-   "dataSources": [
-    "Cloudflare audit logs y firewall events por zona (collector b89-collector-cloudflare, cada 5 min)"
-   ]
-  },
-  {
-   "id": "B89-DET-CF-003",
-   "title": "Escaneo de rutas sensibles e intentos de ataque en WAF",
-   "source": "cloudflare",
-   "useCase": "night-scan-containment",
-   "status": "testing",
-   "ruleIds": [
-    "101515",
-    "101516",
-    "101517",
-    "101518",
-    "101519",
-    "101520",
-    "101521"
-   ],
-   "mitre": [
-    "T1595.003",
-    "T1499",
-    "T1595"
-   ],
-   "priorityHint": "P2; el lease nocturno lo decide B89 Respond con su propia política",
-   "falsePositives": [
-    "Pentest/escáner con autorización vigente; mantener su IP en b89-authorized-scanners.",
-    "IPs de clientes, pagos, proveedores o administración; mantenerlas en b89-cloudflare-no-auto-block.",
-    "Etiqueta de regla WAF no concluyente; revisar evidencia y afinar el catálogo de firmas."
-   ],
-   "dataSources": [
-    "Cloudflare firewall events (acción, IP, host, ruta y descripción de regla)"
-   ]
-  },
-  {
-   "id": "B89-TUNE-CF-001",
-   "title": "Escáneres autorizados, automatización DNS y corroboración por zona crítica",
-   "source": "cloudflare",
-   "useCase": "noise-tuning",
-   "status": "testing",
-   "ruleIds": [
-    "101741",
-    "101742",
-    "101743",
-    "101744",
-    "101745",
-    "101746"
-   ],
-   "mitre": [
-    "T1190",
-    "T1595"
-   ],
-   "priorityHint": "P1/P2 solo en zona crítica",
-   "falsePositives": [
-    "Zona crítica no listada: el ataque quedaría en 7 (cola, sin correo). Revisar la lista con cada alta de zona."
-   ],
-   "dataSources": [
-    "Cloudflare firewall events y audit logs"
-   ]
-  },
-  {
-   "id": "B89-DET-CF-004",
-   "title": "API de pagos · peticiones desde IPs fuera de la lista blanca de clientes y proveedores",
-   "source": "cloudflare",
-   "useCase": "payments-api-allowlist",
+   "id": "B89-DET-DLP-005",
+   "title": "DLP de endpoints · permiso temporal (bypass) del administrador",
+   "source": "dlp",
+   "useCase": "dlp-temporary-bypass",
    "status": "experimental",
    "ruleIds": [
-    "101546",
-    "101547",
-    "101548",
-    "101549",
-    "102020",
-    "102021",
-    "102022",
-    "102023",
-    "102024",
-    "102025"
+    "101126",
+    "101127",
+    "101128"
    ],
-   "mitre": [
-    "T1078",
-    "T1110"
-   ],
-   "priorityHint": "P1",
+   "mitre": [],
+   "priorityHint": "P3",
    "falsePositives": [
-    "Un cliente cambió de IP o agregó un servidor y no lo avisó (agrega la IP en Cloudflare → Lista blanca).",
-    "IPs de monitoreo o pruebas de B89 que no están cargadas como «Infraestructura B89».",
-    "Un cliente «No requiere» que sí llama a la API sin identificador configurado."
+    "Permisos concedidos para copias de respaldo o traspasos aprobados por TI."
    ],
    "dataSources": [
-    "Cloudflare Logpush (http_requests) enriquecido por el colector con la lista blanca de la consola"
-   ]
-  },
-  {
-   "id": "B89-DET-CF-002",
-   "title": "Oleada distribuida contra un host del WAF",
-   "source": "cloudflare",
-   "useCase": "waf-attack-surge",
-   "status": "testing",
-   "ruleIds": [
-    "101740"
-   ],
-   "mitre": [
-    "T1595.002",
-    "T1190"
-   ],
-   "priorityHint": "P2",
-   "falsePositives": [
-    "Picos de tráfico legítimo que activan desafíos (campañas de marketing, bots verificados mal clasificados)."
-   ],
-   "dataSources": [
-    "Cloudflare firewall events"
-   ]
-  },
-  {
-   "id": "B89-DET-CF-003",
-   "title": "Ataques web (OWASP Top 10), escaneos y fuerza bruta en el log HTTP de Cloudflare",
-   "source": "cloudflare",
-   "useCase": "web-attacks-owasp",
-   "status": "testing",
-   "ruleIds": [
-    "102000",
-    "102001",
-    "102002",
-    "102003",
-    "102004",
-    "102005",
-    "102006",
-    "102007",
-    "102008",
-    "102009",
-    "102010",
-    "102011",
-    "102012",
-    "102013",
-    "102014",
-    "102015",
-    "102016",
-    "102017",
-    "102018",
-    "102019"
-   ],
-   "mitre": [
-    "T1190",
-    "T1595.002",
-    "T1595.003",
-    "T1110.001",
-    "T1110.004"
-   ],
-   "priorityHint": "P2 solo con evidencia de impacto (500) o ataque a credenciales; el resto, cola sin correo",
-   "falsePositives": [
-    "Búsquedas o documentación con «../» o «select … from»: el patrón SQL exige un catálogo de sistema (information_schema, pg_catalog…) y el recorrido de rutas a 2xx queda en 5 (fuera de la cola).",
-    "Callbacks OAuth a localhost en staging y plantillas {{config}} sin renderizar: excluidos del patrón (fixtures FP).",
-    "Pentest autorizado: IPs en b89-authorized-scanners bajan a 102008 (nivel 2) y no cuentan para campañas.",
-    "Comercios con credenciales caducadas reintentando: 102018 exige 30 IPs distintas en 10 min."
-   ],
-   "dataSources": [
-    "Cloudflare http_requests por Logpush (cada petición; requiere Logs Write en el token)",
-    "Cloudflare httpRequestsAdaptive por GraphQL (todos los planes; muestreado ~1 de cada 11)"
+    "Ferrispector (bypass_started, bypass_ended y match con quarantine_status=bypassed) vía agente Wazuh",
+    "Auditoría de B89 (dlp.endpoint.bypass_granted y dlp.endpoint.bypass_ended)"
    ]
   },
   {
@@ -1101,6 +814,27 @@ export const SOC_KNOWLEDGE: SocKnowledge = {
    ],
    "dataSources": [
     "Ferrispector (eventos scan_summary y storage_health, solo contadores) vía agente Wazuh"
+   ]
+  },
+  {
+   "id": "B89-DET-DLP-006",
+   "title": "DLP de endpoints · autoactualización del agente RabbitDLP",
+   "source": "dlp",
+   "useCase": "dlp-agent-update",
+   "status": "experimental",
+   "ruleIds": [
+    "101129",
+    "101130",
+    "101131"
+   ],
+   "mitre": [],
+   "priorityHint": "P4",
+   "falsePositives": [
+    "Fallos de descarga por red inestable o portátiles que se apagan durante la actualización."
+   ],
+   "dataSources": [
+    "Ferrispector (update_started, update_applied y update_failed) vía agente Wazuh",
+    "Auditoría de B89 (dlp.endpoint.update_downloaded)"
    ]
   },
   {
@@ -1684,14 +1418,11 @@ export const SOC_KNOWLEDGE: SocKnowledge = {
   },
   {
    "id": "B89-DET-NET-008",
-   "title": "Misma IP atacante en Cloudflare WAF, edge del SOC y SSH",
+   "title": "Misma IP atacante en el edge del SOC y SSH",
    "source": "network",
    "useCase": "cross-source-correlation",
    "status": "testing",
    "ruleIds": [
-    "101870",
-    "101871",
-    "101872",
     "101873",
     "101874",
     "101875",
@@ -1699,17 +1430,15 @@ export const SOC_KNOWLEDGE: SocKnowledge = {
    ],
    "mitre": [
     "T1190",
-    "T1595",
     "T1078",
     "T1110",
     "T1078.003"
    ],
-   "priorityHint": "P1 para 13-14",
+   "priorityHint": "P1 para 14",
    "falsePositives": [
     "IP compartida (CGNAT, proxy corporativo) entre un atacante y un usuario."
    ],
    "dataSources": [
-    "Cloudflare firewall events (vía lista diaria b89-cf-waf-attackers)",
     "edge nginx",
     "sshd"
    ]
@@ -1766,29 +1495,6 @@ export const SOC_KNOWLEDGE: SocKnowledge = {
    ],
    "dataSources": [
     "Latido de wazuh/provider-ingestion/common/b89_collector.py (source_heartbeat, allowlist sin URLs ni secretos)"
-   ]
-  },
-  {
-   "id": "B89-DET-REM-001",
-   "title": "Llamada a endpoint crítico de remittance-api",
-   "source": "remittance",
-   "useCase": "rare-high-impact-api-endpoints",
-   "status": "pending-provider-evidence",
-   "ruleIds": [
-    "102070",
-    "102071",
-    "102072",
-    "102073",
-    "102074"
-   ],
-   "mitre": [],
-   "priorityHint": "P1 operativo por llamada",
-   "falsePositives": [
-    "Onboarding legítimo de un comercio o su billetera.",
-    "Cambio aprobado de proveedor, línea de crédito o lista de control."
-   ],
-   "dataSources": [
-    "Eventos JSON estructurados de remittance-api (Moleculer) y, para respuestas generadas antes de la aplicación, logs de ALB/WAF en AWS; las fuentes no están conectadas en este repositorio."
    ]
   },
   {
@@ -1982,80 +1688,6 @@ export const SOC_KNOWLEDGE: SocKnowledge = {
    "dataSources": [
     "Office 365 Management Activity API, Audit.SharePoint (módulo office365 de Wazuh; ActivityFeed.Read)",
     "Microsoft Graph Purview Audit Search /security/auditLog/queries (collector b89-sharepoint-audit; AuditLogsQuery-SharePoint.Read.All / AuditLogsQuery-OneDrive.Read.All)"
-   ]
-  },
-  {
-   "id": "B89-DET-SNYK-002",
-   "title": "Crítica con exploit maduro en proyecto expuesto por Cloudflare",
-   "source": "snyk",
-   "useCase": "exposed-critical-exploit",
-   "status": "testing",
-   "ruleIds": [
-    "101730",
-    "101731"
-   ],
-   "mitre": [
-    "T1190"
-   ],
-   "priorityHint": "P1 crítica; P2 alta",
-   "falsePositives": [
-    "Lista desactualizada: un proyecto que dejó de estar publicado sigue en la lista.",
-    "Paquete vulnerable presente pero ruta de código no alcanzable (Snyk reachability)."
-   ],
-   "dataSources": [
-    "Snyk issues",
-    "Inventario B89: lista CDB b89-internet-facing-projects (proyecto Snyk → zona/host Cloudflare)"
-   ]
-  },
-  {
-   "id": "B89-TUNE-SNYK-001",
-   "title": "Calibración de severidad de Snyk por exposición y explotabilidad",
-   "source": "snyk",
-   "useCase": "severity-calibration",
-   "status": "testing",
-   "ruleIds": [
-    "101732",
-    "101733",
-    "101734"
-   ],
-   "mitre": [
-    "T1190"
-   ],
-   "priorityHint": "P3/P4",
-   "falsePositives": [
-    "Proyecto expuesto que falta en la lista: quedaría degradado. La lista es parte del cambio de cada servicio publicado."
-   ],
-   "dataSources": [
-    "Snyk issues",
-    "Lista b89-internet-facing-projects"
-   ]
-  },
-  {
-   "id": "B89-DET-SNYK-001",
-   "title": "Vulnerabilidades de código y dependencias (Snyk)",
-   "source": "snyk",
-   "useCase": "vulnerabilities",
-   "status": "production",
-   "ruleIds": [
-    "101451",
-    "101452",
-    "101453",
-    "101454",
-    "101455",
-    "101456",
-    "101457",
-    "101458"
-   ],
-   "mitre": [
-    "T1190"
-   ],
-   "priorityHint": "P2 crítica; P3 alta",
-   "falsePositives": [
-    "Dependencias de desarrollo no desplegadas.",
-    "Issues ya mitigados por WAF sin marcar en Snyk."
-   ],
-   "dataSources": [
-    "Snyk REST API de issues (collector b89-collector-snyk, cada 15 min)"
    ]
   },
   {
@@ -2904,6 +2536,92 @@ export const SOC_KNOWLEDGE: SocKnowledge = {
     "B89-DET-DLP-004"
    ]
   },
+  "101126": {
+   "id": "101126",
+   "level": 6,
+   "description": "B89 DLP: empezó un permiso temporal en $(endpoint); controles suspendidos: $(bypass_controls) durante $(bypass_duration_seconds) s.",
+   "mitre": [],
+   "groups": [
+    "b89_dlp",
+    "b89_dlp_bypass"
+   ],
+   "file": "infra/wazuh/endpoint/rules/b89_endpoint_rules.xml",
+   "useCases": [
+    "B89-DET-DLP-005"
+   ]
+  },
+  "101127": {
+   "id": "101127",
+   "level": 3,
+   "description": "B89 DLP: terminó el permiso temporal en $(endpoint) ($(bypass_end_reason)); los controles $(bypass_controls) vuelven a aplicarse.",
+   "mitre": [],
+   "groups": [
+    "b89_dlp",
+    "b89_dlp_bypass"
+   ],
+   "file": "infra/wazuh/endpoint/rules/b89_endpoint_rules.xml",
+   "useCases": [
+    "B89-DET-DLP-005"
+   ]
+  },
+  "101128": {
+   "id": "101128",
+   "level": 10,
+   "description": "B89 DLP: apareció una copia exacta de un documento protegido en $(endpoint) durante un permiso temporal; no se puso en cuarentena.",
+   "mitre": [],
+   "groups": [
+    "b89_dlp",
+    "b89_endpoint",
+    "b89_dlp_bypass"
+   ],
+   "file": "infra/wazuh/endpoint/rules/b89_endpoint_rules.xml",
+   "useCases": [
+    "B89-DET-DLP-005"
+   ]
+  },
+  "101129": {
+   "id": "101129",
+   "level": 3,
+   "description": "B89 DLP: $(endpoint) empezó a actualizar RabbitDLP de $(from_version) a $(to_version).",
+   "mitre": [],
+   "groups": [
+    "b89_dlp",
+    "b89_dlp_update"
+   ],
+   "file": "infra/wazuh/endpoint/rules/b89_endpoint_rules.xml",
+   "useCases": [
+    "B89-DET-DLP-006"
+   ]
+  },
+  "101130": {
+   "id": "101130",
+   "level": 3,
+   "description": "B89 DLP: $(endpoint) actualizó RabbitDLP de $(from_version) a $(to_version).",
+   "mitre": [],
+   "groups": [
+    "b89_dlp",
+    "b89_dlp_update"
+   ],
+   "file": "infra/wazuh/endpoint/rules/b89_endpoint_rules.xml",
+   "useCases": [
+    "B89-DET-DLP-006"
+   ]
+  },
+  "101131": {
+   "id": "101131",
+   "level": 6,
+   "description": "B89 DLP: $(endpoint) no pudo actualizar RabbitDLP a $(to_version) ($(error_code)); sigue con $(from_version).",
+   "mitre": [],
+   "groups": [
+    "b89_dlp",
+    "b89_dlp_update",
+    "b89_dlp_health"
+   ],
+   "file": "infra/wazuh/endpoint/rules/b89_endpoint_rules.xml",
+   "useCases": [
+    "B89-DET-DLP-006"
+   ]
+  },
   "101200": {
    "id": "101200",
    "level": 0,
@@ -3159,57 +2877,6 @@ export const SOC_KNOWLEDGE: SocKnowledge = {
     "B89-DET-LAUNCH-001"
    ]
   },
-  "101216": {
-   "id": "101216",
-   "level": 14,
-   "description": "B89: cambio destructivo en control de seguridad de Cloudflare; verificar actor, recurso y cambio aprobado.",
-   "mitre": [
-    "T1562.007"
-   ],
-   "groups": [
-    "b89_cloudflare",
-    "b89_defense_evasion"
-   ],
-   "file": "infra/wazuh/launch-detections/rules/b89_provider_service_rules.xml"
-  },
-  "101217": {
-   "id": "101217",
-   "level": 8,
-   "description": "B89: cambio administrativo en Cloudflare por $(b89_actor) sobre $(b89_product): $(b89_action).",
-   "mitre": [],
-   "groups": [
-    "b89_cloudflare",
-    "b89_change_monitoring"
-   ],
-   "file": "infra/wazuh/launch-detections/rules/b89_provider_service_rules.xml"
-  },
-  "101218": {
-   "id": "101218",
-   "level": 11,
-   "description": "B89: hallazgo alto/crítico activo en Snyk; valorar exposición, entorno productivo y explotabilidad antes de priorizar.",
-   "mitre": [
-    "T1195"
-   ],
-   "groups": [
-    "b89_snyk",
-    "b89_vulnerability"
-   ],
-   "file": "infra/wazuh/launch-detections/rules/b89_provider_service_rules.xml"
-  },
-  "101219": {
-   "id": "101219",
-   "level": 13,
-   "description": "B89: incidente alto/crítico abierto de Bitdefender en endpoint $(b89_endpoint_id).",
-   "mitre": [
-    "T1204",
-    "T1059"
-   ],
-   "groups": [
-    "b89_bitdefender",
-    "b89_malware"
-   ],
-   "file": "infra/wazuh/launch-detections/rules/b89_provider_service_rules.xml"
-  },
   "101220": {
    "id": "101220",
    "level": 7,
@@ -3392,984 +3059,6 @@ export const SOC_KNOWLEDGE: SocKnowledge = {
    ],
    "runbooks": [
     "credenciales"
-   ]
-  },
-  "101400": {
-   "id": "101400",
-   "level": 0,
-   "description": "B89 Bitdefender: evento del collector GravityZone.",
-   "mitre": [],
-   "groups": [],
-   "file": "wazuh/provider-ingestion/rules/b89_bitdefender_rules.xml"
-  },
-  "101401": {
-   "id": "101401",
-   "level": 2,
-   "description": "B89 Bitdefender: estado del endpoint $(bitdefender.endpoint.name) sin hallazgos de protección.",
-   "mitre": [],
-   "groups": [
-    "b89_endpoint_status"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_bitdefender_rules.xml",
-   "useCases": [
-    "B89-DET-BD-001"
-   ],
-   "runbooks": [
-    "malware-edr"
-   ]
-  },
-  "101402": {
-   "id": "101402",
-   "level": 12,
-   "description": "B89 Bitdefender: endpoint $(bitdefender.endpoint.name) infectado (malware activo sin remediar).",
-   "mitre": [
-    "T1204"
-   ],
-   "groups": [
-    "b89_malware"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_bitdefender_rules.xml",
-   "useCases": [
-    "B89-DET-BD-001"
-   ],
-   "runbooks": [
-    "malware-edr"
-   ]
-  },
-  "101403": {
-   "id": "101403",
-   "level": 10,
-   "description": "B89 Bitdefender: detección de malware en $(bitdefender.endpoint.name).",
-   "mitre": [
-    "T1204"
-   ],
-   "groups": [
-    "b89_malware"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_bitdefender_rules.xml",
-   "useCases": [
-    "B89-DET-BD-001"
-   ],
-   "runbooks": [
-    "malware-edr"
-   ]
-  },
-  "101404": {
-   "id": "101404",
-   "level": 10,
-   "description": "B89 Bitdefender: endpoint $(bitdefender.endpoint.name) aislado de la red.",
-   "mitre": [],
-   "groups": [
-    "b89_containment"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_bitdefender_rules.xml",
-   "useCases": [
-    "B89-DET-BD-001"
-   ],
-   "runbooks": [
-    "malware-edr"
-   ]
-  },
-  "101405": {
-   "id": "101405",
-   "level": 10,
-   "description": "B89 Bitdefender: antimalware deshabilitado en $(bitdefender.endpoint.name).",
-   "mitre": [
-    "T1562.001"
-   ],
-   "groups": [
-    "b89_defense_evasion"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_bitdefender_rules.xml",
-   "useCases": [
-    "B89-DET-BD-001"
-   ],
-   "runbooks": [
-    "malware-edr"
-   ]
-  },
-  "101406": {
-   "id": "101406",
-   "level": 7,
-   "description": "B89 Bitdefender: Advanced Threat Control deshabilitado en $(bitdefender.endpoint.name).",
-   "mitre": [
-    "T1562.001"
-   ],
-   "groups": [
-    "b89_defense_evasion"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_bitdefender_rules.xml",
-   "useCases": [
-    "B89-DET-BD-001"
-   ],
-   "runbooks": [
-    "malware-edr"
-   ]
-  },
-  "101407": {
-   "id": "101407",
-   "level": 5,
-   "description": "B89 Bitdefender: firmas desactualizadas en $(bitdefender.endpoint.name).",
-   "mitre": [],
-   "groups": [
-    "b89_hygiene"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_bitdefender_rules.xml",
-   "useCases": [
-    "B89-DET-BD-001"
-   ],
-   "runbooks": [
-    "malware-edr"
-   ]
-  },
-  "101408": {
-   "id": "101408",
-   "level": 4,
-   "description": "B89 Bitdefender: agente desactualizado en $(bitdefender.endpoint.name).",
-   "mitre": [],
-   "groups": [
-    "b89_hygiene"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_bitdefender_rules.xml",
-   "useCases": [
-    "B89-DET-BD-001"
-   ],
-   "runbooks": [
-    "malware-edr"
-   ]
-  },
-  "101409": {
-   "id": "101409",
-   "level": 5,
-   "description": "B89 Bitdefender: la política $(bitdefender.endpoint.policy_name) no está aplicada en $(bitdefender.endpoint.name).",
-   "mitre": [],
-   "groups": [
-    "b89_hygiene"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_bitdefender_rules.xml",
-   "useCases": [
-    "B89-DET-BD-001"
-   ],
-   "runbooks": [
-    "malware-edr"
-   ]
-  },
-  "101410": {
-   "id": "101410",
-   "level": 10,
-   "description": "B89 Bitdefender: amenaza $(bitdefender.quarantine.threat_name) puesta en cuarentena en $(bitdefender.quarantine.endpoint_name).",
-   "mitre": [
-    "T1204"
-   ],
-   "groups": [
-    "b89_malware"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_bitdefender_rules.xml",
-   "useCases": [
-    "B89-DET-BD-001"
-   ],
-   "runbooks": [
-    "malware-edr"
-   ]
-  },
-  "101411": {
-   "id": "101411",
-   "level": 13,
-   "description": "B89 Bitdefender: 3+ amenazas en cuarentena en $(bitdefender.quarantine.endpoint_name) en 1 h; posible infección persistente.",
-   "mitre": [
-    "T1204"
-   ],
-   "groups": [
-    "b89_malware"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_bitdefender_rules.xml",
-   "useCases": [
-    "B89-DET-BD-001"
-   ],
-   "runbooks": [
-    "malware-edr"
-   ]
-  },
-  "101450": {
-   "id": "101450",
-   "level": 0,
-   "description": "B89 Snyk: evento del collector de issues.",
-   "mitre": [],
-   "groups": [],
-   "file": "wazuh/provider-ingestion/rules/b89_snyk_rules.xml"
-  },
-  "101451": {
-   "id": "101451",
-   "level": 2,
-   "description": "B89 Snyk: issue resuelto $(snyk.issue.title) en $(snyk.project.name).",
-   "mitre": [],
-   "groups": [],
-   "file": "wazuh/provider-ingestion/rules/b89_snyk_rules.xml",
-   "useCases": [
-    "B89-DET-SNYK-001"
-   ],
-   "runbooks": [
-    "vulnerabilidad-expuesta"
-   ]
-  },
-  "101452": {
-   "id": "101452",
-   "level": 2,
-   "description": "B89 Snyk: issue ignorado $(snyk.issue.title) en $(snyk.project.name).",
-   "mitre": [],
-   "groups": [],
-   "file": "wazuh/provider-ingestion/rules/b89_snyk_rules.xml",
-   "useCases": [
-    "B89-DET-SNYK-001"
-   ],
-   "runbooks": [
-    "vulnerabilidad-expuesta"
-   ]
-  },
-  "101453": {
-   "id": "101453",
-   "level": 3,
-   "description": "B89 Snyk: vulnerabilidad baja $(snyk.issue.title) en $(snyk.project.name).",
-   "mitre": [],
-   "groups": [],
-   "file": "wazuh/provider-ingestion/rules/b89_snyk_rules.xml",
-   "useCases": [
-    "B89-DET-SNYK-001"
-   ],
-   "runbooks": [
-    "vulnerabilidad-expuesta"
-   ]
-  },
-  "101454": {
-   "id": "101454",
-   "level": 5,
-   "description": "B89 Snyk: vulnerabilidad media $(snyk.issue.title) en $(snyk.project.name).",
-   "mitre": [],
-   "groups": [],
-   "file": "wazuh/provider-ingestion/rules/b89_snyk_rules.xml",
-   "useCases": [
-    "B89-DET-SNYK-001"
-   ],
-   "runbooks": [
-    "vulnerabilidad-expuesta"
-   ]
-  },
-  "101455": {
-   "id": "101455",
-   "level": 10,
-   "description": "B89 Snyk: vulnerabilidad ALTA $(snyk.issue.title) en $(snyk.project.name).",
-   "mitre": [
-    "T1190"
-   ],
-   "groups": [],
-   "file": "wazuh/provider-ingestion/rules/b89_snyk_rules.xml",
-   "useCases": [
-    "B89-DET-SNYK-001"
-   ],
-   "runbooks": [
-    "vulnerabilidad-expuesta"
-   ]
-  },
-  "101456": {
-   "id": "101456",
-   "level": 12,
-   "description": "B89 Snyk: vulnerabilidad CRÍTICA $(snyk.issue.title) en $(snyk.project.name).",
-   "mitre": [
-    "T1190"
-   ],
-   "groups": [],
-   "file": "wazuh/provider-ingestion/rules/b89_snyk_rules.xml",
-   "useCases": [
-    "B89-DET-SNYK-001"
-   ],
-   "runbooks": [
-    "vulnerabilidad-expuesta"
-   ]
-  },
-  "101457": {
-   "id": "101457",
-   "level": 13,
-   "description": "B89 Snyk: vulnerabilidad CRÍTICA con exploit maduro $(snyk.issue.title) en $(snyk.project.name).",
-   "mitre": [
-    "T1190"
-   ],
-   "groups": [],
-   "file": "wazuh/provider-ingestion/rules/b89_snyk_rules.xml",
-   "useCases": [
-    "B89-DET-SNYK-001"
-   ],
-   "runbooks": [
-    "vulnerabilidad-expuesta"
-   ]
-  },
-  "101458": {
-   "id": "101458",
-   "level": 11,
-   "description": "B89 Snyk: vulnerabilidad ALTA con exploit maduro $(snyk.issue.title) en $(snyk.project.name).",
-   "mitre": [
-    "T1190"
-   ],
-   "groups": [],
-   "file": "wazuh/provider-ingestion/rules/b89_snyk_rules.xml",
-   "useCases": [
-    "B89-DET-SNYK-001"
-   ],
-   "runbooks": [
-    "vulnerabilidad-expuesta"
-   ]
-  },
-  "101500": {
-   "id": "101500",
-   "level": 0,
-   "description": "B89 Cloudflare: evento del collector.",
-   "mitre": [],
-   "groups": [],
-   "file": "wazuh/provider-ingestion/rules/b89_cloudflare_rules.xml"
-  },
-  "101501": {
-   "id": "101501",
-   "level": 3,
-   "description": "B89 Cloudflare: $(cloudflare.audit.action) sobre $(cloudflare.audit.resource_type) por $(cloudflare.audit.actor_email).",
-   "mitre": [],
-   "groups": [
-    "b89_audit"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_cloudflare_rules.xml",
-   "useCases": [
-    "B89-DET-CF-001"
-   ],
-   "runbooks": [
-    "oleada-waf"
-   ]
-  },
-  "101502": {
-   "id": "101502",
-   "level": 5,
-   "description": "B89 Cloudflare: acción fallida $(cloudflare.audit.action) sobre $(cloudflare.audit.resource_type) por $(cloudflare.audit.actor_email).",
-   "mitre": [],
-   "groups": [
-    "b89_audit"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_cloudflare_rules.xml",
-   "useCases": [
-    "B89-DET-CF-001"
-   ],
-   "runbooks": [
-    "oleada-waf"
-   ]
-  },
-  "101503": {
-   "id": "101503",
-   "level": 5,
-   "description": "B89 Cloudflare: cambio DNS ($(cloudflare.audit.action)) en $(cloudflare.audit.zone_name) por $(cloudflare.audit.actor_email).",
-   "mitre": [
-    "T1584.002"
-   ],
-   "groups": [
-    "b89_audit",
-    "b89_dns_change"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_cloudflare_rules.xml",
-   "useCases": [
-    "B89-DET-CF-001"
-   ],
-   "runbooks": [
-    "oleada-waf"
-   ]
-  },
-  "101504": {
-   "id": "101504",
-   "level": 8,
-   "description": "B89 Cloudflare: cambio de control de seguridad ($(cloudflare.audit.action) $(cloudflare.audit.resource_type)) por $(cloudflare.audit.actor_email).",
-   "mitre": [
-    "T1562"
-   ],
-   "groups": [
-    "b89_audit",
-    "b89_defense_evasion"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_cloudflare_rules.xml",
-   "useCases": [
-    "B89-DET-CF-001"
-   ],
-   "runbooks": [
-    "oleada-waf"
-   ]
-  },
-  "101505": {
-   "id": "101505",
-   "level": 10,
-   "description": "B89 Cloudflare: control de seguridad eliminado/deshabilitado ($(cloudflare.audit.resource_type)) por $(cloudflare.audit.actor_email).",
-   "mitre": [
-    "T1562.007"
-   ],
-   "groups": [
-    "b89_audit",
-    "b89_defense_evasion"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_cloudflare_rules.xml",
-   "useCases": [
-    "B89-DET-CF-001"
-   ],
-   "runbooks": [
-    "oleada-waf"
-   ]
-  },
-  "101506": {
-   "id": "101506",
-   "level": 10,
-   "description": "B89 Cloudflare: cambio de identidad/credenciales ($(cloudflare.audit.action) $(cloudflare.audit.resource_type)) por $(cloudflare.audit.actor_email).",
-   "mitre": [
-    "T1098"
-   ],
-   "groups": [
-    "b89_audit",
-    "b89_persistence"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_cloudflare_rules.xml",
-   "useCases": [
-    "B89-DET-CF-001"
-   ],
-   "runbooks": [
-    "oleada-waf"
-   ]
-  },
-  "101507": {
-   "id": "101507",
-   "level": 12,
-   "description": "B89 Cloudflare: zona $(cloudflare.audit.zone_name) eliminada por $(cloudflare.audit.actor_email).",
-   "mitre": [
-    "T1485"
-   ],
-   "groups": [
-    "b89_audit",
-    "b89_impact"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_cloudflare_rules.xml",
-   "useCases": [
-    "B89-DET-CF-001"
-   ],
-   "runbooks": [
-    "oleada-waf"
-   ]
-  },
-  "101510": {
-   "id": "101510",
-   "level": 3,
-   "description": "Cloudflare $(cloudflare.firewall.action): solicitud a $(cloudflare.firewall.host)$(cloudflare.firewall.path) desde $(cloudflare.firewall.client_ip). Causa registrada: $(cloudflare.firewall.rule_description) ($(cloudflare.firewall.source), regla $(cloudflare.firewall.rule_id)).",
-   "mitre": [],
-   "groups": [
-    "b89_waf",
-    "b89_cf_enforced"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_cloudflare_rules.xml",
-   "useCases": [
-    "B89-DET-CF-001"
-   ],
-   "runbooks": [
-    "oleada-waf"
-   ]
-  },
-  "101511": {
-   "id": "101511",
-   "level": 5,
-   "description": "Cloudflare detectó una solicitud sospechosa pero solo la registró; pudo llegar a la aplicación: $(cloudflare.firewall.host)$(cloudflare.firewall.path), origen $(cloudflare.firewall.client_ip). Motivo: $(cloudflare.firewall.rule_description) (regla $(cloudflare.firewall.rule_id)).",
-   "mitre": [],
-   "groups": [
-    "b89_waf"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_cloudflare_rules.xml",
-   "useCases": [
-    "B89-DET-CF-001"
-   ],
-   "runbooks": [
-    "oleada-waf"
-   ]
-  },
-  "101512": {
-   "id": "101512",
-   "level": 3,
-   "description": "B89 Cloudflare: evento de seguridad $(cloudflare.firewall.action) en $(cloudflare.firewall.host).",
-   "mitre": [],
-   "groups": [
-    "b89_waf"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_cloudflare_rules.xml",
-   "useCases": [
-    "B89-DET-CF-001"
-   ],
-   "runbooks": [
-    "oleada-waf"
-   ]
-  },
-  "101513": {
-   "id": "101513",
-   "level": 10,
-   "description": "B89 Cloudflare: 20+ bloqueos/desafíos para $(cloudflare.firewall.client_ip) en 5 min; ataque sostenido contra el perímetro.",
-   "mitre": [
-    "T1190",
-    "T1595"
-   ],
-   "groups": [
-    "b89_waf",
-    "b89_attack"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_cloudflare_rules.xml",
-   "useCases": [
-    "B89-DET-CF-001"
-   ],
-   "runbooks": [
-    "oleada-waf"
-   ]
-  },
-  "101514": {
-   "id": "101514",
-   "level": 3,
-   "description": "B89 Cloudflare: registro Logpush recibido; revisar el conjunto de datos antes de clasificar.",
-   "mitre": [],
-   "groups": [
-    "b89_logpush"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_cloudflare_rules.xml",
-   "useCases": [
-    "B89-DET-CF-001"
-   ],
-   "runbooks": [
-    "oleada-waf"
-   ]
-  },
-  "101515": {
-   "id": "101515",
-   "level": 0,
-   "description": "B89 Cloudflare: petición HTTP $(cloudflare.http.method) $(cloudflare.http.host)$(cloudflare.http.path) → $(cloudflare.http.status).",
-   "mitre": [],
-   "groups": [
-    "b89_http"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_cloudflare_rules.xml",
-   "useCases": [
-    "B89-DET-CF-003"
-   ]
-  },
-  "101516": {
-   "id": "101516",
-   "level": 2,
-   "description": "B89 Cloudflare: sondeo de ruta sensible $(cloudflare.http.path) desde $(cloudflare.http.client_ip) en $(cloudflare.http.host) ($(cloudflare.http.status)).",
-   "mitre": [
-    "T1595.003"
-   ],
-   "groups": [
-    "b89_http",
-    "b89_web_probe"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_cloudflare_rules.xml",
-   "useCases": [
-    "B89-DET-CF-003"
-   ]
-  },
-  "101517": {
-   "id": "101517",
-   "level": 10,
-   "description": "B89 Cloudflare: escaneo de rutas sensibles desde $(cloudflare.http.client_ip): 15+ sondeos en 2 min.",
-   "mitre": [
-    "T1595.003"
-   ],
-   "groups": [
-    "b89_http",
-    "b89_web_probe",
-    "b89_attack"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_cloudflare_rules.xml",
-   "useCases": [
-    "B89-DET-CF-003"
-   ]
-  },
-  "101518": {
-   "id": "101518",
-   "level": 1,
-   "description": "B89 Cloudflare: respuesta 4xx a $(cloudflare.http.client_ip).",
-   "mitre": [],
-   "groups": [
-    "b89_http"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_cloudflare_rules.xml",
-   "useCases": [
-    "B89-DET-CF-003"
-   ]
-  },
-  "101519": {
-   "id": "101519",
-   "level": 8,
-   "description": "B89 Cloudflare: 60+ respuestas 4xx para $(cloudflare.http.client_ip) en 2 min; enumeración o fuerza bruta.",
-   "mitre": [
-    "T1595"
-   ],
-   "groups": [
-    "b89_http",
-    "b89_attack"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_cloudflare_rules.xml",
-   "useCases": [
-    "B89-DET-CF-003"
-   ]
-  },
-  "101520": {
-   "id": "101520",
-   "level": 1,
-   "description": "B89 Cloudflare: error 5xx en $(cloudflare.http.host).",
-   "mitre": [],
-   "groups": [
-    "b89_http"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_cloudflare_rules.xml",
-   "useCases": [
-    "B89-DET-CF-003"
-   ]
-  },
-  "101521": {
-   "id": "101521",
-   "level": 9,
-   "description": "B89 Cloudflare: 50+ errores 5xx en $(cloudflare.http.host) en 5 min; origen caído o bajo carga.",
-   "mitre": [
-    "T1499"
-   ],
-   "groups": [
-    "b89_http",
-    "b89_availability"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_cloudflare_rules.xml",
-   "useCases": [
-    "B89-DET-CF-003"
-   ]
-  },
-  "101522": {
-   "id": "101522",
-   "level": 7,
-   "description": "B89 Cloudflare: método HTTP anómalo $(cloudflare.http.method) desde $(cloudflare.http.client_ip) en $(cloudflare.http.host).",
-   "mitre": [
-    "T1595"
-   ],
-   "groups": [
-    "b89_http",
-    "b89_web_probe"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_cloudflare_rules.xml"
-  },
-  "101525": {
-   "id": "101525",
-   "level": 0,
-   "description": "B89 Cloudflare: consulta DNS $(cloudflare.dns.query) tipo $(cloudflare.dns.query_type).",
-   "mitre": [],
-   "groups": [
-    "b89_dns"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_cloudflare_rules.xml"
-  },
-  "101526": {
-   "id": "101526",
-   "level": 8,
-   "description": "B89 Cloudflare: intento de transferencia de zona ($(cloudflare.dns.query_type)) de $(cloudflare.dns.query) desde $(cloudflare.dns.client_ip).",
-   "mitre": [
-    "T1590.002"
-   ],
-   "groups": [
-    "b89_dns",
-    "b89_recon"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_cloudflare_rules.xml"
-  },
-  "101527": {
-   "id": "101527",
-   "level": 1,
-   "description": "B89 Cloudflare: NXDOMAIN para $(cloudflare.dns.query).",
-   "mitre": [],
-   "groups": [
-    "b89_dns"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_cloudflare_rules.xml"
-  },
-  "101528": {
-   "id": "101528",
-   "level": 8,
-   "description": "B89 Cloudflare: 100+ NXDOMAIN desde $(cloudflare.dns.client_ip) en 2 min; enumeración de subdominios.",
-   "mitre": [
-    "T1590.002"
-   ],
-   "groups": [
-    "b89_dns",
-    "b89_recon"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_cloudflare_rules.xml"
-  },
-  "101530": {
-   "id": "101530",
-   "level": 0,
-   "description": "B89 Cloudflare: backoffice de pagos $(cloudflare.http.method) $(cloudflare.http.path) desde $(cloudflare.http.client_ip) ($(cloudflare.http.status)).",
-   "mitre": [],
-   "groups": [
-    "b89_http",
-    "b89_backoffice"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_cloudflare_rules.xml"
-  },
-  "101531": {
-   "id": "101531",
-   "level": 12,
-   "description": "B89 Cloudflare: credencial del backoffice de pagos usada desde hosting/VPN ($(cloudflare.http.asn_name), $(cloudflare.http.country)) IP $(cloudflare.http.client_ip): $(cloudflare.http.path) correcto el $(cloudflare.http.datetime) UTC. Posible credencial o token robado.",
-   "mitre": [
-    "T1078",
-    "T1550.001"
-   ],
-   "groups": [
-    "b89_http",
-    "b89_backoffice",
-    "b89_credential_misuse"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_cloudflare_rules.xml"
-  },
-  "101532": {
-   "id": "101532",
-   "level": 13,
-   "description": "B89 Cloudflare: exportación de datos del backoffice ($(cloudflare.http.path)) desde hosting/VPN en $(cloudflare.http.country), IP $(cloudflare.http.client_ip) ($(cloudflare.http.asn_name)) el $(cloudflare.http.datetime) UTC. Posible exfiltración.",
-   "mitre": [
-    "T1567",
-    "T1213"
-   ],
-   "groups": [
-    "b89_http",
-    "b89_backoffice",
-    "b89_exfiltration"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_cloudflare_rules.xml"
-  },
-  "101533": {
-   "id": "101533",
-   "level": 2,
-   "description": "B89 Cloudflare: login correcto al backoffice de pagos desde $(cloudflare.http.country) IP $(cloudflare.http.client_ip) ($(cloudflare.http.asn_name)) el $(cloudflare.http.datetime) UTC.",
-   "mitre": [
-    "T1078"
-   ],
-   "groups": [
-    "b89_http",
-    "b89_backoffice",
-    "b89_credential_misuse"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_cloudflare_rules.xml"
-  },
-  "101534": {
-   "id": "101534",
-   "level": 0,
-   "description": "B89 Cloudflare: verificación previa del navegador ($(cloudflare.http.method)) al backoffice; no usa credenciales.",
-   "mitre": [],
-   "groups": [
-    "b89_http",
-    "b89_backoffice"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_cloudflare_rules.xml"
-  },
-  "101536": {
-   "id": "101536",
-   "level": 3,
-   "description": "B89 Cloudflare: backoffice de pruebas ($(cloudflare.http.host)) usado desde nube/VPN ($(cloudflare.http.asn_name)) IP $(cloudflare.http.client_ip). Habitual en QA/CI; sin alerta.",
-   "mitre": [],
-   "groups": [
-    "b89_http",
-    "b89_backoffice"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_cloudflare_rules.xml"
-  },
-  "101537": {
-   "id": "101537",
-   "level": 13,
-   "description": "B89 Cloudflare: cambio en el backoffice de pagos ($(cloudflare.http.method) $(cloudflare.http.path)) desde hosting/VPN ($(cloudflare.http.asn_name), $(cloudflare.http.country)) IP $(cloudflare.http.client_ip) el $(cloudflare.http.datetime) UTC. Posible movimiento de dinero con credencial robada.",
-   "mitre": [
-    "T1078",
-    "T1565.001"
-   ],
-   "groups": [
-    "b89_http",
-    "b89_backoffice",
-    "b89_credential_misuse"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_cloudflare_rules.xml"
-  },
-  "101538": {
-   "id": "101538",
-   "level": 3,
-   "description": "B89 Cloudflare: petición de backoffice desde hosting/VPN ($(cloudflare.http.asn_name)) IP $(cloudflare.http.client_ip): $(cloudflare.http.method) $(cloudflare.http.path). Señal; alerta si se sostiene (101545).",
-   "mitre": [],
-   "groups": [
-    "b89_http",
-    "b89_backoffice"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_cloudflare_rules.xml"
-  },
-  "101539": {
-   "id": "101539",
-   "level": 8,
-   "description": "Cloudflare bloqueó una solicitud con patrón de posible inyección web en $(cloudflare.firewall.host)$(cloudflare.firewall.path), desde $(cloudflare.firewall.client_ip). Firma: $(cloudflare.firewall.rule_description) (regla $(cloudflare.firewall.rule_id)).",
-   "mitre": [
-    "T1190"
-   ],
-   "groups": [
-    "b89_waf",
-    "b89_cf_enforced",
-    "b89_web_injection",
-    "b89_owasp_signal",
-    "b89_attack"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_cloudflare_rules.xml"
-  },
-  "101540": {
-   "id": "101540",
-   "level": 12,
-   "description": "Cloudflare detectó un patrón de posible inyección web y lo dejó en modo registro; la solicitud pudo llegar a la aplicación. Revisar ahora: $(cloudflare.firewall.host)$(cloudflare.firewall.path), origen $(cloudflare.firewall.client_ip). Firma: $(cloudflare.firewall.rule_description) (regla $(cloudflare.firewall.rule_id)).",
-   "mitre": [
-    "T1190"
-   ],
-   "groups": [
-    "b89_waf",
-    "b89_web_injection",
-    "b89_owasp_signal",
-    "b89_attack"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_cloudflare_rules.xml"
-  },
-  "101541": {
-   "id": "101541",
-   "level": 8,
-   "description": "Cloudflare detuvo una solicitud con firma de ataque web ($(cloudflare.firewall.waf_signature_categories)). No llegó a la aplicación según la acción registrada. Sitio: $(cloudflare.firewall.host)$(cloudflare.firewall.path); origen: $(cloudflare.firewall.client_ip).",
-   "mitre": [
-    "T1190"
-   ],
-   "groups": [
-    "b89_waf",
-    "b89_cf_enforced",
-    "b89_web_attack",
-    "b89_owasp_signal",
-    "b89_attack"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_cloudflare_rules.xml"
-  },
-  "101542": {
-   "id": "101542",
-   "level": 12,
-   "description": "Cloudflare registró una firma de ataque web ($(cloudflare.firewall.waf_signature_categories)) sin bloquearla; la solicitud pudo llegar a la aplicación. Revisar ahora: $(cloudflare.firewall.host)$(cloudflare.firewall.path), origen $(cloudflare.firewall.client_ip).",
-   "mitre": [
-    "T1190"
-   ],
-   "groups": [
-    "b89_waf",
-    "b89_web_attack",
-    "b89_owasp_signal",
-    "b89_attack"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_cloudflare_rules.xml"
-  },
-  "101543": {
-   "id": "101543",
-   "level": 10,
-   "description": "Cloudflare observó una firma de ataque web ($(cloudflare.firewall.waf_signature_categories)); la acción fue $(cloudflare.firewall.action). Confirma si la solicitud alcanzó la aplicación. Sitio: $(cloudflare.firewall.host)$(cloudflare.firewall.path); origen: $(cloudflare.firewall.client_ip).",
-   "mitre": [
-    "T1190"
-   ],
-   "groups": [
-    "b89_waf",
-    "b89_web_attack",
-    "b89_owasp_signal",
-    "b89_attack"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_cloudflare_rules.xml"
-  },
-  "101544": {
-   "id": "101544",
-   "level": 8,
-   "description": "Cloudflare clasificó esta solicitud como ataque probable (puntuación WAF $(cloudflare.firewall.waf_attack_score), escala 1–99); revisa $(cloudflare.firewall.host)$(cloudflare.firewall.path), acción $(cloudflare.firewall.action), origen $(cloudflare.firewall.client_ip).",
-   "mitre": [
-    "T1190"
-   ],
-   "groups": [
-    "b89_waf",
-    "b89_web_attack",
-    "b89_attack"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_cloudflare_rules.xml"
-  },
-  "101545": {
-   "id": "101545",
-   "level": 12,
-   "description": "B89 Cloudflare: sesión sostenida en el backoffice de pagos desde hosting/VPN ($(cloudflare.http.asn_name), $(cloudflare.http.country)) IP $(cloudflare.http.client_ip): 5+ registros en 30 min. Posible token de sesión robado.",
-   "mitre": [
-    "T1550.001",
-    "T1078"
-   ],
-   "groups": [
-    "b89_http",
-    "b89_backoffice",
-    "b89_credential_misuse"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_cloudflare_rules.xml"
-  },
-  "101546": {
-   "id": "101546",
-   "level": 0,
-   "description": "B89 Cloudflare: API de pagos, lista blanca: $(cloudflare.http.allowlist_verdict).",
-   "mitre": [],
-   "groups": [
-    "b89_http",
-    "b89_allowlist"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_cloudflare_rules.xml",
-   "useCases": [
-    "B89-DET-CF-004"
-   ]
-  },
-  "101547": {
-   "id": "101547",
-   "level": 13,
-   "description": "B89 Cloudflare: el cliente $(cloudflare.http.allowlist_client) llamó a la API de pagos desde una IP que no es suya ($(cloudflare.http.client_ip)) y la API respondió $(cloudflare.http.status): $(cloudflare.http.method) $(cloudflare.http.path). Una alerta por cliente e IP por hora.",
-   "mitre": [
-    "T1078"
-   ],
-   "groups": [
-    "b89_http",
-    "b89_allowlist",
-    "b89_attack"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_cloudflare_rules.xml",
-   "useCases": [
-    "B89-DET-CF-004"
-   ]
-  },
-  "101548": {
-   "id": "101548",
-   "level": 12,
-   "description": "B89 Cloudflare: login o pago aceptado ($(cloudflare.http.status)) en la API de pagos desde una IP fuera de la lista blanca ($(cloudflare.http.client_ip)): $(cloudflare.http.method) $(cloudflare.http.path). Una alerta por IP por hora.",
-   "mitre": [
-    "T1078"
-   ],
-   "groups": [
-    "b89_http",
-    "b89_allowlist",
-    "b89_attack"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_cloudflare_rules.xml",
-   "useCases": [
-    "B89-DET-CF-004"
-   ]
-  },
-  "101549": {
-   "id": "101549",
-   "level": 3,
-   "description": "B89 Cloudflare: petición a la API de pagos desde una IP fuera de la lista blanca ($(cloudflare.http.client_ip)): $(cloudflare.http.method) $(cloudflare.http.path) → $(cloudflare.http.status).",
-   "mitre": [],
-   "groups": [
-    "b89_http",
-    "b89_allowlist"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_cloudflare_rules.xml",
-   "useCases": [
-    "B89-DET-CF-004"
    ]
   },
   "101600": {
@@ -5210,269 +3899,6 @@ export const SOC_KNOWLEDGE: SocKnowledge = {
    "file": "detections/aws/trusted-principals/rule.xml",
    "useCases": [
     "B89-TUNE-AWS-001"
-   ]
-  },
-  "101720": {
-   "id": "101720",
-   "level": 14,
-   "description": "B89 Bitdefender: malware en $(bitdefender.endpoint.name), que tuvo la protección deshabilitada en las últimas 24 h.",
-   "mitre": [
-    "T1204",
-    "T1562.001"
-   ],
-   "groups": [
-    "b89_malware",
-    "b89_attack_chain"
-   ],
-   "file": "detections/bitdefender/protection-disabled-malware/rule.xml",
-   "useCases": [
-    "B89-DET-BD-002"
-   ],
-   "runbooks": [
-    "malware-edr"
-   ]
-  },
-  "101721": {
-   "id": "101721",
-   "level": 14,
-   "description": "B89 Bitdefender: protección deshabilitada en $(bitdefender.endpoint.name) después de una detección de malware en 24 h (posible evasión).",
-   "mitre": [
-    "T1562.001"
-   ],
-   "groups": [
-    "b89_defense_evasion",
-    "b89_attack_chain"
-   ],
-   "file": "detections/bitdefender/protection-disabled-malware/rule.xml",
-   "useCases": [
-    "B89-DET-BD-002"
-   ],
-   "runbooks": [
-    "malware-edr"
-   ]
-  },
-  "101722": {
-   "id": "101722",
-   "level": 15,
-   "description": "B89 Bitdefender: malware en $(bitdefender.endpoint.name) con el antimalware deshabilitado en el mismo estado.",
-   "mitre": [
-    "T1204",
-    "T1562.001"
-   ],
-   "groups": [
-    "b89_malware",
-    "b89_defense_evasion",
-    "b89_attack_chain"
-   ],
-   "file": "detections/bitdefender/protection-disabled-malware/rule.xml",
-   "useCases": [
-    "B89-DET-BD-002"
-   ],
-   "runbooks": [
-    "malware-edr"
-   ]
-  },
-  "101723": {
-   "id": "101723",
-   "level": 14,
-   "description": "B89 Bitdefender: malware en $(bitdefender.endpoint.name) con Advanced Threat Control deshabilitado en el mismo estado.",
-   "mitre": [
-    "T1204",
-    "T1562.001"
-   ],
-   "groups": [
-    "b89_malware",
-    "b89_defense_evasion",
-    "b89_attack_chain"
-   ],
-   "file": "detections/bitdefender/protection-disabled-malware/rule.xml",
-   "useCases": [
-    "B89-DET-BD-002"
-   ],
-   "runbooks": [
-    "malware-edr"
-   ]
-  },
-  "101730": {
-   "id": "101730",
-   "level": 14,
-   "description": "B89 Snyk: vulnerabilidad CRÍTICA con exploit maduro en $(snyk.project.name), expuesto a Internet por Cloudflare: $(snyk.issue.title).",
-   "mitre": [
-    "T1190"
-   ],
-   "groups": [
-    "b89_exposure"
-   ],
-   "file": "detections/snyk/exposed-critical-exploit/rule.xml",
-   "useCases": [
-    "B89-DET-SNYK-002"
-   ],
-   "runbooks": [
-    "vulnerabilidad-expuesta"
-   ]
-  },
-  "101731": {
-   "id": "101731",
-   "level": 12,
-   "description": "B89 Snyk: vulnerabilidad ALTA con exploit maduro en $(snyk.project.name), expuesto a Internet por Cloudflare: $(snyk.issue.title).",
-   "mitre": [
-    "T1190"
-   ],
-   "groups": [
-    "b89_exposure"
-   ],
-   "file": "detections/snyk/exposed-critical-exploit/rule.xml",
-   "useCases": [
-    "B89-DET-SNYK-002"
-   ],
-   "runbooks": [
-    "vulnerabilidad-expuesta"
-   ]
-  },
-  "101732": {
-   "id": "101732",
-   "level": 2,
-   "description": "B89 Snyk: vulnerabilidad baja sin exploit maduro $(snyk.issue.title) en $(snyk.project.name) (backlog de AppSec).",
-   "mitre": [],
-   "groups": [],
-   "file": "detections/snyk/severity-calibration/rule.xml",
-   "useCases": [
-    "B89-TUNE-SNYK-001"
-   ]
-  },
-  "101733": {
-   "id": "101733",
-   "level": 7,
-   "description": "B89 Snyk: vulnerabilidad ALTA sin exposición ni exploit maduro $(snyk.issue.title) en $(snyk.project.name).",
-   "mitre": [
-    "T1190"
-   ],
-   "groups": [],
-   "file": "detections/snyk/severity-calibration/rule.xml",
-   "useCases": [
-    "B89-TUNE-SNYK-001"
-   ]
-  },
-  "101734": {
-   "id": "101734",
-   "level": 10,
-   "description": "B89 Snyk: vulnerabilidad CRÍTICA sin exposición ni exploit maduro $(snyk.issue.title) en $(snyk.project.name).",
-   "mitre": [
-    "T1190"
-   ],
-   "groups": [],
-   "file": "detections/snyk/severity-calibration/rule.xml",
-   "useCases": [
-    "B89-TUNE-SNYK-001"
-   ]
-  },
-  "101740": {
-   "id": "101740",
-   "level": 8,
-   "description": "B89 Cloudflare: oleada distribuida contra $(cloudflare.firewall.host): 50+ bloqueos o desafíos desde IPs distintas en 10 min.",
-   "mitre": [
-    "T1595.002",
-    "T1190"
-   ],
-   "groups": [
-    "b89_attack"
-   ],
-   "file": "detections/cloudflare/waf-attack-surge/rule.xml",
-   "useCases": [
-    "B89-DET-CF-002"
-   ],
-   "runbooks": [
-    "oleada-waf"
-   ]
-  },
-  "101741": {
-   "id": "101741",
-   "level": 11,
-   "description": "B89 Cloudflare: ataque sostenido de $(cloudflare.firewall.client_ip) contra la zona crítica $(cloudflare.zone_name).",
-   "mitre": [
-    "T1190",
-    "T1595"
-   ],
-   "groups": [
-    "b89_waf",
-    "b89_attack"
-   ],
-   "file": "detections/cloudflare/noise-tuning/rule.xml",
-   "useCases": [
-    "B89-TUNE-CF-001"
-   ]
-  },
-  "101742": {
-   "id": "101742",
-   "level": 7,
-   "description": "B89 Cloudflare: 20+ bloqueos de $(cloudflare.firewall.client_ip) en la zona no crítica $(cloudflare.zone_name); el WAF contuvo el ataque.",
-   "mitre": [
-    "T1595"
-   ],
-   "groups": [
-    "b89_waf"
-   ],
-   "file": "detections/cloudflare/noise-tuning/rule.xml",
-   "useCases": [
-    "B89-TUNE-CF-001"
-   ]
-  },
-  "101743": {
-   "id": "101743",
-   "level": 2,
-   "description": "B89 Cloudflare: bloqueo a escáner autorizado $(cloudflare.firewall.client_ip) en $(cloudflare.firewall.host).",
-   "mitre": [],
-   "groups": [
-    "b89_waf"
-   ],
-   "file": "detections/cloudflare/noise-tuning/rule.xml",
-   "useCases": [
-    "B89-TUNE-CF-001"
-   ]
-  },
-  "101744": {
-   "id": "101744",
-   "level": 3,
-   "description": "B89 Cloudflare: cambio DNS ($(cloudflare.audit.action)) en $(cloudflare.audit.zone_name) por la automatización aprobada $(cloudflare.audit.actor_email).",
-   "mitre": [],
-   "groups": [
-    "b89_audit",
-    "b89_dns_change",
-    "b89_trusted_principal"
-   ],
-   "file": "detections/cloudflare/noise-tuning/rule.xml",
-   "useCases": [
-    "B89-TUNE-CF-001"
-   ]
-  },
-  "101745": {
-   "id": "101745",
-   "level": 3,
-   "description": "B89 Cloudflare: backoffice de pagos usado desde la salida corporativa conocida $(cloudflare.http.client_ip) ($(cloudflare.http.asn_name)): $(cloudflare.http.method) $(cloudflare.http.path).",
-   "mitre": [],
-   "groups": [
-    "b89_http",
-    "b89_backoffice",
-    "b89_trusted_principal"
-   ],
-   "file": "detections/cloudflare/noise-tuning/rule.xml",
-   "useCases": [
-    "B89-TUNE-CF-001"
-   ]
-  },
-  "101746": {
-   "id": "101746",
-   "level": 3,
-   "description": "B89 Cloudflare: actividad del backoffice desde una IP aprobada de cliente o proveedor ($(cloudflare.http.client_ip)); se conserva para auditoría sin generar alerta.",
-   "mitre": [],
-   "groups": [
-    "b89_http",
-    "b89_backoffice",
-    "b89_trusted_principal"
-   ],
-   "file": "detections/cloudflare/noise-tuning/rule.xml",
-   "useCases": [
-    "B89-TUNE-CF-001"
    ]
   },
   "101750": {
@@ -6468,53 +4894,6 @@ export const SOC_KNOWLEDGE: SocKnowledge = {
    "file": "detections/network/threat-intel/rule.xml",
    "useCases": [
     "B89-DET-NET-007"
-   ]
-  },
-  "101870": {
-   "id": "101870",
-   "level": 12,
-   "description": "B89 Red: $(srcip), ya bloqueada por el WAF de Cloudflare, ataca ahora la consola del SOC: $(url).",
-   "mitre": [
-    "T1190",
-    "T1595"
-   ],
-   "groups": [
-    "b89_attack_chain"
-   ],
-   "file": "detections/network/cross-source-correlation/rule.xml",
-   "useCases": [
-    "B89-DET-NET-008"
-   ]
-  },
-  "101871": {
-   "id": "101871",
-   "level": 13,
-   "description": "B89 Red: inicio de sesión exitoso desde $(srcip), IP que el WAF de Cloudflare bloqueó en los últimos 7 días.",
-   "mitre": [
-    "T1078",
-    "T1190"
-   ],
-   "groups": [
-    "b89_attack_chain"
-   ],
-   "file": "detections/network/cross-source-correlation/rule.xml",
-   "useCases": [
-    "B89-DET-NET-008"
-   ]
-  },
-  "101872": {
-   "id": "101872",
-   "level": 8,
-   "description": "B89 Red: $(srcip), bloqueada por el WAF de Cloudflare, intenta autenticarse en el SOC (SSH).",
-   "mitre": [
-    "T1110"
-   ],
-   "groups": [
-    "b89_attack_chain"
-   ],
-   "file": "detections/network/cross-source-correlation/rule.xml",
-   "useCases": [
-    "B89-DET-NET-008"
    ]
   },
   "101873": {
@@ -7730,762 +6109,6 @@ export const SOC_KNOWLEDGE: SocKnowledge = {
     "B89-DET-PLAT-001"
    ]
   },
-  "102000": {
-   "id": "102000",
-   "level": 1,
-   "description": "B89 Cloudflare: respuesta 4xx a $(cloudflare.http.client_ip) (datos muestreados).",
-   "mitre": [],
-   "groups": [],
-   "file": "detections/cloudflare/web-attacks-owasp/rule.xml",
-   "useCases": [
-    "B89-DET-CF-003"
-   ]
-  },
-  "102001": {
-   "id": "102001",
-   "level": 2,
-   "description": "B89 Cloudflare: intento de inyección SQL (OWASP A03) desde $(cloudflare.http.client_ip) en $(cloudflare.http.host)$(cloudflare.http.path) ($(cloudflare.http.status)).",
-   "mitre": [
-    "T1190"
-   ],
-   "groups": [
-    "b89_cf_http_attack",
-    "owasp_a03_injection"
-   ],
-   "file": "detections/cloudflare/web-attacks-owasp/rule.xml",
-   "useCases": [
-    "B89-DET-CF-003"
-   ]
-  },
-  "102002": {
-   "id": "102002",
-   "level": 2,
-   "description": "B89 Cloudflare: intento de cross-site scripting (OWASP A03) desde $(cloudflare.http.client_ip) en $(cloudflare.http.host)$(cloudflare.http.path) ($(cloudflare.http.status)).",
-   "mitre": [
-    "T1190"
-   ],
-   "groups": [
-    "b89_cf_http_attack",
-    "owasp_a03_injection"
-   ],
-   "file": "detections/cloudflare/web-attacks-owasp/rule.xml",
-   "useCases": [
-    "B89-DET-CF-003"
-   ]
-  },
-  "102003": {
-   "id": "102003",
-   "level": 2,
-   "description": "B89 Cloudflare: intento de recorrido de rutas o inclusión de archivos (OWASP A01) desde $(cloudflare.http.client_ip) en $(cloudflare.http.host)$(cloudflare.http.path) ($(cloudflare.http.status)).",
-   "mitre": [
-    "T1190"
-   ],
-   "groups": [
-    "b89_cf_http_attack",
-    "owasp_a01_access_control"
-   ],
-   "file": "detections/cloudflare/web-attacks-owasp/rule.xml",
-   "useCases": [
-    "B89-DET-CF-003"
-   ]
-  },
-  "102004": {
-   "id": "102004",
-   "level": 2,
-   "description": "B89 Cloudflare: intento de inyección de comandos (OWASP A03) desde $(cloudflare.http.client_ip) en $(cloudflare.http.host)$(cloudflare.http.path) ($(cloudflare.http.status)).",
-   "mitre": [
-    "T1190"
-   ],
-   "groups": [
-    "b89_cf_http_attack",
-    "owasp_a03_injection"
-   ],
-   "file": "detections/cloudflare/web-attacks-owasp/rule.xml",
-   "useCases": [
-    "B89-DET-CF-003"
-   ]
-  },
-  "102005": {
-   "id": "102005",
-   "level": 2,
-   "description": "B89 Cloudflare: intento de falsificación de peticiones del servidor, SSRF (OWASP A10) desde $(cloudflare.http.client_ip) en $(cloudflare.http.host)$(cloudflare.http.path) ($(cloudflare.http.status)).",
-   "mitre": [
-    "T1190"
-   ],
-   "groups": [
-    "b89_cf_http_attack",
-    "owasp_a10_ssrf"
-   ],
-   "file": "detections/cloudflare/web-attacks-owasp/rule.xml",
-   "useCases": [
-    "B89-DET-CF-003"
-   ]
-  },
-  "102006": {
-   "id": "102006",
-   "level": 2,
-   "description": "B89 Cloudflare: intento de Log4Shell o inyección de plantillas (OWASP A03/A06) desde $(cloudflare.http.client_ip) en $(cloudflare.http.host)$(cloudflare.http.path) ($(cloudflare.http.status)).",
-   "mitre": [
-    "T1190"
-   ],
-   "groups": [
-    "b89_cf_http_attack",
-    "owasp_a06_vulnerable_components"
-   ],
-   "file": "detections/cloudflare/web-attacks-owasp/rule.xml",
-   "useCases": [
-    "B89-DET-CF-003"
-   ]
-  },
-  "102007": {
-   "id": "102007",
-   "level": 2,
-   "description": "B89 Cloudflare: herramienta de ataque o escaneo ($(cloudflare.http.user_agent)) desde $(cloudflare.http.client_ip) en $(cloudflare.http.host)$(cloudflare.http.path).",
-   "mitre": [
-    "T1595.002"
-   ],
-   "groups": [
-    "b89_cf_http_attack",
-    "b89_web_probe",
-    "owasp_a05_misconfiguration"
-   ],
-   "file": "detections/cloudflare/web-attacks-owasp/rule.xml",
-   "useCases": [
-    "B89-DET-CF-003"
-   ]
-  },
-  "102008": {
-   "id": "102008",
-   "level": 2,
-   "description": "B89 Cloudflare: prueba de ataque web desde el escáner autorizado $(cloudflare.http.client_ip) en $(cloudflare.http.host)$(cloudflare.http.path).",
-   "mitre": [],
-   "groups": [
-    "b89_trusted_principal"
-   ],
-   "file": "detections/cloudflare/web-attacks-owasp/rule.xml",
-   "useCases": [
-    "B89-DET-CF-003"
-   ]
-  },
-  "102009": {
-   "id": "102009",
-   "level": 10,
-   "description": "B89 Cloudflare: la aplicación falló (error $(cloudflare.http.status)) ante un ataque web desde $(cloudflare.http.client_ip): $(cloudflare.http.method) $(cloudflare.http.host)$(cloudflare.http.path). Posible vulnerabilidad explotable; revisar el origen.",
-   "mitre": [
-    "T1190"
-   ],
-   "groups": [
-    "b89_cf_http_attack",
-    "b89_attack",
-    "b89_owasp_signal"
-   ],
-   "file": "detections/cloudflare/web-attacks-owasp/rule.xml",
-   "useCases": [
-    "B89-DET-CF-003"
-   ]
-  },
-  "102010": {
-   "id": "102010",
-   "level": 5,
-   "description": "B89 Cloudflare: un ataque web desde $(cloudflare.http.client_ip) llegó a la aplicación y recibió $(cloudflare.http.status): $(cloudflare.http.method) $(cloudflare.http.host)$(cloudflare.http.path). Cloudflare no lo bloqueó; confirmar si la respuesta expuso datos.",
-   "mitre": [
-    "T1190"
-   ],
-   "groups": [
-    "b89_cf_http_attack",
-    "b89_owasp_signal"
-   ],
-   "file": "detections/cloudflare/web-attacks-owasp/rule.xml",
-   "useCases": [
-    "B89-DET-CF-003"
-   ]
-  },
-  "102011": {
-   "id": "102011",
-   "level": 8,
-   "description": "B89 Cloudflare: campaña de ataques web (OWASP) desde $(cloudflare.http.client_ip) contra $(cloudflare.http.host): 5+ intentos en 10 min.",
-   "mitre": [
-    "T1190",
-    "T1595.002"
-   ],
-   "groups": [
-    "b89_attack",
-    "b89_owasp_signal"
-   ],
-   "file": "detections/cloudflare/web-attacks-owasp/rule.xml",
-   "useCases": [
-    "B89-DET-CF-003"
-   ]
-  },
-  "102012": {
-   "id": "102012",
-   "level": 8,
-   "description": "B89 Cloudflare: campaña de ataques web (OWASP) desde $(cloudflare.http.client_ip) contra $(cloudflare.http.host): 2+ intentos muestreados en 30 min (≈ 20+ reales).",
-   "mitre": [
-    "T1190",
-    "T1595.002"
-   ],
-   "groups": [
-    "b89_attack",
-    "b89_owasp_signal"
-   ],
-   "file": "detections/cloudflare/web-attacks-owasp/rule.xml",
-   "useCases": [
-    "B89-DET-CF-003"
-   ]
-  },
-  "102013": {
-   "id": "102013",
-   "level": 8,
-   "description": "B89 Cloudflare: escaneo de rutas sensibles (/.env, /.git, wp-login…) desde $(cloudflare.http.client_ip): 3+ sondeos muestreados en 15 min (≈ 30+ reales).",
-   "mitre": [
-    "T1595.003"
-   ],
-   "groups": [
-    "b89_web_probe",
-    "b89_attack"
-   ],
-   "file": "detections/cloudflare/web-attacks-owasp/rule.xml",
-   "useCases": [
-    "B89-DET-CF-003"
-   ]
-  },
-  "102014": {
-   "id": "102014",
-   "level": 7,
-   "description": "B89 Cloudflare: 6+ respuestas 4xx muestreadas para $(cloudflare.http.client_ip) en 5 min (≈ 60+ reales); enumeración de rutas o fuerza bruta.",
-   "mitre": [
-    "T1595.003"
-   ],
-   "groups": [
-    "b89_web_probe",
-    "b89_attack"
-   ],
-   "file": "detections/cloudflare/web-attacks-owasp/rule.xml",
-   "useCases": [
-    "B89-DET-CF-003"
-   ]
-  },
-  "102015": {
-   "id": "102015",
-   "level": 2,
-   "description": "B89 Cloudflare: login rechazado ($(cloudflare.http.status)) para $(cloudflare.http.client_ip) en $(cloudflare.http.host)$(cloudflare.http.path).",
-   "mitre": [],
-   "groups": [
-    "b89_cf_login_failed",
-    "owasp_a07_auth"
-   ],
-   "file": "detections/cloudflare/web-attacks-owasp/rule.xml",
-   "useCases": [
-    "B89-DET-CF-003"
-   ]
-  },
-  "102016": {
-   "id": "102016",
-   "level": 10,
-   "description": "B89 Cloudflare: fuerza bruta de login (OWASP A07) desde $(cloudflare.http.client_ip) contra $(cloudflare.http.host): 10+ logins rechazados en 5 min.",
-   "mitre": [
-    "T1110.001"
-   ],
-   "groups": [
-    "b89_attack",
-    "b89_credential_attack"
-   ],
-   "file": "detections/cloudflare/web-attacks-owasp/rule.xml",
-   "useCases": [
-    "B89-DET-CF-003"
-   ]
-  },
-  "102017": {
-   "id": "102017",
-   "level": 10,
-   "description": "B89 Cloudflare: fuerza bruta de login (OWASP A07) desde $(cloudflare.http.client_ip) contra $(cloudflare.http.host): 3+ rechazos muestreados en 15 min (≈ 30+ reales).",
-   "mitre": [
-    "T1110.001"
-   ],
-   "groups": [
-    "b89_attack",
-    "b89_credential_attack"
-   ],
-   "file": "detections/cloudflare/web-attacks-owasp/rule.xml",
-   "useCases": [
-    "B89-DET-CF-003"
-   ]
-  },
-  "102018": {
-   "id": "102018",
-   "level": 12,
-   "description": "B89 Cloudflare: relleno de credenciales distribuido (OWASP A07) contra $(cloudflare.http.host): 30+ logins rechazados desde IPs distintas en 10 min.",
-   "mitre": [
-    "T1110.004"
-   ],
-   "groups": [
-    "b89_attack",
-    "b89_credential_attack"
-   ],
-   "file": "detections/cloudflare/web-attacks-owasp/rule.xml",
-   "useCases": [
-    "B89-DET-CF-003"
-   ]
-  },
-  "102019": {
-   "id": "102019",
-   "level": 12,
-   "description": "B89 Cloudflare: relleno de credenciales distribuido (OWASP A07) contra $(cloudflare.http.host): 8+ rechazos muestreados desde IPs distintas en 15 min (≈ 90+ reales).",
-   "mitre": [
-    "T1110.004"
-   ],
-   "groups": [
-    "b89_attack",
-    "b89_credential_attack"
-   ],
-   "file": "detections/cloudflare/web-attacks-owasp/rule.xml",
-   "useCases": [
-    "B89-DET-CF-003"
-   ]
-  },
-  "102020": {
-   "id": "102020",
-   "level": 8,
-   "description": "B89 Cloudflare: intento con el identificador del cliente $(cloudflare.http.allowlist_client) desde una IP que no es suya ($(cloudflare.http.client_ip)); la API o Cloudflare lo rechazó ($(cloudflare.http.status)): $(cloudflare.http.method) $(cloudflare.http.path).",
-   "mitre": [
-    "T1078"
-   ],
-   "groups": [
-    "b89_http",
-    "b89_allowlist"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_cloudflare_rules.xml",
-   "useCases": [
-    "B89-DET-CF-004"
-   ]
-  },
-  "102021": {
-   "id": "102021",
-   "level": 3,
-   "description": "B89 Cloudflare: repetición (ya alertada en la última hora) o registro histórico del cliente $(cloudflare.http.allowlist_client) desde la IP ajena $(cloudflare.http.client_ip): $(cloudflare.http.method) $(cloudflare.http.path) → $(cloudflare.http.status).",
-   "mitre": [],
-   "groups": [
-    "b89_http",
-    "b89_allowlist"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_cloudflare_rules.xml",
-   "useCases": [
-    "B89-DET-CF-004"
-   ]
-  },
-  "102022": {
-   "id": "102022",
-   "level": 3,
-   "description": "B89 Cloudflare: repetición (ya alertada en la última hora) o registro histórico de login o pago desde la IP fuera de lista $(cloudflare.http.client_ip): $(cloudflare.http.method) $(cloudflare.http.path) → $(cloudflare.http.status).",
-   "mitre": [],
-   "groups": [
-    "b89_http",
-    "b89_allowlist"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_cloudflare_rules.xml",
-   "useCases": [
-    "B89-DET-CF-004"
-   ]
-  },
-  "102023": {
-   "id": "102023",
-   "level": 3,
-   "description": "B89 Cloudflare: login o pago rechazado ($(cloudflare.http.status)) en la API de pagos para la IP fuera de lista $(cloudflare.http.client_ip): $(cloudflare.http.method) $(cloudflare.http.path).",
-   "mitre": [],
-   "groups": [
-    "b89_http",
-    "b89_allowlist",
-    "b89_allowlist_rejected"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_cloudflare_rules.xml",
-   "useCases": [
-    "B89-DET-CF-004"
-   ]
-  },
-  "102024": {
-   "id": "102024",
-   "level": 3,
-   "description": "B89 Cloudflare: bot verificado por Cloudflare ($(cloudflare.http.verified_bot_category)) en la API de pagos desde $(cloudflare.http.client_ip): $(cloudflare.http.method) $(cloudflare.http.path) → $(cloudflare.http.status).",
-   "mitre": [],
-   "groups": [
-    "b89_http",
-    "b89_allowlist"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_cloudflare_rules.xml",
-   "useCases": [
-    "B89-DET-CF-004"
-   ]
-  },
-  "102025": {
-   "id": "102025",
-   "level": 10,
-   "description": "B89 Cloudflare: 10+ logins o pagos rechazados en 5 min en la API de pagos desde la IP fuera de lista $(cloudflare.http.client_ip): fuerza bruta o sondeo dirigido.",
-   "mitre": [
-    "T1110"
-   ],
-   "groups": [
-    "b89_http",
-    "b89_allowlist",
-    "b89_attack"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_cloudflare_rules.xml",
-   "useCases": [
-    "B89-DET-CF-004"
-   ]
-  },
-  "102030": {
-   "id": "102030",
-   "level": 0,
-   "description": "B89 Bitbucket: evento del collector de postura.",
-   "mitre": [],
-   "groups": [],
-   "file": "wazuh/provider-ingestion/rules/b89_atlassian_rules.xml"
-  },
-  "102031": {
-   "id": "102031",
-   "level": 3,
-   "description": "B89 Bitbucket: postura de $(bitbucket.workspace): $(bitbucket.posture.repos) repos, $(bitbucket.posture.public_repos) públicos, $(bitbucket.posture.main_unprotected) sin protección en la rama principal.",
-   "mitre": [],
-   "groups": [
-    "b89_posture_metric"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_atlassian_rules.xml"
-  },
-  "102032": {
-   "id": "102032",
-   "level": 12,
-   "description": "B89 Bitbucket: el repositorio $(bitbucket.repo.name) pasó de privado a PÚBLICO.",
-   "mitre": [
-    "T1567"
-   ],
-   "groups": [
-    "b89_code_exposure"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_atlassian_rules.xml"
-  },
-  "102033": {
-   "id": "102033",
-   "level": 10,
-   "description": "B89 Bitbucket: se creó el repositorio PÚBLICO $(bitbucket.repo.name).",
-   "mitre": [
-    "T1567"
-   ],
-   "groups": [
-    "b89_code_exposure"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_atlassian_rules.xml"
-  },
-  "102034": {
-   "id": "102034",
-   "level": 9,
-   "description": "B89 Bitbucket: se quitó protección de la rama $(bitbucket.repo.main_branch) en $(bitbucket.repo.name).",
-   "mitre": [
-    "T1195.002"
-   ],
-   "groups": [
-    "b89_control_weakened"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_atlassian_rules.xml"
-  },
-  "102035": {
-   "id": "102035",
-   "level": 5,
-   "description": "B89 Bitbucket: la rama $(bitbucket.repo.main_branch) de $(bitbucket.repo.name) no exige revisión ni restringe push.",
-   "mitre": [],
-   "groups": [
-    "b89_posture_finding"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_atlassian_rules.xml"
-  },
-  "102036": {
-   "id": "102036",
-   "level": 7,
-   "description": "B89 Bitbucket: webhook nuevo en $(bitbucket.repo.name) hacia $(bitbucket.change.target).",
-   "mitre": [
-    "T1567"
-   ],
-   "groups": [
-    "b89_control_weakened"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_atlassian_rules.xml"
-  },
-  "102037": {
-   "id": "102037",
-   "level": 3,
-   "description": "B89 Bitbucket: se quitó un webhook de $(bitbucket.repo.name) ($(bitbucket.change.target)).",
-   "mitre": [],
-   "groups": [],
-   "file": "wazuh/provider-ingestion/rules/b89_atlassian_rules.xml"
-  },
-  "102038": {
-   "id": "102038",
-   "level": 8,
-   "description": "B89 Bitbucket: llave de despliegue nueva en $(bitbucket.repo.name): $(bitbucket.change.target).",
-   "mitre": [
-    "T1098.004"
-   ],
-   "groups": [
-    "b89_control_weakened"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_atlassian_rules.xml"
-  },
-  "102039": {
-   "id": "102039",
-   "level": 10,
-   "description": "B89 Bitbucket: $(bitbucket.member.name) es ahora administrador del workspace $(bitbucket.workspace).",
-   "mitre": [
-    "T1098"
-   ],
-   "groups": [
-    "b89_privilege_change"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_atlassian_rules.xml"
-  },
-  "102040": {
-   "id": "102040",
-   "level": 5,
-   "description": "B89 Bitbucket: $(bitbucket.member.name) dejó de ser administrador del workspace $(bitbucket.workspace).",
-   "mitre": [],
-   "groups": [
-    "b89_privilege_change"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_atlassian_rules.xml"
-  },
-  "102041": {
-   "id": "102041",
-   "level": 9,
-   "description": "B89 Bitbucket: se eliminó (o dejó de ser visible) el repositorio $(bitbucket.repo.name).",
-   "mitre": [
-    "T1485"
-   ],
-   "groups": [],
-   "file": "wazuh/provider-ingestion/rules/b89_atlassian_rules.xml"
-  },
-  "102042": {
-   "id": "102042",
-   "level": 3,
-   "description": "B89 Bitbucket: control reforzado en $(bitbucket.repo.name) ($(b89.event_type)).",
-   "mitre": [],
-   "groups": [],
-   "file": "wazuh/provider-ingestion/rules/b89_atlassian_rules.xml"
-  },
-  "102043": {
-   "id": "102043",
-   "level": 5,
-   "description": "B89 Bitbucket: cobertura incompleta, la credencial no puede leer $(bitbucket.gap).",
-   "mitre": [],
-   "groups": [
-    "b89_coverage_gap"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_atlassian_rules.xml"
-  },
-  "102044": {
-   "id": "102044",
-   "level": 12,
-   "description": "B89 Bitbucket: se quitaron protecciones de rama en 3 o más repositorios en 15 min.",
-   "mitre": [
-    "T1195.002"
-   ],
-   "groups": [
-    "b89_control_weakened",
-    "b89_correlation"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_atlassian_rules.xml"
-  },
-  "102045": {
-   "id": "102045",
-   "level": 13,
-   "description": "B89 Bitbucket: borrado masivo, 5 o más repositorios eliminados en 1 h.",
-   "mitre": [
-    "T1485"
-   ],
-   "groups": [
-    "b89_correlation"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_atlassian_rules.xml"
-  },
-  "102050": {
-   "id": "102050",
-   "level": 0,
-   "description": "B89 Jira: evento del collector de auditoría.",
-   "mitre": [],
-   "groups": [],
-   "file": "wazuh/provider-ingestion/rules/b89_atlassian_rules.xml"
-  },
-  "102051": {
-   "id": "102051",
-   "level": 3,
-   "description": "B89 Jira: $(jira.audit.summary) ($(jira.audit.category)).",
-   "mitre": [],
-   "groups": [
-    "b89_audit_trail"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_atlassian_rules.xml"
-  },
-  "102052": {
-   "id": "102052",
-   "level": 10,
-   "description": "B89 Jira: privilegio de administrador concedido: $(jira.audit.summary) ($(jira.audit.object.name)).",
-   "mitre": [
-    "T1098"
-   ],
-   "groups": [
-    "b89_privilege_change"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_atlassian_rules.xml"
-  },
-  "102053": {
-   "id": "102053",
-   "level": 8,
-   "description": "B89 Jira: cambio de permiso global: $(jira.audit.summary).",
-   "mitre": [
-    "T1098"
-   ],
-   "groups": [
-    "b89_privilege_change"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_atlassian_rules.xml"
-  },
-  "102054": {
-   "id": "102054",
-   "level": 6,
-   "description": "B89 Jira: esquema de permisos modificado: $(jira.audit.object.name).",
-   "mitre": [],
-   "groups": [
-    "b89_control_weakened"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_atlassian_rules.xml"
-  },
-  "102055": {
-   "id": "102055",
-   "level": 9,
-   "description": "B89 Jira: proyecto eliminado o archivado: $(jira.audit.object.name).",
-   "mitre": [
-    "T1485"
-   ],
-   "groups": [],
-   "file": "wazuh/provider-ingestion/rules/b89_atlassian_rules.xml"
-  },
-  "102056": {
-   "id": "102056",
-   "level": 6,
-   "description": "B89 Jira: cambio en la seguridad de incidencias: $(jira.audit.summary).",
-   "mitre": [],
-   "groups": [
-    "b89_control_weakened"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_atlassian_rules.xml"
-  },
-  "102057": {
-   "id": "102057",
-   "level": 5,
-   "description": "B89 Jira: se retiró un administrador: $(jira.audit.object.name).",
-   "mitre": [],
-   "groups": [
-    "b89_privilege_change"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_atlassian_rules.xml"
-  },
-  "102058": {
-   "id": "102058",
-   "level": 7,
-   "description": "B89 Jira: app instalada o cambiada: $(jira.audit.summary).",
-   "mitre": [
-    "T1176"
-   ],
-   "groups": [
-    "b89_control_weakened"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_atlassian_rules.xml"
-  },
-  "102059": {
-   "id": "102059",
-   "level": 12,
-   "description": "B89 Jira: ráfaga de cambios de privilegio, 10 o más del mismo autor en 15 min.",
-   "mitre": [
-    "T1098"
-   ],
-   "groups": [
-    "b89_correlation"
-   ],
-   "file": "wazuh/provider-ingestion/rules/b89_atlassian_rules.xml"
-  },
-  "102070": {
-   "id": "102070",
-   "level": 0,
-   "description": "B89 Remittance: evento de ruta crítica de producción.",
-   "mitre": [],
-   "groups": [],
-   "file": "detections/remittance/rare-high-impact-api-endpoints/rule.xml",
-   "useCases": [
-    "B89-DET-REM-001"
-   ],
-   "runbooks": [
-    "remittance-api-endpoints-criticos"
-   ]
-  },
-  "102071": {
-   "id": "102071",
-   "level": 12,
-   "description": "B89 Remittance: endpoint sensible $(remittance.service) $(remittance.method) $(remittance.route), HTTP $(remittance.status_code); actor=$(remittance.actor_type)/$(remittance.backoffice_user_id), merchant=$(remittance.merchant_id)/$(remittance.merchant_code), api_key_id=$(remittance.api_key_id), IP=$(remittance.source_ip), UA=$(remittance.user_agent), UTC=$(b89.occurred_at_utc), Lima=$(b89.occurred_at_lima), request_id=$(remittance.request_id).",
-   "mitre": [],
-   "groups": [],
-   "file": "detections/remittance/rare-high-impact-api-endpoints/rule.xml",
-   "useCases": [
-    "B89-DET-REM-001"
-   ],
-   "runbooks": [
-    "remittance-api-endpoints-criticos"
-   ]
-  },
-  "102072": {
-   "id": "102072",
-   "level": 12,
-   "description": "B89 Remittance: fallo en $(remittance.service) $(remittance.method) $(remittance.route), HTTP $(remittance.status_code); actor=$(remittance.actor_type)/$(remittance.backoffice_user_id), merchant=$(remittance.merchant_id)/$(remittance.merchant_code), api_key_id=$(remittance.api_key_id), IP=$(remittance.source_ip), UA=$(remittance.user_agent), UTC=$(b89.occurred_at_utc), Lima=$(b89.occurred_at_lima), request_id=$(remittance.request_id).",
-   "mitre": [],
-   "groups": [
-    "b89_remittance_failed_call"
-   ],
-   "file": "detections/remittance/rare-high-impact-api-endpoints/rule.xml",
-   "useCases": [
-    "B89-DET-REM-001"
-   ],
-   "runbooks": [
-    "remittance-api-endpoints-criticos"
-   ]
-  },
-  "102073": {
-   "id": "102073",
-   "level": 13,
-   "description": "B89 Remittance: rechazo de autenticación en $(remittance.service) $(remittance.method) $(remittance.route), HTTP $(remittance.status_code); actor=$(remittance.actor_type)/$(remittance.backoffice_user_id), merchant=$(remittance.merchant_id)/$(remittance.merchant_code), api_key_id=$(remittance.api_key_id), IP=$(remittance.source_ip), UA=$(remittance.user_agent), UTC=$(b89.occurred_at_utc), Lima=$(b89.occurred_at_lima), request_id=$(remittance.request_id).",
-   "mitre": [],
-   "groups": [
-    "authentication_failed",
-    "b89_remittance_auth_rejection"
-   ],
-   "file": "detections/remittance/rare-high-impact-api-endpoints/rule.xml",
-   "useCases": [
-    "B89-DET-REM-001"
-   ],
-   "runbooks": [
-    "remittance-api-endpoints-criticos"
-   ]
-  },
-  "102074": {
-   "id": "102074",
-   "level": 12,
-   "description": "B89 Remittance: endpoint sensible $(remittance.service) $(remittance.method) $(remittance.route), HTTP $(remittance.status_code); actor=$(remittance.actor_type)/$(remittance.backoffice_user_id), merchant=$(remittance.merchant_id)/$(remittance.merchant_code), api_key_id=$(remittance.api_key_id), IP=$(remittance.source_ip), UA=$(remittance.user_agent), UTC=$(b89.occurred_at_utc), Lima=$(b89.occurred_at_lima), request_id=$(remittance.request_id).",
-   "mitre": [],
-   "groups": [],
-   "file": "detections/remittance/rare-high-impact-api-endpoints/rule.xml",
-   "useCases": [
-    "B89-DET-REM-001"
-   ],
-   "runbooks": [
-    "remittance-api-endpoints-criticos"
-   ]
-  },
   "102100": {
    "id": "102100",
    "level": 0,
@@ -8732,30 +6355,6 @@ export const SOC_KNOWLEDGE: SocKnowledge = {
    "groups": [],
    "file": "wazuh/platform-monitoring/rules/b89_watch_platform_rules.xml"
   },
-  "102130": {
-   "id": "102130",
-   "level": 3,
-   "description": "B89 Canario: evento sintético de Bitdefender (sintético/canary, no requiere acción).",
-   "mitre": [],
-   "groups": [],
-   "file": "wazuh/platform-monitoring/rules/b89_watch_platform_rules.xml"
-  },
-  "102131": {
-   "id": "102131",
-   "level": 3,
-   "description": "B89 Canario: evento sintético de Snyk (sintético/canary, no requiere acción).",
-   "mitre": [],
-   "groups": [],
-   "file": "wazuh/platform-monitoring/rules/b89_watch_platform_rules.xml"
-  },
-  "102132": {
-   "id": "102132",
-   "level": 3,
-   "description": "B89 Canario: evento sintético de Cloudflare (sintético/canary, no requiere acción).",
-   "mitre": [],
-   "groups": [],
-   "file": "wazuh/platform-monitoring/rules/b89_watch_platform_rules.xml"
-  },
   "102133": {
    "id": "102133",
    "level": 3,
@@ -8780,109 +6379,16 @@ export const SOC_KNOWLEDGE: SocKnowledge = {
    "groups": [],
    "file": "wazuh/platform-monitoring/rules/b89_watch_platform_rules.xml"
   },
-  "102150": {
-   "id": "102150",
-   "level": 14,
-   "description": "B89 Snyk: vulnerabilidad CRÍTICA priorizada P1 ($(b89.vuln.reason); KEV=$(b89.vuln.kev), EPSS=$(b89.vuln.epss)) $(b89.vuln.cve) en $(snyk.project.name).",
-   "mitre": [
-    "T1190"
-   ],
-   "groups": [],
-   "file": "wazuh/platform-monitoring/rules/b89_watch_vulnprio_rules.xml"
-  },
-  "102151": {
-   "id": "102151",
-   "level": 14,
-   "description": "B89 Snyk: vulnerabilidad CRÍTICA con exploit maduro priorizada P1 ($(b89.vuln.reason)) $(b89.vuln.cve) en $(snyk.project.name).",
-   "mitre": [
-    "T1190"
-   ],
-   "groups": [],
-   "file": "wazuh/platform-monitoring/rules/b89_watch_vulnprio_rules.xml"
-  },
-  "102152": {
-   "id": "102152",
-   "level": 13,
-   "description": "B89 Snyk: vulnerabilidad ALTA priorizada P1 ($(b89.vuln.reason); KEV=$(b89.vuln.kev), EPSS=$(b89.vuln.epss)) $(b89.vuln.cve) en $(snyk.project.name).",
-   "mitre": [
-    "T1190"
-   ],
-   "groups": [],
-   "file": "wazuh/platform-monitoring/rules/b89_watch_vulnprio_rules.xml"
-  },
-  "102153": {
-   "id": "102153",
-   "level": 13,
-   "description": "B89 Snyk: vulnerabilidad ALTA con exploit maduro priorizada P1 ($(b89.vuln.reason)) $(b89.vuln.cve) en $(snyk.project.name).",
-   "mitre": [
-    "T1190"
-   ],
-   "groups": [],
-   "file": "wazuh/platform-monitoring/rules/b89_watch_vulnprio_rules.xml"
-  },
-  "102154": {
-   "id": "102154",
-   "level": 12,
-   "description": "B89 Snyk: vulnerabilidad media elevada a P1 ($(b89.vuln.reason); KEV=$(b89.vuln.kev), EPSS=$(b89.vuln.epss)) $(b89.vuln.cve) en $(snyk.project.name).",
-   "mitre": [
-    "T1190"
-   ],
-   "groups": [],
-   "file": "wazuh/platform-monitoring/rules/b89_watch_vulnprio_rules.xml"
-  },
-  "102155": {
-   "id": "102155",
-   "level": 12,
-   "description": "B89 Snyk: vulnerabilidad baja elevada a P1 ($(b89.vuln.reason); KEV=$(b89.vuln.kev), EPSS=$(b89.vuln.epss)) $(b89.vuln.cve) en $(snyk.project.name).",
-   "mitre": [
-    "T1190"
-   ],
-   "groups": [],
-   "file": "wazuh/platform-monitoring/rules/b89_watch_vulnprio_rules.xml"
-  },
-  "102156": {
-   "id": "102156",
-   "level": 11,
-   "description": "B89 Snyk: vulnerabilidad ALTA priorizada P2 ($(b89.vuln.reason); EPSS=$(b89.vuln.epss)) $(b89.vuln.cve) en $(snyk.project.name).",
-   "mitre": [],
-   "groups": [],
-   "file": "wazuh/platform-monitoring/rules/b89_watch_vulnprio_rules.xml"
-  },
-  "102157": {
-   "id": "102157",
-   "level": 10,
-   "description": "B89 Snyk: vulnerabilidad media elevada a P2 ($(b89.vuln.reason); EPSS=$(b89.vuln.epss)) $(b89.vuln.cve) en $(snyk.project.name).",
-   "mitre": [],
-   "groups": [],
-   "file": "wazuh/platform-monitoring/rules/b89_watch_vulnprio_rules.xml"
-  },
-  "102158": {
-   "id": "102158",
-   "level": 6,
-   "description": "B89 Snyk: vulnerabilidad crítica de baja prioridad P4 ($(b89.vuln.reason); EPSS=$(b89.vuln.epss)) $(b89.vuln.cve) en $(snyk.project.name).",
-   "mitre": [],
-   "groups": [
-    "b89_deprioritized"
-   ],
-   "file": "wazuh/platform-monitoring/rules/b89_watch_vulnprio_rules.xml"
-  },
-  "102159": {
-   "id": "102159",
-   "level": 6,
-   "description": "B89 Snyk: vulnerabilidad alta de baja prioridad P4 ($(b89.vuln.reason); EPSS=$(b89.vuln.epss)) $(b89.vuln.cve) en $(snyk.project.name).",
-   "mitre": [],
-   "groups": [
-    "b89_deprioritized"
-   ],
-   "file": "wazuh/platform-monitoring/rules/b89_watch_vulnprio_rules.xml"
-  },
   "102160": {
    "id": "102160",
    "level": 0,
    "description": "B89 Vulnerabilidad: evento del priorizador KEV/EPSS.",
    "mitre": [],
    "groups": [],
-   "file": "wazuh/platform-monitoring/rules/b89_watch_vulnprio_rules.xml"
+   "file": "wazuh/platform-monitoring/rules/b89_watch_vulnprio_rules.xml",
+   "runbooks": [
+    "vulnerabilidad-expuesta"
+   ]
   },
   "102161": {
    "id": "102161",
@@ -8892,7 +6398,10 @@ export const SOC_KNOWLEDGE: SocKnowledge = {
     "T1190"
    ],
    "groups": [],
-   "file": "wazuh/platform-monitoring/rules/b89_watch_vulnprio_rules.xml"
+   "file": "wazuh/platform-monitoring/rules/b89_watch_vulnprio_rules.xml",
+   "runbooks": [
+    "vulnerabilidad-expuesta"
+   ]
   },
   "102162": {
    "id": "102162",
@@ -8902,7 +6411,10 @@ export const SOC_KNOWLEDGE: SocKnowledge = {
     "T1190"
    ],
    "groups": [],
-   "file": "wazuh/platform-monitoring/rules/b89_watch_vulnprio_rules.xml"
+   "file": "wazuh/platform-monitoring/rules/b89_watch_vulnprio_rules.xml",
+   "runbooks": [
+    "vulnerabilidad-expuesta"
+   ]
   },
   "102163": {
    "id": "102163",
@@ -8910,7 +6422,10 @@ export const SOC_KNOWLEDGE: SocKnowledge = {
    "description": "B89 Vulnerabilidad: P2 en $(b89.vuln.asset): $(b89.vuln.cve) ($(b89.vuln.reason); EPSS=$(b89.vuln.epss)).",
    "mitre": [],
    "groups": [],
-   "file": "wazuh/platform-monitoring/rules/b89_watch_vulnprio_rules.xml"
+   "file": "wazuh/platform-monitoring/rules/b89_watch_vulnprio_rules.xml",
+   "runbooks": [
+    "vulnerabilidad-expuesta"
+   ]
   },
   "102164": {
    "id": "102164",
@@ -8918,7 +6433,10 @@ export const SOC_KNOWLEDGE: SocKnowledge = {
    "description": "B89 Vulnerabilidad: cambio de prioridad $(b89.vuln.previous_priority) a $(b89.vuln.priority) en $(b89.vuln.asset): $(b89.vuln.cve).",
    "mitre": [],
    "groups": [],
-   "file": "wazuh/platform-monitoring/rules/b89_watch_vulnprio_rules.xml"
+   "file": "wazuh/platform-monitoring/rules/b89_watch_vulnprio_rules.xml",
+   "runbooks": [
+    "vulnerabilidad-expuesta"
+   ]
   },
   "102165": {
    "id": "102165",
@@ -8926,7 +6444,10 @@ export const SOC_KNOWLEDGE: SocKnowledge = {
    "description": "B89 Vulnerabilidad: resumen diario de priorización: altas+críticas $(b89.vuln_summary.before_high_or_critical) antes, $(b89.vuln_summary.after_high_or_critical) después.",
    "mitre": [],
    "groups": [],
-   "file": "wazuh/platform-monitoring/rules/b89_watch_vulnprio_rules.xml"
+   "file": "wazuh/platform-monitoring/rules/b89_watch_vulnprio_rules.xml",
+   "runbooks": [
+    "vulnerabilidad-expuesta"
+   ]
   },
   "102166": {
    "id": "102166",
@@ -8937,15 +6458,10 @@ export const SOC_KNOWLEDGE: SocKnowledge = {
     "b89_canary",
     "b89_synthetic"
    ],
-   "file": "wazuh/platform-monitoring/rules/b89_watch_vulnprio_rules.xml"
-  },
-  "102167": {
-   "id": "102167",
-   "level": 12,
-   "description": "B89 Snyk: vulnerabilidad CRÍTICA priorizada P2 ($(b89.vuln.reason); EPSS=$(b89.vuln.epss)) $(b89.vuln.cve) en $(snyk.project.name).",
-   "mitre": [],
-   "groups": [],
-   "file": "wazuh/platform-monitoring/rules/b89_watch_vulnprio_rules.xml"
+   "file": "wazuh/platform-monitoring/rules/b89_watch_vulnprio_rules.xml",
+   "runbooks": [
+    "vulnerabilidad-expuesta"
+   ]
   },
   "102170": {
    "id": "102170",
@@ -8955,7 +6471,10 @@ export const SOC_KNOWLEDGE: SocKnowledge = {
     "T1190"
    ],
    "groups": [],
-   "file": "wazuh/platform-monitoring/rules/b89_watch_vulnprio_rules.xml"
+   "file": "wazuh/platform-monitoring/rules/b89_watch_vulnprio_rules.xml",
+   "runbooks": [
+    "vulnerabilidad-expuesta"
+   ]
   },
   "102171": {
    "id": "102171",
@@ -8965,7 +6484,10 @@ export const SOC_KNOWLEDGE: SocKnowledge = {
     "T1190"
    ],
    "groups": [],
-   "file": "wazuh/platform-monitoring/rules/b89_watch_vulnprio_rules.xml"
+   "file": "wazuh/platform-monitoring/rules/b89_watch_vulnprio_rules.xml",
+   "runbooks": [
+    "vulnerabilidad-expuesta"
+   ]
   },
   "102172": {
    "id": "102172",
@@ -8975,7 +6497,10 @@ export const SOC_KNOWLEDGE: SocKnowledge = {
     "T1190"
    ],
    "groups": [],
-   "file": "wazuh/platform-monitoring/rules/b89_watch_vulnprio_rules.xml"
+   "file": "wazuh/platform-monitoring/rules/b89_watch_vulnprio_rules.xml",
+   "runbooks": [
+    "vulnerabilidad-expuesta"
+   ]
   },
   "102173": {
    "id": "102173",
@@ -8985,7 +6510,10 @@ export const SOC_KNOWLEDGE: SocKnowledge = {
     "T1190"
    ],
    "groups": [],
-   "file": "wazuh/platform-monitoring/rules/b89_watch_vulnprio_rules.xml"
+   "file": "wazuh/platform-monitoring/rules/b89_watch_vulnprio_rules.xml",
+   "runbooks": [
+    "vulnerabilidad-expuesta"
+   ]
   },
   "102174": {
    "id": "102174",
@@ -8995,7 +6523,10 @@ export const SOC_KNOWLEDGE: SocKnowledge = {
    "groups": [
     "b89_deprioritized"
    ],
-   "file": "wazuh/platform-monitoring/rules/b89_watch_vulnprio_rules.xml"
+   "file": "wazuh/platform-monitoring/rules/b89_watch_vulnprio_rules.xml",
+   "runbooks": [
+    "vulnerabilidad-expuesta"
+   ]
   },
   "102175": {
    "id": "102175",
@@ -9005,7 +6536,10 @@ export const SOC_KNOWLEDGE: SocKnowledge = {
    "groups": [
     "b89_deprioritized"
    ],
-   "file": "wazuh/platform-monitoring/rules/b89_watch_vulnprio_rules.xml"
+   "file": "wazuh/platform-monitoring/rules/b89_watch_vulnprio_rules.xml",
+   "runbooks": [
+    "vulnerabilidad-expuesta"
+   ]
   },
   "19003": {
    "id": "19003",
@@ -9769,15 +7303,6 @@ export const SOC_KNOWLEDGE: SocKnowledge = {
     }
    ]
   },
-  "T1110.004": {
-   "name": "Brute Force: Credential Stuffing",
-   "tactics": [
-    {
-     "id": "TA0006",
-     "name": "Acceso a credenciales"
-    }
-   ]
-  },
   "T1114": {
    "name": "Email Collection",
    "tactics": [
@@ -9827,35 +7352,8 @@ export const SOC_KNOWLEDGE: SocKnowledge = {
     }
    ]
   },
-  "T1176": {
-   "name": "Software Extensions",
-   "tactics": [
-    {
-     "id": "TA0003",
-     "name": "Persistencia"
-    }
-   ]
-  },
   "T1190": {
    "name": "Exploit Public-Facing Application",
-   "tactics": [
-    {
-     "id": "TA0001",
-     "name": "Acceso inicial"
-    }
-   ]
-  },
-  "T1195": {
-   "name": "Supply Chain Compromise",
-   "tactics": [
-    {
-     "id": "TA0001",
-     "name": "Acceso inicial"
-    }
-   ]
-  },
-  "T1195.002": {
-   "name": "Supply Chain Compromise: Compromise Software Supply Chain",
    "tactics": [
     {
      "id": "TA0001",
@@ -10075,19 +7573,6 @@ export const SOC_KNOWLEDGE: SocKnowledge = {
     }
    ]
   },
-  "T1550.001": {
-   "name": "Use Alternate Authentication Material: Application Access Token",
-   "tactics": [
-    {
-     "id": "TA0005",
-     "name": "Evasión de defensas"
-    },
-    {
-     "id": "TA0008",
-     "name": "Movimiento lateral"
-    }
-   ]
-  },
   "T1552.001": {
    "name": "Unsecured Credentials: Credentials In Files",
    "tactics": [
@@ -10270,15 +7755,6 @@ export const SOC_KNOWLEDGE: SocKnowledge = {
     {
      "id": "TA0011",
      "name": "Comando y control"
-    }
-   ]
-  },
-  "T1584.002": {
-   "name": "Compromise Infrastructure: DNS Server",
-   "tactics": [
-    {
-     "id": "TA0042",
-     "name": "Desarrollo de recursos"
     }
    ]
   },

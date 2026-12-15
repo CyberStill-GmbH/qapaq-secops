@@ -15,7 +15,6 @@ verdad?** (CISA KEV + FIRST EPSS + exposición). Todo lo que detecta se conviert
 | --- | --- | --- | --- |
 | Monitor de salud | `b89_platform_monitor.py` | `b89-platform-monitor.timer` cada 5 min | `b89-collectors/platform-health.jsonl` |
 | Priorización KEV/EPSS | `b89_vulnprio.py run` | `b89-vulnprio.timer` cada 1 h (feeds cada 24 h) | `b89-collectors/vulnprio.jsonl`, listas CDB, `report.json` |
-| Enriquecimiento en línea de Snyk | `snyk/issues.py` + `common/b89_vuln_priority.py` | con el collector (15 min) | campos `b89.vuln.*` en cada issue |
 | Canarios | `b89_canary.py inject` / `verify` | inyección diaria 06:10 UTC; verificación cada 10 min | una línea sintética por pipeline |
 
 Python estándar (sin dependencias), igual que los collectors. Instalación idempotente en el host:
@@ -76,14 +75,10 @@ instantáneas). Un chequeo que no pudo correr no cierra los problemas que ya ten
 
 Configurable en `/opt/b89/platform-monitoring/etc/monitor.json` (`sources`). En modo **heartbeat** (fuentes de
 bajo volumen) la fuente no está «silenciosa» por no tener eventos: se exige que el pipeline lata (éxito del
-collector o receptor sano) y solo se esperan eventos dentro de una ventana larga. Así un Snyk sin issues nuevos
-o una cuenta AWS tranquila no generan falsos positivos, pero un collector caído sí.
+collector o receptor sano) y solo se esperan eventos dentro de una ventana larga. Así una cuenta AWS tranquila no generan falsos positivos, pero un collector caído sí.
 
 | Fuente | Modo | Latido | Silencio máximo | Ventana de eventos |
 | --- | --- | --- | --- | --- |
-| Snyk | heartbeat | collector (15 min) | 45 min | 7 días |
-| Cloudflare | heartbeat | collector (5 min) | 20 min | 72 h |
-| Bitdefender | heartbeat | collector (10 min, instantánea diaria) | 30 min | 26 h |
 | AWS (EventBridge → SNS) | heartbeat | contenedor `b89-aws-events-1` sano | 15 min | 72 h + canario diario |
 | Agentes Wazuh (todo lo que no es proveedor) | heartbeat | contenedor del Manager (15 min) | 15 min | No aplica; cada agente se vigila por `lastKeepAlive` (> 15 min desconectado) |
 
@@ -102,7 +97,7 @@ data.b89.vendor = "b89-platform", data.b89.event_type = "health"
 data.b89.health.check      source_status | source_silent | collector_failing | agent_disconnected | ...
 data.b89.health.status     problem | ok
 data.b89.health.severity   info | warning | critical
-data.b89.health.source     snyk | cloudflare | bitdefender | aws | office365 | wazuh-agents | wazuh | b89 | host | edge | vulnprio | canary
+data.b89.health.source     aws | office365 | sharepoint | sophos | cato | wazuh-agents | wazuh | b89 | host | edge | vulnprio | canary
 data.b89.health.source_state   (solo source_status) ok | silent | failing | disabled
 data.b89.health.key        "<check>:<source>[:<component>]"  (correlación problema ↔ recuperación)
 data.b89.health.summary    texto en español para el analista
@@ -129,26 +124,19 @@ host. Las descargas son atómicas; si fallan se conserva la caché anterior y a 
 
 | Prioridad | Condición (umbral EPSS configurable, por defecto 0,5 / 0,1) | Efecto |
 | --- | --- | --- |
-| **P1** | CVE en KEV, o EPSS ≥ 0,5 en un activo expuesto a Internet | Sube el nivel (Snyk crítica 14, alta 13, media/baja 12; hallazgo VD 13, 14 si expuesto) |
+| **P1** | CVE en KEV, o EPSS ≥ 0,5 en un activo expuesto a Internet | Sube el nivel (hallazgo VD 13, 14 si expuesto) |
 | **P2** | EPSS ≥ 0,5, o severidad crítica en un activo expuesto | Alta → 11, media → 10; hallazgo VD 10 |
 | **P3** | Resto | Sin cambio |
-| **P4** (ruido) | Solo con evidencia positiva: no KEV, EPSS conocido < 0,1, la fuente dice **explícitamente** que no hay fix, no expuesto, sin exploit maduro | Alta/crítica bajan a 6 (Snyk) / 5–6 (alertas VD nativas): siguen visibles, no avisan |
+| **P4** (ruido) | Solo con evidencia positiva: no KEV, EPSS conocido < 0,1, la fuente dice **explícitamente** que no hay fix, no expuesto, sin exploit maduro | Alta/crítica bajan a 5–6 (alertas VD nativas): siguen visibles, no avisan |
 
 Falla segura: sin CVE (issues de licencia o código), sin EPSS para ese CVE, **con estado de fix desconocido**
 o sin caché, el nivel original no cambia. Un SOC no degrada lo que no puede demostrar que es ruido: la detección
-de vulnerabilidades de Wazuh no informa si existe fix, así que sus hallazgos nunca bajan (solo suben por KEV/EPSS). Un exploit maduro nunca baja. **Exposición:** proyectos Snyk de la lista CDB
-`b89-internet-facing-projects` (la misma que usan las reglas 101730–101731) más patrones configurables, y
-agentes declarados en `B89_EXPOSED_AGENTS`. El nodo SOC **no** se declara expuesto: su security group solo
+de vulnerabilidades de Wazuh no informa si existe fix, así que sus hallazgos nunca bajan (solo suben por KEV/EPSS). Un exploit maduro nunca baja. **Exposición:** agentes declarados en `B89_EXPOSED_AGENTS`. El nodo SOC **no** se declara expuesto: su security group solo
 admite el ALB (80/443), SSH desde la IP de administración y los puertos de agentes, y el edge corre en un
 contenedor cuyo software no está en el inventario de paquetes del host.
 
-### Por qué campos en línea + listas CDB (la vía nativa de Wazuh)
+### Por qué listas CDB (la vía nativa de Wazuh)
 
-- **Snyk → campos en el evento.** El collector agrega `b89.vuln.{priority,reason,cve,kev,epss,epss_percentile,epss_band,exposed,fix}`
-  al ingerir, y las reglas 102150–102159 (hijas de 101453–101458) ajustan el nivel. Es la forma nativa: la
-  decisión está en el propio evento antes de que exista la alerta, sin reiniciar el manager y sin depender
-  del orden de llegada. Una lista CDB no sirve aquí: `snyk.issue.problems` es un arreglo (Wazuh lo aplana a
-  texto separado por comas) y `match_key` no busca dentro de él.
 - **Detección de vulnerabilidades de Wazuh → listas CDB.** Las alertas nativas (0520, 23503–23506) las
   genera el manager: no hay un collector donde enriquecerlas, pero su CVE es un campo único, así que una lista
   CDB por CVE es lo nativo. `b89_vulnprio.py run` regenera `etc/lists/b89-vuln-kev` (todo KEV) y
@@ -157,17 +145,13 @@ contenedor cuyo software no está en el inventario de paquetes del host.
   una fuente aporte ese dato; `b89-vuln-kev` sí rige. Límite: las listas CDB se cargan al arrancar analysisd, así que un cambio rige desde el siguiente reinicio
   del manager (el instalador reinicia una vez tras `analysisd -t`). Por eso los cambios a P1/P2 no esperan:
   salen al momento como eventos `b89-vulnprio` (102161–102163).
-- **Convivencia con la calibración de detección.** `detections/snyk/severity-calibration` (101732–101734) baja
-  las altas/críticas no expuestas y sin exploit (7/10) y carga antes (`b89_soc_*`), así que gana el primer match
-  bajo 101453/101455/101456. Las hijas KEV/EPSS declaran **ambos padres** (`<if_sid>101455, 101733</if_sid>`,
-  etc.; 102167 eleva la crítica P2 desde 101734): una CVE en KEV sube aunque la calibración la haya bajado. Si el
-  archivo de calibración no está instalado, Wazuh ignora ese padre con un aviso y la regla sigue valiendo. Probado
-  con las reglas de detección cargadas (62 casos de logtest).
-- **Re-priorización.** Si un CVE entra en KEV después de ingerido el issue, el job horario lo detecta y emite
+- **Re-priorización.** Si un CVE entra en KEV después de detectado el hallazgo, el job horario lo detecta y emite
   un evento `b89-vulnprio` (solo P1/P2, solo cuando la prioridad cambia). Un resumen diario (102165) registra
   los conteos antes/después.
 
 ### Impacto en AWS
+
+> Medición histórica de 2026-11, cuando Snyk aún era una fuente (retirada en 2026-12).
 
 **Corrección (2026-11-09).** La primera medición (1.112 → 78, −93 %) trataba «fix desconocido» como «sin fix» y
 degradaba a P4 los 1.012 hallazgos altos/críticos de Wazuh VD. Eso escondía riesgo potencialmente real y se
@@ -213,7 +197,6 @@ canario son **nivel 3**: se indexan y llegan a B89, pero no paginan ni van al co
 
 | Pipeline | Entrada | Regla |
 | --- | --- | --- |
-| bitdefender / snyk / cloudflare | JSONL del collector | 102130 / 102131 / 102132 |
 | aws | JSONL del receptor SNS (`b89-collectors/aws/aws-events.jsonl`) | 102133 |
 | platform | `platform-health.jsonl` | 102134 |
 | vulnprio | `vulnprio.jsonl` | 102166 |
@@ -291,9 +274,6 @@ Precedencia: `failing` > `degraded` > `healthy/quiet`. Códigos de motivo: `HEAR
 | Microsoft 365 (Exchange, SharePoint, General) | `m365`, 5 min (`b89-provider-m365-health.timer`) | `data.office365.Subscription` | — | 24 h |
 | Entra ID | `m365` (`content.aad`) | `Audit.AzureActiveDirectory` | — | 24 h |
 | SharePoint · postura / auditoría Purview | `sharepoint-posture` 60 min / `sharepoint-audit` 5 min | `data.b89.source` | — | 26 h / 24 h |
-| Bitdefender | `bitdefender`, 10 min | grupo `bitdefender` | 101830 | 26 h |
-| Snyk | `snyk`, 15 min | grupo `snyk` | 101831 | 7 d |
-| Cloudflare | `cloudflare`, 5 min | grupo `cloudflare` | 101832 | 72 h |
 | AWS | `aws`, 5 min (receptor, `B89_AWS_HEARTBEAT_SECONDS`) | grupo `aws` | 101833 | 72 h |
 | Agentes Wazuh | — | `agent.id ≠ 000` | 101835 | 24 h |
 
@@ -321,7 +301,7 @@ Sophos y Cato no son fuentes contratadas (docs/18) y no están en el modelo.
 python -m pytest -q wazuh/platform-monitoring/tests        # 53 pruebas, sin red ni docker
 python -m pytest -q wazuh/provider-ingestion/tests wazuh/provider-ingestion/sharepoint/tests   # latido y sondas incluidos
 pnpm exec vitest run --config vitest.config.ts apps/api/test/source-signals.spec.ts modules/connectors/test/wazuh-source-signals.spec.ts
-bash wazuh/platform-monitoring/tests/run-logtest.sh        # 62 casos wazuh-logtest en un manager 4.14.8 desechable (con la calibración Snyk de detections/)
+bash wazuh/platform-monitoring/tests/run-logtest.sh        # 62 casos wazuh-logtest en un manager 4.14.8 desechable
 python wazuh/manager/policy/check_rule_ids.py <todas las reglas B89>   # 102100-102179 sin colisiones
 ```
 

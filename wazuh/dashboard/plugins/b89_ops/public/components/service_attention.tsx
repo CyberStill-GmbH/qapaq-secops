@@ -3,18 +3,18 @@ import {
   discoverUrlForQuery,
   LEVEL_BAND_RANGES,
   LevelBand,
-  PROVIDER_GROUP,
+  PROVIDER_IDS,
+  ProviderId,
+  providerGroupsKql,
   ServiceAttention,
   ServiceId,
   TopEvent,
 } from '../../common';
 import { DataZone, Timestamp } from './primitives';
 
-const GROUPS: Partial<Record<ServiceId, string>> = PROVIDER_GROUP;
-
 function withGroup(range: string, service?: ServiceId): string {
-  const group = service ? GROUPS[service] : undefined;
-  return group ? `${range} and rule.groups: "${group}"` : range;
+  const isProvider = (PROVIDER_IDS as readonly string[]).includes(service ?? '');
+  return isProvider ? `${range} and ${providerGroupsKql(service as ProviderId)}` : range;
 }
 
 /** Eventos de nivel 8 o más, o solo de nivel 12 o más, de un servicio. */

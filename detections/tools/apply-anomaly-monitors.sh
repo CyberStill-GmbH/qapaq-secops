@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# B89 SOC · monitores de Alerting sobre los detectores de Anomaly Detection (docs/detection-engineering/07).
+# B89 SecOps · monitores de Alerting sobre los detectores de Anomaly Detection (docs/detection-engineering/07).
 #
 #   sudo bash wazuh/indexer/anomaly-detection/apply-detectors.sh     # crea y arranca los detectores b89-*
 #   sudo bash detections/tools/apply-anomaly-monitors.sh             # crea/actualiza un monitor por detector
@@ -15,7 +15,7 @@ log() { printf '[b89-anomaly] %s\n' "$*"; }
 AD=/_plugins/_anomaly_detection/detectors
 AL=/_plugins/_alerting/monitors
 
-for detector in ${B89_AD_MONITORS:-b89-agent-alert-volume b89-cf-backoffice-exports b89-cf-backoffice-per-ip b89-cf-money-movement b89-cf-payments-errors b89-logins-per-user b89-m365-file-downloads b89-m365-login-failures b89-provider-aws-activity b89-provider-bitdefender-activity b89-provider-snyk-activity b89-waf-blocks-per-zone}; do
+for detector in ${B89_AD_MONITORS:-b89-agent-alert-volume b89-logins-per-user b89-m365-file-downloads b89-m365-login-failures b89-provider-aws-activity}; do
   printf '{"query":{"term":{"name.keyword":"%s"}}}' "$detector" >"$B89_WORK/q.json"
   b89_indexer POST "$AD/_search" "$B89_WORK/q.json"
   id="$(b89_json "$INDEXER_BODY" "(d.get('hits',{}).get('hits') or [{}])[0].get('_id','')")"

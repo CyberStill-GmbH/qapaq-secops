@@ -114,7 +114,7 @@ describe('operations/health · estados', () => {
         wazuh: { coverage: 'unknown', coverageReason: 'no_collector_heartbeat' },
         aws: { coverage: 'complete', providerLagSeconds: 30, lastEventAgeSeconds: 10 },
         'BAD label': { coverage: 'complete' },
-        snyk: { coverage: 'silent', coverageReason: 'texto libre' },
+        sophos: { coverage: 'silent', coverageReason: 'texto libre' },
       },
     };
     const health = correlatorHealth({ status: 503, body });

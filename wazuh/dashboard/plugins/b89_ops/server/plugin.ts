@@ -3,7 +3,6 @@
  */
 
 import { randomBytes } from 'crypto';
-import { Readable } from 'stream';
 import { schema } from '@osd/config-schema';
 import { first } from 'rxjs/operators';
 import type {
@@ -16,23 +15,8 @@ import type {
 import type { ConfigSchema } from './config';
 import { LEGACY_LOGIN_PATHS, LOGIN_PATH, LOGOUT_PATH } from '../common';
 import { OVERVIEW_ROUTE } from '../common/integrations';
-import { buildOverview, SearchClient } from './overview';
+import { buildOverview, readabilityOf, SearchClient } from './overview';
 import { findEvent, findRelated, findSource } from './investigation';
-import { exportFilename, exportTrafficCsv, searchTraffic } from './cloudflare_traffic';
-import { AnalysisClient, analyzeTraffic } from './cloudflare_analysis';
-import { ANALYSIS_ROUTE, normalizeAnalysisQuery } from '../common/cloudflare_analysis';
-import {
-  CURSOR_MAX_LENGTH,
-  MAX_PAGE_SIZE,
-  MAX_ZONES,
-  normalizeTrafficFilters,
-  RawTrafficQuery,
-  TEXT_MAX,
-  TRAFFIC_ROUTES,
-  TRAFFIC_INDEX,
-  UA_MAX,
-} from '../common/cloudflare_traffic';
-import { readabilityOf } from './overview';
 import {
   DLP_FINDINGS_ROUTE,
   dlpFindingsQuery,
@@ -41,21 +25,6 @@ import {
   parseDlpFindings,
 } from '../common/dlp_findings';
 import { readDlpFindings } from './dlp_findings';
-import {
-  NIGHT_ACTIVITY_ROUTE,
-  emptyNightActivity,
-  nightActivityQuery,
-  nightLogpushQuery,
-  parseNightLogpush,
-  NightLogpush,
-  parseNightActivity,
-} from '../common/night_containment';
-import {
-  ATLASSIAN_ACTIVITY_ROUTE,
-  atlassianActivityQuery,
-  emptyAtlassianActivity,
-  parseAtlassianActivity,
-} from '../common/atlassian';
 import {
   INVESTIGATION_ROUTES,
   MAX_QUERY_ENTITIES,
@@ -99,10 +68,6 @@ const idValidator = (value: string) =>
   /^[A-Za-z0-9_-]{1,128}$/u.test(value) ? undefined : 'identificador no válido';
 const digitsValidator = (value: string) =>
   /^\d{1,10}$/u.test(value) ? undefined : 'regla no válida';
-
-interface TrafficResponseFactory {
-  customError(options: { statusCode: number; body: { message: string } }): unknown;
-}
 
 export class B89OpsServerPlugin implements Plugin<void, void> {
   private readonly logger: Logger;
@@ -218,112 +183,6 @@ export class B89OpsServerPlugin implements Plugin<void, void> {
       },
     );
 
-    // «Tráfico de Cloudflare»: todo b89-cloudflare-traffic-* (HTTP, DNS, firewall, auditoría)
-    // con la identidad de quien mira. Solo filtros validados; nunca DSL del navegador.
-    const shortText = schema.string({ maxLength: TEXT_MAX });
-    const repeated = (maxSize: number) =>
-      schema.maybe(
-        schema.oneOf([
-          schema.string({ maxLength: 300 }),
-          schema.arrayOf(schema.string({ maxLength: 253 }), { maxSize }),
-        ]),
-      );
-    const trafficQuery = {
-      from: schema.string({ maxLength: 40 }),
-      to: schema.string({ maxLength: 40 }),
-      dataset: repeated(4),
-      zone: repeated(MAX_ZONES),
-      ip: schema.maybe(schema.string({ maxLength: 64 })),
-      host: schema.maybe(schema.string({ maxLength: 253 })),
-      path: schema.maybe(shortText),
-      method: schema.maybe(schema.string({ maxLength: 16 })),
-      status: schema.maybe(schema.string({ maxLength: 3 })),
-      country: schema.maybe(schema.string({ maxLength: 2 })),
-      asn: schema.maybe(schema.string({ maxLength: 12 })),
-      ua: schema.maybe(schema.string({ maxLength: UA_MAX })),
-      q: schema.maybe(shortText),
-    };
-    const indexerError = (response: TrafficResponseFactory, error: unknown) => {
-      const status = readabilityOf(error);
-      if (status === 'forbidden') {
-        return response.customError({
-          statusCode: 403,
-          body: { message: 'Tu rol no puede leer b89-cloudflare-traffic-*.' },
-        });
-      }
-      const missing =
-        Number((error as { statusCode?: number })?.statusCode) === 404 ||
-        Number((error as { meta?: { statusCode?: number } })?.meta?.statusCode) === 404;
-      if (missing) {
-        return response.customError({
-          statusCode: 404,
-          body: { message: 'Aún no existe ningún índice b89-cloudflare-traffic-*.' },
-        });
-      }
-      this.logger.warn(`Tráfico de Cloudflare: el Indexer falló (${String(error).slice(0, 200)})`);
-      return response.customError({
-        statusCode: 502,
-        body: { message: 'El Indexer no respondió a la consulta de tráfico.' },
-      });
-    };
-    router.get(
-      {
-        path: TRAFFIC_ROUTES.search,
-        validate: {
-          query: schema.object({
-            ...trafficQuery,
-            cursor: schema.maybe(schema.string({ maxLength: CURSOR_MAX_LENGTH })),
-            size: schema.maybe(schema.string({ maxLength: 3 })),
-          }),
-        },
-      },
-      async (context, request, response) => {
-        const query = request.query as RawTrafficQuery & { cursor?: string; size?: string };
-        const filters = normalizeTrafficFilters(query);
-        if (!filters.ok) return response.badRequest({ body: { message: filters.error } });
-        const size = query.size === undefined ? undefined : Number(query.size);
-        if (size !== undefined && !(Number.isInteger(size) && size >= 1 && size <= MAX_PAGE_SIZE)) {
-          return response.badRequest({
-            body: { message: `Tamaño de página entre 1 y ${MAX_PAGE_SIZE}.` },
-          });
-        }
-        let result;
-        try {
-          result = await searchTraffic(currentUser(context), filters.value, {
-            cursor: query.cursor,
-            size,
-          });
-        } catch (error) {
-          if (error instanceof Error && error.message.startsWith('Cursor no válido')) {
-            return response.badRequest({ body: { message: error.message } });
-          }
-          return indexerError(response as TrafficResponseFactory, error);
-        }
-        return response.ok({ body: result, headers: json });
-      },
-    );
-    router.get(
-      { path: TRAFFIC_ROUTES.export, validate: { query: schema.object(trafficQuery) } },
-      async (context, request, response) => {
-        const filters = normalizeTrafficFilters(request.query as RawTrafficQuery);
-        if (!filters.ok) return response.badRequest({ body: { message: filters.error } });
-        let rows;
-        try {
-          rows = await exportTrafficCsv(currentUser(context), filters.value);
-        } catch (error) {
-          return indexerError(response as TrafficResponseFactory, error);
-        }
-        return response.ok({
-          body: Readable.from(rows),
-          headers: {
-            ...json,
-            'content-type': 'text/csv; charset=utf-8',
-            'content-disposition': `attachment; filename="${exportFilename(filters.value)}"`,
-          },
-        });
-      },
-    );
-
     // «DLP de endpoints»: hallazgos de Ferrispector en el SIEM, con la identidad de quien mira.
     // Sin permiso sobre los índices, responde «forbidden» y la pantalla lo dice (no es un error).
     router.get(
@@ -347,82 +206,6 @@ export class B89OpsServerPlugin implements Plugin<void, void> {
           parse: (body) => parseDlpFindings(window, body, scope.hosts, scope.agentIds),
         });
         return response.ok({ body: findings, headers: json });
-      },
-    );
-
-    // «Contención nocturna»: actividad de ataque en Cloudflare (7 días por hora, Lima) con la
-    // identidad de quien mira. Sin permiso responde «forbidden» y la pantalla lo explica.
-    router.get({ path: NIGHT_ACTIVITY_ROUTE, validate: false }, async (context, _request, response) => {
-      const zone = config.nightZoneId;
-      if (!zone) return response.ok({ body: emptyNightActivity('error'), headers: json });
-      const client = currentUser(context);
-      const [activity, logpush] = await Promise.all([
-        client.search({ index: 'wazuh-alerts-*', body: nightActivityQuery(zone) })
-          .then((result) => parseNightActivity(result.body))
-          .catch((error) => emptyNightActivity(readabilityOf(error) === 'forbidden' ? 'forbidden' : 'error')),
-        client.search({ index: TRAFFIC_INDEX, body: nightLogpushQuery(zone) })
-          .then((result) => parseNightLogpush(result.body))
-          .catch((error): NightLogpush => ({ status: readabilityOf(error) === 'forbidden' ? 'forbidden' : 'error' })),
-      ]);
-      return response.ok({ body: { ...activity, logpush }, headers: json });
-    });
-
-    // Bitbucket y Jira: postura y auditoría de Atlassian (30 días) con la identidad de quien
-    // mira. El único parámetro es la fuente (validado); la consulta es fija y acotada.
-    router.get(
-      {
-        path: ATLASSIAN_ACTIVITY_ROUTE,
-        validate: {
-          query: schema.object({
-            source: schema.maybe(schema.oneOf([schema.literal('bitbucket'), schema.literal('jira')])),
-          }),
-        },
-      },
-      async (context, request, response) => {
-        const { source } = request.query as { source?: 'bitbucket' | 'jira' };
-        try {
-          const result = await currentUser(context).search({
-            index: 'wazuh-alerts-*',
-            body: atlassianActivityQuery(source),
-          });
-          return response.ok({ body: parseAtlassianActivity(result.body), headers: json });
-        } catch (error) {
-          const readable = readabilityOf(error) === 'forbidden' ? 'forbidden' : 'error';
-          if (readable === 'error') {
-            this.logger.warn(`Bitbucket y Jira: el Indexer falló (${String(error).slice(0, 200)})`);
-          }
-          return response.ok({ body: emptyAtlassianActivity(readable), headers: json });
-        }
-      },
-    );
-
-    // «Tráfico de Cloudflare» → «Análisis»: solo rango y zona; el servidor arma las
-    // agregaciones (acotadas) y lee Anomaly Detection con la identidad de quien mira.
-    router.get(
-      {
-        path: ANALYSIS_ROUTE,
-        validate: {
-          query: schema.object({
-            from: trafficQuery.from,
-            to: trafficQuery.to,
-            zone: trafficQuery.zone,
-          }),
-        },
-      },
-      async (context, request, response) => {
-        const analysisRequest = normalizeAnalysisQuery(request.query as RawTrafficQuery);
-        if (!analysisRequest.ok) {
-          return response.badRequest({ body: { message: analysisRequest.error } });
-        }
-        try {
-          const result = await analyzeTraffic(
-            currentUser(context) as AnalysisClient,
-            analysisRequest.value,
-          );
-          return response.ok({ body: result, headers: json });
-        } catch (error) {
-          return indexerError(response as TrafficResponseFactory, error);
-        }
       },
     );
 

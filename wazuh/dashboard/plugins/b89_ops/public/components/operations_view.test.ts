@@ -136,7 +136,7 @@ describe('source coverage copy', () => {
       complete: false,
       sources: [
         {
-          source: 'snyk',
+          source: 'sophos',
           state: 'unknown',
           reason: null,
           providerLagSeconds: null,
@@ -147,7 +147,7 @@ describe('source coverage copy', () => {
     expect(state).toEqual({
       label: 'Cobertura incompleta',
       tone: 'neutral',
-      details: ['Snyk: no verificada'],
+      details: ['Sophos: no verificada'],
     });
   });
 

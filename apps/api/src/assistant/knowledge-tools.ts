@@ -89,7 +89,7 @@ export function buildKnowledgeTools(knowledge: SocKnowledge = SOC_KNOWLEDGE): As
     {
       name: 'lookup_runbook',
       label: 'Consultando los runbooks del SOC',
-      description: `Runbooks oficiales de triage e investigación de B89 (docs/17): alcance (reglas), triage en 10 minutos, investigación, contención (siempre por B89 Respond con aprobación del Líder SOC), recuperación, cierre y consultas KQL. Busca por id de runbook (${runbookIds.join(', ')}), por id de regla o por texto libre («malware», «oleada WAF», «CloudTrail»). Con includePlaybooks=true añade los playbooks de B89 Respond (qué automatiza cada uno, riesgo y aprobación requerida). Úsala antes de recomendar acciones o pasos de investigación.`,
+      description: `Runbooks oficiales de triage e investigación de B89 (docs/17): alcance (reglas), triage en 10 minutos, investigación, contención (siempre por B89 Respond con aprobación del Líder SOC), recuperación, cierre y consultas KQL. Busca por id de runbook (${runbookIds.join(', ')}), por id de regla o por texto libre («malware», «exfiltración SharePoint», «CloudTrail»). Con includePlaybooks=true añade los playbooks de B89 Respond (qué automatiza cada uno, riesgo y aprobación requerida). Úsala antes de recomendar acciones o pasos de investigación.`,
       inputSchema: {
         type: 'object',
         additionalProperties: false,

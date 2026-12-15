@@ -79,7 +79,10 @@ describe('fase 2 · motor en el API', () => {
   });
 
   it('encendido en sombra: la ingesta encola, el worker decide sin efectos y deja latido', async () => {
-    const built = await buildApi({ B89_PROFILE: 'test', B89_LEARNING_ENABLED: 'true' }, () => {});
+    const built = await buildApi(
+      { B89_PROFILE: 'test', B89_LEARNING_ENABLED: 'true' },
+      () => {},
+    );
     stop = built.stop;
     const { runtime } = built;
     const created = await ingestCandidate(
@@ -115,7 +118,7 @@ describe('fase 3 · piso de impacto al arrancar', () => {
           B89_PROFILE: 'test',
           B89_LEARNING_ENABLED: 'true',
           B89_LEARNING_MAX_MODE: 'active',
-          B89_LEARNING_ACTIVE_RULES: 'cloudflare:102001',
+          B89_LEARNING_ACTIVE_RULES: 'm365:100502',
         },
         () => {},
       ),

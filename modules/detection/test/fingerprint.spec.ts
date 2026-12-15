@@ -170,15 +170,15 @@ describe('Aprendizaje SOC · etapa B · huella', () => {
 describe('Aprendizaje SOC · etapa B · clave de regla', () => {
   it('el mismo ID desde dos fuentes da claves distintas', () => {
     const wazuh = securityEvent({
-      detection: { rule: { id: '101510', name: 'x', provider: 'wazuh', groups: [] } },
+      detection: { rule: { id: '101610', name: 'x', provider: 'wazuh', groups: [] } },
     });
     const anomaly = securityEvent({
       detection: {
-        rule: { id: '101510', name: 'x', provider: 'OpenSearch Anomaly Detection', groups: [] },
+        rule: { id: '101610', name: 'x', provider: 'OpenSearch Anomaly Detection', groups: [] },
       },
     });
-    expect(ruleKeyOf(wazuh)).toBe('cloudflare:101510');
-    expect(ruleKeyOf(anomaly)).toBe('opensearch-anomaly-detection:101510');
+    expect(ruleKeyOf(wazuh)).toBe('aws:101610');
+    expect(ruleKeyOf(anomaly)).toBe('opensearch-anomaly-detection:101610');
   });
 
   it('respeta el espacio de nombres del correlador y cae al proveedor de origen fuera de rango', () => {
@@ -202,7 +202,7 @@ describe('Aprendizaje SOC · etapa B · clave de regla', () => {
 
   it('la tabla de rangos viene del catálogo (generada y comprobada en tests/architecture/rule-ids.spec.ts)', () => {
     expect(RULE_SOURCE_RANGES.length).toBeGreaterThan(0);
-    expect(RULE_SOURCE_RANGES.find((range) => range.from === 101500)?.source).toBe('cloudflare');
+    expect(RULE_SOURCE_RANGES.find((range) => range.from === 101600)?.source).toBe('aws');
   });
 });
 

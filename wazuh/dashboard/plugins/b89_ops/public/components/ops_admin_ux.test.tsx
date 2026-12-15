@@ -47,10 +47,12 @@ describe('una sola escala de salud', () => {
       since: null,
     });
     expect(
-      sortPlatformSources([item('snyk', 'ok'), item('aws', 'failing'), item('canary', 'silent')]).map(
-        (entry) => entry.source,
-      ),
-    ).toEqual(['aws', 'canary', 'snyk']);
+      sortPlatformSources([
+        item('sophos', 'ok'),
+        item('aws', 'failing'),
+        item('canary', 'silent'),
+      ]).map((entry) => entry.source),
+    ).toEqual(['aws', 'canary', 'sophos']);
   });
 
   it('resume la salud operativa en una línea por área', () => {

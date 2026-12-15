@@ -219,7 +219,7 @@
       "parameters": [
         {
           "name": "code",
-          "value": "import json\n# B89 · resumen de triage en español (sin datos personales: solo referencias).\nv = $validar_y_deduplicar.message\nb89 = $buscar_alerta_b89.body if \"$buscar_alerta_b89.status\" == \"200\" else {}\nitem = (b89.get(\"items\") or [{}])[0] if isinstance(b89, dict) else {}\nlevel = int(v.get(\"level\", 0))\nsev = \"CRÍTICA\" if level >= 12 else \"ALTA\"\nlines = [\n    f\"Regla {v['rule_id']} (nivel {level}): {v['description']}\",\n    f\"Fuente: {v['source']} · cadena de ataque: {'sí' if v['chain'] == 'true' else 'no'}\",\n    f\"Prioridad B89: {item.get('priority', 'pendiente de ingesta')} · alerta B89: {item.get('id', 'sin enlazar')}\",\n    f\"Runbook: {v['runbook']}\",\n    \"Siguiente paso: el analista de guardia acusa en B89 (SLA según prioridad) y sigue el runbook.\",\n    \"B89 Respond no ejecutó ninguna acción con efectos.\",\n]\nrecipients = [{\"emailAddress\": {\"address\": a.strip()}} for a in \"$b89_mail_to\".split(\",\") if \"@\" in a]\nprint(json.dumps({\"title\": v[\"description\"][:120], \"severity_label\": sev, \"incident_id\": item.get(\"incidentId\", \"\"),\n                  \"alert_id\": item.get(\"id\", \"\"), \"note\": \"\\n\".join(lines),\n                  \"mail_text\": \"\\n\".join(lines) + \"\\n\\nConsola: $b89_console\", \"recipients\": recipients}))\n",
+          "value": "import json\n# B89 · resumen de triage en español (sin datos personales: solo referencias).\nv = $validar_y_deduplicar.message\nb89 = $buscar_alerta_b89.body if \"$buscar_alerta_b89.status\" == \"200\" else {}\nitem = (b89.get(\"items\") or [{}])[0] if isinstance(b89, dict) else {}\nlevel = int(v.get(\"level\", 0))\nsev = \"CRÍTICA\" if level >= 12 else \"ALTA\"\nlines = [\n    f\"Regla {v['rule_id']} (nivel {level}): {v['description']}\",\n    f\"Fuente: {v['source']} · cadena de ataque: {'sí' if v['chain'] == 'true' else 'no'}\",\n    f\"Prioridad B89: {item.get('priority', 'pendiente de ingesta')} · alerta B89: {item.get('id', 'sin enlazar')}\",\n    f\"Runbook: {v['runbook']}\",\n    \"Siguiente paso: el analista de guardia acusa en B89 (SLA según prioridad) y sigue el runbook.\",\n    \"Ankay no ejecutó ninguna acción con efectos.\",\n]\nrecipients = [{\"emailAddress\": {\"address\": a.strip()}} for a in \"$b89_mail_to\".split(\",\") if \"@\" in a]\nprint(json.dumps({\"title\": v[\"description\"][:120], \"severity_label\": sev, \"incident_id\": item.get(\"incidentId\", \"\"),\n                  \"alert_id\": item.get(\"id\", \"\"), \"note\": \"\\n\".join(lines),\n                  \"mail_text\": \"\\n\".join(lines) + \"\\n\\nConsola: $b89_console\", \"recipients\": recipients}))\n",
           "required": false,
           "multiline": true,
           "id_": "",
@@ -266,7 +266,7 @@
         },
         {
           "name": "body",
-          "value": "{\"body\":\"B89 Respond · triage automático\\n$resumen_triage.message.note\"}",
+          "value": "{\"body\":\"Ankay · triage automático\\n$resumen_triage.message.note\"}",
           "required": false,
           "multiline": false,
           "id_": "",
@@ -357,7 +357,7 @@
         },
         {
           "name": "body",
-          "value": "{\"message\":{\"subject\":\"B89 SOC · $resumen_triage.message.severity_label · $resumen_triage.message.title\",\"body\":{\"contentType\":\"Text\",\"content\":\"$resumen_triage.message.mail_text\"},\"toRecipients\":$resumen_triage.message.recipients},\"saveToSentItems\":false}",
+          "value": "{\"message\":{\"subject\":\"B89 SecOps · $resumen_triage.message.severity_label · $resumen_triage.message.title\",\"body\":{\"contentType\":\"Text\",\"content\":\"$resumen_triage.message.mail_text\"},\"toRecipients\":$resumen_triage.message.recipients},\"saveToSentItems\":false}",
           "required": false,
           "multiline": false,
           "id_": "",
@@ -557,13 +557,13 @@
     {
       "id": "469a75d9-2173-5d26-bbdc-1b597e3f31a3",
       "name": "b89_api",
-      "value": "https://dev.security.b89.io",
+      "value": "https://dev.security.b89.example",
       "description": "Base de la API B89 (misma sesión de servicio de solo lectura)"
     },
     {
       "id": "28e2665f-dce1-5892-ad57-8a9cba752fcb",
       "name": "b89_console",
-      "value": "https://dev.security.b89.io/app/b89-alerts",
+      "value": "https://dev.security.b89.example/app/b89-alerts",
       "description": "Enlace de consola en avisos"
     },
     {

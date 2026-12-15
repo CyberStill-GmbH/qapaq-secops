@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Shared runtime for the B89 read-only provider collectors (Bitdefender, Snyk, Cloudflare).
+"""Shared runtime for the B89 read-only provider collectors (SharePoint/M365, alert mail, platform monitoring).
 
 Contract shared with ``cato/events_feed.py``:
 

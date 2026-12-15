@@ -12,8 +12,6 @@ import type { AssistantTool, Citation, ToolInput, ToolOutcome } from '@b89/assis
 import { INCIDENT_STATUSES } from '@b89/soc';
 
 import { AbuseIpdbError, publicIp, type IpReputationLookup } from '../runtime/abuseipdb.js';
-import type { CloudflareTrafficSearch } from '../runtime/cloudflare-traffic.js';
-import { cloudflareTrafficTool } from './cloudflare-traffic-tool.js';
 import { buildInvestigationTools, limaLabel } from './investigation-tools.js';
 import { buildKnowledgeTools } from './knowledge-tools.js';
 
@@ -207,8 +205,6 @@ export interface SocToolActions {
   readonly startInvestigation?: (alertId: string) => Promise<ToolOutcome>;
   /** Reputación de IP pública (AbuseIPDB); ausente si el despliegue no tiene clave. */
   readonly ipReputation?: IpReputationLookup;
-  /** Tráfico de Cloudflare (índice b89-cloudflare-traffic-*); ausente sin gateway. */
-  readonly cloudflareTraffic?: CloudflareTrafficSearch;
 }
 
 const IP_REPUTATION_ERROR: Readonly<Record<string, string>> = {
@@ -443,7 +439,7 @@ export function buildSocTools(
         category: {
           type: 'string',
           description:
-            'Lista separada por comas, p. ej. authentication,network. Proveedores: vulnerability (Snyk), malware/host (Bitdefender GravityZone), web/network (Cloudflare), api (AWS), iam/email (Microsoft 365).',
+            'Lista separada por comas, p. ej. authentication,network. Proveedores: host/malware (Sophos Central), network (Cato Networks), api (AWS), iam/email (Microsoft 365 / Active Directory).',
         },
         outcome: { type: 'string', enum: ['success', 'failure'] },
         ...PAGING,
@@ -463,7 +459,7 @@ export function buildSocTools(
       name: 'sources_health',
       label: 'Revisando la salud de las fuentes',
       description:
-        'Salud de las fuentes de datos: si llegan eventos, última recepción (con hora de Lima), fallas consecutivas y estado. `subscriptions.items` trae la actividad de 24 h por stream: proveedores integrados (`provider.bitdefender`, `provider.snyk`, `provider.cloudflare`, `provider.aws`) y suscripciones de Office 365 (`Audit.*`); comprueba la salud y frescura antes de concluir que no hay actividad. Úsala para «¿qué fuentes están degradadas?», resúmenes y para explicar la ausencia de datos.',
+        'Salud de las fuentes de datos: si llegan eventos, última recepción (con hora de Lima), fallas consecutivas y estado. `subscriptions.items` trae la actividad de 24 h por stream: proveedores integrados (`provider.aws`) y suscripciones de Office 365 (`Audit.*`); comprueba la salud y frescura antes de concluir que no hay actividad. Úsala para «¿qué fuentes están degradadas?», resúmenes y para explicar la ausencia de datos.',
       anyOf: ['sources.health.read'],
       properties: {},
       build: () => '/api/sources/health',
@@ -571,22 +567,6 @@ export function buildSocTools(
   const tools = [
     ...buildInvestigationTools(get, allowed),
     ...(canReputation && actions.ipReputation ? [ipReputationTool(actions.ipReputation)] : []),
-    ...(actions.cloudflareTraffic && (allowed.has('alerts.read') || allowed.has('events.read'))
-      ? [cloudflareTrafficTool(actions.cloudflareTraffic, Date.now, {
-          ...(allowed.has('allowlist.read')
-            ? {
-                loadAllowlist: async () => {
-                  const response = await get('/api/cloudflare/allowlist');
-                  if (response.status !== 200) throw new Error('allowlist unavailable');
-                  return response.body;
-                },
-              }
-            : {}),
-          // La IP es necesaria para investigar actividad Cloudflare por origen. Esto no concede
-          // acceso al documento raw ni a otros campos protegidos por events.read_raw.
-          exposeFullIp: allowed.has('events.read'),
-        })]
-      : []),
     ...buildKnowledgeTools(),
     ...specs
       .filter((spec) => spec.anyOf.some((capability) => allowed.has(capability)))

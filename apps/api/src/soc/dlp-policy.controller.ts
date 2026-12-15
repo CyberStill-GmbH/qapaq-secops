@@ -40,7 +40,6 @@ import {
 import {
   AGENT_PACKAGE_MEDIA_TYPE,
   AgentPackageSource,
-  agentUpdateSettings,
 } from './dlp-agent-update.js';
 import {
   DEFAULT_DLP_PACKAGES_DIRECTORY,
@@ -1436,7 +1435,7 @@ export class DlpPolicyController {
         endpointId: endpoint.id,
         agentVersion: reported?.agentVersion,
         platform: reported?.agentPlatform,
-        settings: agentUpdateSettings(),
+        settings: this.runtime.dlpAgentUpdate(),
       })
       .catch(() => null);
     const bypass = activeBypass(endpoint.bypass, now);

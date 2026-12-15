@@ -72,18 +72,14 @@ images/b89-head-mark.webp	dashboard	src/core/server/core_app/assets/b89/b89-head
 # Logotipos de proveedores integrados (uso nominativo; fuente y titulares en svg/vendors/NOTICE.md), servidos en /ui/b89/vendors/.
 svg/vendors/aws-on-dark.svg	dashboard	src/core/server/core_app/assets/b89/vendors/aws-on-dark.svg
 svg/vendors/aws.svg	dashboard	src/core/server/core_app/assets/b89/vendors/aws.svg
-svg/vendors/bitdefender-on-dark.svg	dashboard	src/core/server/core_app/assets/b89/vendors/bitdefender-on-dark.svg
-svg/vendors/bitdefender.svg	dashboard	src/core/server/core_app/assets/b89/vendors/bitdefender.svg
-svg/vendors/cloudflare-on-dark.svg	dashboard	src/core/server/core_app/assets/b89/vendors/cloudflare-on-dark.svg
-svg/vendors/cloudflare.svg	dashboard	src/core/server/core_app/assets/b89/vendors/cloudflare.svg
 svg/vendors/microsoft-entra-id-on-dark.svg	dashboard	src/core/server/core_app/assets/b89/vendors/microsoft-entra-id-on-dark.svg
 svg/vendors/microsoft-entra-id.svg	dashboard	src/core/server/core_app/assets/b89/vendors/microsoft-entra-id.svg
-svg/vendors/snyk-on-dark.svg	dashboard	src/core/server/core_app/assets/b89/vendors/snyk-on-dark.svg
-svg/vendors/snyk.svg	dashboard	src/core/server/core_app/assets/b89/vendors/snyk.svg
 svg/vendors/wazuh-on-dark.svg	dashboard	src/core/server/core_app/assets/b89/vendors/wazuh-on-dark.svg
 svg/vendors/wazuh.svg	dashboard	src/core/server/core_app/assets/b89/vendors/wazuh.svg
-svg/bitbucket.svg	dashboard	src/core/server/core_app/assets/b89/bitbucket.svg
-svg/jira.svg	dashboard	src/core/server/core_app/assets/b89/jira.svg
 images/qapaq_analyst.webp	dashboard	src/core/server/core_app/assets/b89/b89_analyst.webp
 images/qapaq_analyst_hair_mask.png	dashboard	src/core/server/core_app/assets/b89/b89_analyst_hair_mask.png
 images/qapaq_q_mask.png	dashboard	src/core/server/core_app/assets/b89/b89_q_mask.png
+svg/vendors/cato-on-dark.svg	dashboard	src/core/server/core_app/assets/b89/vendors/cato-on-dark.svg
+svg/vendors/cato.svg	dashboard	src/core/server/core_app/assets/b89/vendors/cato.svg
+svg/vendors/sophos-on-dark.svg	dashboard	src/core/server/core_app/assets/b89/vendors/sophos-on-dark.svg
+svg/vendors/sophos.svg	dashboard	src/core/server/core_app/assets/b89/vendors/sophos.svg

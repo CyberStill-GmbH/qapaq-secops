@@ -214,7 +214,7 @@ func TestIntegrationFixtureReplayEmitsAuditsAndServes(t *testing.T) {
 		t.Fatal(err)
 	}
 	stats := eng.Stats()
-	if stats.Observations != 67 || runner.C.Pages.Load() < 10 {
+	if stats.Observations != 64 || runner.C.Pages.Load() < 10 {
 		t.Fatalf("observations %d, unparseable %d, pages %d", stats.Observations, runner.C.Unparseable.Load(), runner.C.Pages.Load())
 	}
 	patterns := map[string]model.Candidate{}
@@ -223,23 +223,20 @@ func TestIntegrationFixtureReplayEmitsAuditsAndServes(t *testing.T) {
 			patterns[c.PatternID] = c
 		}
 	}
-	for _, want := range []string{"edge-to-ssh", "credential-to-privilege", "endpoint-protection-and-malware"} {
+	for _, want := range []string{"edge-to-ssh", "credential-to-privilege"} {
 		if _, ok := patterns[want]; !ok {
 			t.Errorf("missing pattern candidate %s (have %v)", want, patterns)
 		}
 	}
-	if c := patterns["edge-to-ssh"]; c.Entity.Key() != "ip:203.0.113.77" || len(c.Stages) != 3 {
+	if c := patterns["edge-to-ssh"]; c.Entity.Key() != "ip:203.0.113.77" || len(c.Stages) != 2 {
 		t.Errorf("edge-to-ssh: %+v", c)
 	}
-	if x := patterns["edge-to-ssh"].Explanation; len(x.Stages) != 3 || len(x.EvidenceObservationIDs) < 3 || x.Narrative == "" ||
+	if x := patterns["edge-to-ssh"].Explanation; len(x.Stages) != 2 || len(x.EvidenceObservationIDs) < 3 || x.Narrative == "" ||
 		len(x.NextSteps) == 0 || x.Entities[0].Role != "pivot" || x.PatternTitle == "" {
 		t.Errorf("edge-to-ssh explanation: %+v", x)
 	}
 	if c := patterns["credential-to-privilege"]; c.Entity.Key() != "user:victima@b89.example" || c.Priority != "P1" || len(c.B89AlertIDs) == 0 {
 		t.Errorf("credential-to-privilege: %+v", c)
-	}
-	if c := patterns["endpoint-protection-and-malware"]; c.Entity.Key() != "host:pc-ep-a" {
-		t.Errorf("endpoint pattern on merged host: %+v", c.Entity)
 	}
 
 	runner.Emit(ctx, created)

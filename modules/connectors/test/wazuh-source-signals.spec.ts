@@ -15,7 +15,7 @@ const QUERY: SourceSignalsQuery = {
   dataset: 'wazuh-alerts',
   now: NOW,
   sources: [
-    { id: 'cloudflare', heartbeatIds: ['cloudflare'], data: { kind: 'rule_group', value: 'cloudflare' }, canaryRuleIds: ['101832'] },
+    { id: 'aws', heartbeatIds: ['aws'], data: { kind: 'rule_group', value: 'aws' }, canaryRuleIds: ['102133'] },
     {
       id: 'entra',
       heartbeatIds: ['m365'],
@@ -36,7 +36,7 @@ describe('buildSourceSignalsQuery', () => {
     expect(body['size']).toBe(0);
     expect(body['aggs']['heartbeats']['aggs']['ids']['terms']).toMatchObject({
       field: 'data.b89.heartbeat.source_id',
-      include: ['cloudflare', 'm365'],
+      include: ['aws', 'm365'],
       size: 2,
     });
     expect(body['aggs']['heartbeats']['aggs']['ids']['aggs']['recent']['top_hits']).toMatchObject({
@@ -128,8 +128,8 @@ describe('parseSourceSignals', () => {
       },
       NOW,
     );
-    const [cloudflare, entra, agents] = report.sources;
-    expect(cloudflare).toMatchObject({ heartbeats: [], lastEventAt: null, baselineCounts: [0, null, 0, null] });
+    const [aws, entra, agents] = report.sources;
+    expect(aws).toMatchObject({ heartbeats: [], lastEventAt: null, baselineCounts: [0, null, 0, null] });
     expect(entra!.heartbeats[0]).toMatchObject({
       indexedAt: '2026-11-18T11:58:00.000Z',
       itemsFetched: 0,

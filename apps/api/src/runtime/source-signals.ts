@@ -70,16 +70,7 @@ export interface SourceDefinition {
   readonly id: string;
   readonly label: string;
   /** Proveedor del catálogo de servicios (tarjetas del Resumen) y de `providerOf` del analista. */
-  readonly provider:
-    | 'm365'
-    | 'sharepoint'
-    | 'bitdefender'
-    | 'snyk'
-    | 'cloudflare'
-    | 'aws'
-    | 'bitbucket'
-    | 'jira'
-    | 'wazuh';
+  readonly provider: 'm365' | 'sharepoint' | 'aws' | 'wazuh';
   readonly heartbeatIds: readonly string[];
   /** Cadencia esperada del latido (timer del collector o intervalo del receptor). */
   readonly scheduleMs: number;
@@ -154,7 +145,11 @@ export const SOURCE_HEALTH_MODEL = Object.freeze({
       provider: 'm365',
       heartbeatIds: ['m365'],
       scheduleMs: 5 * MIN,
-      data: { kind: 'field', field: 'office365.subscription', values: ['Audit.AzureActiveDirectory'] },
+      data: {
+        kind: 'field',
+        field: 'office365.subscription',
+        values: ['Audit.AzureActiveDirectory'],
+      },
       canaryRuleIds: [],
       quietAfterMs: DAY,
       contentKeys: ['aad'],
@@ -179,59 +174,6 @@ export const SOURCE_HEALTH_MODEL = Object.freeze({
       data: { kind: 'field', field: 'b89.source', values: ['sharepoint_audit'] },
       canaryRuleIds: [],
       quietAfterMs: DAY,
-    },
-    {
-      id: 'bitdefender',
-      label: 'Bitdefender GravityZone',
-      provider: 'bitdefender',
-      heartbeatIds: ['bitdefender'],
-      scheduleMs: 10 * MIN,
-      data: { kind: 'rule_group', value: 'bitdefender' },
-      canaryRuleIds: ['102130'],
-      quietAfterMs: 26 * HOUR,
-    },
-    {
-      id: 'snyk',
-      label: 'Snyk',
-      provider: 'snyk',
-      heartbeatIds: ['snyk'],
-      scheduleMs: 15 * MIN,
-      data: { kind: 'rule_group', value: 'snyk' },
-      canaryRuleIds: ['102131'],
-      // Un evento por cambio de issue: días sin cambios son normales.
-      quietAfterMs: 7 * DAY,
-    },
-    {
-      id: 'bitbucket',
-      label: 'Bitbucket · postura',
-      provider: 'bitbucket',
-      heartbeatIds: ['bitbucket'],
-      scheduleMs: 60 * MIN,
-      data: { kind: 'rule_group', value: 'bitbucket' },
-      canaryRuleIds: [],
-      // Cada corrida emite el resumen de postura (102031): sin eventos en 3 h algo falla.
-      quietAfterMs: 3 * HOUR,
-    },
-    {
-      id: 'jira',
-      label: 'Jira · auditoría',
-      provider: 'jira',
-      heartbeatIds: ['jira'],
-      scheduleMs: 10 * MIN,
-      data: { kind: 'rule_group', value: 'jira' },
-      canaryRuleIds: [],
-      // Un evento por registro de auditoría: días sin cambios administrativos son normales.
-      quietAfterMs: 7 * DAY,
-    },
-    {
-      id: 'cloudflare',
-      label: 'Cloudflare',
-      provider: 'cloudflare',
-      heartbeatIds: ['cloudflare'],
-      scheduleMs: 5 * MIN,
-      data: { kind: 'rule_group', value: 'cloudflare' },
-      canaryRuleIds: ['102132'],
-      quietAfterMs: 3 * DAY,
     },
     {
       id: 'aws',
@@ -438,7 +380,9 @@ export function evaluateSourceVerdict(
     }
   } else if (!latest) {
     verdict = 'unknown';
-    reasons = reading.lastEventAt ? ['HEARTBEAT_NEVER_SEEN', 'EVENTS_WITHOUT_HEARTBEAT'] : ['HEARTBEAT_NEVER_SEEN'];
+    reasons = reading.lastEventAt
+      ? ['HEARTBEAT_NEVER_SEEN', 'EVENTS_WITHOUT_HEARTBEAT']
+      : ['HEARTBEAT_NEVER_SEEN'];
   } else {
     const missAfter = model.missedSchedules * definition.scheduleMs + model.graceMs;
     if (ageMs(latest.indexedAt, now) > missAfter) failing.push('HEARTBEAT_MISSING');
@@ -446,7 +390,12 @@ export function evaluateSourceVerdict(
     else if (latest.auth === 'denied') failing.push('AUTH_DENIED');
     if (failures >= model.failAfterConsecutive) failing.push('CONSECUTIVE_FAILURES');
     if (content?.disabled) failing.push('CONTENT_DISABLED');
-    if (failures > 0 && failures < model.failAfterConsecutive && latest.auth !== 'denied' && latest.auth !== 'expired')
+    if (
+      failures > 0 &&
+      failures < model.failAfterConsecutive &&
+      latest.auth !== 'denied' &&
+      latest.auth !== 'expired'
+    )
       degraded.push('RUN_FAILED');
     if (latest.outcome === 'partial') degraded.push('RUN_PARTIAL');
     if (
@@ -454,7 +403,8 @@ export function evaluateSourceVerdict(
       providerLag > (definition.providerLagDegradedSeconds ?? model.providerLagDegradedSeconds)
     )
       degraded.push('PROVIDER_LAG');
-    if (lag?.maxSeconds != null && lag.maxSeconds > model.ingestLagDegradedSeconds) degraded.push('INGEST_LAG');
+    if (lag?.maxSeconds != null && lag.maxSeconds > model.ingestLagDegradedSeconds)
+      degraded.push('INGEST_LAG');
     if (volume.drop) degraded.push('VOLUME_DROP');
     if (failing.length > 0) {
       verdict = 'failing';
@@ -566,13 +516,17 @@ export function sourceIssues(verdicts: readonly SourceVerdictView[]): {
   const items: { code: string; sourceId: string }[] = [];
   for (const item of verdicts) {
     const has = (reason: SourceReason) => item.reasons.includes(reason);
-    if (has('AUTH_DENIED') || has('AUTH_EXPIRED')) items.push({ code: 'SOURCE_AUTH_FAILED', sourceId: item.id });
-    if (has('HEARTBEAT_MISSING')) items.push({ code: 'SOURCE_COLLECTOR_SILENT', sourceId: item.id });
+    if (has('AUTH_DENIED') || has('AUTH_EXPIRED'))
+      items.push({ code: 'SOURCE_AUTH_FAILED', sourceId: item.id });
+    if (has('HEARTBEAT_MISSING'))
+      items.push({ code: 'SOURCE_COLLECTOR_SILENT', sourceId: item.id });
     if (has('CONSECUTIVE_FAILURES') || has('INGESTION_FAILED'))
       items.push({ code: 'SOURCE_RUNS_FAILING', sourceId: item.id });
-    if (has('CONTENT_DISABLED')) items.push({ code: 'SOURCE_SUBSCRIPTION_DISABLED', sourceId: item.id });
+    if (has('CONTENT_DISABLED'))
+      items.push({ code: 'SOURCE_SUBSCRIPTION_DISABLED', sourceId: item.id });
     if (has('VOLUME_DROP')) items.push({ code: 'SOURCE_VOLUME_DROP', sourceId: item.id });
-    if (has('INGEST_LAG') || has('PROVIDER_LAG')) items.push({ code: 'SOURCE_LAGGING', sourceId: item.id });
+    if (has('INGEST_LAG') || has('PROVIDER_LAG'))
+      items.push({ code: 'SOURCE_LAGGING', sourceId: item.id });
     if (has('CANARY_STALE')) items.push({ code: 'SOURCE_CANARY_STALE', sourceId: item.id });
   }
   return { codes: [...new Set(items.map((item) => item.code))], items };
@@ -620,7 +574,9 @@ export class SourceSignalsService {
         measuredAt: null,
         stale: false,
         status: 'not_configured',
-        verdicts: model.sources.map((source) => unmeasuredVerdict(source, 'SIGNALS_NOT_CONFIGURED')),
+        verdicts: model.sources.map((source) =>
+          unmeasuredVerdict(source, 'SIGNALS_NOT_CONFIGURED'),
+        ),
       };
     }
     let report: SourceSignalsReport | null = null;

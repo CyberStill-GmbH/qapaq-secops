@@ -5,7 +5,7 @@ Seis dashboards de OSD 2.19 (global tenant), con IDs estables `b89-det-*` (impor
 idempotente) y la paleta de la identidad B89 (docs/brand/b89-visual-identity.md):
 
   B89 · Cobertura MITRE ATT&CK      técnicas y tácticas observadas + matriz del repositorio y brechas
-  B89 · Gestión de vulnerabilidades Wazuh Vulnerability Detection (wazuh-states-vulnerabilities-*) + Snyk
+  B89 · Gestión de vulnerabilidades Wazuh Vulnerability Detection (wazuh-states-vulnerabilities-*) + exposición
   B89 · Identidad y acceso          inicios de sesión M365/Entra, AWS y SSH; privilegio y cadenas
   B89 · Integridad y cumplimiento   FIM (persistencia B89 101755–101760) y SCA CIS
   B89 · Threat hunting              búsquedas guardadas con hipótesis (H01–H10)
@@ -33,19 +33,20 @@ VULNS = "wazuh-states-vulnerabilities-*"
 INDEX_REF = "kibanaSavedObjectMeta.searchSourceJSON.index"
 OSD_VERSION = "2.19.6"
 
-# Paleta B89 (docs/brand/b89-visual-identity.md).
-CORAL, FUCSIA, AMARILLO, LIMA, TURQUESA, AZUL, LAVANDA = (
-    "#FF5841", "#FF5899", "#FFC136", "#D0E870", "#00DFC2", "#119CFF", "#CDCCED")
+# Colores B89 (docs/brand/b89-visual-identity.md): severidad con los pasos operativos de
+# prioridad del plugin (P1 #ff5f57, P2 #f0904a, P3 #d8c35c, ok #5fb98a) y ámbar/neutros para series
+# sin significado de estado.
+CRIT, HIGH, MED, OK, ACCENT, ACCENT_2, NEUTRAL = (
+    "#FF5F57", "#F0904A", "#D8C35C", "#5FB98A", "#C49A5A", "#E0BD80", "#8F8F95")
 LEVEL_BANDS = [
     {"from": 0, "to": 4, "label": "Baja (0–3)"},
     {"from": 4, "to": 8, "label": "Media (4–7)"},
     {"from": 8, "to": 12, "label": "Alta (8–11)"},
     {"from": 12, "to": 16, "label": "Crítica (12–15)"},
 ]
-LEVEL_COLORS = {"Baja (0–3)": TURQUESA, "Media (4–7)": AMARILLO, "Alta (8–11)": FUCSIA, "Crítica (12–15)": CORAL}
-VD_COLORS = {"Critical": CORAL, "High": FUCSIA, "Medium": AMARILLO, "Low": TURQUESA, "-": LAVANDA}
-SNYK_COLORS = {"critical": CORAL, "high": FUCSIA, "medium": AMARILLO, "low": TURQUESA}
-FOOTER = "\n\n---\n*B89 SOC · Ingeniería de detección · docs/17-ingenieria-de-deteccion.md*"
+LEVEL_COLORS = {"Baja (0–3)": OK, "Media (4–7)": MED, "Alta (8–11)": HIGH, "Crítica (12–15)": CRIT}
+VD_COLORS = {"Critical": CRIT, "High": HIGH, "Medium": MED, "Low": OK, "-": NEUTRAL}
+FOOTER = "\n\n---\n*B89 SecOps · Ingeniería de detección · docs/17-ingenieria-de-deteccion.md*"
 
 
 # ----------------------------------------------------------------------------- primitivas
@@ -91,7 +92,7 @@ def markdown(vid, title, text):
                index=None)
 
 
-def metric(vid, title, query, label, index=ALERTS, metric_agg=None, color=AZUL):
+def metric(vid, title, query, label, index=ALERTS, metric_agg=None, color=ACCENT):
     aggs = [metric_agg or count(label)]
     params = {"addTooltip": True, "addLegend": False, "type": "metric",
               "metric": {"percentageMode": False, "useRanges": False, "colorSchema": "Green to Red",
@@ -117,11 +118,11 @@ def axes(category_position="bottom", value_title="Alertas", rotate=0):
                        "title": {"text": value_title}}],
         "addTooltip": True, "legendPosition": "right", "times": [], "addTimeMarker": False,
         "labels": {"show": horizontal}, "thresholdLine": {"show": False, "value": 10, "width": 1,
-                                                          "style": "full", "color": CORAL},
+                                                          "style": "full", "color": CRIT},
     }
 
 
-def bars(vid, title, query, field, label, size=10, horizontal=True, index=ALERTS, metric_agg=None, color=AZUL):
+def bars(vid, title, query, field, label, size=10, horizontal=True, index=ALERTS, metric_agg=None, color=ACCENT):
     aggs = [metric_agg or count(), terms("2", field, label, size, "segment")]
     params = {"type": "histogram", **axes("left" if horizontal else "bottom"), "addLegend": False,
               "seriesParams": [{"show": True, "type": "histogram", "mode": "normal",
@@ -211,7 +212,7 @@ def mitre_dashboard():
            if cov["per_tactic"][t["key"]] else "**sin cobertura**") + " |"
         for t in att["tactics"])
     about = (
-        "## Cobertura MITRE ATT&CK de B89 SOC\n\n"
+        "## Cobertura MITRE ATT&CK de B89 SecOps\n\n"
         "Arriba: lo que **dispara** en el periodo elegido (campo `rule.mitre.*` de las alertas). "
         "Abajo: lo que **cubren las reglas** del repositorio, generado desde su XML por "
         "`detections/tools/b89_detections.py coverage`.\n\n"
@@ -234,11 +235,11 @@ def mitre_dashboard():
                                                                     customLabel="Técnicas observadas")),
         "tactics": metric("b89-det-mitre-tactics", "B89 · Cobertura MITRE · tácticas observadas", q, "Tácticas",
                           metric_agg=agg("1", "cardinality", "metric", field="rule.mitre.tactic",
-                                         customLabel="Tácticas observadas"), color=TURQUESA),
+                                         customLabel="Tácticas observadas"), color=OK),
         "chains": metric("b89-det-mitre-chains", "B89 · Cobertura MITRE · cadenas de ataque",
-                         "rule.groups:b89_attack_chain", "Cadenas B89", color=CORAL),
+                         "rule.groups:b89_attack_chain", "Cadenas B89", color=CRIT),
         "by_tactic": bars("b89-det-mitre-by-tactic", "B89 · Cobertura MITRE · alertas por táctica", q,
-                          "rule.mitre.tactic", "Táctica", 14, color=FUCSIA),
+                          "rule.mitre.tactic", "Táctica", 14, color=HIGH),
         "top_tech": table("b89-det-mitre-top-techniques", "B89 · Cobertura MITRE · técnicas observadas", q,
                           [terms("2", "rule.mitre.id", "Técnica", 40), terms("3", "rule.mitre.technique", "Nombre", 1)],
                           [count(), agg("4", "max", "metric", field="rule.level", customLabel="Nivel máx."),
@@ -259,27 +260,21 @@ def mitre_dashboard():
 
 # ----------------------------------------------------------------------------- 2. Vulnerabilidades
 def vuln_dashboard():
-    snyk_open = "rule.groups:snyk and data.snyk.issue.status:open and data.snyk.issue.ignored:false"
     about = ("## Gestión de vulnerabilidades\n\n"
              "**Infraestructura:** Wazuh Vulnerability Detection sobre el inventario de paquetes de los agentes "
              "(índice de estado `wazuh-states-vulnerabilities-*`, sin filtro de tiempo: es el estado actual).\n\n"
-             "**Código:** issues de Snyk (`rule.groups:snyk`, reglas 101450–101458) y **exposición**: crítica/alta "
-             "con exploit maduro en un proyecto publicado por Cloudflare (101730–101731, lista "
-             "`b89-internet-facing-projects`).\n\n"
-             "Prioridad B89: exposición + exploit maduro primero (P1), luego crítica/alta. Runbook: "
+             "**Exposición:** cambios que abren recursos de AWS a Internet (`rule.groups:b89_exposure`: "
+             "grupos de seguridad y buckets S3 públicos).\n\n"
+             "Prioridad B89: exposición primero (P1), luego crítica/alta. Runbook: "
              "`docs/detection-engineering/runbooks/vulnerabilidad-expuesta.md`.")
     objs = {
         "about": markdown("b89-det-vuln-about", "B89 · Vulnerabilidades · resumen", about),
         "vd_total": metric("b89-det-vuln-vd-total", "B89 · Vulnerabilidades · CVE abiertas (agentes)", "", "CVE abiertas",
                            index=VULNS),
         "vd_crit": metric("b89-det-vuln-vd-critical", "B89 · Vulnerabilidades · críticas y altas (agentes)",
-                          "vulnerability.severity:(Critical or High)", "Críticas y altas", index=VULNS, color=CORAL),
-        "snyk_open": metric("b89-det-vuln-snyk-open", "B89 · Vulnerabilidades · issues Snyk críticos/altos",
-                            f"{snyk_open} and data.snyk.issue.severity:(critical or high)", "Issues",
-                            metric_agg=agg("1", "cardinality", "metric", field="data.snyk.issue.id",
-                                           customLabel="Issues críticos/altos"), color=FUCSIA),
-        "exposed": metric("b89-det-vuln-exposed", "B89 · Vulnerabilidades · expuestas con exploit",
-                          "rule.groups:b89_exposure", "Expuestas con exploit", color=CORAL),
+                          "vulnerability.severity:(Critical or High)", "Críticas y altas", index=VULNS, color=CRIT),
+        "exposed": metric("b89-det-vuln-exposed", "B89 · Vulnerabilidades · exposición a Internet",
+                          "rule.groups:b89_exposure", "Exposición a Internet", color=CRIT),
         "vd_sev": pie("b89-det-vuln-vd-severity", "B89 · Vulnerabilidades · severidad (agentes)", "",
                       terms("2", "vulnerability.severity", "Severidad", 6, "segment"), index=VULNS, colors=VD_COLORS),
         "vd_cves": table("b89-det-vuln-vd-cves", "B89 · Vulnerabilidades · CVE con mayor puntaje",
@@ -298,28 +293,14 @@ def vuln_dashboard():
                          index=VULNS, per_page=12),
         "vd_agents": bars("b89-det-vuln-vd-agents", "B89 · Vulnerabilidades · agentes más expuestos",
                           "vulnerability.severity:(Critical or High)", "agent.name", "Agente", 10, index=VULNS,
-                          metric_agg=count("CVE críticas/altas"), color=CORAL),
-        "snyk_sev": pie("b89-det-vuln-snyk-severity", "B89 · Vulnerabilidades · Snyk por severidad", snyk_open,
-                        terms("2", "data.snyk.issue.severity", "Severidad", 4, "segment"), colors=SNYK_COLORS,
-                        metric_agg=agg("1", "cardinality", "metric", field="data.snyk.issue.id", customLabel="Issues")),
-        "snyk_proj": table("b89-det-vuln-snyk-projects", "B89 · Vulnerabilidades · proyectos Snyk", snyk_open,
-                           [terms("2", "data.snyk.project.name", "Proyecto", 20, order_by="3")],
-                           [count("Eventos"), agg("3", "cardinality", "metric", field="data.snyk.issue.id",
-                                                  customLabel="Issues abiertos"),
-                            agg("4", "max", "metric", field="rule.level", customLabel="Nivel máx.")]),
-        "snyk_mature": search("b89-det-vuln-snyk-mature", "B89 · Vulnerabilidades · Snyk con exploit maduro",
-                              "rule.groups:snyk and data.snyk.issue.exploit_maturity:Mature",
-                              ["rule.level", "rule.description", "data.snyk.issue.severity", "data.snyk.project.name",
-                               "data.snyk.issue.package.name"]),
+                          metric_agg=count("CVE críticas/altas"), color=CRIT),
     }
     layout = [(objs["about"], (0, 0, 24, 12)), (objs["vd_total"], (24, 0, 12, 6)), (objs["vd_crit"], (36, 0, 12, 6)),
-              (objs["snyk_open"], (24, 6, 12, 6)), (objs["exposed"], (36, 6, 12, 6)),
+              (objs["exposed"], (24, 6, 24, 6)),
               (objs["vd_sev"], (0, 12, 16, 13)), (objs["vd_agents"], (16, 12, 32, 13)),
-              (objs["vd_cves"], (0, 25, 24, 18)), (objs["vd_pkgs"], (24, 25, 24, 18)),
-              (objs["snyk_sev"], (0, 43, 16, 13)), (objs["snyk_proj"], (16, 43, 32, 13)),
-              (objs["snyk_mature"], (0, 56, 48, 14))]
+              (objs["vd_cves"], (0, 25, 24, 18)), (objs["vd_pkgs"], (24, 25, 24, 18))]
     return list(objs.values()), dashboard("b89-det-dashboard-vulnerabilities", "B89 · Gestión de vulnerabilidades",
-                                          "Wazuh Vulnerability Detection (estado actual por agente) y Snyk (código y dependencias), con exposición a Internet.",
+                                          "Wazuh Vulnerability Detection (estado actual por agente), con exposición a Internet.",
                                           layout, "now-30d")
 
 
@@ -338,25 +319,25 @@ def identity_dashboard():
     objs = {
         "about": markdown("b89-det-id-about", "B89 · Identidad · resumen", about),
         "fails": metric("b89-det-id-fails", "B89 · Identidad · inicios fallidos", fail, "Inicios fallidos",
-                        color=AMARILLO),
+                        color=MED),
         "oks": metric("b89-det-id-success", "B89 · Identidad · inicios exitosos", ok, "Inicios exitosos",
-                      color=TURQUESA),
+                      color=OK),
         "chains": metric("b89-det-id-chains", "B89 · Identidad · accesos tras ataque",
                          "rule.groups:b89_attack_chain and rule.groups:b89_initial_access", "Accesos tras ataque",
-                         color=CORAL),
+                         color=CRIT),
         "privs": metric("b89-det-id-privilege", "B89 · Identidad · cambios de privilegio", priv, "Cambios de privilegio",
-                        color=FUCSIA),
+                        color=HIGH),
         "timeline": over_time("b89-det-id-timeline", "B89 · Identidad · accesos en el tiempo", "",
                               filters_split([("Exitosos", ok), ("Fallidos", fail), ("Privilegio", priv),
                                              ("Cadena de ataque", "rule.groups:b89_attack_chain")]),
-                              colors={"Exitosos": TURQUESA, "Fallidos": AMARILLO, "Privilegio": FUCSIA,
-                                      "Cadena de ataque": CORAL}, mode="normal", vtype="line"),
+                              colors={"Exitosos": OK, "Fallidos": MED, "Privilegio": HIGH,
+                                      "Cadena de ataque": CRIT}, mode="normal", vtype="line"),
         "by_source": pie("b89-det-id-sources", "B89 · Identidad · accesos por fuente", f"{ok} or {fail}",
                          filters_split([("Microsoft 365 / Entra", "rule.groups:office365"),
                                         ("AWS", "rule.groups:aws"), ("SSH Linux", "rule.groups:sshd"),
                                         ("Otros", "not rule.groups:(office365 or aws or sshd)")], "2"),
-                         colors={"Microsoft 365 / Entra": AZUL, "AWS": AMARILLO, "SSH Linux": TURQUESA,
-                                 "Otros": LAVANDA}),
+                         colors={"Microsoft 365 / Entra": ACCENT, "AWS": MED, "SSH Linux": OK,
+                                 "Otros": NEUTRAL}),
         "m365_users": table("b89-det-id-m365-users", "B89 · Identidad · M365: cuentas con fallos", "rule.id:100502",
                             [terms("2", "data.office365.UserId", "Cuenta", 15)],
                             [count("Fallos"), agg("3", "cardinality", "metric", field="data.office365.ClientIP",
@@ -405,27 +386,27 @@ def integrity_dashboard():
              "Runbook: `escalada-de-privilegios.md#linux`.")
     objs = {
         "about": markdown("b89-det-int-about", "B89 · Integridad · resumen", about),
-        "fim": metric("b89-det-int-fim", "B89 · Integridad · cambios FIM", fim, "Cambios FIM", color=AZUL),
+        "fim": metric("b89-det-int-fim", "B89 · Integridad · cambios FIM", fim, "Cambios FIM", color=ACCENT),
         "persist": metric("b89-det-int-persistence", "B89 · Integridad · persistencia B89", persist,
-                          "Persistencia (101755–101760)", color=CORAL),
+                          "Persistencia (101755–101760)", color=CRIT),
         "sca_failed": metric("b89-det-int-sca-failed", "B89 · Integridad · controles CIS fallidos",
                              f"{sca} and data.sca.check.result:failed", "Controles fallidos",
                              metric_agg=agg("1", "cardinality", "metric", field="data.sca.check.id",
-                                            customLabel="Controles CIS fallidos"), color=FUCSIA),
+                                            customLabel="Controles CIS fallidos"), color=HIGH),
         "sca_passed": metric("b89-det-int-sca-passed", "B89 · Integridad · controles CIS aprobados",
                              f"{sca} and data.sca.check.result:passed", "Controles aprobados",
                              metric_agg=agg("1", "cardinality", "metric", field="data.sca.check.id",
-                                            customLabel="Controles CIS aprobados"), color=TURQUESA),
+                                            customLabel="Controles CIS aprobados"), color=OK),
         "fim_time": over_time("b89-det-int-fim-timeline", "B89 · Integridad · FIM en el tiempo", fim,
                               terms("3", "syscheck.event", "Evento", 5, "group"),
-                              colors={"added": TURQUESA, "modified": AMARILLO, "deleted": CORAL}),
+                              colors={"added": OK, "modified": MED, "deleted": CRIT}),
         "fim_paths": table("b89-det-int-fim-paths", "B89 · Integridad · rutas más cambiadas", fim,
                            [terms("2", "syscheck.path", "Ruta", 20), terms("3", "agent.name", "Agente", 1)],
                            [count("Cambios"), agg("4", "max", "metric", field="rule.level", customLabel="Nivel máx.")],
                            per_page=12),
         "sca_result": pie("b89-det-int-sca-result", "B89 · Integridad · resultado SCA", sca,
                           terms("2", "data.sca.check.result", "Resultado", 4, "segment"),
-                          colors={"passed": TURQUESA, "failed": CORAL, "not applicable": LAVANDA},
+                          colors={"passed": OK, "failed": CRIT, "not applicable": NEUTRAL},
                           metric_agg=agg("1", "cardinality", "metric", field="data.sca.check.id",
                                          customLabel="Controles")),
         "sca_failed_t": table("b89-det-int-sca-failed-checks", "B89 · Integridad · controles CIS fallidos",
@@ -433,9 +414,9 @@ def integrity_dashboard():
                               [terms("2", "data.sca.check.title", "Control", 25), terms("3", "data.sca.policy", "Política", 1)],
                               [count("Evaluaciones")], per_page=12),
         "pci": bars("b89-det-int-pci", "B89 · Integridad · requisitos PCI DSS con alertas", "rule.pci_dss:*",
-                    "rule.pci_dss", "Requisito PCI DSS", 12, color=AZUL),
+                    "rule.pci_dss", "Requisito PCI DSS", 12, color=ACCENT),
         "nist": bars("b89-det-int-nist", "B89 · Integridad · controles NIST 800-53 con alertas",
-                     "rule.nist_800_53:*", "rule.nist_800_53", "Control NIST 800-53", 12, color=LIMA),
+                     "rule.nist_800_53:*", "rule.nist_800_53", "Control NIST 800-53", 12, color=ACCENT_2),
         "latest": search("b89-det-int-latest", "B89 · Integridad · últimos cambios de archivos", fim,
                          ["rule.level", "rule.description", "agent.name", "syscheck.path", "syscheck.event"]),
     }
@@ -467,14 +448,14 @@ HUNTS = [
      "Roles nuevos, políticas administrativas y credenciales en apps/usuarios. Validar contra cambios aprobados.",
      ["rule.level", "rule.description", "data.office365.UserId", "data.office365.ObjectId", "data.aws.principal", "data.aws.event_name"]),
     ("h06", "H06 · Evasión de defensas", "rule.groups:b89_defense_evasion",
-     "Auditoría, CloudTrail, GuardDuty, WAF o antimalware apagados. Todo hallazgo exige quién, desde dónde y por qué.",
-     ["rule.level", "rule.description", "data.aws.principal", "data.cloudflare.audit.actor_email", "data.bitdefender.endpoint.name"]),
-    ("h07", "H07 · Exposición explotable", "rule.groups:b89_exposure or (rule.groups:snyk and data.snyk.issue.exploit_maturity:Mature) or rule.id:(101513 or 101740)",
-     "Vulnerabilidad con exploit maduro + ataques al WAF sobre el mismo servicio = ventana de explotación abierta.",
-     ["rule.level", "rule.description", "data.snyk.project.name", "data.cloudflare.firewall.host", "data.cloudflare.firewall.client_ip"]),
-    ("h08", "H08 · WAF: IPs y rutas más atacadas", "rule.groups:b89_waf",
-     "Concentración por IP, ASN y ruta; IPs que pasan en modo log (101511) pueden ser falsos negativos del WAF.",
-     ["data.cloudflare.firewall.action", "data.cloudflare.firewall.client_ip", "data.cloudflare.firewall.host", "data.cloudflare.firewall.path", "data.cloudflare.firewall.country"]),
+     "Auditoría, CloudTrail, GuardDuty, firewall o antimalware apagados. Todo hallazgo exige quién, desde dónde y por qué.",
+     ["rule.level", "rule.description", "data.aws.principal", "data.office365.UserId", "data.dhost"]),
+    ("h07", "H07 · Exposición explotable", "rule.groups:(b89_exposure or b89_threat_allowed)",
+     "Un recurso abierto a Internet (S3, grupos de seguridad) + tráfico con detección que Cato dejó pasar = ventana de explotación abierta.",
+     ["rule.level", "rule.description", "data.aws.principal", "data.aws.event_name", "data.cato.fields.dest_ip"]),
+    ("h08", "H08 · Cato: IPs y destinos con detección de amenaza", "rule.groups:b89_cato_security",
+     "Concentración por IP de origen y destino; lo permitido (101573) pesa más que lo bloqueado (101574).",
+     ["data.cato.fields.action", "data.cato.fields.event_sub_type", "data.cato.fields.src_ip", "data.cato.fields.dest_ip", "data.cato.fields.src_user"]),
     ("h09", "H09 · Cuentas de emergencia y root", "rule.id:(100530 or 101605 or 101606 or 101711)",
      "Break-glass de Entra y root de AWS: todo uso se revisa (P1 no suprimible).",
      ["rule.level", "rule.description", "data.office365.UserId", "data.aws.source_ip"]),
@@ -505,7 +486,7 @@ def hunting_dashboard():
 def quality_dashboard():
     about = ("## Calidad de detección\n\n"
              "Mide el contenido, no a las personas. **Ruido** = reglas que más alertas generan sin llegar a incidente; "
-             "**fidelidad** = alertas promovidas a incidente / alertas (se calcula en B89 Cases). Objetivos y "
+             "**fidelidad** = alertas promovidas a incidente / alertas (se calcula en Ayni B89). Objetivos y "
              "revisión semanal en `docs/detection-engineering/03-modelo-operativo.md`.\n\n"
              "Toda regla en el top 10 de volumen con nivel ≥ 7 entra a la revisión de afinamiento (tuning) de la "
              "semana. Las reglas B89 se identifican por `rule.groups:b89*`.")
@@ -514,14 +495,14 @@ def quality_dashboard():
         "about": markdown("b89-det-q-about", "B89 · Calidad · resumen", about),
         "total": metric("b89-det-q-total", "B89 · Calidad · alertas", "", "Alertas"),
         "high": metric("b89-det-q-high", "B89 · Calidad · altas y críticas", "rule.level >= 8", "Nivel ≥ 8 (correo B89)",
-                       color=CORAL),
+                       color=CRIT),
         "rules": metric("b89-det-q-rules", "B89 · Calidad · reglas que dispararon", "", "Reglas distintas",
                         metric_agg=agg("1", "cardinality", "metric", field="rule.id", customLabel="Reglas distintas"),
-                        color=TURQUESA),
+                        color=OK),
         "b89share": metric("b89-det-q-b89", "B89 · Calidad · alertas de reglas B89", b89, "Alertas de reglas B89",
-                           color=FUCSIA),
+                           color=HIGH),
         "noisy": bars("b89-det-q-noisy", "B89 · Calidad · reglas más ruidosas", "", "rule.description",
-                      "Regla", 15, color=AMARILLO),
+                      "Regla", 15, color=MED),
         "volume": table("b89-det-q-volume", "B89 · Calidad · volumen por regla", "",
                         [terms("2", "rule.id", "ID", 40), terms("3", "rule.description", "Descripción", 1)],
                         [count(), agg("4", "max", "metric", field="rule.level", customLabel="Nivel"),
@@ -529,13 +510,13 @@ def quality_dashboard():
         "levels": over_time("b89-det-q-levels", "B89 · Calidad · volumen por banda de severidad", "", level_split(),
                             colors=LEVEL_COLORS),
         "level_dist": bars("b89-det-q-level-dist", "B89 · Calidad · distribución por nivel", "", "rule.level",
-                           "Nivel", 16, horizontal=False, color=AZUL),
+                           "Nivel", 16, horizontal=False, color=ACCENT),
         "origin": pie("b89-det-q-origin", "B89 · Calidad · origen de las alertas", "",
                       filters_split([("Reglas B89", b89), ("Ruleset oficial de Wazuh", f"not {b89}")], "2"),
-                      colors={"Reglas B89": FUCSIA, "Ruleset oficial de Wazuh": AZUL}),
+                      colors={"Reglas B89": HIGH, "Ruleset oficial de Wazuh": ACCENT}),
         "mitre_share": pie("b89-det-q-mitre", "B89 · Calidad · alertas con técnica MITRE", "",
                            filters_split([("Con MITRE", "rule.mitre.id:*"), ("Sin MITRE", "not rule.mitre.id:*")], "2"),
-                           colors={"Con MITRE": TURQUESA, "Sin MITRE": LAVANDA}),
+                           colors={"Con MITRE": OK, "Sin MITRE": NEUTRAL}),
     }
     layout = [(objs["about"], (0, 0, 24, 12)), (objs["total"], (24, 0, 12, 6)), (objs["high"], (36, 0, 12, 6)),
               (objs["rules"], (24, 6, 12, 6)), (objs["b89share"], (36, 6, 12, 6)),

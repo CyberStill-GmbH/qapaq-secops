@@ -78,11 +78,11 @@ const alertsGet: InternalGet = async (url) => {
     // Como la API real: `priority` filtra en el servidor.
     const priority = new URLSearchParams(url.slice(url.indexOf('?') + 1)).get('priority');
     const items = [
-      alert('a-4', 'P1', 'B89 Cloudflare: oleada', '2026-11-13T15:00:00Z'),
-      alert('a-3', 'P2', 'B89 Snyk: vulnerabilidad', '2026-11-13T02:00:00Z', {
+      alert('a-4', 'P1', 'B89 Sophos: alerta crítica', '2026-11-13T15:00:00Z'),
+      alert('a-3', 'P2', 'B89 Cato: amenaza permitida', '2026-11-13T02:00:00Z', {
         status: 'closed',
       }),
-      alert('a-2', 'P1', 'B89 Cloudflare: oleada', '2026-11-12T20:00:00Z'),
+      alert('a-2', 'P1', 'B89 Sophos: alerta crítica', '2026-11-12T20:00:00Z'),
       alert('a-1', 'P3', 'B89 AWS: CloudTrail', '2026-10-01T20:00:00Z'),
     ].filter((item) => !priority || item['priority'] === priority);
     return { status: 200, body: { items, nextCursor: null } };
@@ -105,7 +105,7 @@ describe('generate_report · kind=alerts', () => {
       scope: { from: '2026-11-06T00:00:00Z', to: '2026-11-13T17:00:00Z', priorities: ['P1', 'P2'] },
       narrative: {
         executiveSummary: 'Resumen de <script>alert(1)</script> ana@b89.example con datos reales',
-        findings: 'Dos P1 de Cloudflare.',
+        findings: 'Dos P1 de Sophos.',
       },
     });
 
@@ -160,7 +160,7 @@ describe('generate_report · kind=alerts', () => {
     expect(
       spec.sections.some((s) => s.type === 'table' && s.heading === 'Reglas más frecuentes'),
     ).toBe(true);
-    expect(spec.sources[0]).toContain('B89 SOC API');
+    expect(spec.sources[0]).toContain('B89 SecOps API');
 
     // El archivo quedó guardado para la persona.
     expect(stored).toHaveLength(1);

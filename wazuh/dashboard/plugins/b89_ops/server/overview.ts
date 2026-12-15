@@ -13,8 +13,8 @@ import {
   OverviewResponse,
   ServiceAttention,
   ServiceId,
-  PROVIDER_GROUP,
   PROVIDER_IDS,
+  PROVIDER_RULE_GROUPS,
   ProviderId,
   ProviderStats,
   Readability,
@@ -22,7 +22,6 @@ import {
   TrendBucket,
 } from '../common/integrations';
 import { parsePlatformHealth, platformHealthQuery } from '../common/platform_health';
-import { TRAFFIC_INDEX } from '../common/cloudflare_traffic';
 
 /**
  * `GET /api/b89_ops/overview`: cifras del «Resumen del SOC» calculadas en el Indexer.
@@ -49,14 +48,18 @@ function levelRanges(): Json {
   };
 }
 
-function groupFilter(group: string): Json {
-  return { term: { 'rule.groups': group } };
+/** Filtro de los grupos de regla de un proveedor (cualquiera de ellos). */
+function providerFilter(id: ProviderId): Json {
+  const groups = PROVIDER_RULE_GROUPS[id];
+  return groups.length === 1
+    ? { term: { 'rule.groups': groups[0] } }
+    : { terms: { 'rule.groups': [...groups] } };
 }
 
 /** Una sola búsqueda con todas las agregaciones de alertas (ventana de 30 días). */
 export function alertsAggregationQuery(): Json {
   const providerFilters: Json = {};
-  for (const id of PROVIDER_IDS) providerFilters[id] = groupFilter(PROVIDER_GROUP[id]);
+  for (const id of PROVIDER_IDS) providerFilters[id] = providerFilter(id);
   return {
     size: 0,
     track_total_hits: false,
@@ -78,9 +81,7 @@ export function alertsAggregationQuery(): Json {
           },
           providers: {
             filters: { filters: providerFilters },
-            aggs: {
-              levels: levelRanges(),
-            },
+            aggs: { levels: levelRanges() },
           },
         },
       },
@@ -100,33 +101,7 @@ export function alertsAggregationQuery(): Json {
       },
       providers: {
         filters: { filters: providerFilters },
-        aggs: {
-          last: { max: { field: 'timestamp' } },
-          endpoints: { cardinality: { field: 'data.bitdefender.endpoint.id' } },
-          infected: {
-            filter: { term: { 'data.bitdefender.endpoint.infected': 'true' } },
-            aggs: { endpoints: { cardinality: { field: 'data.bitdefender.endpoint.id' } } },
-          },
-          zones: { cardinality: { field: 'data.cloudflare.zone_name' } },
-          projects: { cardinality: { field: 'data.snyk.project.id' } },
-          // Estado vigente de cada issue de Snyk: el último evento por issue.
-          snyk_issues: {
-            terms: { field: 'data.snyk.issue.id', size: 5000 },
-            aggs: {
-              latest: {
-                top_hits: {
-                  size: 1,
-                  sort: [{ timestamp: { order: 'desc' } }],
-                  _source: [
-                    'data.snyk.issue.severity',
-                    'data.snyk.issue.status',
-                    'data.snyk.issue.ignored',
-                  ],
-                },
-              },
-            },
-          },
-        },
+        aggs: { last: { max: { field: 'timestamp' } } },
       },
     },
   };
@@ -160,7 +135,7 @@ export function topEventsQuery(): Json {
 /** Bounded, per-service previews share one request and the caller's Indexer identity. */
 export function serviceAttentionQuery(): Json {
   const filters: Json = { wazuh: { match_all: {} } };
-  for (const id of PROVIDER_IDS) filters[id] = groupFilter(PROVIDER_GROUP[id]);
+  for (const id of PROVIDER_IDS) filters[id] = providerFilter(id);
   return {
     size: 0,
     query: {
@@ -237,51 +212,6 @@ export function agentsQuery(): Json {
   };
 }
 
-/**
- * Cifras de Cloudflare desde `b89-cloudflare-traffic-*` (todo el tráfico, no solo el WAF):
- * peticiones HTTP, consultas DNS y eventos de seguridad (firewall/WAF) de las últimas 24 h
- * por la hora real del evento, y las zonas con tráfico.
- */
-export function cloudflareTrafficQuery(): Json {
-  return {
-    size: 0,
-    track_total_hits: false,
-    query: { range: { '@timestamp': { gte: 'now-24h', lte: 'now' } } },
-    aggs: {
-      datasets: { terms: { field: 'event.dataset', size: 10 } },
-      http_sampled: {
-        filter: {
-          bool: {
-            filter: [{ term: { 'event.dataset': 'http' } }, { term: { 'event.sampled': true } }],
-          },
-        },
-      },
-      zones: { cardinality: { field: 'zone.name' } },
-      last: { max: { field: '@timestamp' } },
-    },
-  };
-}
-
-/** Métricas `traffic_*` del proveedor Cloudflare; `traffic_readable` 1 = leído, 0 = sin permiso, -1 = error. */
-export function parseCloudflareTraffic(body: unknown): Record<string, number> {
-  const aggregations = obj(obj(body).aggregations);
-  const counts: Record<string, number> = {};
-  for (const bucket of list(obj(aggregations.datasets).buckets)) {
-    counts[String(obj(bucket).key)] = num(obj(bucket).doc_count);
-  }
-  const last = obj(aggregations.last).value;
-  return {
-    traffic_readable: 1,
-    http_24h: counts.http ?? 0,
-    http_sampled_24h: num(obj(aggregations.http_sampled).doc_count),
-    dns_24h: counts.dns ?? 0,
-    security_24h: counts.firewall ?? 0,
-    audit_24h: counts.audit ?? 0,
-    zones_traffic: num(obj(aggregations.zones).value),
-    ...(typeof last === 'number' && Number.isFinite(last) ? { traffic_last: last } : {}),
-  };
-}
-
 /* ------------------------------------------------------------------- Lectura */
 
 function obj(value: unknown): Json {
@@ -319,23 +249,6 @@ function sourceOf(hit: unknown): Json {
   return obj(obj(hit)._source);
 }
 
-function path(source: Json, dotted: string): unknown {
-  return dotted.split('.').reduce<unknown>((value, key) => obj(value)[key], source);
-}
-
-/** Issues de Snyk abiertos (ni resueltos ni ignorados) por severidad. */
-export function openSnykIssues(aggregation: unknown): Record<string, number> {
-  const counts: Record<string, number> = { critical: 0, high: 0, medium: 0, low: 0 };
-  for (const bucket of list(obj(aggregation).buckets)) {
-    const latest = sourceOf(list(obj(obj(obj(bucket).latest).hits).hits)[0]);
-    const status = String(path(latest, 'data.snyk.issue.status') ?? '');
-    const ignored = String(path(latest, 'data.snyk.issue.ignored') ?? 'false');
-    const severity = String(path(latest, 'data.snyk.issue.severity') ?? '');
-    if (status === 'open' && ignored !== 'true' && severity in counts) counts[severity] += 1;
-  }
-  return counts;
-}
-
 export function parseAlertsAggregation(body: unknown): {
   siem: NonNullable<OverviewResponse['siem']>;
   providers: Record<ProviderId, ProviderStats>;
@@ -350,19 +263,6 @@ export function parseAlertsAggregation(body: unknown): {
     const recent = obj(providers24h[id]);
     const all = obj(providersAll[id]);
     const lastValue = obj(all.last).value;
-    const metrics: Record<string, number> = {};
-    if (id === 'bitdefender') {
-      metrics.endpoints = num(obj(all.endpoints).value);
-      metrics.infected = num(obj(obj(all.infected).endpoints).value);
-    }
-    if (id === 'snyk') {
-      const open = openSnykIssues(all.snyk_issues);
-      for (const [severity, count] of Object.entries(open)) metrics[`open_${severity}`] = count;
-      metrics.projects = num(obj(all.projects).value);
-    }
-    if (id === 'cloudflare') {
-      metrics.zones = num(obj(all.zones).value);
-    }
     providers[id] = {
       events24h: num(recent.doc_count),
       lastEventAt:
@@ -370,7 +270,7 @@ export function parseAlertsAggregation(body: unknown): {
           ? new Date(lastValue).toISOString()
           : null,
       levels24h: readLevels(recent.levels),
-      metrics,
+      metrics: {},
     };
   }
   return {
@@ -394,7 +294,10 @@ export function isoInstant(value: unknown): string {
 
 function providerOf(groups: unknown): ProviderId | null {
   const values = list(groups).map(String);
-  return PROVIDER_IDS.find((id) => values.includes(PROVIDER_GROUP[id])) ?? null;
+  return (
+    PROVIDER_IDS.find((id) => PROVIDER_RULE_GROUPS[id].some((group) => values.includes(group))) ??
+    null
+  );
 }
 
 export function parseTopEvents(body: unknown): TopEvent[] {
@@ -461,24 +364,14 @@ export async function buildOverview(
   integrations: IntegrationsConfig,
   now: Date = new Date(),
 ): Promise<OverviewResponse> {
-  const [alerts, top, agents, platform, attention, traffic] = await Promise.all([
+  const [alerts, top, agents, platform, attention] = await Promise.all([
     settle(client.search({ index: ALERTS_INDEX, body: alertsAggregationQuery() })),
     settle(client.search({ index: ALERTS_INDEX, body: topEventsQuery() })),
     settle(client.search({ index: MONITORING_INDEX, body: agentsQuery() })),
     settle(client.search({ index: ALERTS_INDEX, body: platformHealthQuery() })),
     settle(client.search({ index: ALERTS_INDEX, body: serviceAttentionQuery() })),
-    settle(client.search({ index: TRAFFIC_INDEX, body: cloudflareTrafficQuery() })),
   ]);
   const parsed = alerts.status === 'fulfilled' ? parseAlertsAggregation(alerts.value.body) : null;
-  const health =
-    platform.status === 'fulfilled'
-      ? parsePlatformHealth(platform.value.body)
-      : {
-          access: (readabilityOf(platform.reason) === 'forbidden' ? 'forbidden' : 'error') as
-            'forbidden' | 'error',
-          sources: {},
-          problems: [],
-        };
   return {
     attention:
       attention.status === 'fulfilled'
@@ -493,69 +386,17 @@ export async function buildOverview(
     alertsAccess: alerts.status === 'fulfilled' ? 'ok' : readabilityOf(alerts.reason),
     monitoringAccess: agents.status === 'fulfilled' ? 'ok' : readabilityOf(agents.reason),
     siem: parsed?.siem ?? null,
-    providers: parsed?.providers
-      ? withCollectorScope(
-          withCloudflareTraffic(
-            parsed.providers,
-            traffic.status === 'fulfilled'
-              ? parseCloudflareTraffic(traffic.value.body)
-              : { traffic_readable: readabilityOf(traffic.reason) === 'forbidden' ? 0 : -1 },
-          ),
-          health,
-        )
-      : null,
+    providers: parsed?.providers ?? null,
     topEvents: top.status === 'fulfilled' ? parseTopEvents(top.value.body) : [],
     agents: agents.status === 'fulfilled' ? parseAgents(agents.value.body) : null,
     integrations,
-    platformHealth: health,
-  };
-}
-
-/**
- * Añade las cifras de tráfico a Cloudflare. Con tráfico legible, las zonas «con eventos» son
- * las que tuvieron tráfico en 24 h (no solo alertas).
- */
-export function withCloudflareTraffic<
-  P extends Record<string, { metrics: Record<string, number>; lastEventAt?: string | null }>,
->(providers: P, traffic: Record<string, number>): P {
-  const cloudflare = providers.cloudflare;
-  if (!cloudflare) return providers;
-  const zones = traffic.traffic_readable === 1 ? traffic.zones_traffic : cloudflare.metrics.zones;
-  // El último evento de Cloudflare es el más reciente entre alertas y tráfico.
-  const alertLast = cloudflare.lastEventAt ? Date.parse(cloudflare.lastEventAt) : Number.NaN;
-  const trafficLast = traffic.traffic_last;
-  const lastEventAt =
-    trafficLast !== undefined && !(alertLast >= trafficLast)
-      ? new Date(trafficLast).toISOString()
-      : cloudflare.lastEventAt;
-  return {
-    ...providers,
-    cloudflare: {
-      ...cloudflare,
-      ...(lastEventAt !== undefined ? { lastEventAt } : {}),
-      metrics: { ...cloudflare.metrics, ...traffic, ...(zones !== undefined ? { zones } : {}) },
-    },
-  };
-}
-
-/**
- * Zonas de Cloudflare: las que el collector VIGILA (alcance descubierto en la API en su última
- * pasada, publicado por el monitor) y, aparte, cuántas tuvieron eventos. Sin alcance publicado
- * (monitor viejo o sin estado) se mantiene el conteo por eventos.
- */
-export function withCollectorScope<P extends Record<string, { metrics: Record<string, number> }>>(
-  providers: P,
-  health: { readonly sources: Readonly<Record<string, { readonly scopeCount?: number | null }>> },
-): P {
-  const cloudflare = providers.cloudflare;
-  const scope = health.sources.cloudflare?.scopeCount;
-  if (!cloudflare || typeof scope !== 'number' || !Number.isFinite(scope)) return providers;
-  const active = cloudflare.metrics.zones ?? 0;
-  return {
-    ...providers,
-    cloudflare: {
-      ...cloudflare,
-      metrics: { ...cloudflare.metrics, zones: scope, zones_active: active },
-    },
+    platformHealth:
+      platform.status === 'fulfilled'
+        ? parsePlatformHealth(platform.value.body)
+        : {
+            access: readabilityOf(platform.reason) === 'forbidden' ? 'forbidden' : 'error',
+            sources: {},
+            problems: [],
+          },
   };
 }

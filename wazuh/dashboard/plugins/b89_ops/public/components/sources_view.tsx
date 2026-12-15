@@ -42,12 +42,9 @@ const STREAM_LABEL: Readonly<Record<string, string>> = {
   'Audit.Exchange': 'Exchange',
   'Audit.SharePoint': 'SharePoint',
   'Audit.General': 'Microsoft 365 General',
-  'provider.bitdefender': 'Bitdefender GravityZone',
-  'provider.snyk': 'Snyk',
-  'provider.cloudflare': 'Cloudflare',
+  'provider.cato': 'Cato Networks',
+  'provider.sophos': 'Sophos Central',
   'provider.aws': 'AWS',
-  'provider.bitbucket': 'Bitbucket',
-  'provider.jira': 'Jira',
 };
 
 function minutes(ms: number): string {

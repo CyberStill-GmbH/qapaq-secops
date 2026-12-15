@@ -51,7 +51,7 @@ const risk: EntityRiskSnapshot = {
         sources: ['aws', 'm365', 'pam', 'sudo'],
         candidateIds: ['rc_1'],
       },
-      { key: 'ip:203.0.113.9', score: 12, sources: ['cloudflare'], candidateIds: [] },
+      { key: 'ip:203.0.113.9', score: 12, sources: ['cato'], candidateIds: [] },
       { key: 'bad', score: 'x' },
     ],
   }),

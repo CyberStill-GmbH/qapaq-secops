@@ -93,39 +93,39 @@ function verdict(
 
 describe('salud por fuente: la respuesta primero', () => {
   const verdicts = [
-    verdict('snyk', 'Snyk', 'healthy', ['HEARTBEAT_OK']),
+    verdict('wazuh-agents', 'Agentes Wazuh', 'healthy', ['HEARTBEAT_OK']),
     verdict('aws', 'AWS', 'degraded', ['HEARTBEAT_MISSING']),
     verdict('m365', 'Microsoft 365', 'quiet', ['NO_RECENT_EVENTS']),
-    verdict('bitdefender', 'Bitdefender', 'failing', ['AUTH_EXPIRED']),
-    verdict('cloudflare', 'Cloudflare', 'unknown', ['HEARTBEAT_NEVER_SEEN']),
+    verdict('sharepoint-audit', 'SharePoint', 'failing', ['AUTH_EXPIRED']),
+    verdict('entra', 'Entra ID', 'unknown', ['HEARTBEAT_NEVER_SEEN']),
   ];
 
   it('ordena por gravedad y resume cuántas funcionan y por qué fallan las demás', () => {
     expect(sortVerdicts(verdicts).map((item) => item.id)).toEqual([
-      'bitdefender',
+      'sharepoint-audit',
       'aws',
-      'cloudflare',
+      'entra',
       'm365',
-      'snyk',
+      'wazuh-agents',
     ]);
     const summary = summarizeVerdicts(verdicts);
     expect(summary.headline).toBe(
       '2 de 5 fuentes funcionan. 2 tienen problemas. 1 no se pudo comprobar.',
     );
     expect(summary.tone).toBe('fail');
-    expect(summary.details[0]).toBe('Bitdefender: credencial vencida');
+    expect(summary.details[0]).toBe('SharePoint: credencial vencida');
     expect(summarizeVerdicts([verdicts[0]]).headline).toBe('La fuente funciona.');
   });
 
   it('muestra primero la respuesta y las fuentes con problemas, y pliega las que funcionan', () => {
     const markup = renderToStaticMarkup(<SourceVerdicts verdicts={verdicts} model={null} />);
     const answer = markup.indexOf('2 de 5 fuentes funcionan');
-    const failing = markup.indexOf('Bitdefender');
+    const failing = markup.indexOf('SharePoint');
     const folded = markup.indexOf('Ver las 2 fuentes que funcionan');
     expect(answer).toBeGreaterThan(-1);
     expect(failing).toBeGreaterThan(answer);
     expect(folded).toBeGreaterThan(failing);
-    expect(markup.indexOf('>Snyk<')).toBeGreaterThan(folded);
+    expect(markup.indexOf('>Agentes Wazuh<')).toBeGreaterThan(folded);
     expect(markup).toContain('Caída');
     expect(markup).not.toContain('Sin información');
   });

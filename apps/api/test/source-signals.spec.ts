@@ -25,7 +25,7 @@ const def = (id: string): SourceDefinition =>
 function beat(minutesAgo: number, overrides: Partial<HeartbeatSample> = {}): HeartbeatSample {
   return {
     indexedAt: at(minutesAgo),
-    sourceId: 'cloudflare',
+    sourceId: 'aws',
     finishedAt: at(minutesAgo + 0.5),
     outcome: 'ok',
     auth: 'ok',
@@ -43,7 +43,7 @@ function beat(minutesAgo: number, overrides: Partial<HeartbeatSample> = {}): Hea
 
 function reading(overrides: Partial<SourceSignalReading> = {}): SourceSignalReading {
   return {
-    id: 'cloudflare',
+    id: 'aws',
     heartbeats: [beat(2), beat(7), beat(12)],
     lastAuthOkAt: at(2),
     lastEventAt: at(30),
@@ -91,7 +91,7 @@ describe('baseline math', () => {
 
 describe('source verdicts', () => {
   it('healthy: fresh heartbeat, auth ok, recent events', () => {
-    const view = verdictOf('cloudflare', reading());
+    const view = verdictOf('aws', reading());
     expect(view.verdict).toBe('healthy');
     expect(view.reasons).toEqual(['HEARTBEAT_OK', 'EVENTS_RECENT']);
     expect(view.lastHeartbeatAt).toBe(at(2));
@@ -101,7 +101,7 @@ describe('source verdicts', () => {
 
   it('quiet: heartbeat ok but no events beyond the quiet window is not a failure', () => {
     const view = verdictOf(
-      'cloudflare',
+      'aws',
       reading({ lastEventAt: at(5 * 24 * 60), currentCount: 0, baselineCounts: [0, 1, 0, null] }),
     );
     expect(view.verdict).toBe('quiet');
@@ -109,52 +109,52 @@ describe('source verdicts', () => {
   });
 
   it('failing: heartbeat missing beyond 2× schedule + grace', () => {
-    const view = verdictOf('cloudflare', reading({ heartbeats: [beat(16)] }));
+    const view = verdictOf('aws', reading({ heartbeats: [beat(16)] }));
     expect(view.verdict).toBe('failing');
     expect(view.reasons).toContain('HEARTBEAT_MISSING');
   });
 
   it('failing: auth denied and expired are distinct reasons', () => {
     expect(
-      verdictOf('snyk', reading({ heartbeats: [beat(1, { outcome: 'failed', auth: 'denied' })] })).reasons,
+      verdictOf('sharepoint-audit', reading({ heartbeats: [beat(1, { outcome: 'failed', auth: 'denied' })] })).reasons,
     ).toEqual(['AUTH_DENIED']);
     expect(
-      verdictOf('snyk', reading({ heartbeats: [beat(1, { outcome: 'failed', auth: 'expired' })] })).reasons,
+      verdictOf('sharepoint-audit', reading({ heartbeats: [beat(1, { outcome: 'failed', auth: 'expired' })] })).reasons,
     ).toEqual(['AUTH_EXPIRED']);
   });
 
   it('failing after consecutive failed runs; a single failure only degrades', () => {
     const failed = (minutes: number) => beat(minutes, { outcome: 'failed', auth: 'unknown', errorCode: 'network' });
-    const three = verdictOf('cloudflare', reading({ heartbeats: [failed(1), failed(6), failed(11), beat(16)] }));
+    const three = verdictOf('aws', reading({ heartbeats: [failed(1), failed(6), failed(11), beat(16)] }));
     expect(three.verdict).toBe('failing');
     expect(three.reasons).toEqual(['CONSECUTIVE_FAILURES']);
     expect(three.heartbeat?.consecutiveFailures).toBe(3);
     expect(three.lastSuccessfulRunAt).toBe(at(16));
-    const one = verdictOf('cloudflare', reading({ heartbeats: [failed(1), beat(6)] }));
+    const one = verdictOf('aws', reading({ heartbeats: [failed(1), beat(6)] }));
     expect(one.verdict).toBe('degraded');
     expect(one.reasons).toEqual(['RUN_FAILED']);
   });
 
   it('degraded: partial run, provider lag, ingest lag and volume drop', () => {
-    expect(verdictOf('cloudflare', reading({ heartbeats: [beat(1, { outcome: 'partial' })] })).reasons).toEqual([
+    expect(verdictOf('aws', reading({ heartbeats: [beat(1, { outcome: 'partial' })] })).reasons).toEqual([
       'RUN_PARTIAL',
     ]);
-    expect(verdictOf('cloudflare', reading({ heartbeats: [beat(1, { providerLagSeconds: 3 * 3_600 })] })).reasons).toEqual([
+    expect(verdictOf('aws', reading({ heartbeats: [beat(1, { providerLagSeconds: 3 * 3_600 })] })).reasons).toEqual([
       'PROVIDER_LAG',
     ]);
-    expect(verdictOf('cloudflare', reading({ heartbeats: [beat(1, { finishedAt: at(30) })] })).reasons).toEqual([
+    expect(verdictOf('aws', reading({ heartbeats: [beat(1, { finishedAt: at(30) })] })).reasons).toEqual([
       'INGEST_LAG',
     ]);
-    const drop = verdictOf('cloudflare', reading({ currentCount: 2, baselineCounts: [100, 120, 90, 110] }));
+    const drop = verdictOf('aws', reading({ currentCount: 2, baselineCounts: [100, 120, 90, 110] }));
     expect(drop.verdict).toBe('degraded');
     expect(drop.reasons).toEqual(['VOLUME_DROP']);
   });
 
   it('unknown: never reported, even when events arrive (no guess presented as measured)', () => {
-    expect(verdictOf('bitdefender', reading({ id: 'bitdefender', heartbeats: [], lastEventAt: null })).reasons).toEqual([
+    expect(verdictOf('sharepoint-audit', reading({ id: 'sharepoint-audit', heartbeats: [], lastEventAt: null })).reasons).toEqual([
       'HEARTBEAT_NEVER_SEEN',
     ]);
-    const events = verdictOf('bitdefender', reading({ id: 'bitdefender', heartbeats: [] }));
+    const events = verdictOf('sharepoint-audit', reading({ id: 'sharepoint-audit', heartbeats: [] }));
     expect(events.verdict).toBe('unknown');
     expect(events.reasons).toEqual(['HEARTBEAT_NEVER_SEEN', 'EVENTS_WITHOUT_HEARTBEAT']);
   });
@@ -206,10 +206,10 @@ describe('source verdicts', () => {
 describe('issues and operations section', () => {
   it('derives SOURCE_* issues only from measured reasons', () => {
     const verdicts = [
-      verdictOf('snyk', reading({ heartbeats: [beat(1, { outcome: 'failed', auth: 'expired' })] })),
-      verdictOf('cloudflare', reading({ heartbeats: [beat(30)] })),
+      verdictOf('sharepoint-audit', reading({ heartbeats: [beat(1, { outcome: 'failed', auth: 'expired' })] })),
+      verdictOf('aws', reading({ heartbeats: [beat(30)] })),
       verdictOf('aws', reading({ id: 'aws', currentCount: 0, baselineCounts: [100, 100, 100, 100] })),
-      verdictOf('bitdefender', reading({ heartbeats: [] })),
+      verdictOf('sharepoint-audit', reading({ heartbeats: [] })),
     ];
     const issues = sourceIssues(verdicts);
     expect(issues.codes).toEqual(['SOURCE_AUTH_FAILED', 'SOURCE_COLLECTOR_SILENT', 'SOURCE_VOLUME_DROP']);

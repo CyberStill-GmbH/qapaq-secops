@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# B89 SOC — monitoreo de plataforma, priorización KEV/EPSS y canarios (docs/20). EN el host, como root:
+# B89 SecOps — monitoreo de plataforma, priorización KEV/EPSS y canarios (docs/20). EN el host, como root:
 #
 #   sudo bash /opt/b89/src/wazuh/platform-monitoring/install-platform-monitoring.sh [--no-restart]
 #
@@ -11,7 +11,6 @@
 #        - Postgres: rol b89_monitor sin contraseña (solo socket local del contenedor), SELECT en las
 #          tablas de salud de ingesta.
 #   2. Código en /opt/b89/platform-monitoring/bin, configs en etc/ (0600), estado en state/.
-#      Actualiza el collector Snyk (enriquecimiento KEV/EPSS en línea) sin reinstalar los collectors.
 #   3. Descarga KEV/EPSS y genera las listas CDB antes del reinicio (así cargan ya).
 #   4. Reglas 102100-102179, listas b89-vuln-kev / b89-vuln-noise en <ruleset> y <localfile> de
 #      platform-health.jsonl y vulnprio.jsonl entre marcadores B89:platform-monitoring. Respaldo,
@@ -33,7 +32,7 @@ PMS="${SECRETS}/platform-monitoring"
 ROOT=/opt/b89/platform-monitoring
 BIN="$ROOT/bin"; ETC="$ROOT/etc"; STATE="$ROOT/state"
 CERTS=/opt/b89/wazuh-docker/single-node/config/wazuh_indexer_ssl_certs
-SOC_HOSTNAME="${SOC_HOSTNAME:-dev.security.b89.io}"
+SOC_HOSTNAME="${SOC_HOSTNAME:-dev.security.b89.example}"
 TS="$(date -u +%Y%m%dT%H%M%SZ)"
 BACKUP="/opt/b89/backups/platform-monitoring-$TS"
 BEGIN='<!-- B89:platform-monitoring:begin -->'
@@ -49,7 +48,7 @@ docker inspect "$M" >/dev/null 2>&1 || fail "no existe el contenedor $M"
 install -d -m 0700 "$PMS" "$BACKUP"
 install -d -m 0750 "$ROOT" "$BIN" "$STATE" "$STATE/vulnprio"
 install -d -m 0700 "$ETC"
-chmod 0755 "$ROOT" "$STATE" "$STATE/vulnprio"   # la caché KEV/EPSS la lee el collector Snyk
+chmod 0755 "$ROOT" "$STATE" "$STATE/vulnprio"   # caché KEV/EPSS legible para diagnóstico
 
 admin_env() { # VAR → valor desde compose.env, sin exportarlo al entorno de los hijos
   python3 - "$SECRETS/compose.env" "$1" <<'PY'
@@ -159,21 +158,7 @@ OUT="$LOGVOL/b89-collectors"
 install -d -m 0750 "$OUT"
 install -m 0640 "$HERE"/b89_*.py "$WAZUH_SRC/provider-ingestion/common/b89_collector.py" \
   "$WAZUH_SRC/provider-ingestion/common/b89_vuln_priority.py" "$BIN/"
-# collector Snyk: enriquecimiento en línea (no reinstala los collectors ni reinicia nada)
-CI=/opt/b89/collectors/provider-ingestion
-if [[ -d $CI/snyk ]]; then
-  cp -a "$CI/snyk/issues.py" "$BACKUP/snyk-issues.py.orig" 2>/dev/null || true
-  install -m 0640 "$WAZUH_SRC/provider-ingestion/common/b89_vuln_priority.py" "$CI/common/"
-  install -m 0640 "$WAZUH_SRC/provider-ingestion/snyk/issues.py" "$CI/snyk/"
-  if [[ -f /opt/b89/collectors/etc/snyk.json ]]; then
-    python3 - /opt/b89/collectors/etc/snyk.json "$STATE/vulnprio" <<'PY'
-import json, sys
-p, d = sys.argv[1:3]; c = json.load(open(p)); c["vulnprio_dir"] = d
-json.dump(c, open(p, "w"), indent=1)
-PY
-  fi
-fi
-find "$BIN" "$CI" -name '*.py' -exec sed -i 's/\r$//' {} + 2>/dev/null || true
+find "$BIN" -name '*.py' -exec sed -i 's/\r$//' {} + 2>/dev/null || true
 for f in platform-health vulnprio; do [[ -e $OUT/$f.jsonl ]] || install -m 0640 /dev/null "$OUT/$f.jsonl"; done
 
 python3 - "$ETC" "$STATE" "$OUT" "$PMS" "$CERTS" "$SOC_HOSTNAME" "${B89_EXPOSED_AGENTS:-}" <<'PY'
@@ -194,13 +179,6 @@ write("monitor.json", {
     "wazuh_api": {"url": "https://127.0.0.1:55000", "ca_file": f"{pms}/wazuh-api-ca.pem", "verify_hostname": False,
                   "user": "b89-monitor", "password_file": f"{pms}/wazuh-api-monitor-password"},
     "collectors": {
-        "snyk": {"unit": "b89-collector-snyk", "state_file": f"{coll}/snyk.json", "interval_minutes": 15, "fail_after_intervals": 3},
-        "cloudflare": {"unit": "b89-collector-cloudflare", "state_file": f"{coll}/cloudflare.json", "interval_minutes": 5, "fail_after_intervals": 4},
-        # Consumidor del spool de Logpush: su latido vale aunque no lleguen lotes (jobs aún sin crear).
-        "cloudflare-index": {"unit": "b89-collector-cloudflare-index", "state_file": f"{coll}/cloudflare-index.json", "interval_minutes": 1, "fail_after_intervals": 15, "required": False},
-        "cloudflare-traffic": {"unit": "b89-collector-cloudflare-traffic", "state_file": f"{coll}/cloudflare-traffic.json", "interval_minutes": 2, "fail_after_intervals": 10, "required": False},
-        "cloudflare-logpush": {"unit": "b89-collector-cloudflare-logpush", "state_file": f"{coll}/cloudflare-logpush.json", "interval_minutes": 1, "fail_after_intervals": 10, "required": False},
-        "bitdefender": {"unit": "b89-collector-bitdefender", "state_file": f"{coll}/bitdefender.json", "interval_minutes": 10, "fail_after_intervals": 3},
         "vulnprio": {"unit": "b89-vulnprio", "state_file": f"{state}/vulnprio.json", "interval_minutes": 60, "fail_after_intervals": 3},
         "canary": {"unit": "b89-canary-verify", "state_file": f"{state}/canary.json", "interval_minutes": 10, "fail_after_intervals": 6},
         # SharePoint/OneDrive (docs/23): auditoría por el módulo office365 (ActivityFeed.Read) + postura; required=False si no se instalaron.
@@ -210,12 +188,6 @@ write("monitor.json", {
     # Cadencia esperada por fuente. heartbeat = fuente de bajo volumen: se exige el latido del pipeline
     # (éxito del collector o receptor sano) y solo se esperan eventos dentro de event_window_hours.
     "sources": {
-        "snyk": {"mode": "heartbeat", "heartbeat": {"collector": "snyk"}, "max_silence_minutes": 45, "event_window_hours": 168,
-                 "query": {"term": {"rule.groups": "snyk"}}},
-        "cloudflare": {"mode": "heartbeat", "heartbeat": {"collector": "cloudflare"}, "max_silence_minutes": 20, "event_window_hours": 72,
-                       "query": {"term": {"rule.groups": "cloudflare"}}},
-        "bitdefender": {"mode": "heartbeat", "heartbeat": {"collector": "bitdefender"}, "max_silence_minutes": 30, "event_window_hours": 26,
-                        "query": {"term": {"rule.groups": "bitdefender"}}},
         "aws": {"mode": "heartbeat", "heartbeat": {"container": "b89-aws-events-1"}, "max_silence_minutes": 15, "event_window_hours": 72,
                 "query": {"term": {"rule.groups": "aws"}}},
         # Alertas de seguridad no son un heartbeat: un entorno sin alertas se marcaba falso en silencio.
@@ -257,19 +229,15 @@ write("monitor.json", {
 })
 write("vulnprio.json", {
     "cache_dir": f"{state}/vulnprio", "state_file": f"{state}/vulnprio.json", "output_file": f"{out}/vulnprio.jsonl",
-    "snyk_jsonl": f"{out}/snyk-issues.jsonl", "indexer": indexer, "refresh_hours": 24, "summary_hours": 24,
+    "indexer": indexer, "refresh_hours": 24, "summary_hours": 24,
     "policy": {"epss_high": 0.5, "epss_low": 0.1, "p4_requires_no_fix": True, "max_cache_age_hours": 72},
-    "exposure": {"cdb_list": "b89-internet-facing-projects", "snyk_projects": [], "snyk_project_patterns": [],
-                 "agents": [a for a in agents.split(",") if a]},
+    "exposure": {"agents": [a for a in agents.split(",") if a]},
     "manager": {"container": "b89-wazuh.manager-1"}, "sync_cdb_lists": True, "max_events_per_run": 500,
 })
 write("canary.json", {
     "state_file": f"{state}/canary.json", "deadline_minutes": 30, "check_b89": True, "indexer": indexer, "postgres": postgres,
     "monitor_watch": {"state_file": f"{state}/monitor.json", "stale_minutes": 30, "output_file": f"{out}/platform-health.jsonl"},
     "pipelines": {
-        "snyk": {"vendor": "snyk", "source": "issues", "file": f"{out}/snyk-issues.jsonl", "unit": "b89-collector-snyk"},
-        "cloudflare": {"vendor": "cloudflare", "source": "security", "file": f"{out}/cloudflare-security.jsonl", "unit": "b89-collector-cloudflare"},
-        "bitdefender": {"vendor": "bitdefender", "source": "gravityzone", "file": f"{out}/bitdefender-gz.jsonl", "unit": "b89-collector-bitdefender"},
         "aws": {"vendor": "aws", "source": "eventbridge", "file": f"{out}/aws/aws-events.jsonl"},
         "platform": {"vendor": "b89-platform", "source": "monitor", "file": f"{out}/platform-health.jsonl", "unit": "b89-platform-monitor"},
         "vulnprio": {"vendor": "b89-vulnprio", "source": "vulnprio", "file": f"{out}/vulnprio.jsonl", "unit": "b89-vulnprio"},

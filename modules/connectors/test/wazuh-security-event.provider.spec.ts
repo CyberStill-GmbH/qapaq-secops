@@ -524,14 +524,14 @@ describe('WazuhSecurityEventProvider', () => {
       cursorSecret: SECRET,
       client,
       activityField: 'data.office365.Subscription',
-      activityGroups: ['snyk', 'bitdefender', 'cloudflare'],
+      activityGroups: ['sophos', 'cato', 'aws'],
     });
     client.search.mockResolvedValueOnce({
       hits: { hits: [] },
       aggregations: {
         streams: { buckets: [] },
         providers: {
-          buckets: [{ key: 'snyk', doc_count: 121, last: { value: Date.parse(QUERY.to) } }],
+          buckets: [{ key: 'sophos', doc_count: 121, last: { value: Date.parse(QUERY.to) } }],
         },
       },
     });
@@ -542,14 +542,14 @@ describe('WazuhSecurityEventProvider', () => {
         from: QUERY.from,
         to: QUERY.to,
       }),
-    ).resolves.toEqual([{ stream: 'provider.snyk', count: 121, lastEventAt: QUERY.to }]);
+    ).resolves.toEqual([{ stream: 'provider.sophos', count: 121, lastEventAt: QUERY.to }]);
     expect(client.search).toHaveBeenLastCalledWith(
       expect.objectContaining({
         aggs: expect.objectContaining({
           providers: {
             terms: {
               field: 'rule.groups',
-              include: ['snyk', 'bitdefender', 'cloudflare'],
+              include: ['sophos', 'cato', 'aws'],
               size: 3,
             },
             aggs: { last: { max: { field: 'timestamp' } } },

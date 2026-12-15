@@ -20,9 +20,9 @@ flowchart LR
   subgraph Fuentes
     AG[Agentes Wazuh<br/>endpoints y servidores]
     M365[Microsoft 365<br/>módulo office365]
-    BD[Bitdefender GravityZone]
-    SN[Snyk]
-    CF[Cloudflare]
+    AD[Active Directory<br/>agentes en los DC]
+    SO[Sophos Central]
+    CA[Cato Networks]
     CT[CloudTrail<br/>trail de la cuenta]
   end
   subgraph AWS["AWS 061098277310 · us-east-1"]
@@ -34,7 +34,7 @@ flowchart LR
     subgraph EC2["EC2 r7i.xlarge · Ubuntu 24.04 · EBS gp3 cifrado (KMS)"]
       EDGE[edge nginx<br/>auth_request]
       AWSR[aws-events<br/>receptor SNS]
-      COL[Collectors systemd<br/>Bitdefender · Snyk · Cloudflare]
+      COL[Collectors systemd<br/>Sophos · Cato · SharePoint]
       MGR[Wazuh manager<br/>reglas B89]
       IDX[(Wazuh indexer<br/>wazuh-alerts-*)]
       DSB[Wazuh dashboard<br/>b89_ops + b89_i18n]
@@ -50,7 +50,8 @@ flowchart LR
   U((Analista)) -->|HTTPS| R53 --> ALB --> EDGE
   AG -->|TCP 1514/1515| MGR
   M365 -->|Audit.* activo; revisar frescura| MGR
-  BD & SN & CF --> COL -->|JSONL| MGR
+  AD -->|TCP 1514/1515| MGR
+  SO & CA --> COL -->|JSONL| MGR
   CT --> EB --> SNS -->|HTTPS /hooks/aws-sns| ALB
   CT --> S3
   EDGE -->|/hooks/aws-sns| AWSR -->|JSONL| MGR

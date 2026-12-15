@@ -107,7 +107,7 @@ describe('fase 3 · habilitación por regla (capa 2)', () => {
       ok: false,
       reason: 'NOT_A_DESIGNATED_APPROVER',
     });
-    expect(await request('lead-a', { ruleKey: 'cloudflare:102001' })).toMatchObject({
+    expect(await request('lead-a', { ruleKey: 'aws:101710' })).toMatchObject({
       ok: false,
       reason: 'IMPACT_FLOOR',
     });

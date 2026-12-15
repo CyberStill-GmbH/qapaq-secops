@@ -21,7 +21,6 @@ import {
   SOURCE_TONE,
   ServiceAttention,
   LevelCounts,
-  TRAFFIC_APP_PATH,
 } from '../../common';
 import {
   formatNumber,
@@ -53,14 +52,6 @@ export interface ServiceModel {
 const isProvider = (id: ServiceId): id is ProviderId =>
   (PROVIDER_IDS as readonly string[]).includes(id);
 
-/** Eventos Snyk de una severidad: la lista donde se investiga cada hallazgo contado. */
-function snykDrill(severity: string): Metric['drill'] {
-  return {
-    kql: `rule.groups: "snyk" and data.snyk.issue.severity: "${severity}" and data.snyk.issue.status: "open"`,
-    from: 'now-30d',
-  };
-}
-
 /** Convierte cada conteo con consulta en un enlace a Discover con esas alertas. */
 export function linkedMetrics(metrics: readonly Metric[], basePath: string): Metric[] {
   return metrics.map((metric) =>
@@ -73,60 +64,6 @@ export function linkedMetrics(metrics: readonly Metric[], basePath: string): Met
         ? { ...metric, href: `${basePath}${metric.path}` }
         : metric,
   );
-}
-
-/** Tráfico de Cloudflare de las últimas 24 h, opcionalmente de un tipo. */
-function trafficPath(dataset?: string): string {
-  return `${TRAFFIC_APP_PATH}?r=24h${dataset ? `&ds=${dataset}` : ''}`;
-}
-
-/**
- * Cloudflare: todo su tráfico (`b89-cloudflare-traffic-*`), no solo los bloqueos del WAF.
- * Cada cifra abre «Tráfico de Cloudflare» filtrado por su tipo.
- */
-export function cloudflareMetrics(m: Readonly<Record<string, number>>): Metric[] {
-  const zones: Metric =
-    m.zones_active !== undefined
-      ? {
-          label: 'Zonas vigiladas',
-          value: `${formatNumber(m.zones ?? 0)} · ${formatNumber(m.zones_active)} con tráfico`,
-        }
-      : { label: 'Zonas vigiladas', value: formatNumber(m.zones ?? 0) };
-  if (m.traffic_readable === 0) {
-    return [
-      {
-        label: 'Tráfico 24 h',
-        value: 'Sin permiso',
-        hint: 'Tu rol no tiene permiso para ver el tráfico de Cloudflare',
-      },
-      zones,
-    ];
-  }
-  if (m.traffic_readable !== 1) {
-    return [
-      { label: 'Tráfico 24 h', value: 'Sin dato', hint: 'No se pudo consultar el tráfico' },
-      zones,
-    ];
-  }
-  const sampled = (m.http_sampled_24h ?? 0) > 0;
-  return [
-    {
-      label: 'Peticiones HTTP 24 h',
-      value: formatNumber(m.http_24h ?? 0),
-      hint: sampled
-        ? 'Incluye registros muestreados de Cloudflare: cada uno representa varias peticiones'
-        : 'Registros de peticiones HTTP en 24 h',
-      path: trafficPath('http'),
-    },
-    { label: 'Consultas DNS 24 h', value: formatNumber(m.dns_24h ?? 0), path: trafficPath('dns') },
-    {
-      label: 'Eventos de seguridad 24 h',
-      value: formatNumber(m.security_24h ?? 0),
-      hint: 'Eventos de firewall/WAF (bloqueos, desafíos y solo-registro)',
-      path: trafficPath('firewall'),
-    },
-    zones,
-  ];
 }
 
 /**
@@ -157,53 +94,8 @@ export function severityMetrics(service: ServiceId, levels: LevelCounts): Metric
 function providerMetrics(id: ProviderId, data: PlatformData): Metric[] {
   const stats = data.overview.data?.providers?.[id];
   if (!stats) return [];
-  const m = stats.metrics;
   const events: Metric = { label: 'Eventos 24 h', value: formatNumber(stats.events24h) };
-  switch (id) {
-    case 'bitdefender':
-      return [
-        {
-          label: 'Equipos con hallazgos',
-          value: formatNumber(m.endpoints ?? 0),
-          hint: 'Equipos distintos con algún hallazgo en 30 días',
-        },
-        {
-          label: 'Infectados',
-          value: formatNumber(m.infected ?? 0),
-          emphasis: (m.infected ?? 0) > 0 ? 'danger' : undefined,
-        },
-        events,
-      ];
-    case 'snyk':
-      return [
-        {
-          label: 'Críticas',
-          value: formatNumber(m.open_critical ?? 0),
-          drill: snykDrill('critical'),
-          emphasis: (m.open_critical ?? 0) > 0 ? 'danger' : undefined,
-        },
-        {
-          label: 'Altas',
-          value: formatNumber(m.open_high ?? 0),
-          drill: snykDrill('high'),
-          emphasis: (m.open_high ?? 0) > 0 ? 'warning' : undefined,
-        },
-        {
-          label: 'Medias',
-          value: formatNumber(m.open_medium ?? 0),
-          drill: snykDrill('medium'),
-        },
-        {
-          label: 'Bajas',
-          value: formatNumber(m.open_low ?? 0),
-          drill: snykDrill('low'),
-        },
-      ];
-    case 'cloudflare':
-      return cloudflareMetrics(m);
-    default:
-      return [events, ...severityMetrics(id, stats.levels24h)];
-  }
+  return [events, ...severityMetrics(id, stats.levels24h)];
 }
 
 function serviceModel(spec: IntegrationSpec, data: PlatformData): ServiceModel {
@@ -211,12 +103,9 @@ function serviceModel(spec: IntegrationSpec, data: PlatformData): ServiceModel {
   const declared = declaredStatus(overview?.integrations[spec.id]);
   if (isProvider(spec.id)) {
     const stats = overview?.providers?.[spec.id];
-    const verdicts = spec.id === 'bitbucket' || spec.id === 'jira'
-      ? data.sources.data?.verdicts
-      : undefined;
     return {
       spec,
-      status: data.overview.error ? errorStatus() : providerStatus(spec.id, overview, undefined, verdicts),
+      status: data.overview.error ? errorStatus() : providerStatus(spec.id, overview),
       metrics: providerMetrics(spec.id, data),
       lastEventAt: stats?.lastEventAt,
       events24h: stats?.events24h ?? null,
@@ -234,7 +123,11 @@ function serviceModel(spec: IntegrationSpec, data: PlatformData): ServiceModel {
         emphasis: agents.disconnected > 0 ? 'warning' : undefined,
       });
     } else if (overview && overview.monitoringAccess !== 'ok') {
-      metrics.push({ label: 'Agentes', value: 'Sin permiso', hint: 'Tu rol no puede ver los agentes' });
+      metrics.push({
+        label: 'Agentes',
+        value: 'Sin permiso',
+        hint: 'Tu rol no puede ver los agentes',
+      });
     }
     if (overview?.siem) {
       metrics.push({ label: 'Alertas 24 h', value: formatNumber(overview.siem.total24h) });
@@ -307,6 +200,23 @@ function serviceModel(spec: IntegrationSpec, data: PlatformData): ServiceModel {
       lastEventAt: undefined,
       events24h: null,
       loading: data.bunny.loading && config === null,
+    };
+  }
+  if (spec.id === 'openshift') {
+    // Sin colector no hay nada que medir: solo el estado declarado, nunca un «Funciona» supuesto.
+    return {
+      spec,
+      status: data.overview.error
+        ? errorStatus()
+        : declared ?? {
+            tone: 'neutral',
+            label: overview ? 'Sin datos' : 'Consultando…',
+            detail: overview ? 'No hay un colector de OpenShift conectado.' : null,
+          },
+      metrics: [],
+      lastEventAt: undefined,
+      events24h: null,
+      loading: data.overview.loading && !overview,
     };
   }
   // Correo de alertas.
@@ -398,18 +308,20 @@ export function ServiceCard({
           </EuiText>
         )}
       </div>
-      {compact && model.critical24h !== undefined && (spec.id === 'wazuh' || isProvider(spec.id)) && (
-        <a
-          className="b89Service__critical"
-          data-zero={model.critical24h === 0}
-          href={levelBandHref(basePath, 'critical', spec.id === 'wazuh' ? undefined : spec.id)}
-          aria-label={`${spec.name}: ${model.critical24h} eventos críticos (nivel 12 o más) en 24 horas. Ver los eventos`}
-        >
-          {model.critical24h === 0
-            ? 'Sin eventos críticos en 24 h'
-            : `${formatNumber(model.critical24h)} ${model.critical24h === 1 ? 'evento crítico' : 'eventos críticos'} en 24 h →`}
-        </a>
-      )}
+      {compact &&
+        model.critical24h !== undefined &&
+        (spec.id === 'wazuh' || isProvider(spec.id)) && (
+          <a
+            className="b89Service__critical"
+            data-zero={model.critical24h === 0}
+            href={levelBandHref(basePath, 'critical', spec.id === 'wazuh' ? undefined : spec.id)}
+            aria-label={`${spec.name}: ${model.critical24h} eventos críticos (nivel 12 o más) en 24 horas. Ver los eventos`}
+          >
+            {model.critical24h === 0
+              ? 'Sin eventos críticos en 24 h'
+              : `${formatNumber(model.critical24h)} ${model.critical24h === 1 ? 'evento crítico' : 'eventos críticos'} en 24 h →`}
+          </a>
+        )}
       <MetricList metrics={metrics} />
       {hasAttention && (
         <div ref={attentionRef}>

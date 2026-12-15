@@ -11,11 +11,6 @@ import './overview.scss';
 import './investigation.scss';
 import './investigation_activity_groups.scss';
 import './ai_analyst.scss';
-import './cloudflare_traffic.scss';
-import './night_containment.scss';
-import './atlassian.scss';
-import './allowlist.scss';
-import './cloudflare_blocks.scss';
 import './alerts.scss';
 import { B89OpsPublicPlugin } from './plugin';
 

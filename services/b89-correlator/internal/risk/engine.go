@@ -1272,9 +1272,9 @@ func nextSteps(patternID string) []string {
 	switch patternID {
 	case "edge-to-ssh":
 		return []string{
-			"Confirmar en Cloudflare los bloqueos WAF y las rutas atacadas por la IP.",
+			"Confirmar en el borde (WAF/firewall) los bloqueos y las rutas atacadas por la IP.",
 			"Revisar en el nodo los intentos SSH y si hubo algun acceso exitoso desde la IP.",
-			"Proponer bloqueo de la IP en el borde y en el grupo de seguridad (B89 Respond, con aprobacion).",
+			"Proponer bloqueo de la IP en el borde y en el grupo de seguridad (Ankay, con aprobacion).",
 		}
 	case "credential-to-privilege":
 		return []string{
@@ -1289,7 +1289,7 @@ func nextSteps(patternID string) []string {
 		}
 	case "endpoint-protection-and-malware":
 		return []string{
-			"Verificar en GravityZone quien desactivo la proteccion y el estado de la deteccion.",
+			"Verificar en la consola EDR quien desactivo la proteccion y el estado de la deteccion.",
 			"Reactivar la proteccion y aislar el equipo si la infeccion sigue activa (con aprobacion).",
 		}
 	case "access-then-audit-tamper":

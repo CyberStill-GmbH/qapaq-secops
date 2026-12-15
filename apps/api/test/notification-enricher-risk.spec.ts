@@ -13,7 +13,12 @@ import { notificationEnricher } from '../src/runtime/notification-enricher.js';
 import { parseEntityRisk, NO_ENTITY_RISK } from '../src/runtime/entity-risk.js';
 import type { SocKnowledge } from '../src/assistant/soc-knowledge.js';
 
-const knowledge = { rules: {}, useCases: [], runbooks: [], techniques: {} } as unknown as SocKnowledge;
+const knowledge = {
+  rules: {},
+  useCases: [],
+  runbooks: [],
+  techniques: {},
+} as unknown as SocKnowledge;
 
 const alert = {
   id: 'al_1',
@@ -103,7 +108,7 @@ describe('explicación de salud de plataforma solo para el rango del monitor', (
   it.each([
     ['102100', 'B89 Plataforma: evento del monitor de salud.'],
     ['102107', 'B89 Plataforma: disco por encima del umbral (/).'],
-    ['102122', 'B89 Canario: el evento sintético de snyk no completó el recorrido.'],
+    ['102122', 'B89 Canario: el evento sintético de aws no completó el recorrido.'],
     ['102149', 'B89 Canario: límite superior del rango.'],
   ])('%s (monitor de plataforma) se explica como salud de la plataforma', async (ruleId, title) => {
     const context = await contextForRule(ruleId, title);
@@ -120,11 +125,14 @@ describe('explicación de salud de plataforma solo para el rango del monitor', (
     ['101849', 'B89 Red: límite superior del rango antiguo.'],
     // Bordes del nuevo rango y priorización de vulnerabilidades (no es salud de plataforma).
     ['102099', 'B89 Red: fuera de rango.'],
-    ['102150', 'B89 Snyk: vulnerabilidad CRÍTICA priorizada P1.'],
+    ['102150', 'B89 Vulnerabilidad: CRÍTICA priorizada P1.'],
     ['102162', 'B89 Vulnerabilidad: P1 en activo.'],
-  ])('%s no se explica como salud de plataforma ni se sugiere cerrar como benigna', async (ruleId, title) => {
-    const context = await contextForRule(ruleId, title);
-    expect(context.whyItMatters ?? '').not.toContain('Salud de la plataforma');
-    expect(context.nextStep ?? '').not.toContain('benigna');
-  });
+  ])(
+    '%s no se explica como salud de plataforma ni se sugiere cerrar como benigna',
+    async (ruleId, title) => {
+      const context = await contextForRule(ruleId, title);
+      expect(context.whyItMatters ?? '').not.toContain('Salud de la plataforma');
+      expect(context.nextStep ?? '').not.toContain('benigna');
+    },
+  );
 });

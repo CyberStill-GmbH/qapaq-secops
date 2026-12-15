@@ -43,8 +43,8 @@ const (
 )
 
 var knownSources = map[string]bool{
-	"m365": true, "aws": true, "cloudflare": true, "bitdefender": true, "linux-ssh": true, "windows": true,
-	"web": true, "fim": true, "wazuh": true, "snyk": true, "sharepoint": true, "entra": true,
+	"m365": true, "aws": true, "sophos": true, "cato": true, "linux-ssh": true, "windows": true,
+	"web": true, "fim": true, "wazuh": true, "sharepoint": true, "entra": true,
 }
 
 func sourceLabel(source string) string {

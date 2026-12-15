@@ -1,6 +1,6 @@
 // Package resolve turns raw Wazuh alert documents (as served by the B89 wazuh-gateway) into
 // observations with canonical entities, and keeps the alias graph that links identifiers of
-// the same host (agent name, private IP, EC2 instance id, Bitdefender endpoint) and of the
+// the same host (agent name, private IP, EC2 instance id) and of the
 // same person (UPN/e-mail, AWS SSO role session, IAM user via configured aliases).
 //
 // Resolution rules (documented in the tests):
@@ -12,7 +12,7 @@
 //   - hosts: first DNS label, lower-cased. Identifiers seen together in one alert are merged
 //     (union-find). Only private/CGNAT IPs alias a host: a public IP may be NAT shared.
 //   - ip: canonical textual form (netip); private IPs that alias a host resolve to the host.
-//   - cloud: AWS ARNs (roles, resources), S3 buckets, security groups, Cloudflare zones.
+//   - cloud: AWS ARNs (roles, resources), S3 buckets, security groups.
 package resolve
 
 import (
@@ -46,7 +46,7 @@ type Resolver struct {
 type Merge struct{ From, Into string }
 
 // New builds a resolver. aliases maps raw identifiers (e.g. "iam:061098277310/ci-deploy" or
-// "jdoe") to a canonical user value (e.g. "svc-ci@b89.io").
+// "jdoe") to a canonical user value (e.g. "svc-ci@b89.example").
 func New(aliases map[string]string, defaultDomain string) *Resolver {
 	r := &Resolver{
 		parent:        map[string]string{},
@@ -412,10 +412,6 @@ func SourceOf(doc Doc, groups map[string]bool) string {
 		return "m365"
 	case groups["amazon"] || groups["aws"] || str(doc, "data.aws.eventSource") != "":
 		return "aws"
-	case groups["cloudflare"]:
-		return "cloudflare"
-	case groups["bitdefender"]:
-		return "bitdefender"
 	case groups["sshd"]:
 		return "linux-ssh"
 	case groups["windows"] || str(doc, "data.win.system.eventID") != "":
@@ -544,7 +540,7 @@ func (r *Resolver) Observe(doc Doc) (model.Observation, bool) {
 	agentID := str(doc, "agent.id")
 	agentName := str(doc, "agent.name")
 	vendor := obs.Source
-	isProvider := vendor == "cloudflare" || vendor == "aws" || vendor == "m365" || vendor == "snyk" || vendor == "bitdefender"
+	isProvider := vendor == "aws" || vendor == "m365" || vendor == "sophos" || vendor == "cato"
 	// The manager (agent 000) is only the collector for provider events: it is not the
 	// affected host there, so it is not attached to them.
 	if agentName != "" && !(isProvider && (agentID == "000" || agentID == "")) {
@@ -553,24 +549,6 @@ func (r *Resolver) Observe(doc Doc) (model.Observation, bool) {
 	}
 	if h := str(doc, "predecoder.hostname"); h != "" && !isProvider {
 		addHost("predecoder.hostname", h)
-	}
-	if bd := str(doc, "data.bitdefender.endpoint.name"); bd != "" {
-		// A Bitdefender endpoint is its own host group (name, FQDN, IP).
-		group := []string{}
-		if h := NormalizeHost(bd); h != "" {
-			group = append(group, "host:"+h)
-		}
-		if h := NormalizeHost(str(doc, "data.bitdefender.endpoint.fqdn")); h != "" {
-			group = append(group, "host:"+h)
-		}
-		if ip := NormalizeIP(str(doc, "data.bitdefender.endpoint.ip")); ip != "" && IsInternalIP(ip) {
-			group = append(group, "ip:"+ip)
-		}
-		r.link(group)
-		if len(group) > 0 {
-			method, confidence := hostProvenance(bd)
-			addWith(entityOf(r.find(group[0])), "data.bitdefender.endpoint.name", method, confidence)
-		}
 	}
 	if comp := str(doc, "data.win.system.computer"); comp != "" {
 		addHost("data.win.system.computer", comp)
@@ -600,7 +578,7 @@ func (r *Resolver) Observe(doc Doc) (model.Observation, bool) {
 	}
 	for _, field := range []string{
 		"data.office365.UserId", "data.aws.principal_arn", "data.aws.userIdentity.arn",
-		"data.aws.principal", "data.aws.userIdentity.userName", "data.cloudflare.audit.actor_email",
+		"data.aws.principal", "data.aws.userIdentity.userName",
 		"data.win.eventdata.targetUserName", "data.win.eventdata.subjectUserName",
 		"data.srcuser", "data.dstuser", "data.user",
 	} {
@@ -642,9 +620,7 @@ func (r *Resolver) Observe(doc Doc) (model.Observation, bool) {
 	// --- source IPs (actors). A private IP known as a host resolves to that host.
 	for _, field := range []string{
 		"data.srcip", "data.aws.source_ip", "data.aws.sourceIPAddress", "data.office365.ClientIP",
-		"data.office365.ActorIpAddress", "data.cloudflare.firewall.client_ip",
-		"data.cloudflare.http.client_ip", "data.cloudflare.dns.client_ip",
-		"data.cloudflare.audit.actor_ip", "data.win.eventdata.ipAddress", "data.src_ip",
+		"data.office365.ActorIpAddress", "data.win.eventdata.ipAddress", "data.src_ip",
 	} {
 		ip := NormalizeIP(stripPort(str(doc, field)))
 		if ip == "" {
@@ -660,12 +636,6 @@ func (r *Resolver) Observe(doc Doc) (model.Observation, bool) {
 	}
 
 	// --- cloud resources
-	if zone := strings.ToLower(str(doc, "data.cloudflare.zone_name")); zone != "" {
-		add(model.Entity{Type: model.EntityCloud, Value: "cloudflare:zone/" + zone})
-	}
-	if project := strings.ToLower(str(doc, "data.snyk.project.name")); project != "" {
-		add(model.Entity{Type: model.EntityCloud, Value: "snyk:project/" + project})
-	}
 	if params := str(doc, "data.aws.request_parameters"); params != "" {
 		for _, re := range []*regexp.Regexp{bucketRe, sgRe} {
 			if m := re.FindStringSubmatch(params); m != nil {
@@ -792,7 +762,7 @@ var (
 		"DeleteVirtualMFADevice": true, "EnableMFADevice": true, "ResyncMFADevice": true,
 		"ChangePassword": true, "ResetServiceSpecificCredential": true,
 	}
-	endpointSources = map[string]bool{"windows": true, "bitdefender": true, "linux-ssh": true, "sysmon": true}
+	endpointSources = map[string]bool{"windows": true, "linux-ssh": true, "sysmon": true}
 )
 
 // classify maps the alert to the multi-stage pattern vocabulary and records, per stage, the
@@ -806,13 +776,6 @@ func classify(doc Doc, groups map[string]bool, obs model.Observation) ([]model.S
 		}
 		criteria[s] = why
 		out = append(out, s)
-	}
-	action := strings.ToLower(str(doc, "data.cloudflare.firewall.action"))
-	if obs.Source == "cloudflare" && (action == "block" || action == "drop" || action == "managed_challenge" || action == "challenge" || action == "jschallenge") {
-		addStage(model.StageEdgeWAFBlock, "data.cloudflare.firewall.action="+action)
-	}
-	if obs.Source == "cloudflare" && obs.RuleID == "101740" {
-		addStage(model.StageEdgeScan, "regla 101740 (pico de ataques WAF)") // WAF attack surge = scanning at the edge
 	}
 	webScan := (groups["web"] || groups["accesslog"] || groups["nginx"] || groups["apache"]) &&
 		(groups["attack"] || groups["recon"] || groups["web_scan"] || groups["invalid_access"] || groups["sql_injection"] || groups["multiple_web_errors"])
@@ -871,17 +834,7 @@ func classify(doc Doc, groups map[string]bool, obs model.Observation) ([]model.S
 	if tamperAWS[eventName] {
 		addStage(model.StageCloudTamper, "data.aws.eventName="+eventName)
 	}
-	if truthy(doc, "data.bitdefender.endpoint.antimalware_disabled") {
-		addStage(model.StageProtectionOff, "data.bitdefender.endpoint.antimalware_disabled=true")
-	} else if truthy(doc, "data.bitdefender.endpoint.atc_disabled") {
-		addStage(model.StageProtectionOff, "data.bitdefender.endpoint.atc_disabled=true")
-	}
-	switch {
-	case truthy(doc, "data.bitdefender.endpoint.infected"):
-		addStage(model.StageEndpointMalware, "data.bitdefender.endpoint.infected=true")
-	case truthy(doc, "data.bitdefender.endpoint.detection"):
-		addStage(model.StageEndpointMalware, "data.bitdefender.endpoint.detection=true")
-	case hasAny(groups, "malware", "virus", "virustotal"):
+	if hasAny(groups, "malware", "virus", "virustotal") {
 		addStage(model.StageEndpointMalware, "rule.groups de malware")
 	}
 	// Endpoint activity requires both a user and a managed host on the same event from an

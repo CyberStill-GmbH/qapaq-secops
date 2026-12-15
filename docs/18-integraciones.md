@@ -14,11 +14,10 @@
 | Agentes Wazuh | Agente → manager (TCP 1514/1515) | Tiempo real | Ruleset oficial + B89 (AD 101300–101307, endpoint, Linux 101750–101769) | Activo: solo el agente del propio nodo |
 | Microsoft 365 / Entra ID | Módulo `office365` de Wazuh | 1 min | 100502–100530 (+ cadenas 101700–101709) | **Activo** (2026-11-10): `ActivityFeed.Read` concedido; 4 suscripciones (Entra ID, Exchange, SharePoint, General) |
 | Microsoft 365 · SharePoint/OneDrive | Módulo `office365` (Audit.SharePoint) o collector Purview `sharepoint.py audit` + postura `sharepoint.py posture` | 5 min · 60 min | 101900–101979 (+ 100515) | **Activo** (auditoría por el módulo office365); postura **bloqueada**: faltan `SharePointTenantSettings.Read.All` y `Sites.Read.All` |
-| Bitdefender GravityZone | Collector `gravityzone.py` (systemd) | 10 min | 101400–101411 (+ 101720–101729) | Activo |
-| Snyk | Collector `issues.py` (systemd) | 15 min | 101450–101458 (+ 101730–101739) | Activo |
-| Cloudflare | Collector `security.py` (systemd) | 5 min | 101500–101521 (+ 101740–101749) | Activo |
-| Bitbucket Cloud | Collector `atlassian.py bitbucket` (postura, diferencias) | 60 min | 102030–102045 | **Instalado sin activar**: faltan `BITBUCKET_*` en `services.env` ([abajo](#bitbucket-y-jira-atlassian)) |
-| Jira Cloud | Collector `atlassian.py jira` (auditoría) | 10 min | 102050–102059 | **Instalado sin activar**: faltan `JIRA_*` en `services.env` |
+| Active Directory | Agentes Wazuh en los controladores de dominio (grupo `domain-controllers`) | Tiempo real | 101300–101307 | Reglas listas; depende de enrolar los DC |
+| Sophos Central | Cliente oficial SIEM Integration API (`sophos/upstream/siem.py`) | 1 min | 101550–101558 (+ 101201–101202) | Se activa con la credencial de Sophos |
+| Cato Networks | Collector `cato/events_feed.py` (eventsFeed) | 1 min | 101570–101574 (+ 101203–101204) | Se activa con la API key y el ID de cuenta |
+| OpenShift | Sin colector | — | — | **Pendiente**: falta definir el clúster y la vía de envío del log de auditoría |
 | AWS (cuenta B89) | EventBridge → SNS → webhook → receptor `aws-events` | Push, casi tiempo real | 101600–101699 (+ 101710–101719) | Activo (17 suscripciones) |
 | Correo de alertas | `b89_alert_mail.py` → Microsoft Graph `sendMail` | `ALERT_INTERVAL_MIN` | Nivel ≥ 8 | **Bloqueado**: falta `Mail.Send` |
 | Bunny | API de Anthropic (Claude) | Bajo demanda | — | Activo si hay clave ([15](15-bunny-asistente.md)) |
@@ -31,13 +30,13 @@ Escala de severidad B89 sobre `rule.level` (`modules/telemetry`): baja 0–3, me
 Los collectors leen secretos de archivos 0600 en `/opt/b89/secrets/collectors/` (separados de
 `services.env` por el instalador), escriben JSONL con `fsync` y checkpoint dentro del volumen de logs
 del manager (`/var/ossec/logs/b89-collectors/`) y el manager los lee con
-`<localfile log_format="json">`. Instalación de los tres collectors y del correo:
+`<localfile log_format="json">`. Instalación de los collectors y del correo:
 
 ```bash
 sudo bash /opt/b89/src/wazuh/provider-ingestion/install-b89-collectors.sh
 ```
 
-`B89_ENABLE_{BITDEFENDER,SNYK,CLOUDFLARE,BITBUCKET,JIRA,ALERT_MAIL}=true|false` fuerza cada uno; por defecto se
+`B89_ENABLE_{SOPHOS,CATO,SHAREPOINT,ALERT_MAIL}=true|false` fuerza cada uno; por defecto se
 activa el que tenga sus secretos. El instalador valida con `wazuh-analysisd -t`, revierte si falla y
 reinicia solo el manager. Estado: `systemctl list-timers 'b89-*'`.
 
@@ -54,9 +53,6 @@ canario en un veredicto (Sana, Silenciosa, Degradada, Fallando, Desconocida). Mo
 
 | Fuente | Latido | Sonda de auth (solo lectura) | Lo que sigue sin medirse |
 | --- | --- | --- | --- |
-| Bitdefender | `gravityzone.py`, cada corrida | `general.getApiKeyDetails`; sin API `Network` habilitada ⇒ `denied` | Hora de cambio del proveedor (sin atraso informado) |
-| Snyk | `issues.py` | `GET /rest/self` (401/403 ⇒ `denied`; Snyk no distingue token vencido) | Atraso del proveedor |
-| Cloudflare | `security.py` | `/user/tokens/verify` (`expired` ⇒ vencido); token de cuenta ⇒ `GET /accounts?per_page=1` | — (atraso = `recovery.lag_seconds`) |
 | SharePoint | `sharepoint.py audit/posture` (`vendor: m365`) | token Graph nuevo; AADSTS7000222/700027 ⇒ `expired` | Una credencial rechazada ya no escribe los eventos `capability` de esa corrida: lo informa el latido |
 | Microsoft 365 / Entra | `third_party.py m365` (`b89-provider-m365-health.timer`, credenciales de `/opt/b89/secrets/provider-services`) | token `manage.office.com` + `subscriptions/list`; luego lista blobs (no los consume) de las últimas 3 h por tipo | Los datos los recoge el wodle `office365`: el latido prueba API y suscripciones, no el wodle en sí |
 | AWS | receptor `aws-events`, cada `B89_AWS_HEARTBEAT_SECONDS` (300) | `auth: ok` si alguna firma SNS se verificó desde el arranque; si no, `unknown` | Estado de suscripción en SNS (solo las confirmadas por este proceso) |
@@ -143,96 +139,25 @@ Sophos y Cato no tienen latido: no son fuentes contratadas.
 - **Detalle:** [23](23-sharepoint-onedrive.md) · runbook
   [exfiltración desde SharePoint](detection-engineering/runbooks/exfiltracion-sharepoint.md).
 
-## Bitdefender GravityZone
+## Sophos Central
 
-- **Recoge:** estado de endpoints administrados (infección, aislamiento, módulos apagados, firmas o
-  agente desactualizados, política no aplicada; cambios + snapshot diario) y cuarentena.
-- **Reglas:** 101400–101411. Infectado nivel 12; detección, aislado, antimalware apagado o
-  cuarentena nivel 10; 3+ cuarentenas en 1 h nivel 13.
-- **Permisos:** API key con Network y Quarantine (solo lectura). La key actual también tiene
-  Accounts, Companies, Policies y Reports; **no** tiene Push, Licensing, Packages ni Integrations, e
-  Incidents responde «sin EDR» (verificado 2026-11-03).
-- **Secretos:** `BITDEFENDER_API_KEY`, `BITDEFENDER_REGION`. Diagnóstico:
-  `journalctl -u b89-collector-bitdefender`.
+- **Recoge:** eventos y alertas de endpoints por la API SIEM (cursor; Sophos conserva 24 h).
+- **Reglas:** 101550–101558. Evento crítico 12, alto 10, medio 6; alerta alta 13, media 11, baja 8.
+- **Permisos:** credencial con rol *Service Principal Read-only*.
+- **Límite:** no emite latido estructurado: la consola deduce su estado de los eventos recibidos.
 
-## Snyk
+## Cato Networks
 
-- **Recoge:** issues REST (`version=2024-10-15`) por `updated_after`, con severidad, paquete, CVE y
-  madurez del exploit; sin `SNYK_ORG_ID` lee todas las organizaciones visibles.
-- **Reglas:** 101450–101458. Crítica 12 (13 con exploit maduro), alta 10 (11), media 5, baja 3;
-  resueltos e ignorados nivel 2. Exposición a Internet (101730–101731) con la lista
-  `b89-internet-facing-projects`.
-- **Permisos:** token de servicio con lectura de la organización. Secretos: `SNYK_TOKEN`,
-  `SNYK_ORG_ID`, `SNYK_API_URL`.
-- **Nota:** un evento por cambio de issue; sin cambios no hay eventos nuevos.
+- **Recoge:** `eventsFeed` de la cuenta (seguridad, firewall, conectividad) con marcador secuencial.
+- **Reglas:** 101570–101574. Detección permitida 10, bloqueada 6, evento de seguridad 5, resto 3.
+- **Permisos:** API key con permiso *Events* de solo lectura y el ID de cuenta.
+- **Límite:** Cato conserva la cola unos 3 días; tampoco emite latido estructurado.
 
-## Bitbucket y Jira (Atlassian)
+## Integraciones retiradas (2026-12)
 
-El **Resumen del SOC** muestra tarjetas separadas para Bitbucket y Jira, con las señales recientes y
-la salud de cada colector cuando está disponible. **Investigación → Bitbucket y Jira**
-(`/app/b89-atlassian`) muestra la postura, las reglas que dispararon, la actividad de 30 días y los
-eventos recientes. Los colectores también publican su estado en **Salud de fuentes**.
-
-- **Bitbucket recoge** (solo lectura, `api.bitbucket.org/2.0`): repos del workspace (visibilidad,
-  rama principal), restricciones de rama que la cubren, webhooks (solo el host), llaves de despliegue
-  y dueños del workspace. Compara con la lectura anterior y emite un evento por cambio; la primera
-  corrida solo fija la línea base. Cada corrida emite un resumen de postura (102031, nivel 3) que
-  alimenta las métricas. Un 403 en un endpoint opcional no detiene la corrida: emite
-  `coverage_gap` (102043).
-- **Jira recoge** `GET /rest/api/3/auditing/record` con cursor, 15 min de solape y deduplicación
-  por id. Cada registro se normaliza en `jira.audit.kind` (alta/baja de grupo, permiso global,
-  esquema de permisos, seguridad de incidencias, proyecto, usuario, flujo, apps) y
-  `jira.audit.admin_group` (grupo de administración).
-- **Políticas** ([b89_atlassian_rules.xml](../wazuh/provider-ingestion/rules/b89_atlassian_rules.xml)):
-
-  | Regla | Nivel | Detecta |
-  | --- | --- | --- |
-  | 102032 | 12 | Repo privado que pasa a público |
-  | 102033 | 10 | Repo creado como público |
-  | 102039 | 10 | Nuevo administrador del workspace |
-  | 102034 | 9 | Se quita protección de la rama principal |
-  | 102041 | 9 | Repo eliminado |
-  | 102038 | 8 | Llave de despliegue nueva |
-  | 102036 | 7 | Webhook nuevo |
-  | 102035 | 5 | Rama principal sin revisión ni push restringido (una vez al día por repo) |
-  | 102043 | 5 | Cobertura incompleta (permiso faltante) |
-  | 102044 | 12 | Protecciones quitadas en 3+ repos en 15 min |
-  | 102045 | 13 | 5+ repos eliminados en 1 h |
-  | 102052 | 10 | Privilegio de administrador concedido en Jira |
-  | 102053 | 8 | Cambio de permiso global |
-  | 102055 | 9 | Proyecto eliminado o archivado |
-  | 102058 | 7 | App instalada o cambiada |
-  | 102054 / 102056 | 6 | Esquema de permisos / seguridad de incidencias |
-  | 102059 | 12 | 10+ cambios de privilegio del mismo autor en 15 min |
-
-  Las reglas de nivel 7 o superior pasan por la cola y las políticas de notificación de B89. Cuando
-  el analista de IA está habilitado para una alerta, puede analizar la evidencia normalizada de
-  Jira o Bitbucket. Bunny puede filtrar ambos proveedores por separado.
-- **Secretos** (`/opt/b89/secrets/services.env`): `BITBUCKET_WORKSPACE`, `BITBUCKET_USERNAME` (o
-  `BITBUCKET_EMAIL`), `BITBUCKET_API_TOKEN` (o `BITBUCKET_APP_PASSWORD`); `JIRA_BASE_URL`
-  (`https://<sitio>.atlassian.net`), `JIRA_EMAIL`, `JIRA_API_TOKEN`. Con una sola cuenta
-  Atlassian basta `ATLASSIAN_EMAIL` y `ATLASSIAN_API_TOKEN`.
-- **Permisos:** Bitbucket, lectura de repositorios y de administración del workspace (sin esta
-  última no se ven los admins ni las protecciones: queda como `coverage_gap`). Jira, una cuenta
-  administradora (la auditoría solo la leen administradores de Jira).
-- **Límite conocido:** Bitbucket se mide por diferencia entre lecturas: B89 ve el cambio, no a su
-  autor. El autor exige Atlassian Guard (API de eventos de la organización).
-- **Activar:** agregar los secretos y volver a correr `install-b89-collectors.sh` (o forzar con
-  `B89_ENABLE_BITBUCKET=true` / `B89_ENABLE_JIRA=true`). Pruebas: `python -m pytest
-  wazuh/provider-ingestion/tests/test_atlassian.py` y la suite `atlassian` de
-  `detections/tools/test-in-container.sh`.
-
-## Cloudflare
-
-- **Recoge:** audit logs de la cuenta (DNS, reglas de seguridad, tokens, miembros) y
-  `firewallEventsAdaptive` (GraphQL) por zona.
-- **Reglas:** 101500–101521. Zona eliminada 12; control de seguridad eliminado o cambio de
-  tokens/miembros 10; 20 bloqueos de una IP en 5 min 10. 101515–101521 son los candidatos y disparadores
-  de la contención nocturna ([14](detection-engineering/14-cloudflare-night-containment.md)); los
-  disparadores (nivel 7) solo actúan a través de B89 Respond cuando se cumplan sus gates.
-- **Permisos:** API token con `Account Audit Logs:Read` y `Zone Analytics:Read`. Secreto:
-  `CLOUDFLARE_API_TOKEN`.
-- **Nota:** los bloqueos del WAF dependen del tráfico real; 0 eventos puede ser normal.
+Cloudflare, Snyk, Bitdefender, Bitbucket, Jira y remittance-api dejaron de monitorearse: sus collectors, reglas,
+listas, pantallas y runbooks se eliminaron. Sus rangos de ID quedan reservados en `detections/catalog.yaml` y no se
+reutilizan. Las alertas antiguas siguen consultables hasta que venza su retención.
 
 ## AWS (cuenta 061098277310)
 
@@ -255,11 +180,6 @@ eventos recientes. Los colectores también publican su estado en **Salud de fuen
 - **Habilitar en un nodo nuevo:** `terraform apply`, copiar `terraform output -raw
   aws_events_receiver_env` a `infra/aws-poweruser/host/aws-events.env`, `sudo bash
   wazuh/aws-events/install-aws-events.sh` y recrear `aws-events`. Las suscripciones se confirman solas.
-
-La plataforma remittance-api es otra fuente AWS, independiente de la cuenta y del colector CloudTrail
-de B89. Sus llamadas HTTP, logs ALB/CloudWatch y eventos de aplicación **no** llegan por esta integración.
-La fuente, el contrato de evento, el baseline de 30 días y los gates de activación están definidos en
-[30 · Alertas de rutas críticas de remittance](30-alertas-endpoints-criticos-remittance.md).
 
 ## AbuseIPDB · reputación de IP
 

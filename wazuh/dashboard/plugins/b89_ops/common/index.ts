@@ -27,7 +27,7 @@ export const ATTRIBUTION = 'Basado en Wazuh (GPLv2) y OpenSearch Dashboards (Apa
 export const MONITORING_CATEGORY_NAME = 'Monitoreo';
 
 /**
- * Apps registradas bajo «B89 SOC» (primera categoría del menú) o «Monitoreo». Cada una monta
+ * Apps registradas bajo «B89 SecOps» (primera categoría del menú) o «Monitoreo». Cada una monta
  * la misma consola en la vista indicada. El orden sigue `order` dentro de cada categoría.
  */
 export const B89_APPS = [
@@ -79,24 +79,6 @@ export const B89_APPS = [
     order: 35,
     category: 'soc',
   },
-  {
-    id: 'b89-cloudflare-traffic',
-    view: 'cloudflare_traffic',
-    title: 'Cloudflare: actividad y tráfico',
-    icon: 'b89-sources.svg',
-    order: 36,
-    category: 'soc',
-  },
-  {
-    id: 'b89-night-containment',
-    view: 'night_containment',
-    title: 'Contención nocturna (SOAR)',
-    icon: 'b89-alerts.svg',
-    order: 36.5,
-    category: 'soc',
-  },
-  { id: 'b89-bitbucket', view: 'bitbucket', title: 'Bitbucket', icon: 'bitbucket.svg', order: 36.71, category: 'soc' },
-  { id: 'b89-jira', view: 'jira', title: 'Jira', icon: 'jira.svg', order: 36.72, category: 'soc' },
   {
     id: 'b89-policies',
     view: 'policies',
@@ -150,12 +132,12 @@ export const B89_APPS = [
 export type B89View = (typeof B89_APPS)[number]['view'];
 
 /**
- * B89 Respond (SOAR) embebido: app propia del menú B89 que enmarca `/b89-respond/` (mismo
+ * Ankay (SOAR) embebido: app propia del menú B89 que enmarca `/b89-respond/` (mismo
  * origen, detrás de la sesión B89 en el edge). No es una vista de la consola: no usa la API B89.
  */
 export const RESPOND_APP = {
   id: 'b89-respond',
-  /** Título del menú y de la pestaña; el nombre de producto «B89 Respond» va en el tooltip. */
+  /** Título del menú y de la pestaña; el nombre de producto «Ankay» va en el tooltip. */
   title: 'Respuesta automática (SOAR)',
   subtitle: 'SOAR',
   icon: 'b89-respond.svg',
@@ -179,10 +161,6 @@ export * from './investigation';
 export * from './bunny_bridge';
 export * from './navigation';
 export * from './platform_health';
- export * from './source_health';
+export * from './source_health';
 export * from './ai_investigations';
 export * from './ai_activity';
-export * from './cloudflare_traffic';
-export * from './cloudflare_analysis';
-export * from './night_containment';
-export * from './atlassian';

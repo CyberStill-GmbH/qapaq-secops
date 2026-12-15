@@ -13,7 +13,6 @@
 
 
 import type { PlatformHealth } from './platform_health';
-import { TRAFFIC_APP_PATH } from './cloudflare_traffic';
 
 export const OVERVIEW_ROUTE = '/api/b89_ops/overview';
 
@@ -21,28 +20,37 @@ export const OVERVIEW_ROUTE = '/api/b89_ops/overview';
 export const PROVIDER_IDS = [
   'office365',
   'sharepoint',
-  'bitdefender',
-  'snyk',
-  'cloudflare',
+  'activeDirectory',
+  'cato',
+  'sophos',
   'aws',
-  'bitbucket',
-  'jira',
 ] as const;
 export type ProviderId = (typeof PROVIDER_IDS)[number];
 
-export const PROVIDER_GROUP: Readonly<Record<ProviderId, string>> = {
-  office365: 'office365',
-  sharepoint: 'b89_sharepoint',
-  bitdefender: 'bitdefender',
-  snyk: 'snyk',
-  cloudflare: 'cloudflare',
-  aws: 'aws',
-  bitbucket: 'bitbucket',
-  jira: 'jira',
+/**
+ * Grupos de regla de cada proveedor en `wazuh-alerts-*`. Un evento pertenece al proveedor si trae
+ * cualquiera de sus grupos (Active Directory reúne los controladores de dominio y las señales de
+ * identidad de Entra ID/AD del perfil multifuente).
+ */
+export const PROVIDER_RULE_GROUPS: Readonly<Record<ProviderId, readonly string[]>> = {
+  office365: ['office365'],
+  sharepoint: ['b89_sharepoint'],
+  activeDirectory: ['b89_ad', 'b89_identity'],
+  cato: ['cato', 'b89_cato'],
+  sophos: ['sophos', 'b89_sophos'],
+  aws: ['aws'],
 };
 
+/** Filtro KQL de los grupos de un proveedor (`rule.groups: "a"` o `rule.groups: ("a" or "b")`). */
+export function providerGroupsKql(id: ProviderId): string {
+  const groups = PROVIDER_RULE_GROUPS[id].map((group) => `"${group}"`);
+  return groups.length === 1
+    ? `rule.groups: ${groups[0]}`
+    : `rule.groups: (${groups.join(' or ')})`;
+}
+
 /** Servicios de la plataforma que no son proveedores de eventos. */
-export type ServiceId = ProviderId | 'wazuh' | 'respond' | 'bunny' | 'alertMail';
+export type ServiceId = ProviderId | 'openshift' | 'wazuh' | 'respond' | 'bunny' | 'alertMail';
 
 /** Estado declarado por configuración. `auto` = lo deciden los datos. */
 export const DECLARED_STATES = ['auto', 'blocked', 'disabled', 'pending'] as const;
@@ -89,12 +97,12 @@ export interface IntegrationSpec {
 }
 
 /** Dashboards guardados B89 (wazuh/dashboard/saved-objects/b89-provider-dashboards.ndjson). */
-export const PROVIDER_DASHBOARDS: Readonly<Record<Exclude<ProviderId, 'bitbucket' | 'jira'>, string>> = {
+export const PROVIDER_DASHBOARDS: Readonly<Record<ProviderId, string>> = {
   office365: 'b89-dashboard-microsoft-365',
   sharepoint: 'b89-dashboard-sharepoint-onedrive',
-  bitdefender: 'b89-dashboard-bitdefender',
-  snyk: 'b89-dashboard-snyk',
-  cloudflare: 'b89-dashboard-cloudflare',
+  activeDirectory: 'b89-dashboard-active-directory',
+  cato: 'b89-dashboard-cato',
+  sophos: 'b89-dashboard-sophos',
   aws: 'b89-dashboard-aws',
 };
 
@@ -103,9 +111,7 @@ export function dashboardHref(id: string): string {
 }
 
 export function providerDashboardPath(id: ProviderId): string {
-  return id === 'bitbucket' || id === 'jira'
-    ? `/app/b89-${id}`
-    : dashboardHref(PROVIDER_DASHBOARDS[id]);
+  return dashboardHref(PROVIDER_DASHBOARDS[id]);
 }
 
 const ALERT_MAIL_LEVEL = 8;
@@ -192,75 +198,81 @@ export const INTEGRATIONS: readonly IntegrationSpec[] = [
     ],
   },
   {
-    id: 'bitdefender',
-    name: 'Bitdefender GravityZone',
-    vendor: 'Bitdefender',
-    monogram: 'BD',
-    summary: 'Estado de protección de los endpoints y cuarentena.',
-    collects: [
-      'Estado de cada endpoint (infección, aislamiento, módulos deshabilitados)',
-      'Firmas y agente desactualizados, política no aplicada',
-      'Amenazas en cuarentena',
-    ],
-    interval: 'Cada 10 min (b89-collector-bitdefender.timer)',
-    ruleRange: '101400–101411',
-    ruleGroup: 'bitdefender',
-    policy:
-      'Monitor-only: QAPAQ no ejecuta acciones en GravityZone. Infección activa nivel 12; 3+ cuarentenas en 1 h nivel 13.',
-    permissions: ['API key de GravityZone con Network y Quarantine (solo lectura)'],
-    nextSteps: ['Si no hay eventos, revisar `journalctl -u b89-collector-bitdefender` en el nodo.'],
-    links: [],
-  },
-  {
-    id: 'snyk',
-    name: 'Snyk',
-    vendor: 'Snyk',
-    monogram: 'SN',
-    summary: 'Vulnerabilidades abiertas de dependencias y código de los proyectos.',
-    collects: ['Issues por proyecto con severidad, paquete, CVE y madurez del exploit'],
-    interval: 'Cada 15 min (b89-collector-snyk.timer)',
-    ruleRange: '101450–101458',
-    ruleGroup: 'snyk',
-    policy:
-      'Crítica nivel 12 (13 con exploit maduro), alta 10 (11), media 5, baja 3. Resueltos e ignorados en nivel 2.',
-    permissions: ['Token de servicio Snyk con lectura de la organización'],
-    nextSteps: ['Un evento por cambio de issue: si no cambia nada, no hay eventos nuevos.'],
-    links: [],
-  },
-  {
-    id: 'cloudflare',
-    name: 'Cloudflare',
-    vendor: 'Cloudflare',
-    monogram: 'CF',
+    id: 'activeDirectory',
+    name: 'Active Directory / Entra ID',
+    vendor: 'Microsoft',
+    monogram: 'AD',
     summary:
-      'Todo el tráfico de cada zona (HTTP, DNS, firewall/WAF) y la auditoría de la cuenta, con la hora real del evento.',
+      'Directorio e identidad: controladores de dominio y Entra ID (grupo de admisión al SOC por Microsoft Graph).',
     collects: [
-      'Peticiones HTTP por zona: IP, país, ASN, host, ruta, método, estado, user-agent y acción de seguridad',
-      'Consultas DNS por zona (nombre, tipo, código de respuesta, colo)',
-      'Eventos de firewall/WAF (bloqueos, desafíos, solo-registro) por zona',
-      'Audit logs de la cuenta (DNS, reglas de seguridad, credenciales)',
-      'Índices b89-cloudflare-traffic-AAAA.MM.DD por fecha del evento; historial recuperado incluido',
+      'Cambios en grupos privilegiados, cuentas y auditoría de los controladores de dominio (agentes Wazuh)',
+      'Señales de identidad de Entra ID: inicios de sesión de riesgo y escalada de privilegios',
+      'Miembros del grupo de admisión al SOC (Microsoft Graph)',
     ],
-    interval: 'Cada 5 min (b89-collector-cloudflare.timer)',
-    ruleRange: '101500–101513',
-    ruleGroup: 'cloudflare',
+    interval:
+      'Tiempo real (agentes en los DC); auditoría de Entra ID cada 1 min (módulo office365)',
+    ruleRange: '101300–101307 (+ identidad 101205–101207)',
+    ruleGroup: 'b89_ad',
     policy:
-      'Eliminar o deshabilitar un control de seguridad nivel 10; 20+ bloqueos de una IP en 5 min nivel 10.',
-    permissions: ['API token con Account Audit Logs:Read y Zone Analytics:Read'],
-    nextSteps: [
-      'Investigue cualquier IP, host o ruta en «Tráfico de Cloudflare» (hora de Lima, exportable a CSV).',
-      'Parte del tráfico HTTP llega muestreado por Cloudflare (marcado «muestreado»): cada registro representa varias peticiones.',
+      'Grupo de agentes domain-controllers (SYSVOL, NTDS, Netlogon, KDC); cambios en grupos privilegiados nivel 12. Monitor-only: B89 no modifica el directorio.',
+    permissions: [
+      'Agente Wazuh en cada controlador de dominio (grupo domain-controllers)',
+      'GroupMember.Read.All (Microsoft Graph, permiso de aplicación) para el grupo de admisión',
     ],
-    flow: {
-      steps: [
-        'Cloudflare registra actividad del WAF, consultas DNS y cambios de la cuenta.',
-        'El colector consulta los registros disponibles cada 5 minutos y los entrega a Wazuh.',
-        'Wazuh aplica sus reglas y envía los eventos al Indexador del SIEM.',
-        'QAPAQ consulta el Indexador y muestra las alertas y el tráfico disponibles.',
-      ],
-      coverageNote: 'La hora del evento puede ser anterior a la hora de llegada: Cloudflare publica algunos registros con retraso y parte del tráfico HTTP es muestreado. El sondeo de 5 minutos no elimina esa demora del proveedor.',
-    },
-    links: [{ label: 'Ver tráfico', href: TRAFFIC_APP_PATH }],
+    nextSteps: [
+      'Enrolar los controladores de dominio con WAZUH_AGENT_GROUP=domain-controllers.',
+      'La auditoría de Entra ID llega por la integración Microsoft 365 (Audit.AzureActiveDirectory).',
+    ],
+    links: [
+      {
+        label: 'Dashboard Active Directory',
+        href: dashboardHref('b89-dashboard-active-directory'),
+      },
+    ],
+  },
+  {
+    id: 'cato',
+    name: 'Cato Networks (SASE)',
+    vendor: 'Cato Networks',
+    monogram: 'CATO',
+    summary: 'Eventos de red y seguridad del SASE: amenazas, firewall e IPS por sitio y usuario.',
+    collects: [
+      'Eventos de seguridad (amenazas permitidas y bloqueadas, IPS, antimalware)',
+      'Eventos de firewall y conectividad por sitio y usuario remoto',
+    ],
+    interval: 'Cada 1 min (API eventsFeed de Cato, marcador secuencial)',
+    ruleRange: '101570–101574 (+ 101203–101204)',
+    ruleGroup: 'cato',
+    policy:
+      'Monitor-only: B89 no cambia políticas en Cato. Detección permitida nivel 10; bloqueada nivel 6 para correlación.',
+    permissions: ['API key de Cato con permiso Events (solo lectura) y el ID de cuenta'],
+    nextSteps: [
+      'La primera consulta solo fija la posición de la cola: los eventos llegan desde la siguiente.',
+      'Cato conserva la cola unos 3 días: una interrupción mayor deja eventos fuera de la ventana.',
+    ],
+    links: [{ label: 'Dashboard Cato Networks', href: dashboardHref('b89-dashboard-cato') }],
+  },
+  {
+    id: 'sophos',
+    name: 'Sophos Central',
+    vendor: 'Sophos',
+    monogram: 'SPH',
+    summary: 'Eventos y alertas de los endpoints protegidos por Sophos.',
+    collects: [
+      'Alertas de amenazas en endpoints y servidores',
+      'Eventos de remediación (limpieza, cuarentena, fallos)',
+    ],
+    interval: 'Cada 1 min (API SIEM de Sophos Central, cursor; ventana máxima de 24 h)',
+    ruleRange: '101550–101558 (+ 101201–101202)',
+    ruleGroup: 'sophos',
+    policy:
+      'Monitor-only: B89 no ejecuta acciones en Sophos Central. Alerta alta nivel 13, media 11; evento alto nivel 10 y crítico 12.',
+    permissions: ['Credencial de API de Sophos Central con rol Service Principal Read-only'],
+    nextSteps: [
+      'Sophos limita la API a 24 h: un apagado más largo puede perder eventos.',
+      'Si no hay eventos, revisar el tenant ID y la región de datos asignada por Sophos.',
+    ],
+    links: [{ label: 'Dashboard Sophos Central', href: dashboardHref('b89-dashboard-sophos') }],
   },
   {
     id: 'aws',
@@ -268,7 +280,7 @@ export const INTEGRATIONS: readonly IntegrationSpec[] = [
     vendor: 'Amazon Web Services',
     monogram: 'AWS',
     summary:
-      'Cuenta 061098277310: EventBridge → SNS → webhook (sin IAM). 17 regiones (us-east-1 + 16 centinelas).',
+      'EventBridge → SQS → long polling desde el nodo (rol de instancia). Región principal + 16 centinelas que reenvían a ella.',
     collects: [
       'Consola y root, IAM y Organizations',
       'Red, S3 y KMS',
@@ -276,48 +288,40 @@ export const INTEGRATIONS: readonly IntegrationSpec[] = [
       'Actividad en regiones no habituales',
     ],
     interval:
-      'Push casi en tiempo real: EventBridge → SNS → /hooks/aws-sns (contenedor aws-events) → /var/ossec/logs/b89-collectors/aws/aws-events.jsonl',
+      'Casi en tiempo real: EventBridge → cola SQS → long polling de 20 s (contenedor aws-events) → /var/ossec/logs/b89-collectors/aws/aws-events.jsonl',
     ruleRange: '101600–101673',
     ruleGroup: 'aws',
     policy:
-      'Activo: 17 suscripciones confirmadas. El módulo AWS nativo de Wazuh no se usa: requiere credenciales IAM que el nodo PowerUser no tiene.',
+      'Se activa con enable_aws_events (Terraform). El módulo AWS nativo de Wazuh no se usa: el rol del nodo solo puede consumir la cola.',
     permissions: [
-      'Sin IAM: políticas de recurso SNS/KMS',
+      'Rol de instancia: sqs:ReceiveMessage, DeleteMessage, ChangeMessageVisibility y GetQueueAttributes sobre la cola',
       'GuardDuty y Security Hub apagados (de pago, opcionales)',
     ],
     nextSteps: [
-      'Si no hay eventos, revisar el contenedor aws-events y las suscripciones SNS confirmadas.',
+      'Si no hay eventos, revisar el contenedor aws-events (sano = long polling reciente), la DLQ y el perfil de instancia del nodo.',
     ],
     links: [],
   },
   {
-    id: 'bitbucket',
-    name: 'Bitbucket Cloud',
-    vendor: 'Atlassian',
-    monogram: 'BB',
-    summary: 'Postura de repositorios y cambios de seguridad del workspace.',
-    collects: ['Visibilidad, protecciones de rama, webhooks, llaves de despliegue y administradores'],
-    interval: 'Cada 60 min',
-    ruleRange: '102030–102045',
-    ruleGroup: PROVIDER_GROUP.bitbucket,
-    policy: 'Alertas de exposición de código y cambios de controles del repositorio.',
-    permissions: ['Lectura de repositorios y de administración del workspace'],
-    nextSteps: ['Revisar estado y cobertura del colector en Bitbucket y Jira.'],
-    links: [],
-  },
-  {
-    id: 'jira',
-    name: 'Jira Cloud',
-    vendor: 'Atlassian',
-    monogram: 'JR',
-    summary: 'Auditoría de privilegios, permisos y cambios administrativos.',
-    collects: ['Cambios de grupos, permisos globales, esquemas de seguridad y proyectos'],
-    interval: 'Cada 10 min',
-    ruleRange: '102050–102059',
-    ruleGroup: PROVIDER_GROUP.jira,
-    policy: 'Alertas de cambios de privilegios y de configuración de seguridad.',
-    permissions: ['Acceso de lectura al registro de auditoría de Jira'],
-    nextSteps: ['Revisar estado y cobertura del colector en Bitbucket y Jira.'],
+    id: 'openshift',
+    name: 'Red Hat OpenShift',
+    vendor: 'Red Hat',
+    monogram: 'OCP',
+    summary: 'Plataforma de contenedores. Integración pendiente: todavía no hay un colector conectado.',
+    collects: [
+      'Previsto: auditoría del API server (accesos, RBAC, secretos)',
+      'Previsto: eventos del clúster y auditoría de los nodos',
+    ],
+    interval: 'Sin definir (pendiente de conectar)',
+    ruleRange: null,
+    ruleGroup: null,
+    policy:
+      'Pendiente: no hay reglas ni eventos de OpenShift en el SIEM hasta conectar el clúster.',
+    permissions: ['Reenvío del log de auditoría del clúster hacia el SOC (solo lectura)'],
+    nextSteps: [
+      'Definir el clúster y la vía de envío (ClusterLogForwarder por syslog TLS o agente en los nodos).',
+      'Crear y probar las reglas con eventos reales antes de declarar la integración activa.',
+    ],
     links: [],
   },
   {
@@ -501,7 +505,7 @@ export interface ProviderStats {
   readonly events24h: number;
   readonly lastEventAt: string | null;
   readonly levels24h: LevelCounts;
-  /** Métricas propias del proveedor (p. ej. `endpoints`, `http_24h`). */
+  /** Métricas propias del proveedor (si las tiene). */
   readonly metrics: Readonly<Record<string, number>>;
 }
 

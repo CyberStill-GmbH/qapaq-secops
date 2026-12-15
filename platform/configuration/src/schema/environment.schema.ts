@@ -56,8 +56,6 @@ export const KNOWN_B89_VARIABLES = new Set([
   'B89_CORRELATOR_URL',
   'B89_CORRELATOR_READ_TOKEN_REF',
   'B89_CORRELATOR_READ_TOKEN',
-  // Token con el que el colector de Cloudflare lee la lista blanca (GET /api/cloudflare/allowlist/feed).
-  'B89_ALLOWLIST_FEED_TOKEN',
   'B89_SECRET_PROVIDER_TYPE',
   'B89_SECRET_PROVIDER_TIMEOUT',
   'B89_SECRET_PROVIDER_ENDPOINT',
@@ -137,7 +135,10 @@ export const KNOWN_B89_VARIABLES = new Set([
   'B89_DIRECTORY_SYNC_INTERVAL_MINUTES',
   'B89_TEAMS_WORKFLOW_URL',
   'B89_ALERT_MAIL_SENDER',
-  // Generado por el despliegue y consumido por GET /api/cloudflare/allowlist/feed.
+  'B89_DLP_AUTO_UPDATE',
+  'B89_DLP_AUTO_UPDATE_PERCENT',
+  // Retiradas en 2026-12 con la integración de Cloudflare. Nadie las lee: se toleran para que un
+  // `api.env` ya desplegado que aún las tenga no impida arrancar la API.
   'B89_ALLOWLIST_FEED_TOKEN',
   'B89_CLOUDFLARE_RESPONSE_TOKEN',
   'B89_CLOUDFLARE_RESPONSE_TOKEN_REF',

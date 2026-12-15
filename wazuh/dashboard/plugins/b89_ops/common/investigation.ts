@@ -16,15 +16,13 @@ export const INVESTIGATION_ROUTES = {
   event: '/api/b89_ops/investigation/event',
 } as const;
 
-export const ENTITY_KINDS = ['host', 'user', 'ip', 'project', 'zone', 'account'] as const;
+export const ENTITY_KINDS = ['host', 'user', 'ip', 'account'] as const;
 export type EntityKind = (typeof ENTITY_KINDS)[number];
 
 export const ENTITY_KIND_LABEL: Readonly<Record<EntityKind, string>> = {
   host: 'Equipo',
   user: 'Usuario',
   ip: 'IP',
-  project: 'Proyecto',
-  zone: 'Zona',
   account: 'Cuenta',
 };
 
@@ -35,10 +33,12 @@ export const ENTITY_KIND_LABEL: Readonly<Record<EntityKind, string>> = {
 export const ENTITY_FIELDS: Readonly<Record<EntityKind, readonly string[]>> = {
   host: [
     'agent.name',
-    'data.bitdefender.endpoint.name',
-    'data.bitdefender.endpoint.fqdn',
+    'data.b89_endpoint_id',
     'data.win.system.computer',
     'data.hostname',
+    'data.dhost',
+    'data.cato.fields.src_host_name',
+    'data.cato.fields.dest_host_name',
   ],
   user: [
     'data.office365.UserId',
@@ -46,24 +46,32 @@ export const ENTITY_FIELDS: Readonly<Record<EntityKind, readonly string[]>> = {
     'data.office365.recipientList.Address',
     'data.srcuser',
     'data.dstuser',
-    'data.cloudflare.audit.actor_email',
     'data.aws.principal',
     'data.win.eventdata.targetUserName',
     'data.win.eventdata.subjectUserName',
+    'data.suser',
+    'data.duser',
+    'data.cato.fields.src_user',
+    'data.cato.fields.dest_user',
   ],
   ip: [
     'data.srcip',
     'data.office365.ClientIP',
-    'data.cloudflare.http.client_ip',
-    'data.cloudflare.firewall.client_ip',
-    'data.cloudflare.audit.actor_ip',
     'data.aws.source_ip',
-    'data.bitdefender.endpoint.ip',
+    'data.b89_source_ip',
     'agent.ip',
+    'data.src',
+    'data.dst',
+    'data.src_ip',
+    'data.dst_ip',
+    'data.cato.fields.src_ip',
+    'data.cato.fields.dest_ip',
   ],
-  project: ['data.snyk.project.name'],
-  zone: ['data.cloudflare.zone_name', 'data.cloudflare.audit.zone_name', 'data.cloudflare.http.host'],
-  account: ['data.aws.account', 'data.cloudflare.account_id'],
+  account: [
+    'data.aws.account',
+    'data.cato.account_id',
+    'data.customer_id',
+  ],
 };
 
 /** Valores que no identifican nada (el manager recibe todos los eventos de proveedores). */

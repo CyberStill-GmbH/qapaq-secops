@@ -47,28 +47,14 @@ import type { AnalystLog } from './runtime/analyst-host.js';
 import type { InjectingServer } from './assistant/internal-client.js';
 import { ApiLifecycle, type ApiEvent } from './lifecycle.js';
 import { resolveApiSecretEnvironment } from './runtime/secret-environment.js';
+import { agentUpdateSettings } from './soc/dlp-agent-update.js';
 import { abuseIpdbFromEnvironment } from './runtime/abuseipdb.js';
-import { createCloudflareTrafficSearch } from './runtime/cloudflare-traffic.js';
-import {
-  CloudflareBlocksProvider,
-  type CloudflareBlockStore,
-} from './runtime/cloudflare-blocks.js';
-import {
-  CloudflareNightContainmentService,
-  CloudflareNightProvider,
-  cloudflareBlockConfigError,
-  overlappingCloudflareLists,
-  type NightContainmentStore,
-} from './runtime/cloudflare-night-containment.js';
-import { parseAllowlist } from './soc/allowlist.controller.js';
 import { createOpenSearchAnomalyIngestion } from './runtime/opensearch-anomaly-ingestion.js';
 import { DemoAdminLogin } from './access/demo-admin-credentials.js';
 import { entityRefFactory } from './runtime/entity-refs.js';
 import { deriveCsrfKey } from './http/csrf.js';
 import type { ProcessInfo } from './soc/operations-health.js';
 import type { DlpPolicyStore } from './runtime/dlp-policy-store.js';
-import type { AllowlistStore } from './runtime/allowlist-store.js';
-import type { CloudflareIpReviewStore } from './runtime/cloudflare-ip-review-store.js';
 import {
   SecOpsRuntime,
   type RuntimeDirectory,
@@ -107,7 +93,6 @@ import { NotificationDispatcher } from './runtime/notification-dispatcher.js';
 import {
   InMemoryDirectoryStore,
   InMemoryRoleAdministration,
-  matchesCidr,
   type DirectoryStore,
   type RoleAdministration,
 } from '@b89/access';
@@ -182,10 +167,6 @@ interface DurableStores {
   readonly roleAdministration: RoleAdministration & { close(): Promise<void> };
   readonly wazuhPushInbox?: WazuhPushInboxStore & { close(): Promise<void> };
   readonly dlpPolicy: DlpPolicyStore & { close(): Promise<void> };
-  readonly allowlist: AllowlistStore & { close(): Promise<void> };
-  readonly cloudflareIpReviews: CloudflareIpReviewStore & { close(): Promise<void> };
-  readonly cloudflareBlocks?: CloudflareBlockStore & { close(): Promise<void> };
-  readonly cloudflareNightContainment?: NightContainmentStore & { close(): Promise<void> };
 }
 
 /**
@@ -199,8 +180,6 @@ interface DurableStores {
 async function durableStoresFor(
   config: SocPersistenceConfig,
   enableWazuhPushInbox: boolean,
-  enableCloudflareBlocks: boolean,
-  enableCloudflareNightContainment: boolean,
 ): Promise<DurableStores | undefined> {
   if (config.mode === 'memory') return undefined;
   const [
@@ -211,15 +190,11 @@ async function durableStoresFor(
       PostgresDirectoryStore,
       PostgresRoleAdministration,
       PrismaDlpPolicyStore,
-      PrismaAllowlistStore,
-      PrismaCloudflareIpReviewStore,
     },
-    { PrismaCloudflareBlockStore, PrismaCloudflareNightContainmentStore },
   ] = await Promise.all([
     import('@b89/soc/postgres'),
     import('@b89/soar/postgres'),
     import('@b89/access/postgres'),
-    import('@b89/database'),
   ]);
   const { postgres } = config;
   const connectionString = connectionStringFor(config);
@@ -279,43 +254,11 @@ async function durableStoresFor(
     statementTimeoutMs: postgres.statementTimeoutMs,
     maxConnections: 2,
   });
-  const allowlist = PrismaAllowlistStore.connect({
-    connectionString,
-    connectionTimeoutMs: postgres.connectionTimeoutMs,
-    statementTimeoutMs: postgres.statementTimeoutMs,
-    maxConnections: 2,
-  });
-  const cloudflareIpReviews = PrismaCloudflareIpReviewStore.connect({
-    connectionString,
-    connectionTimeoutMs: postgres.connectionTimeoutMs,
-    statementTimeoutMs: postgres.statementTimeoutMs,
-    maxConnections: 2,
-  });
-  const cloudflareBlocks = enableCloudflareBlocks
-    ? PrismaCloudflareBlockStore.connect({
-        connectionString,
-        connectionTimeoutMs: postgres.connectionTimeoutMs,
-        statementTimeoutMs: postgres.statementTimeoutMs,
-        maxConnections: 2,
-      })
-    : undefined;
-  const cloudflareNightContainment = enableCloudflareNightContainment
-    ? PrismaCloudflareNightContainmentStore.connect({
-        connectionString,
-        connectionTimeoutMs: postgres.connectionTimeoutMs,
-        statementTimeoutMs: postgres.statementTimeoutMs,
-        maxConnections: 2,
-      })
-    : undefined;
   try {
     // Falla al arrancar, no en la primera alerta: sin base o con esquema viejo no se sirve.
     await soc.ready();
     await wazuhPushInbox?.ready();
     await dlpPolicy.ready();
-    await allowlist.ready();
-    await cloudflareIpReviews.ready();
-    await cloudflareBlocks?.ready();
-    await cloudflareNightContainment?.ready();
   } catch (error) {
     await Promise.allSettled([
       soc.close(),
@@ -325,10 +268,6 @@ async function durableStoresFor(
       push.close(),
       roleAdministration.close(),
       dlpPolicy.close(),
-      allowlist.close(),
-      cloudflareIpReviews.close(),
-      ...(cloudflareBlocks ? [cloudflareBlocks.close()] : []),
-      ...(cloudflareNightContainment ? [cloudflareNightContainment.close()] : []),
       ...(wazuhPushInbox ? [wazuhPushInbox.close()] : []),
     ]);
     throw error;
@@ -341,10 +280,6 @@ async function durableStoresFor(
     push,
     roleAdministration,
     dlpPolicy,
-    allowlist,
-    cloudflareIpReviews,
-    ...(cloudflareBlocks ? { cloudflareBlocks } : {}),
-    ...(cloudflareNightContainment ? { cloudflareNightContainment } : {}),
     ...(wazuhPushInbox ? { wazuhPushInbox } : {}),
   };
 }
@@ -593,114 +528,10 @@ export async function buildApi(
         })
       : undefined;
   await activation?.attempt();
-  const cloudflareBlockConfig = [
-    environment['B89_CLOUDFLARE_RESPONSE_TOKEN'],
-    environment['B89_CLOUDFLARE_ACCOUNT_ID'],
-    environment['B89_CLOUDFLARE_AUTO_BLOCK_LIST_ID'],
-  ];
-  const cloudflareConfigError = cloudflareBlockConfigError(environment);
-  if (cloudflareConfigError) throw new Error(cloudflareConfigError);
-  // The console block list, the night executor's lease-owned list and the exclusion list must differ.
-  const overlappingLists = overlappingCloudflareLists(environment);
-  if (overlappingLists)
-    throw new Error(`CONFIG_VALUE_INVALID: ${overlappingLists} must be different Cloudflare lists`);
-  const cloudflareNightRequested =
-    environment['B89_CLOUDFLARE_NIGHT_CONTAINMENT_ENABLED'] === 'true';
-  if (
-    environment['B89_CLOUDFLARE_NIGHT_CONTAINMENT_ENABLED'] !== undefined &&
-    !['true', 'false'].includes(environment['B89_CLOUDFLARE_NIGHT_CONTAINMENT_ENABLED'])
-  ) {
-    throw new Error('CONFIG_VALUE_INVALID: B89_CLOUDFLARE_NIGHT_CONTAINMENT_ENABLED');
-  }
-  const nightConfiguration = [
-    environment['B89_CLOUDFLARE_RESPONSE_TOKEN'],
-    environment['B89_CLOUDFLARE_ACCOUNT_ID'],
-    environment['B89_CLOUDFLARE_NIGHT_BLOCK_LIST_ID'],
-    environment['B89_CLOUDFLARE_EXCLUSION_LIST_ID'],
-    environment['B89_CLOUDFLARE_WAF_ZONE_ID'],
-    environment['B89_CLOUDFLARE_WAF_RULE_ID'],
-  ];
-  const enableCloudflareNightContainment =
-    cloudflareNightRequested &&
-    nightConfiguration.every((value) => Boolean(value)) &&
-    ingestionConfig.source === 'wazuh' &&
-    ingestionConfig.pushSecret !== undefined &&
-    persistenceConfig.mode === 'postgres';
   const durable = await durableStoresFor(
     persistenceConfig,
     ingestionConfig.source === 'wazuh' && ingestionConfig.pushSecret !== undefined,
-    cloudflareBlockConfig.every(Boolean),
-    enableCloudflareNightContainment,
   );
-  const cloudflareBlocks = cloudflareBlockConfig.every(Boolean)
-    ? new CloudflareBlocksProvider({
-        token: environment['B89_CLOUDFLARE_RESPONSE_TOKEN']!,
-        accountId: environment['B89_CLOUDFLARE_ACCOUNT_ID']!,
-        listId: environment['B89_CLOUDFLARE_AUTO_BLOCK_LIST_ID']!,
-      })
-    : undefined;
-  if (cloudflareBlocks && !durable?.cloudflareBlocks) {
-    throw new Error('CLOUDFLARE_BLOCKS_REQUIRE_POSTGRES');
-  }
-  const cloudflareNightProvider =
-    enableCloudflareNightContainment && durable?.cloudflareNightContainment
-      ? new CloudflareNightProvider({
-          token: environment['B89_CLOUDFLARE_RESPONSE_TOKEN']!,
-          accountId: environment['B89_CLOUDFLARE_ACCOUNT_ID']!,
-          zoneId: environment['B89_CLOUDFLARE_WAF_ZONE_ID']!,
-          temporaryListId: environment['B89_CLOUDFLARE_NIGHT_BLOCK_LIST_ID']!,
-          exclusionListId: environment['B89_CLOUDFLARE_EXCLUSION_LIST_ID']!,
-          wafRuleId: environment['B89_CLOUDFLARE_WAF_RULE_ID']!,
-        })
-      : undefined;
-  const cloudflareNightService =
-    cloudflareNightProvider && durable?.cloudflareNightContainment
-      ? new CloudflareNightContainmentService({
-          tenantId: access.tenantId,
-          zoneId: environment['B89_CLOUDFLARE_WAF_ZONE_ID']!,
-          provider: cloudflareNightProvider,
-          store: durable.cloudflareNightContainment,
-          isBusinessIpExcluded: async (ip) => {
-            const row = await durable.allowlist.get(access.tenantId);
-            if (
-              !row ||
-              !row.document ||
-              typeof row.document !== 'object' ||
-              Array.isArray(row.document)
-            ) {
-              throw new Error('B89_ALLOWLIST_UNAVAILABLE');
-            }
-            const document = row.document as Record<string, unknown>;
-            const entries = parseAllowlist(document['entries'], (field) => {
-              throw new Error(`B89_ALLOWLIST_INVALID:${field}`);
-            });
-            return entries.some((entry) =>
-              [...entry.prodIps, ...entry.sandboxIps].some((network) => matchesCidr(ip, network)),
-            );
-          },
-          audit: async ({ action, ip, alertRef, executionKey, status, at }) => {
-            await recordAudit(runtime.audit, {
-              id: randomUUID(),
-              tenantId: access.tenantId,
-              occurredAt: at,
-              actor: { id: 'system:b89-cloudflare-soar', type: 'service' },
-              action,
-              resource: { type: 'cloudflare_ip', id: ip },
-              outcome: 'succeeded',
-              correlationId: executionKey,
-              reason: status,
-              metadata: { alertRef, executionKey, status },
-            });
-          },
-        })
-      : undefined;
-  const cloudflareNightDispatcher = cloudflareNightService
-    ? new NotificationDispatcher({
-        drain: () => cloudflareNightService.reconcile(100),
-        intervalMs: 30_000,
-        onError: () => onIngestionError?.(new Error('CLOUDFLARE_NIGHT_RECONCILIATION_FAILED')),
-      })
-    : undefined;
   // Avisos: política de ruido, canales administrables y correo (si hay buzón y secreto).
   const notificationPolicy = notificationPolicyFrom(loadNotificationPolicy(environment));
   const graphMail =
@@ -755,26 +586,6 @@ export async function buildApi(
   // declarado para esta condición.
   // Reputación de IP (AbuseIPDB) para el Analista IA y Bunny; sin clave queda apagada.
   const ipReputation = abuseIpdbFromEnvironment(environment);
-  // Tráfico de Cloudflare para Bunny/MCP: mismo gateway y token que la ingesta de Wazuh.
-  const cloudflareTraffic =
-    ingestionConfig.source !== 'wazuh'
-      ? undefined
-      : ingestionConfig.gatewayAuth === 'static-token'
-        ? createCloudflareTrafficSearch({
-            gatewayBaseUrl: ingestionConfig.gatewayBaseUrl,
-            accessToken: new StaticGatewayTokenSource(ingestionConfig.gatewayAccessToken).token,
-          })
-        : clientSecret
-          ? createCloudflareTrafficSearch({
-              gatewayBaseUrl: ingestionConfig.gatewayBaseUrl,
-              accessToken: new EntraClientCredentialsTokenSource({
-                tenantId: access.tenantId,
-                clientId: access.clientId,
-                clientSecret,
-                scope: ingestionConfig.gatewayScope,
-              }).token,
-            })
-          : undefined;
   let runtime!: SecOpsRuntime;
   runtime = new SecOpsRuntime({
     caseFieldReveal: environment['B89_SOC_CASE_FIELD_REVEAL'] === 'true',
@@ -798,27 +609,8 @@ export async function buildApi(
       ? { soc: durable.soc, notifications: durable.notifications, sessions: durable.sessions }
       : {}),
     ...(durable?.wazuhPushInbox ? { wazuhPushInbox: durable.wazuhPushInbox } : {}),
-    ...(durable ? { dlpPolicyStore: durable.dlpPolicy, allowlistStore: durable.allowlist } : {}),
-    ...(durable ? { cloudflareIpReviewStore: durable.cloudflareIpReviews } : {}),
-    ...(cloudflareBlocks && durable?.cloudflareBlocks
-      ? { cloudflareBlocks, cloudflareBlockStore: durable.cloudflareBlocks }
-      : {}),
-    ...(ingestionConfig.source === 'wazuh' && ingestionConfig.pushSecret
-      ? {
-          cloudflareNightContainment: {
-            ...(cloudflareNightService ? { service: cloudflareNightService } : {}),
-            dispatchSecret: ingestionConfig.pushSecret.reveal(),
-            now: () => runtime.now(),
-            ...(!cloudflareNightService
-              ? { blockedStatus: 'blocked_configuration_unavailable' }
-              : {}),
-          },
-        }
-      : {}),
-    ...(environment['B89_ALLOWLIST_FEED_TOKEN'] &&
-    environment['B89_ALLOWLIST_FEED_TOKEN'].length >= 32
-      ? { allowlistFeedToken: environment['B89_ALLOWLIST_FEED_TOKEN'] }
-      : {}),
+    dlpAgentUpdate: agentUpdateSettings(environment),
+    ...(durable ? { dlpPolicyStore: durable.dlpPolicy } : {}),
     ...(onDispatchError ? { onDispatchError } : {}),
     ...(onSignInDenied ? { onSignInDenied } : {}),
     ...(processInfo ? { processInfo } : {}),
@@ -827,7 +619,6 @@ export async function buildApi(
       ? { wazuhPushSecret: ingestionConfig.pushSecret.reveal() }
       : {}),
     ...(ipReputation ? { ipReputation } : {}),
-    ...(cloudflareTraffic ? { cloudflareTraffic } : {}),
     ...(environment['B89_CORRELATOR_SERVICE_TOKEN']
       ? { correlatorServiceToken: environment['B89_CORRELATOR_SERVICE_TOKEN'] }
       : {}),
@@ -1141,7 +932,6 @@ export async function buildApi(
       // tomados por un proceso que ya no existe.
       await ingestion?.stop();
       await anomalyIngestion?.stop();
-      await cloudflareNightDispatcher?.stop();
       await activation?.stop();
       await directorySync?.stop();
       // El analista se drena antes que el despacho: sus acciones pueden encolar avisos.
@@ -1155,10 +945,6 @@ export async function buildApi(
       await durable?.push.close();
       await durable?.roleAdministration.close();
       await durable?.dlpPolicy.close();
-      await durable?.allowlist.close();
-      await durable?.cloudflareIpReviews.close();
-      await durable?.cloudflareBlocks?.close();
-      await durable?.cloudflareNightContainment?.close();
       await durable?.wazuhPushInbox?.close();
       stopArtifactPurge?.();
       await assistantConversations?.close();
@@ -1209,7 +995,6 @@ export async function buildApi(
           // El despacho arranca con el servidor listo; las specs que no llaman `start` no lo
           // activan y despachan con `POST /api/notifications/drain`.
           runtime.startDispatcher();
-          cloudflareNightDispatcher?.start();
           analyst.host?.start();
           ingestion?.start();
           anomalyIngestion?.start();

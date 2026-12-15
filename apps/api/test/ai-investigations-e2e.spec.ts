@@ -269,8 +269,8 @@ describe('Analista IA de punta a punta (memoria)', () => {
     expect(alert.status).toBe('new');
 
     for (const { provider, ruleId, title } of [
-      { provider: 'jira', ruleId: '102059', title: 'B89 Jira: cambios administrativos repetidos' },
-      { provider: 'bitbucket', ruleId: '102032', title: 'B89 Bitbucket: repositorio expuesto' },
+      { provider: 'sophos', ruleId: '101558', title: 'B89 Sophos: alerta de seguridad alta' },
+      { provider: 'cato', ruleId: '101573', title: 'B89 Cato: tráfico con detección permitido' },
     ]) {
       const at = new Date().toISOString();
       const result = normalizeWazuhAlert(
@@ -330,8 +330,8 @@ describe('Analista IA de punta a punta (memoria)', () => {
       .toHaveLength(2);
     expect([...(runtime.soc as InMemorySoc).alertRows.values()].map((item) => item.title)).toEqual(
       expect.arrayContaining([
-        expect.stringContaining('B89 Jira:'),
-        expect.stringContaining('B89 Bitbucket:'),
+        expect.stringContaining('B89 Sophos:'),
+        expect.stringContaining('B89 Cato:'),
       ]),
     );
   });
@@ -341,13 +341,13 @@ describe('herramientas MCP del analista', () => {
   const get = async () => ({ status: 200, body: { items: [] } });
 
   it.each([
-    ['jira', 'B89 Jira: acceso admin a Bitbucket', '102052'],
-    ['bitbucket', 'B89 Bitbucket: repositorio Jira expuesto', '102032'],
+    ['sophos', 'B89 Sophos: alerta de seguridad alta', '101558'],
+    ['cato', 'B89 Cato: tráfico con detección permitido', '101573'],
   ])('Bunny encuentra alertas de %s por proveedor', async (provider, title, id) => {
     const read = async () => ({
       status: 200,
       body: {
-        items: [{ id: 'atlassian-alert', title, priority: 'P1', status: 'new', ruleId: id }],
+        items: [{ id: 'provider-alert', title, priority: 'P1', status: 'new', ruleId: id }],
       },
     });
     const tool = buildInvestigationTools(read, new Set(['alerts.read'])).find(

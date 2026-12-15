@@ -48,9 +48,9 @@ func TestCoverageIsIncompleteWhenCollectorIsBehindNotSilent(t *testing.T) {
 	if r.C.Heartbeats.Load() != 2 || r.Eng.Stats().Observations != 1 {
 		t.Fatal("heartbeats are coverage evidence, not observations")
 	}
-	gaps := r.coverageGaps([]string{"m365", "aws", "snyk"}, now.Add(-time.Hour), now)
+	gaps := r.coverageGaps([]string{"m365", "aws", "sophos"}, now.Add(-time.Hour), now)
 	joined := strings.Join(gaps, "\n")
-	if !strings.Contains(joined, "Cobertura incompleta de m365") || strings.Contains(joined, "de aws") || !strings.Contains(joined, "snyk no verificada") {
+	if !strings.Contains(joined, "Cobertura incompleta de m365") || strings.Contains(joined, "de aws") || !strings.Contains(joined, "sophos no verificada") {
 		t.Fatalf("gaps: %v", gaps)
 	}
 }

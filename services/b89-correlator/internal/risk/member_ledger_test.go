@@ -59,8 +59,8 @@ func TestObservationMembersPersistAcrossPagesAndRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	pivot := "host:ledger-endpoint"
-	e.Process(obs("start", 0, "a", 9, "bitdefender", nil, []model.Stage{model.StageProtectionOff}, pivot))
-	created := e.Process(obs("finish", time.Minute, "b", 9, "bitdefender", nil, []model.Stage{model.StageEndpointMalware}, pivot))
+	e.Process(obs("start", 0, "a", 9, "sophos", nil, []model.Stage{model.StageProtectionOff}, pivot))
+	created := e.Process(obs("finish", time.Minute, "b", 9, "sophos", nil, []model.Stage{model.StageEndpointMalware}, pivot))
 	var id string
 	for _, c := range created {
 		if c.PatternID == "endpoint-protection-and-malware" {

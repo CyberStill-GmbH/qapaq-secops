@@ -1,6 +1,6 @@
 /**
  * Conocimiento estático de Bunny (docs/17 · ingeniería de detección), empaquetado en la imagen de
- * la API al compilar: runbooks de triage, playbooks de B89 Respond, reglas B89 con su mapeo MITRE
+ * la API al compilar: runbooks de triage, playbooks de Ankay, reglas B89 con su mapeo MITRE
  * ATT&CK y casos de uso. Lo genera `apps/api/scripts/generate-bunny-knowledge.py` a partir de
  * `docs/detection-engineering/` y `detections/`; aquí solo están los tipos y las búsquedas.
  *
@@ -61,10 +61,7 @@ export interface SocKnowledge {
 
 /** Normaliza para buscar sin tildes ni mayúsculas. */
 export function fold(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/gu, '')
-    .toLocaleLowerCase('es');
+  return text.normalize('NFD').replace(/[̀-ͯ]/gu, '').toLocaleLowerCase('es');
 }
 
 export function techniqueView(knowledge: SocKnowledge, id: string) {
@@ -113,7 +110,7 @@ export function ruleForAlert(
   alert: { readonly ruleId?: string | null; readonly title: string },
 ): KnowledgeRule | undefined {
   const id = alert.ruleId?.trim();
-  // Con id de regla no se adivina por título: el prefijo común («B89 Cloudflare: …») emparejaba otra
+  // Con id de regla no se adivina por título: el prefijo común («B89 Sophos: …») emparejaba otra
   // regla del mismo proveedor (101501 en lugar de 101532, 2026-11-18).
   if (id) return knowledge.rules[id];
   return ruleForTitle(knowledge, alert.title);
@@ -138,7 +135,12 @@ export function ruleForTitle(knowledge: SocKnowledge, title: string): KnowledgeR
 export function findTechniques(knowledge: SocKnowledge, query: string) {
   const q = fold(query.trim());
   return Object.keys(knowledge.techniques)
-    .filter((id) => fold(id) === q || fold(id).startsWith(`${q}.`) || fold(knowledge.techniques[id]?.name ?? '').includes(q))
+    .filter(
+      (id) =>
+        fold(id) === q ||
+        fold(id).startsWith(`${q}.`) ||
+        fold(knowledge.techniques[id]?.name ?? '').includes(q),
+    )
     .slice(0, 10);
 }
 
@@ -171,4 +173,3 @@ export function searchRunbooks(knowledge: SocKnowledge, query: string): Knowledg
     .sort((a, b) => b.score - a.score)
     .map((entry) => entry.runbook);
 }
-

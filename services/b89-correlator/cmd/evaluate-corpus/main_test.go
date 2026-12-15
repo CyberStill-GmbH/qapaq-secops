@@ -99,7 +99,7 @@ func TestRunPassesOnlyWithSufficientEvidenceAndNoRegressions(t *testing.T) {
 	}
 	// A global reduction can coincide with a new false alert in a particular source.
 	last := &corpus.Families[0].Examples[len(corpus.Families[0].Examples)-1]
-	last.Source, last.CandidateDetected = "cloudflare", true
+	last.Source, last.CandidateDetected = "cato", true
 	encoded, err = json.Marshal(corpus)
 	if err != nil {
 		t.Fatal(err)
@@ -109,7 +109,7 @@ func TestRunPassesOnlyWithSufficientEvidenceAndNoRegressions(t *testing.T) {
 		t.Fatalf("overall decrease should still pass: %d", code)
 	}
 	if code := run([]string{"-input", mixed, "-require-fp-reduction", "-require-no-slice-fp-increase"}, &stdout, &stderr); code != 6 ||
-		!strings.Contains(stderr.String(), `source "cloudflare": observed false positives increased from 0 to 1`) {
+		!strings.Contains(stderr.String(), `source "cato": observed false positives increased from 0 to 1`) {
 		t.Fatalf("expected source regression: exit=%d stderr=%s", code, stderr.String())
 	}
 	for i := range corpus.Families[0].Examples {

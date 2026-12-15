@@ -19,7 +19,10 @@ describe('configuración de Bunny', () => {
   });
 
   it('en Bedrock antepone el prefijo anthropic. al modelo y exige región', () => {
-    const config = loadAssistantConfig({ B89_BUNNY_ENABLED: 'true', AWS_REGION: 'us-east-1' });
+    const config = loadAssistantConfig({
+      B89_BUNNY_ENABLED: 'true',
+      AWS_REGION: 'us-east-1',
+    });
     expect(config).toMatchObject({
       enabled: true,
       provider: 'bedrock',
@@ -27,12 +30,17 @@ describe('configuración de Bunny', () => {
       effort: 'medium',
       redactPii: true,
     });
-    expect(() => loadAssistantConfig({ B89_BUNNY_ENABLED: 'true' })).toThrow(AssistantConfigError);
+    expect(() => loadAssistantConfig({ B89_BUNNY_ENABLED: 'true' })).toThrow(
+      AssistantConfigError,
+    );
   });
 
   it('el proveedor anthropic exige clave y respeta el modelo y el esfuerzo', () => {
     expect(() =>
-      loadAssistantConfig({ B89_BUNNY_ENABLED: 'true', B89_BUNNY_PROVIDER: 'anthropic' }),
+      loadAssistantConfig({
+        B89_BUNNY_ENABLED: 'true',
+        B89_BUNNY_PROVIDER: 'anthropic',
+      }),
     ).toThrow(AssistantConfigError);
     expect(
       loadAssistantConfig({
@@ -347,9 +355,22 @@ describe('herramientas del SOC', () => {
         status: 200,
         body: {
           items: [
-            alert('a-3', 'B89 Cloudflare: oleada distribuida contra pagos', '2026-11-05T14:12:00Z'),
-            alert('a-2', 'B89 Snyk: vulnerabilidad crítica', '2026-11-04T10:00:00Z'),
-            alert('a-1', 'B89 Cloudflare: auditoría', '2026-10-01T10:00:00Z', '10.0.0.7'),
+            alert(
+              'a-3',
+              'B89 Sophos: detectó una amenaza alta/crítica activa en endpoint EP-7',
+              '2026-11-05T14:12:00Z',
+            ),
+            alert(
+              'a-2',
+              'B89 Cato: bloqueó un evento de amenaza; correlacionar antes de elevar prioridad.',
+              '2026-11-04T10:00:00Z',
+            ),
+            alert(
+              'a-1',
+              'B89 Sophos: alerta Event::Endpoint::Threat::Detected en EP-1',
+              '2026-10-01T10:00:00Z',
+              '10.0.0.7',
+            ),
           ],
           nextCursor: null,
         },
@@ -358,7 +379,7 @@ describe('herramientas del SOC', () => {
     const result = await tools
       .find((t) => t.name === 'find_alerts')
       ?.run({
-        provider: 'cloudflare',
+        provider: 'sophos',
         entity: '10.0.0.9',
         from: '2026-11-01T00:00:00Z',
         status: 'open',
@@ -369,14 +390,14 @@ describe('herramientas del SOC', () => {
       data: {
         matched: 1,
         complete: true,
-        byProvider: { cloudflare: 1 },
+        byProvider: { sophos: 1 },
         items: [
           {
             id: 'a-3',
-            provider: 'cloudflare',
+            provider: 'sophos',
             occurredAtLima: '2026-11-05 09:12 Lima (14:12 UTC)',
-            ruleId: '101740',
-            mitre: ['T1595.002', 'T1190'],
+            ruleId: '101201',
+            mitre: ['T1204', 'T1059'],
           },
         ],
       },
@@ -402,7 +423,7 @@ describe('herramientas del SOC', () => {
             lastSeenAt: '2026-11-02T00:00:00.000Z',
             byRule: { buckets: [{ key: '101510', count: 250_000 }], omittedCount: 0 },
             byCategory: { buckets: [{ key: 'b89_waf', count: 250_000 }], omittedCount: 0 },
-            byHost: { buckets: [{ key: 'api.b89.io', count: 250_000 }], omittedCount: 0 },
+            byHost: { buckets: [{ key: 'api.b89.example', count: 250_000 }], omittedCount: 0 },
             byAction: { buckets: [{ key: 'block', count: 250_000 }], omittedCount: 0 },
             byCountry: { buckets: [{ key: 'PE', count: 250_000 }], omittedCount: 0 },
             byPath: { buckets: [{ key: '/login', count: 250_000 }], omittedCount: 0 },
@@ -442,7 +463,7 @@ describe('herramientas del SOC', () => {
           body: {
             alert: {
               id: 'a-3',
-              title: 'B89 Cloudflare: oleada distribuida contra pagos.b89.pe: 50+ bloqueos',
+              title: 'B89 Windows: Outlook inició un proceso que requiere revisión: cmd.exe',
               priority: 'P1',
               occurredAt: '2026-11-05T14:12:00Z',
               rawRef: 'raw:rec-1',
@@ -463,9 +484,9 @@ describe('herramientas del SOC', () => {
       ok: true,
       data: {
         rule: {
-          ruleId: '101740',
-          mitre: [{ id: 'T1595.002' }, { id: 'T1190' }],
-          runbooks: [{ id: 'oleada-waf' }],
+          ruleId: '101100',
+          mitre: [{ id: 'T1204.002' }],
+          runbooks: [{ id: 'malware-edr' }],
         },
         sourceEvent: { recordId: 'rec-1', raw: { data: 1 } },
       },
@@ -481,7 +502,7 @@ describe('herramientas del SOC', () => {
     }, analyst);
     const result = await tools
       .find((t) => t.name === 'get_entity_risk')
-      ?.run({ type: 'user', value: 'ana@b89.io' });
+      ?.run({ type: 'user', value: 'ana@b89.example' });
     expect(urls[0]).toBe('/api/risk/entities?top=100&type=user');
     expect(result).toMatchObject({ ok: true, data: { available: false } });
   });
@@ -529,9 +550,9 @@ describe('herramientas del SOC', () => {
   it('el conocimiento de docs/17 responde mapeo MITRE y runbooks', async () => {
     const tools = buildSocTools(async () => ({ status: 200, body: {} }), analyst);
     const mitre = tools.find((t) => t.name === 'get_rule_mitre');
-    expect(await mitre?.run({ ruleId: '101740' })).toMatchObject({
+    expect(await mitre?.run({ ruleId: '101100' })).toMatchObject({
       ok: true,
-      data: { found: true, ruleId: '101740', runbooks: [{ id: 'oleada-waf' }] },
+      data: { found: true, ruleId: '101100', runbooks: [{ id: 'malware-edr' }] },
     });
     expect(await mitre?.run({ ruleId: '999999' })).toMatchObject({
       ok: true,
@@ -542,13 +563,13 @@ describe('herramientas del SOC', () => {
       data: { found: true },
     });
     const runbook = tools.find((t) => t.name === 'lookup_runbook');
-    expect(await runbook?.run({ query: 'malware bitdefender' })).toMatchObject({
+    expect(await runbook?.run({ query: 'malware sophos' })).toMatchObject({
       ok: true,
       data: { found: true, runbook: { id: 'malware-edr' } },
     });
-    expect(await runbook?.run({ ruleId: '101740', includePlaybooks: true })).toMatchObject({
+    expect(await runbook?.run({ ruleId: '101100', includePlaybooks: true })).toMatchObject({
       ok: true,
-      data: { runbook: { id: 'oleada-waf' }, playbooks: expect.stringContaining('B89 Respond') },
+      data: { runbook: { id: 'malware-edr' }, playbooks: expect.stringContaining('B89 Respond') },
     });
   });
 

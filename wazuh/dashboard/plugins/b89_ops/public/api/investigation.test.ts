@@ -27,7 +27,7 @@ describe('cliente de timeline paginada', () => {
     await fetchRelated(
       '/base',
       {
-        entities: [{ kind: 'zone', value: 'b89.io' }],
+        entities: [{ kind: 'host', value: 'web-01' }],
         at: '2026-11-08T12:00:00.000Z',
         window: '1h',
         exclude: 'source-1',
@@ -37,7 +37,7 @@ describe('cliente de timeline paginada', () => {
     );
 
     const url = new URL(requested, 'https://dashboard.example.test');
-    expect(url.searchParams.getAll('e')).toEqual(['zone:b89.io']);
+    expect(url.searchParams.getAll('e')).toEqual(['host:web-01']);
     expect(url.searchParams.get('at')).toBe('2026-11-08T12:00:00.000Z');
     expect(url.searchParams.get('window')).toBe('1h');
     expect(url.searchParams.get('exclude')).toBe('source-1');

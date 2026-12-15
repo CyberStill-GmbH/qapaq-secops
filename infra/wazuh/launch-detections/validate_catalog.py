@@ -89,7 +89,7 @@ def governed_containment_errors(playbook: dict) -> list[str]:
         problems.append(f"{pid}: efecto externo sin deploymentGates")
     if playbook.get("response", {}).get("reversible") is not True:
         problems.append(f"{pid}: efecto externo no reversible")
-    if playbook.get("policy", {}).get("failClosedOnAllowlistOrCloudflareError") is not True:
+    if playbook.get("policy", {}).get("failClosedOnAllowlistOrProviderError") is not True:
         problems.append(f"{pid}: efecto externo sin política de fallo cerrado")
     trigger = playbook.get("trigger", {})
     use_case = str(trigger.get("catalogDetection", ""))
@@ -109,7 +109,7 @@ for playbook in playbooks:
     if not playbook.get("input", {}).get("prohibited"):
         errors.append(f"{playbook.get('id')}: faltan campos prohibidos en el contrato de entrada")
 if playbook_catalog.get("status") != "spec-only-not-importable":
-    errors.append("playbooks B89 Respond deben permanecer marcados como no importables hasta validar con Shuffle")
+    errors.append("playbooks Ankay deben permanecer marcados como no importables hasta validar con Shuffle")
 
 if errors:
     print("\n".join(f"ERROR: {error}" for error in errors), file=sys.stderr)

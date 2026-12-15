@@ -483,9 +483,9 @@ export interface NotificationSubject {
   readonly title: string;
   readonly priority?: Priority | null;
   readonly ruleId?: string | null;
-  /** `wazuh | office365 | bitdefender | snyk | cloudflare | aws | sharepoint`. */
+  /** `wazuh | office365 | sharepoint | activeDirectory | cato | sophos | aws`. */
   readonly source?: string | null;
-  /** Entidad afectada YA enmascarada por la API (p. ej. `is***@b89.io`). */
+  /** Entidad afectada YA enmascarada por la API (p. ej. `is***@b89.example`). */
   readonly entity?: string | null;
 }
 
@@ -765,6 +765,4 @@ export const CAPABILITIES = {
   investigationsConfigure: 'investigations.configure',
   dlpRead: 'dlp.read',
   dlpConfigure: 'dlp.configure',
-  allowlistRead: 'allowlist.read',
-  allowlistManage: 'allowlist.manage',
 } as const;

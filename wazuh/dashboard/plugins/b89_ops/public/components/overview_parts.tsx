@@ -399,7 +399,7 @@ export function integrationLinks(spec: IntegrationSpec, basePath: string) {
   const links = [...spec.links];
   if ((PROVIDER_IDS as readonly string[]).includes(spec.id)) {
     links.unshift({
-      label: spec.id === 'bitbucket' || spec.id === 'jira' ? 'Ver actividad' : 'Ver dashboard',
+      label: 'Ver dashboard',
       href: providerDashboardPath(spec.id as ProviderId),
     });
   }

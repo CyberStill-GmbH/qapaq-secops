@@ -26,9 +26,6 @@ def load(name: str, relative: str):
 
 
 COMMON = load("b89_collector_hb", "common/b89_collector.py")
-GZ = load("b89_gravityzone_hb", "bitdefender/gravityzone.py")
-SNYK = load("b89_snyk_hb", "snyk/issues.py")
-CF = load("b89_cloudflare_hb", "cloudflare/security.py")
 MG = load("b89_m365_graph_hb", "sharepoint/m365_graph.py")
 
 ALLOWED = {
@@ -168,43 +165,6 @@ class ProbeTests(unittest.TestCase):
 
     def tearDown(self) -> None:
         self.temp.cleanup()
-
-    def test_cloudflare_expired_token_is_expired(self) -> None:
-        opener = opener_for([("/user/tokens/verify", 200, {"success": True, "result": {"status": "expired"}})])
-        with self.assertRaises(CF.ProviderError) as caught:
-            CF.probe({"token_file": str(self.secret)}, opener=opener)
-        self.assertEqual(caught.exception.auth, "expired")
-
-    def test_cloudflare_account_token_falls_back_to_account_listing(self) -> None:
-        opener = opener_for([("/user/tokens/verify", 401, {"success": False}),
-                             ("/accounts?per_page=1", 200, {"success": True, "result": []})])
-        CF.probe({"token_file": str(self.secret)}, opener=opener)
-
-    def test_cloudflare_refused_token_is_denied(self) -> None:
-        opener = opener_for([("/user/tokens/verify", 401, {}), ("/accounts", 403, {})])
-        with self.assertRaises(CF.ProviderError) as caught:
-            CF.probe({"token_file": str(self.secret)}, opener=opener)
-        self.assertEqual(caught.exception.auth, "denied")
-
-    def test_snyk_self_ok_and_denied(self) -> None:
-        SNYK.probe({"token_file": str(self.secret)}, opener=opener_for([("/rest/self", 200, {"data": {"id": "u"}})]))
-        with self.assertRaises(SNYK.ProviderError) as caught:
-            SNYK.probe({"token_file": str(self.secret)}, opener=opener_for([("/rest/self", 401, {})]))
-        self.assertEqual(caught.exception.auth, "denied")
-
-    def test_bitdefender_key_without_network_api_is_denied(self) -> None:
-        class Client:
-            def call(self, service, method, params):
-                assert (service, method) == ("general", "getApiKeyDetails")
-                return {"enabledApis": ["Companies", "Reports"]}
-        with self.assertRaises(GZ.ProviderError) as caught:
-            GZ.probe({}, client=Client())
-        self.assertEqual(caught.exception.auth, "denied")
-
-        class Granted:
-            def call(self, service, method, params):
-                return {"enabledApis": ["Network", "Quarantine"]}
-        GZ.probe({}, client=Granted())
 
     def test_entra_expired_secret_code_is_expired(self) -> None:
         error = urllib.error.HTTPError("u", 401, "x", {}, io.BytesIO(json.dumps({"error_codes": [7000222]}).encode()))

@@ -10,7 +10,7 @@ respuesta gobernada de **Ankay** y al asistente **Qapaqzito**.
 
 - **Entorno de referencia de B89:** `https://dev.security.b89.io`, un nodo EC2 en la cuenta AWS de B89 con
   ALB + WAF, sin recursos IAM ([arquitectura](docs/02-arquitectura.md)).
-- **Fuentes:** agentes Wazuh, Microsoft 365, Bitdefender GravityZone, Snyk, Cloudflare y la propia
+- **Fuentes:** agentes Wazuh, Microsoft 365, Active Directory, Cato, Sophos y la propia
   cuenta AWS ([integraciones](docs/18-integraciones.md)).
 - **Detección como código** en [`detections/`](detections/README.md) ([docs/17](docs/17-ingenieria-de-deteccion.md)).
 

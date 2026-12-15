@@ -51,13 +51,13 @@ export const STATUS_LABEL = {
 } as const;
 
 /** Horas sin eventos a partir de las cuales un proveedor se considera callado. */
-export const STALE_AFTER_HOURS: Readonly<Record<Exclude<ProviderId, 'bitbucket' | 'jira'>, number>> = {
+export const STALE_AFTER_HOURS: Readonly<Record<ProviderId, number>> = {
   office365: 2,
   sharepoint: 24,
-  bitdefender: 24,
-  // Snyk emite un evento por cambio de issue: días sin cambios son normales.
-  snyk: 24 * 7,
-  cloudflare: 24,
+  // Los cambios en el directorio son esporádicos: días sin eventos son normales.
+  activeDirectory: 24 * 7,
+  cato: 24,
+  sophos: 24,
   aws: 24,
 };
 
@@ -169,18 +169,6 @@ export function providerStatus(
   }
   const monitored = monitorStatus(id, overview, now);
   const stats = overview.providers?.[id];
-  if (id === 'bitbucket' || id === 'jira') {
-    if (monitored) return monitored;
-    if (overview.alertsAccess === 'error') {
-      return { tone: 'fail', label: 'El SIEM no responde', detail: null };
-    }
-    if (!stats?.lastEventAt) {
-      return { tone: 'neutral', label: 'Sin datos', detail: 'Sin eventos visibles en 30 días.' };
-    }
-    return stats.events24h > 0
-      ? { tone: 'info', label: 'Actividad reciente', detail: null }
-      : { tone: 'neutral', label: 'Sin eventos en 24 h', detail: null };
-  }
   const ageHours = stats?.lastEventAt
     ? (now - new Date(stats.lastEventAt).getTime()) / 3600000
     : Number.POSITIVE_INFINITY;

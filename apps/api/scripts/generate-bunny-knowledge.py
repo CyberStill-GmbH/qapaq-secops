@@ -3,7 +3,7 @@
 
 Fuentes (docs/17 · ingeniería de detección):
   - docs/detection-engineering/runbooks/*.md         → runbooks de triage e investigación
-  - docs/detection-engineering/04-playbooks-*.md     → playbooks de B89 Respond
+  - docs/detection-engineering/04-playbooks-*.md     → playbooks de Ankay
   - detections/*/*/metadata.yaml                     → casos de uso (MITRE, prioridad, falsos positivos)
   - XML de reglas B89 (rutas de RULE_FILES)          → descripción, nivel y técnicas por regla
   - detections/mitre/attack-b89.json                 → nombres y tácticas de técnicas
@@ -43,13 +43,10 @@ RULE_FILES = sorted(
         "wazuh/office365/rules/b89_office365_rules.xml",
         "wazuh/platform-monitoring/rules/b89_watch_platform_rules.xml",
         "wazuh/platform-monitoring/rules/b89_watch_vulnprio_rules.xml",
-        "wazuh/provider-ingestion/rules/b89_atlassian_rules.xml",
-        "wazuh/provider-ingestion/rules/b89_bitdefender_rules.xml",
-        "wazuh/provider-ingestion/rules/b89_cloudflare_rules.xml",
-        "wazuh/provider-ingestion/rules/b89_snyk_rules.xml",
+        "wazuh/provider-ingestion/rules/b89_sophos_cato_rules.xml",
     }
 )
-# IDs B89 de 100000 a 102999 (incluye 1020xx Cloudflare OWASP y 1021xx monitor de plataforma).
+# IDs B89 de 100000 a 102999 (incluye 1015xx Sophos/Cato y 1021xx monitor de plataforma).
 RULE_ID = re.compile(r"\b(10[0-2]\d{3})\b")
 RANGE = re.compile(r"\b(10[0-2]\d{3})\s*[–-]\s*(10[0-2]\d{3})\b")
 

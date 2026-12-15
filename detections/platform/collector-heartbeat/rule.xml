@@ -1,11 +1,11 @@
 <!--
-  B89 SOC · detección como código · detections/platform/collector-heartbeat (metadata.yaml).
+  B89 SecOps · detección como código · detections/platform/collector-heartbeat (metadata.yaml).
   Latido estructurado de cada corrida de los collectors de wazuh/provider-ingestion
   (b89_collector.heartbeat_event: b89.event_type=source_heartbeat, solo campos de una allowlist).
   Sin regla, el evento queda en nivel 0 bajo la raíz del proveedor y nunca llega a wazuh-alerts, así
   que el correlador no puede distinguir «sin actividad» de «colector atrasado» (docs/detection-engineering/15).
   Nivel 3: entra en wazuh-alerts y supera B89_CORRELATOR_MIN_LEVEL (3). No notifica.
-  - 101980: hijo de cualquier raíz b89_provider (Cloudflare, Bitdefender, Snyk, AWS, M365).
+  - 101980: hijo de cualquier raíz b89_provider cargada antes que este archivo (p. ej. AWS).
   - 101981: raíz para latidos sin regla de proveedor (p. ej. SharePoint, vendor=m365 sin integration).
   Se instala como b89_soc_collector_heartbeat.xml.
 -->
