@@ -77,7 +77,7 @@ aprueba.
 Para archivos de más de 900 KB, desde el nodo:
 
 ```bash
-docker compose exec -T api /nodejs/bin/node dist/m365-registry/cli.js delegations \
+docker exec -i "$(docker ps -qf name=-api-1)" /nodejs/bin/node dist/m365-registry/cli.js delegations \
   --approver jefatura@empresa.example --reason "Lista revisada en comité" < buzones.csv
 ```
 
